@@ -34,6 +34,76 @@ public partial class ИконкиЕды : Node
         return окно.GetTexture();
     }
 
+    /// <summary>Иконка вещи в руках по ассету (ночь 30.11, блок 29): модель
+    /// автора или сделанная кодом (`Руки3D.Модель`), иначе заглушка — снимок
+    /// той же вещи, что видна в руке.</summary>
+    public Texture2D Дай_вещь(string ассет)
+    {
+        string ключ = "вещь|" + ассет;
+        if (!_снимки.TryGetValue(ключ, out var окно))
+        {
+            окно = new SubViewport
+            {
+                Size = new Vector2I(РАЗМЕР, РАЗМЕР),
+                OwnWorld3D = true,
+                TransparentBg = true,
+                RenderTargetUpdateMode = SubViewport.UpdateMode.Once,
+                Msaa3D = Viewport.Msaa.Msaa4X,
+            };
+            var вещь = Руки3D.Модель(ассет) ?? Руки3D.Заглушка(ассет);
+            // рамка вещи по её сеткам — в единицу, серединой в ноль
+            var рамка = new Aabb();
+            bool есть = false;
+            foreach (var н in вещь.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                var mi = (MeshInstance3D)н;
+                var т = Transform3D.Identity;
+                for (Node? у = mi; у is not null && у != вещь; у = у.GetParent())
+                    if (у is Node3D у3)
+                        т = у3.Transform * т;
+                var р = т * mi.GetAabb();
+                рамка = есть ? рамка.Merge(р) : р;
+                есть = true;
+            }
+            float больше = Math.Max(рамка.Size.X, Math.Max(рамка.Size.Y, рамка.Size.Z));
+            var ось = new Node3D { RotationDegrees = new Vector3(15, 40, -35) };
+            var держатель = new Node3D { Scale = Vector3.One * (больше > 1e-6f ? 1f / больше : 1f) };
+            вещь.Position = -рамка.GetCenter();
+            держатель.AddChild(вещь);
+            ось.AddChild(держатель);
+            окно.AddChild(ось);
+            Свет_и_глаз(окно, даль: 2.6f);
+            AddChild(окно);
+            _снимки[ключ] = окно;
+        }
+        return окно.GetTexture();
+    }
+
+    /// <summary>Свет и глаз окна снимка — без модели (для вещей в руках).</summary>
+    private static void Свет_и_глаз(SubViewport окно, float даль)
+    {
+        окно.AddChild(new Camera3D
+        {
+            Position = new Vector3(0, 0, даль),
+            Fov = 35,
+            Near = 0.01f,
+            Environment = new Godot.Environment
+            {
+                BackgroundMode = Godot.Environment.BGMode.ClearColor,
+                AmbientLightSource = Godot.Environment.AmbientSource.Color,
+                AmbientLightColor = new Color("#9a948a"),
+                AmbientLightEnergy = 0.9f,
+            },
+            Current = true,
+        });
+        окно.AddChild(new DirectionalLight3D
+        {
+            RotationDegrees = new Vector3(-40, 30, 0),
+            LightEnergy = 1.3f,
+            LightColor = new Color("#f2e6d0"),
+        });
+    }
+
     private SubViewport Снять(МоделиАвтора.Найдено н)
     {
         var окно = new SubViewport
