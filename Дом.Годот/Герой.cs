@@ -101,6 +101,52 @@ public partial class Герой : CharacterBody3D
 
 	private Node3D _ноша = null!;
 	private int _нога_следа;
+	private CpuParticles3D _пар = null!;
+	private double _до_вдоха;
+
+	/// <summary>Холодно — изо рта пар (ГДД 23: «дыхание»; ночь 30.11, блок 36).
+	/// Решает узел: на улице, в метель — и в подъезде, дома — по градусам.</summary>
+	public bool Пар { get; set; }
+
+	private static CpuParticles3D Пар_изо_рта()
+	{
+		var прозрачность = new Gradient();
+		прозрачность.SetColor(0, new Color(1, 1, 1, 0.42f));
+		прозрачность.SetColor(1, new Color(1, 1, 1, 0f));
+		var рост = new Curve();
+		рост.AddPoint(new Vector2(0, 0.5f));
+		рост.AddPoint(new Vector2(1, 2.2f));
+		return new CpuParticles3D
+		{
+			Name = "пар",
+			Position = new Vector3(0, -0.16f, -0.5f),
+			Emitting = false,
+			OneShot = true,
+			Amount = 10,
+			Lifetime = 1.8,
+			Explosiveness = 0.55f,
+			Direction = new Vector3(0, 0.25f, -1),
+			Spread = 18,
+			InitialVelocityMin = 0.18f,
+			InitialVelocityMax = 0.32f,
+			Gravity = new Vector3(0, 0.12f, 0),
+			ScaleAmountCurve = рост,
+			ColorRamp = прозрачность,
+			Mesh = new QuadMesh
+			{
+				Size = new Vector2(0.07f, 0.07f),
+				Material = new StandardMaterial3D
+				{
+					Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+					BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
+					VertexColorUseAsAlbedo = true,
+					AlbedoColor = new Color(0.82f, 0.85f, 0.9f),
+					AlbedoTexture = Мир.Пятно(),
+					ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+				},
+			},
+		};
+	}
 	private string? _ноша_вид;
 
 	/// <summary>Что несёт в таре (ночь 30.11, блок 32): пакеты, сумка — в левой
@@ -185,6 +231,8 @@ public partial class Герой : CharacterBody3D
 		// ноша — слева внизу: пакеты и сумка в руке, лямка рюкзака на плече
 		_ноша = new Node3D { Name = "ноша", Position = new Vector3(-0.30f, -0.27f, -0.55f), RotationDegrees = new Vector3(-10, -12, 6) };
 		_глаза.AddChild(_ноша);
+		_пар = Пар_изо_рта();
+		_глаза.AddChild(_пар);
 		аниматор = new Аниматор { Name = "аниматор", Рука = руки };
 		AddChild(аниматор);
 
@@ -273,6 +321,13 @@ public partial class Герой : CharacterBody3D
 
 	public override void _PhysicsProcess(double delta)
 	{
+		// выдох: раз в три с лишним секунды, запыхался — чаще
+		_до_вдоха -= delta;
+		if (Пар && _до_вдоха <= 0 && IsInstanceValid(_пар))
+		{
+			_пар.Restart();
+			_до_вдоха = (Тяжесть > 0.5f ? 1.8 : 3.2) + GD.Randf() * 0.8;
+		}
 		_часы += delta;
 		Следить_за_захватом(delta);
 

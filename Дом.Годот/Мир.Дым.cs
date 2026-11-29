@@ -17,6 +17,29 @@ public partial class Мир
     private readonly Dictionary<int, (Node3D труба, CpuParticles3D дым)> _дым = new();
     private StandardMaterial3D? _дым_мат, _труба_мат;
 
+    private static GradientTexture2D? _пятно;
+
+    /// <summary>Мягкое круглое пятно для частиц дыма и пара: без него каждая
+    /// частица — квадрат с резким краем.</summary>
+    public static GradientTexture2D Пятно()
+    {
+        if (_пятно is not null)
+            return _пятно;
+        var г = new Gradient();
+        г.SetColor(0, new Color(1, 1, 1, 1));
+        г.SetColor(1, new Color(1, 1, 1, 0));
+        _пятно = new GradientTexture2D
+        {
+            Gradient = г,
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(1.0f, 0.5f),
+            Width = 64,
+            Height = 64,
+        };
+        return _пятно;
+    }
+
     /// <summary>Дымит ли труба из окна квартиры.</summary>
     private void Дым(int кв, bool дымит)
     {
@@ -77,6 +100,7 @@ public partial class Мир
             BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
             VertexColorUseAsAlbedo = true,
             AlbedoColor = new Color(0.8f, 0.8f, 0.78f),
+            AlbedoTexture = Пятно(),
             Roughness = 1f,
         };
         var труба = new Node3D { Name = "труба_в_окно", Position = выход };
