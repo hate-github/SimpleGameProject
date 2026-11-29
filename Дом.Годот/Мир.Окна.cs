@@ -52,6 +52,7 @@ public partial class Мир
         float ч = (float)(((час % 24) + 24) % 24);
         float утро = Mathf.SmoothStep(7.0f, 9.0f, ч);
         float вечер = 1f - Mathf.SmoothStep(15.5f, 17.5f, ч);
+        Фонари_ночью(1f - Mathf.Min(утро, вечер));
         Окна_по_часу(1f - Mathf.Min(утро, вечер), заново: false);
     }
 

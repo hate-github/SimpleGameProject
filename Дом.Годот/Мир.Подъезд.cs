@@ -62,6 +62,7 @@ public partial class Мир
     /// <summary>Колбы горят вместе с лампами подъезда.</summary>
     private void Нити(double сколько)
     {
+        Фонари_ток(сколько);
         foreach (var к in _нити)
             к.EmissionEnergyMultiplier = сколько >= 0.2 ? (float)(0.6 + 2.4 * сколько) : 0f;
     }

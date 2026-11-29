@@ -213,6 +213,7 @@ public partial class Мир
             Вещь_модели(СКАМЕЙКА, "Bench", 1.8f * Math.Max(0.2f, где.Basis.Scale.Y), где.Origin,
                         Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y),
                         форма: true, двусторонне: true);
+        Двор_модели();
     }
 
     /// <summary>Двор выгребли — урны перевёрнуты и пусты (вид «looted»).</summary>

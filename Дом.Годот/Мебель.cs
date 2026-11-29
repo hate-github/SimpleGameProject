@@ -62,6 +62,9 @@ public partial class Мебель : Node3D
         Поставить("plate", null, new Vector3(0.45f, верх, 0.35f), 0, "тарелка");
         Поставить("cup", null, new Vector3(0.5f, верх, 0.85f), 30, "кружка");
         Поставить("pan", null, new Vector3(0.95f, верх, 0.7f), -60, "сковорода");
+        // стул и табурет (30.11) — у стола
+        Поставить("chair", null, new Vector3(-0.15f, 0, 0.6f), 90, "стул");
+        Поставить("stool", null, new Vector3(0.5f, 0, 1.25f), 170, "табурет");
 
         _глаза = new Camera3D { Position = new Vector3(0.3f, 1.6f, перёд - 0.4f), Fov = 75 };
         AddChild(_глаза);

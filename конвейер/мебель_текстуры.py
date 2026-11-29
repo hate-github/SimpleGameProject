@@ -30,6 +30,8 @@ os.makedirs(куда, exist_ok=True)
     'enamel_blue':      ('enamel_blue.jpg', 0.15, 0.3, 0.0),
     'board_wood':       ('board_wood.jpg', 0.4, 0.75, 0.0),
     'handle_metal':     ('handle_metal.jpg', 0.2, 0.45, 0.8),
+    'upholstery':       ('upholstery.jpg', 0.35, 0.95, 0.0),
+    'stool_paint':      ('stool_paint.jpg', 0.5, 0.55, 0.0),
 }
 РЖАВЫЙ_КРУГ = os.path.join(os.path.dirname(текстуры_п.rstrip('/\\')), 'rust metal circle 1.jpg')
 
@@ -56,6 +58,8 @@ def по_материалу(таблица, иначе):
     ('plate(version 1).fbx', 'plate', 'max', 0.22, по_материалу({'gold_trim': 'gold_trim'}, 'porcelain'), None),
     ('cup(variant 1).fbx', 'cup', 'z', 0.1, по_материалу({'metal_trim': 'enamel_blue'}, 'enamel_white'), None),
     ('cutting board (version 1).fbx', 'cutting_board', 'max', 0.38, lambda o, м: 'board_wood', None),
+    ('chair (version 1).fbx', 'chair', 'z', 0.9, по_материалу({'chair upholstery': 'upholstery'}, 'veneer'), None),
+    ('stool (version 1).fbx', 'stool', 'z', 0.45, lambda o, м: 'stool_paint', None),
 ]
 
 

@@ -195,6 +195,7 @@ public partial class Мир : Node3D
         _во_дворе.Clear();              // фигуры двора — в прежнем мире
         _лампы.Clear();
         _нити.Clear();
+        _фонари.Clear();
         _построено.Clear();
         _гул_ламп.Clear();
         _гаражи.Clear();
@@ -1127,10 +1128,11 @@ public partial class Мир : Node3D
             }
             else if (имя.StartsWith("печь", StringComparison.Ordinal))
             {
-                Печь(с, lx, z, y);
+                Печь(с, lx, z, y, Mathf.RadToDeg(где.Basis.GetEuler().Y));
                 // сковорода на печи — готовят здесь же
                 // пока буржуйки нет — плитка на табурете на её месте (`Мир.Мебель.cs`)
                 Плитка_и_сковорода(с, lx, z, y);
+                Ведро(Точка(с, lx + 0.45f, y, z + 0.05f));
                 Для_мыслей(Дом.Экран.Вещь.ПЕЧЬ, Точка(с, lx, y + 0.375f, z),
                            new Vector3(0.55f, 0.75f, 0.45f), запас: 0.25f);
             }
@@ -1170,12 +1172,13 @@ public partial class Мир : Node3D
     private const string БЛИЖНЯЯ_СЦЕНА = "res://квартира_ближняя.tscn";
 
     /// <summary>Буржуйка и её огонь: греет, пока топится (ГДД 16).</summary>
-    private void Печь(float с, float lx, float z, float y)
+    private void Печь(float с, float lx, float z, float y, float поворот = 0)
     {
         _печь = Коробка(Материал(new Color("#2b2723"), 0.8f),
                         new Vector3(0.55f, 0.75f, 0.45f),
                         Точка(с, lx, y + 0.375f, z));
         _печь.Name = "печь";
+        Печь_моделью(_печь, с * поворот);
         _огонь = new OmniLight3D
         {
             Position = Точка(с, lx, y + 0.55f, z),
@@ -1288,6 +1291,7 @@ public partial class Мир : Node3D
         if (_огонь is null)
             return;
         _огонь.LightEnergy = что.топится ? 2.6f : (что.печь ? 0.2f : 0.0f);
+        Огонь_в_щелях(что.топится);
         if (_кипение is not null && что.топится != _кипение.Playing)
         {
             if (что.топится) _кипение.Play();
@@ -1338,6 +1342,7 @@ public partial class Мир : Node3D
 
     private StaticBody3D? _печь;
     private OmniLight3D? _огонь;
+    private StandardMaterial3D? _огонь_в_щелях;
     private AudioStreamPlayer3D? _кипение;
     private AudioStreamPlayer3D? _треск_печи;
 

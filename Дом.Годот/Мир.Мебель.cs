@@ -27,9 +27,9 @@ public partial class Мир
     /// (рама окна в проём). Возвращает рамку модели в её осях — или null.
     /// </summary>
     private Aabb? Мебель_в_мир(string файл, string? часть, Vector3 где, float поворот,
-                               Vector3? вписать = null, bool твёрдо = true)
+                               Vector3? вписать = null, bool твёрдо = true, string? папка = null)
     {
-        string путь = МЕБЕЛЬ + файл + ".glb";
+        string путь = (папка ?? МЕБЕЛЬ) + файл + ".glb";
         if (!ResourceLoader.Exists(путь) || GD.Load<PackedScene>(путь)?.Instantiate() is not Node3D сцена)
         {
             GD.PrintErr($"нет мебели {путь}");
@@ -111,6 +111,13 @@ public partial class Мир
                         Мебель_в_мир(файл, null, где with { Y = верх } + база * new Vector3(dx, 0, dz),
                                      угол + свой, твёрдо: false);
                 }
+                return true;
+            // стул и табурет автора (30.11) — у стола; лицом к столу
+            case "стул":
+                Мебель_в_мир("chair", null, где, угол);
+                return true;
+            case "табурет":
+                Мебель_в_мир("stool", null, где, угол + 12);
                 return true;
             case "шкаф":
                 Мебель_в_мир("closet", null, где, угол);
@@ -204,6 +211,7 @@ public partial class Мир
     /// <summary>Показать построенное по комнате; твёрдость — только у видимого.</summary>
     private void Построенное(Дом.Экран.Комната к)
     {
+        Вода_в_ведре(к);
         if (_печь is not null)
         {
             _печь.Visible = к.печь;
@@ -230,7 +238,9 @@ public partial class Мир
             if (Мебель_в_мир("pan", null, Точка(с, lx, y + плитка.Size.Y, z), с * 30, твёрдо: false) is not null)
                 _построено.Add((_последняя_мебель!, к => !к.печь));
         }
-        if (Мебель_в_мир("pan", null, Точка(с, lx, y + 0.75f, z), с * 30, твёрдо: false) is not null)
+        // на буржуйке — чашей вперёд, ручкой назад-влево: сзади справа труба;
+        // поворот без стороны — буржуйка не зеркалится (дверцей в +Z всегда)
+        if (Мебель_в_мир("pan", null, Точка(с, lx, y + 0.75f, z + 0.06f), 120, твёрдо: false) is not null)
             _построено.Add((_последняя_мебель!, к => к.печь));
     }
 
@@ -366,5 +376,86 @@ public partial class Мир
         };
         AddChild(одеяло);
         _построено.Add((одеяло, к => к.утепление >= 3));
+    }
+
+    // Буржуйка моделью (план ночи 30.11, блок 12): была тёмным ящиком.
+    // `stove.glb` (`конвейер/подъезд_модели.py`) — две детали: `stove` (железо,
+    // дверца со щелями, поддувало, конфорка, труба в перекрытие — по ней
+    // стучат соседям) и `fire` — полоски за щелями, светятся, пока топится.
+    // Твёрдость — прежняя коробка 0.55 × 0.75 × 0.45: модель кладётся в неё,
+    // а коробка прячет свой меш. Поворот — по гнезду `печь`, дверцей в +Z.
+
+    /// <summary>Поставить модель буржуйки внутрь коробки печи.</summary>
+    private void Печь_моделью(StaticBody3D коробка, float поворот)
+    {
+        string путь = МЕБЕЛЬ + "stove.glb";
+        if (!ResourceLoader.Exists(путь) || GD.Load<PackedScene>(путь)?.Instantiate() is not Node3D сцена)
+            return;
+        foreach (var н in коробка.GetChildren())
+            if (н is MeshInstance3D ящик)
+                ящик.Visible = false;
+        сцена.Position = new Vector3(0, -0.375f, 0);
+        сцена.RotationDegrees = new Vector3(0, поворот, 0);
+        коробка.AddChild(сцена);
+        _огонь_в_щелях = new StandardMaterial3D
+        {
+            AlbedoColor = new Color("#3a1a08"),
+            EmissionEnabled = true,
+            Emission = new Color("#ff7a28"),
+            EmissionEnergyMultiplier = 0f,
+        };
+        foreach (var н in сцена.FindChildren("fire*", "MeshInstance3D", true, false))
+            ((MeshInstance3D)н).MaterialOverride = _огонь_в_щелях;
+    }
+
+    /// <summary>Огонь за щелями дверцы: топится — светится, нет — тёмен.</summary>
+    private void Огонь_в_щелях(bool топится)
+    {
+        if (_огонь_в_щелях is null)
+            return;
+        _огонь_в_щелях.EmissionEnergyMultiplier = топится ? 2.8f : 0f;
+        _огонь_в_щелях.AlbedoColor = топится ? new Color("#ff9a40") : new Color("#140c08");
+    }
+
+    // Ведро у печи (план ночи 30.11, блок 14): вода в шкафу была только числом.
+    // Эмалированное ведро (`bucket.glb`, `конвейер/подъезд_модели.py`) стоит
+    // рядом с печью; гладь (`water`) поднимается по запасу воды — полное
+    // от `ВЕДРО_ПОЛНОЕ` порций, — и в мороз ниже нуля в комнате становится льдом.
+    private const double ВЕДРО_ПОЛНОЕ = 8;
+    private const float ВЕДРО_ДНО = 0.006f, ВЕДРО_ВЕРХ = 0.29f;   // высота глади: пусто — полно
+    private const float ВЕДРО_R_НИЗ = 0.115f, ВЕДРО_R_ВЕРХ = 0.145f;
+    private Node3D? _гладь;
+    private StandardMaterial3D? _вода_мат;
+
+    /// <summary>Ведро с водой у печи.</summary>
+    private void Ведро(Vector3 где)
+    {
+        _гладь = null;
+        if (Мебель_в_мир("bucket", null, где, 15, твёрдо: false) is null)
+            return;
+        var опора = _последняя_мебель!;
+        _гладь = опора.FindChildren("water*", "MeshInstance3D", true, false).FirstOrDefault() as Node3D;
+        if (_гладь is null)
+            return;
+        _вода_мат = new StandardMaterial3D { AlbedoColor = new Color("#3a4a52"), Roughness = 0.05f, Metallic = 0.2f };
+        ((MeshInstance3D)_гладь).MaterialOverride = _вода_мат;
+        _гладь.Visible = false;
+    }
+
+    /// <summary>Гладь по запасу воды; в мороз — лёд.</summary>
+    private void Вода_в_ведре(Дом.Экран.Комната к)
+    {
+        if (_гладь is null || !GodotObject.IsInstanceValid(_гладь) || _вода_мат is null)
+            return;
+        double воды = к.шкаф.FirstOrDefault(з => з.ресурс == "вода")?.сколько ?? 0;
+        float доля = (float)Math.Clamp(воды / ВЕДРО_ПОЛНОЕ, 0, 1);
+        _гладь.Visible = доля > 0.01f;
+        // гладь — круг радиусом верха; ниже ведро уже — круг сужается
+        float r = Mathf.Lerp(ВЕДРО_R_НИЗ, ВЕДРО_R_ВЕРХ, доля);
+        _гладь.Position = _гладь.Position with { Y = Mathf.Lerp(ВЕДРО_ДНО, ВЕДРО_ВЕРХ, доля) };
+        _гладь.Scale = new Vector3(r / ВЕДРО_R_ВЕРХ, 1, r / ВЕДРО_R_ВЕРХ);
+        bool лёд = к.градусов < 0;
+        _вода_мат.AlbedoColor = лёд ? new Color("#b8c8d0") : new Color("#3a4a52");
+        _вода_мат.Roughness = лёд ? 0.6f : 0.05f;
     }
 }
