@@ -45,12 +45,17 @@ public partial class Руки3D : Node3D
         AddChild(_вещь);
     }
 
-    /// <summary>Модель автора по имени ассета — первая из найденных.</summary>
+    /// <summary>Модели, сделанные кодом (`конвейер/в_руках_кодом.py`), — ниже
+    /// моделей автора: положит автор свою — возьмётся его.</summary>
+    public const string КОДОМ = ПАПКА + "код/";
+
+    /// <summary>Модель автора по имени ассета — первая из найденных; нет —
+    /// сделанная кодом; нет и её — null (заглушка).</summary>
     public static Node3D? Модель(string ассет)
     {
-        foreach (string как in new[] { ".tscn", ".glb", ".gltf", ".fbx" })
+        foreach (string путь in new[] { ".tscn", ".glb", ".gltf", ".fbx" }.Select(как => ПАПКА + ассет + как)
+                                     .Append(КОДОМ + ассет + ".glb"))
         {
-            string путь = ПАПКА + ассет + как;
             if (!ResourceLoader.Exists(путь))
                 continue;
             if (GD.Load(путь) is PackedScene сцена && сцена.Instantiate() is Node3D узел)
