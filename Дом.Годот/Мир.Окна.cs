@@ -42,6 +42,7 @@ public partial class Мир
         своё.EmissionEnergyMultiplier = 0;
         стекло.SetSurfaceOverrideMaterial(0, своё);
         _окна_квартир[кв] = своё;
+        _стёкла_квартир[кв] = стекло;
         _стекло_было[кв] = (своё.AlbedoColor, своё.Roughness, своё.Metallic, своё.AlbedoTexture);
     }
 
@@ -54,6 +55,7 @@ public partial class Мир
             if (д.окно && д.живут)
                 _горят.Add(д.квартира);
             Окно_снаружи(д);
+            Дым(д.квартира, д.дымит);
         }
         Окна_по_часу(_ночь_окон < 0 ? 0 : _ночь_окон, заново: true);
     }
