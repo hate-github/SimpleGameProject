@@ -97,7 +97,11 @@ public partial class Мир
             Наступили = null;
     }
 
-    public override void _Process(double delta) => Следы_кадр(delta);
+    public override void _Process(double delta)
+    {
+        Следы_кадр(delta);
+        Окна_кадр(delta);                // телевизор в окнах (`Мир.Окна.cs`)
+    }
 
     /// <summary>Сколько следов на снегу (проба).</summary>
     public int Следов => _следы.Count;
