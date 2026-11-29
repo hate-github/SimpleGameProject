@@ -73,6 +73,14 @@ public static partial class Проверки
             || !живое.Contains("На_ходу(На_площадке(с.id, Как_зовут(с)) + \": «\" + слова + \"»\");", StringComparison.Ordinal))
             плохо.Add("площадка: у незнакомца виден номер квартиры, хотя герой не видел, откуда он");
 
+        // ---- 6. иней на стекле своего окна (план ночи 30.11, блок 4) ----
+        string иней = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.Иней.cs"));
+        string мебель = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.Мебель.cs"));
+        if (!иней.Contains("Mathf.Clamp((float)((5.0 - градусов) / 20.0), 0f, 1f)", StringComparison.Ordinal)
+            || !узел.Contains("_мир.Иней(Дом.Экран.Подача.Внутри(дом_, я).градусов);", StringComparison.Ordinal)
+            || !мебель.Contains("Заиндеветь((MeshInstance3D)н);", StringComparison.Ordinal))
+            плохо.Add("иней: стекло своего окна не знает, как холодно в комнате");
+
         w($"  свежий дом: дверей {снаружи.Count}, следов нет; жильцов на плане {план.Count}");
         return плохо;
     }

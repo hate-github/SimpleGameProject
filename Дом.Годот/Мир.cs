@@ -1217,13 +1217,13 @@ public partial class Мир : Node3D
         // рама автора со стеклом и батарея под окном (`Мир.Мебель.cs`);
         // нет модели — голое стекло, как было
         if (!Окно_мебелью(с, z, lx, ширина, y, вдоль_z))
-        Коробка(new StandardMaterial3D
+        Заиндеветь(Коробка(new StandardMaterial3D
         {
             AlbedoColor = new Color(0.72f, 0.78f, 0.84f, 0.14f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             Roughness = 0.35f,
         }, размер, Точка(с, lx, y + (ПОДОКОННИК + ПЕРЕМЫЧКА) / 2, z))
-          .Name = "стекло";
+          .GetChild<MeshInstance3D>(0));
 
         _доски ??= new List<MeshInstance3D>();
         for (int i = 0; i < 3; i++)

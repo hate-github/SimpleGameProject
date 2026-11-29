@@ -18,6 +18,7 @@ namespace Дом.Годот;
 public partial class Мир
 {
     private const string МЕБЕЛЬ = "res://модели/мебель/";
+    private Node3D? _последняя_мебель;      // что поставил последний вызов `Мебель_в_мир`
 
     /// <summary>
     /// Поставить модель мебели (или одну её часть по имени) низом на точку
@@ -40,6 +41,7 @@ public partial class Мир
         var р = Рамка_сцены(сцена);
         var опора = new Node3D { Name = "мебель_" + файл, Position = где, RotationDegrees = new Vector3(0, поворот, 0) };
         AddChild(опора);
+        _последняя_мебель = опора;
         var масштаб = Vector3.One;
         if (вписать is Vector3 в)
             масштаб = new Vector3(в.X / Mathf.Max(р.Size.X, 0.01f), в.Y / Mathf.Max(р.Size.Y, 0.01f),
@@ -198,6 +200,9 @@ public partial class Мир
         if (Мебель_в_мир("window", null, Точка(с, lx, y + ПОДОКОННИК, z), угол,
                          вписать: new Vector3(ширина, высота, 0.09f), твёрдо: false) is null)
             return false;
+        // стёкла рамы — под иней (`Мир.Иней.cs`)
+        foreach (var н in _последняя_мебель!.FindChildren("*glass*", "MeshInstance3D", true, false))
+            Заиндеветь((MeshInstance3D)н);
         // батарея — у стены изнутри: торцевая стена — в конце квартиры по X,
         // фасадная — по Z, внутрь к середине дома
         const float ПОЛСТЕНЫ = 0.11f, ГЛУБИНА = 0.16f;
