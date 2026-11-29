@@ -226,6 +226,8 @@ public partial class Сосед3D : StaticBody3D
         _до_шага = ДЛИНА_ШАГА;
         _нога = 1 - _нога;
         bool снег = !Мир.В_секции(GlobalPosition);
+        if (снег && Мир.Во_дворе(GlobalPosition))
+            Мир.Наступили?.Invoke(GlobalPosition, GlobalRotation.Y, _нога);   // след на снегу
         var запись = Звуки.Взять(снег ? (_нога == 0 ? "шаги_снег_1" : "шаги_снег_2") : "шаги_пол");
         if (запись is null)
             return;

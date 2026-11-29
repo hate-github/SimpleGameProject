@@ -100,6 +100,7 @@ public partial class Герой : CharacterBody3D
 	public float Скрип_шагов { get; set; } = 0.08f;
 
 	private Node3D _ноша = null!;
+	private int _нога_следа;
 	private string? _ноша_вид;
 
 	/// <summary>Что несёт в таре (ночь 30.11, блок 32): пакеты, сумка — в левой
@@ -333,6 +334,9 @@ public partial class Герой : CharacterBody3D
 			{
 				_путь -= ШАГ_ДЛИНА;
 				_шаги.Шагнуть(Под_ногами);
+				// след на снегу (`Мир.Следы`)
+				if (Под_ногами == Поверхность.СНЕГ)
+					Мир.Наступили?.Invoke(GlobalPosition, GlobalRotation.Y, _нога_следа ^= 1);
 			}
 		}
 		else
