@@ -104,6 +104,15 @@ public sealed class Округа : IУлицы
     private readonly HashSet<string> _лишились = new(StringComparer.Ordinal);
     private readonly HashSet<string> _видели_чудо = new(StringComparer.Ordinal);    // при ком вещь ушла в карман
     private readonly HashSet<string> _сказали_о_чуде = new(StringComparer.Ordinal); // кто уже сказал об этом герою
+    private readonly HashSet<string> _разобрано = new(StringComparer.Ordinal);      // мебель своей квартиры на дрова
+
+    /// <summary>Эта вещь своей квартиры разобрана на дрова (`Дрова`).</summary>
+    public bool Разобрано(string id) => _разобрано.Contains(id);
+
+    /// <summary>Что разобрано — по порядку имён.</summary>
+    public IReadOnlyList<string> Разобранное() => _разобрано.OrderBy(x => x, StringComparer.Ordinal).ToList();
+
+    public void Разобрать(string id) => _разобрано.Add(id);
 
     /// <summary>Этот сосед видел, как вещь исчезла в кармане (`Карман.Подозрение`).</summary>
     public void Видел_чудо(string кто) => _видели_чудо.Add(кто);
@@ -562,6 +571,7 @@ public sealed class Округа : IУлицы
             ["ловушка"] = ловушка?.Сложить(),
             ["видели_чудо"] = Строки_(_видели_чудо),
             ["сказали_о_чуде"] = Строки_(_сказали_о_чуде),
+            ["разобрано"] = Строки_(_разобрано),
             ["нет_с_дня"] = _нет_с_дня,
             ["вынесли"] = Карман.Числа_в(_вынесли.Ключи.Select(к => new KeyValuePair<string, double>(к, _вынесли[к]))),
         };
@@ -609,6 +619,11 @@ public sealed class Округа : IУлицы
             foreach (var x in сказали)
                 _сказали_о_чуде.Add(x!.GetValue<string>());
         _нет_с_дня = о["нет_с_дня"]?.GetValue<int>();
+        // в старом сейве его нет — ничего не разбирали
+        _разобрано.Clear();
+        if (о["разобрано"] is System.Text.Json.Nodes.JsonArray разобрано)
+            foreach (var x in разобрано)
+                _разобрано.Add(x!.GetValue<string>());
         lock (_замок_квартиры)
         {
             _вынесли.Очистить();

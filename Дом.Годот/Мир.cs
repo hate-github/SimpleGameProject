@@ -196,6 +196,7 @@ public partial class Мир : Node3D
         _лампы.Clear();
         _нити.Clear();
         _фонари.Clear();
+        _на_дрова.Clear();
         _построено.Clear();
         _гул_ламп.Clear();
         _гаражи.Clear();
