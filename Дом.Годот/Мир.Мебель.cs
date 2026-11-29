@@ -138,8 +138,11 @@ public partial class Мир
                 Мебель_в_мир("barrel", null, где, угол + 20);
                 return true;
             case "генератор":
-                if (Мебель_в_мир("generator", null, где, угол) is not null)
+                if (Мебель_в_мир("generator", null, где, угол) is { } генератор)
+                {
                     _построено.Add((_последняя_мебель!, к => к.генератор));
+                    Короб_генератора(где, угол, генератор);
+                }
                 return true;
         }
         return false;
@@ -385,6 +388,50 @@ public partial class Мир
         };
         AddChild(одеяло);
         _построено.Add((одеяло, к => к.утепление >= 3));
+
+        // стены укреплены арматурой (ГДД 15, уровень 4): прутья по стене
+        // вокруг окна — по два с боков в рост, два поперёк над и под ним
+        var арматура = new Node3D { Name = "арматура" };
+        _арматура_мат ??= new StandardMaterial3D { AlbedoColor = new Color("#3b3330"), Roughness = 0.6f, Metallic = 0.7f };
+        var у_стены = Точка(с, lx, y, z) + внутрь * 0.13f;
+        Vector3 Вдоль(float d) => вдоль_z ? new Vector3(0, 0, d) : new Vector3(d, 0, 0);
+        foreach (float d in new[] { -ширина / 2 - 0.55f, -ширина / 2 - 0.25f, ширина / 2 + 0.25f, ширина / 2 + 0.55f })
+            арматура.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(0.018f, ПОТОЛОК - 0.05f, 0.018f) },
+                MaterialOverride = _арматура_мат,
+                Position = у_стены + Вдоль(d) + new Vector3(0, (ПОТОЛОК - 0.05f) / 2, 0),
+            });
+        foreach (float в in new[] { ПОДОКОННИК - 0.25f, ПЕРЕМЫЧКА + 0.18f })
+            арматура.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = Размер(ширина + 1.2f, 0.018f, 0.018f) },
+                MaterialOverride = _арматура_мат,
+                Position = у_стены + new Vector3(0, в, 0) + внутрь * 0.02f,
+            });
+        AddChild(арматура);
+        _построено.Add((арматура, к => к.стены));
+    }
+
+    private StandardMaterial3D? _арматура_мат;
+
+    /// <summary>Звукоизоляция генератора (ГДД 15, уровень 4): короб из фанеры
+    /// вокруг него, без крышки — видно, что внутри гудит.</summary>
+    private void Короб_генератора(Vector3 где, float угол, Aabb рамка)
+    {
+        var короб = new Node3D { Name = "короб_генератора", Position = где, RotationDegrees = new Vector3(0, угол, 0) };
+        var фанера = Триплан("res://модели/мебель/table_veneer.jpg", 0.6f);
+        float ш = рамка.Size.X + 0.12f, г = рамка.Size.Z + 0.12f, в = рамка.Size.Y + 0.08f;
+        foreach (var (размер, место) in new (Vector3, Vector3)[]
+                 {
+                     (new Vector3(ш, в, 0.02f), new Vector3(0, в / 2, -г / 2)),
+                     (new Vector3(ш, в, 0.02f), new Vector3(0, в / 2, г / 2)),
+                     (new Vector3(0.02f, в, г), new Vector3(-ш / 2, в / 2, 0)),
+                     (new Vector3(0.02f, в, г), new Vector3(ш / 2, в / 2, 0)),
+                 })
+            короб.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = размер }, MaterialOverride = фанера, Position = место });
+        AddChild(короб);
+        _построено.Add((короб, к => к.генератор && к.звукоизоляция));
     }
 
     // Буржуйка моделью (план ночи 30.11, блок 12): была тёмным ящиком.
