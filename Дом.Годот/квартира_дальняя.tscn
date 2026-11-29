@@ -253,3 +253,15 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.6, 0, 4.6)
 
 [node name="лопата" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.3, 0, -1.4)
+
+[node name="стол" type="Marker3D" parent="."]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 0.45, 0, 4.4)
+
+[node name="шкаф" type="Marker3D" parent="."]
+transform = Transform3D(0.0, 0, -1.0, 0, 1, 0, 1.0, 0, 0.0, 3.96, 0, 0.92)
+
+[node name="тумба" type="Marker3D" parent="."]
+transform = Transform3D(0.0, 0, -1.0, 0, 1, 0, 1.0, 0, 0.0, 4.58, 0, 3.685)
+
+[node name="бочка" type="Marker3D" parent="."]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 6.15, 0, 2.86)

@@ -220,9 +220,16 @@ def материал_грани(группа, кл, a, знак, плоск, u0,
         return 'tile' if верх else 'ceiling' if низ else 'concrete'
     if кл in ('slab', 'roof', 'floor_concrete'):
         return 'ceiling' if (низ and группа != 'подвал') else 'concrete'
-    # стена изнутри
+    # стена изнутри: краска подъезда — только в самой лестничной клетке;
+    # стороны шахты, что смотрят в квартиры, — бетон (в квартире героя
+    # их и видно: зелёная масляная краска в прихожей была бы враньём)
     if группа == 'шахта':
-        return 'ceiling' if низ else 'podezd' if a != 1 else 'concrete'
+        if низ:
+            return 'ceiling'
+        if a == 1:
+            return 'concrete'
+        x_за = плоск + знак * 0.01 if a == 0 else (u0 + u1) / 2
+        return 'podezd' if abs(x_за) < Ш else 'concrete'
     return 'concrete'
 
 

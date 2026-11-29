@@ -67,6 +67,10 @@ public partial class Герой : CharacterBody3D
 	/// <summary>Смотрит ли на входную дверь подъезда.</summary>
 	public bool Перед_выходом { get; private set; }
 
+	/// <summary>Перед человеком на площадке — его id. Это не дверь: он может
+	/// стоять у чужой, и номер его квартиры герою не виден (автор, 30.11.2026).</summary>
+	public string? Перед_соседом { get; private set; }
+
 	/// <summary>На какой предмет смотрит: замок, ящик, дверь погреба, верстак.
 	/// Кладовые — гаражи и погреба — говорят только предметами.</summary>
 	public Предмет? Перед_предметом { get; private set; }
@@ -309,6 +313,7 @@ public partial class Герой : CharacterBody3D
 		Перед_дверью = null;
 		Перед_выходом = false;
 		Перед_предметом = null;
+		Перед_соседом = null;
 		if (_луч.IsColliding() && _луч.GetCollider() is Предмет предмет)
 			Перед_предметом = предмет;
 		else if (_луч.IsColliding() && _луч.GetCollider() is Node узел)
@@ -317,9 +322,12 @@ public partial class Герой : CharacterBody3D
 			// «дверь6» — дверь, «дверь6_валя» — Валя у шестой двери
 			string номер = имя.Length > 5 ? имя[5..] : "";
 			int черта = номер.IndexOf('_');
+			string? кто = черта >= 0 ? номер[(черта + 1)..] : null;
 			if (черта >= 0)
 				номер = номер[..черта];
-			if (имя.StartsWith("дверь", StringComparison.Ordinal)
+			if (имя.StartsWith("дверь", StringComparison.Ordinal) && кто is not null)
+				Перед_соседом = кто;
+			else if (имя.StartsWith("дверь", StringComparison.Ordinal)
 				&& int.TryParse(номер, out int кв))
 				Перед_дверью = кв;
 			else if (имя == "выход")

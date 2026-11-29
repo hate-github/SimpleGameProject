@@ -52,6 +52,24 @@ public static partial class Проверки
         if (!узел.Contains("_воздух.Час(_час_неба ?? _партия.сеанс.я.час());", StringComparison.Ordinal))
             плохо.Add("небо: не знает, который час, — ночью светло");
 
+        // ---- 5. человек на площадке — не дверь (автор, 30.11) ----
+        string герой = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Герой.cs"));
+        string живое = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Живое.cs"));
+        string знакомые = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Знакомые.cs"));
+        if (!герой.Contains("Перед_соседом = кто;", StringComparison.Ordinal))
+            плохо.Add("площадка: взгляд на соседа читается как взгляд на дверь — номер квартиры и стук");
+        int от = узел.IndexOf("private void Заговорить(", StringComparison.Ordinal);
+        int до = от < 0 ? -1 : узел.IndexOf("    private ", от + 10, StringComparison.Ordinal);
+        string заговорить = от < 0 || до < 0 ? "" : узел[от..до];
+        if (заговорить.Length == 0 || заговорить.Contains("Звонок(", StringComparison.Ordinal)
+            || заговорить.Contains("Стук(", StringComparison.Ordinal)
+            || !узел.Contains("var номера = кто is null ? Номера_к_двери(кв) : Номера_к_человеку(кто.id);", StringComparison.Ordinal))
+            плохо.Add("площадка: с человеком говорят через стук или звонок в дверь");
+        if (!знакомые.Contains("=> _где_живёт.ContainsKey(id) ? имя", StringComparison.Ordinal)
+            || !узел.Contains("string имя = На_площадке(id, в.имя);", StringComparison.Ordinal)
+            || !живое.Contains("На_ходу(На_площадке(с.id, Как_зовут(с)) + \": «\" + слова + \"»\");", StringComparison.Ordinal))
+            плохо.Add("площадка: у незнакомца виден номер квартиры, хотя герой не видел, откуда он");
+
         w($"  свежий дом: дверей {снаружи.Count}, следов нет; жильцов на плане {план.Count}");
         return плохо;
     }
