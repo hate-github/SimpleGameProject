@@ -26,6 +26,8 @@ public partial class Мир
     private readonly HashSet<int> _горят = new();
     // сколько света проходит наружу: одеяло — мало, плёнка — меньше обычного
     private readonly Dictionary<int, float> _сквозь = new();
+    // рамы квартиры из файла дома: у разобранной их нет — вынесли первыми
+    private readonly Dictionary<int, MeshInstance3D> _рамы_квартир = new();
     private readonly Dictionary<int, (Color цвет, float шерох, float металл, Texture2D? текстура)> _стекло_было = new();
     private float _ночь_окон = -1;
 
@@ -89,15 +91,26 @@ public partial class Мир
     {
         if (!_окна_квартир.TryGetValue(д.квартира, out var м) || !_стекло_было.TryGetValue(д.квартира, out var было))
             return;
+        // разобрана — рам нет (ГДД 15: «каждый заход выламывает то, чем
+        // она держала тепло: сначала рамы, потом дверь»), в проёме темно
+        if (_рамы_квартир.TryGetValue(д.квартира, out var рамы) && GodotObject.IsInstanceValid(рамы))
+            рамы.Visible = !д.разобрана;
         // плёнка и одеяло — своим цветом, без тёмной текстуры стекла:
         // иначе цвет умножается на неё, и днём окно не отличить от целого
-        м.AlbedoTexture = д.окно_выбито || д.утеплено >= 1 ? null : было.текстура;
-        if (д.окно_выбито)
+        м.AlbedoTexture = д.окно_выбито || д.разобрана || д.горело || д.утеплено >= 1 ? null : было.текстура;
+        if (д.окно_выбито || д.разобрана)
         {
             м.AlbedoColor = new Color("#050505");
             м.Roughness = 1f;
             м.Metallic = 0f;
             _сквозь[д.квартира] = 0f;      // в дыре света нет: там не живут, там дует
+        }
+        else if (д.горело)
+        {
+            м.AlbedoColor = new Color("#1c140e");            // стекло в копоти изнутри
+            м.Roughness = 1f;
+            м.Metallic = 0f;
+            _сквозь[д.квартира] = 0.35f;
         }
         else if (д.утеплено >= 3)
         {

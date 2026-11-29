@@ -78,6 +78,10 @@ public partial class Мир
             if (часть == "стекло" && группа.StartsWith("квартира", StringComparison.Ordinal)
                 && int.TryParse(группа["квартира".Length..], out int кв))
                 Окно_квартиры(кв, копия);
+            // рамы квартиры уходят при разборе (ГДД 15: «сначала рамы, потом дверь»)
+            if (часть == "рамы" && группа.StartsWith("квартира", StringComparison.Ordinal)
+                && int.TryParse(группа["квартира".Length..], out int кв_рам))
+                _рамы_квартир[кв_рам] = копия;
             if (вид)
                 continue;
             for (int i = 0; i < меш.GetSurfaceCount(); i++)

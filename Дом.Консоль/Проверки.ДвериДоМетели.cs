@@ -164,6 +164,11 @@ public static partial class Проверки
             if (!окна_мир.Contains("Окно_снаружи(д);", StringComparison.Ordinal)
                 || !окна_мир.Contains("_сквозь.GetValueOrDefault(кв, 1f)", StringComparison.Ordinal))
                 плохо.Add("окна: мир не красит стекло по утеплению или свет не глохнет под одеялом");
+            if (!окна_мир.Contains("рамы.Visible = !д.разобрана;", StringComparison.Ordinal)
+                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.ДомФайлом.cs")).Contains("_рамы_квартир[кв_рам] = копия;", StringComparison.Ordinal))
+                плохо.Add("окна: у разобранной квартиры рамы на месте — их выносят первыми (ГДД 15)");
+            if (!окна_мир.Contains("else if (д.горело)", StringComparison.Ordinal))
+                плохо.Add("окна: окно горевшей квартиры не в копоти");
             окна = $"; окна: плёнка {д_[номера[0]].утеплено}, одеяло {д_[номера[1]].утеплено}, выбито — кв.{номера[2]}";
         }
 
