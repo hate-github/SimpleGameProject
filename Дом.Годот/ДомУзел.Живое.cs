@@ -697,6 +697,50 @@ public partial class ДомУзел
 
     private double? _час_неба;          // проба держит небо на своём часе
 
+    /// <summary>Поставить героя в точку мира: рыск и тангаж — в градусах
+    /// (рыск 0 — лицом в −Z, 180 — в +Z).</summary>
+    public string Проба_встать(float x, float y, float z, float рыск, float тангаж)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        _окно.Убрать();
+        _герой.GlobalPosition = new Vector3(x, y, z);
+        _герой.Velocity = Vector3.Zero;
+        _герой.Rotation = new Vector3(0, Mathf.DegToRad(рыск), 0);
+        _герой.Прямо();
+        _герой.глаза.Rotation = new Vector3(Mathf.DegToRad(тангаж), 0, 0);
+        return Проба_где();
+    }
+
+    /// <summary>Где герой и на чём стоит.</summary>
+    public string Проба_где()
+    {
+        var п = _герой.GlobalPosition;
+        return $"где: {п.X:0.00} {п.Y:0.00} {п.Z:0.00}, на полу {_герой.IsOnFloor()}, под ногами {_герой.Под_ногами}";
+    }
+
+    /// <summary>Дом из файла: сколько его сеток и тел, скрыта ли своя квартира,
+    /// что на доске объявлений.</summary>
+    public string Проба_дом()
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        int сеток = 0, тел = 0, своих = 0;
+        string своя = $"квартира{_партия?.сеанс.я.apt}";
+        foreach (var н in _мир.GetChildren())
+        {
+            string имя = н.Name.ToString();
+            if (!имя.Contains('|'))
+                continue;
+            if (н is MeshInstance3D) сеток++;
+            if (н is StaticBody3D) тел++;
+            if (имя.StartsWith(своя + "|", StringComparison.Ordinal)) своих++;
+        }
+        string доска = _мир.Текст_доски;
+        return $"дом: сеток {сеток}, тел {тел}, своей квартиры {своих}; доска: {доска.Length} букв"
+               + (доска.Length > 0 ? $" «{доска[..System.Math.Min(40, доска.Length)]}…»" : "");
+    }
+
     /// <summary>Позвонить в дверь <paramref name="кв"/> <paramref name="раз"/> раз
     /// подряд: сколько звонков звучит разом (должен один).</summary>
     public string Проба_звонок(int кв, int раз)

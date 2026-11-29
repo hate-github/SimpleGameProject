@@ -184,9 +184,10 @@ public partial class Мебель : Node3D
         var метка = new Label3D
         {
             Text = $"{подпись}\n{р.Size.X:0.00} × {р.Size.Z:0.00} × {р.Size.Y:0.00} м",
-            Position = new Vector3(0, р.Size.Y + 0.25f, 0),
+            Position = new Vector3(0, р.Size.Y + (р.Size.Y < 0.3f ? 0.08f : 0.25f), 0),
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-            PixelSize = 0.0025f,
+            // посуда мелкая и стоит тесно — подписи у неё мельче, иначе налезают
+            PixelSize = р.Size.Y < 0.3f ? 0.0012f : 0.0025f,
             FontSize = 28,
             OutlineSize = 6,
             NoDepthTest = true,

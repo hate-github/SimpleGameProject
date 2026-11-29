@@ -17,6 +17,9 @@ public partial class Мир
 
     private Label3D? _доска_текст;
 
+    /// <summary>Что сейчас написано на доске (проба).</summary>
+    public string Текст_доски => _доска_текст is not null && GodotObject.IsInstanceValid(_доска_текст) ? _доска_текст.Text : "";
+
     private void Доска_объявлений()
     {
         float пол_ширины = ПРОЁМ_ШИРИНА / 2;
