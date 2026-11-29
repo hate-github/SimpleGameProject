@@ -34,9 +34,31 @@ public partial class Мир
     /// <summary>Сколько труб сейчас дымит (проба).</summary>
     public int Дымит_труб() => _дым.Values.Count(д => GodotObject.IsInstanceValid(д.дым) && д.дым.Emitting);
 
+    /// <summary>Рамка стёкол квартиры только в крайней по фасаду плоскости:
+    /// у квартиры с окнами и на фасаде, и в торце рамка всех стёкол толстая,
+    /// и труба встала бы посреди квартиры — внутри дома.</summary>
+    private static Aabb? Стёкла_фасада(MeshInstance3D стекло)
+    {
+        if (стекло.Mesh is not { } меш || меш.GetSurfaceCount() == 0)
+            return null;
+        var вершины = меш.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        if (вершины.Length == 0)
+            return null;
+        var т = стекло.GlobalTransform;
+        var мир = вершины.Select(v => т * v).ToList();
+        float край = мир.Max(v => Mathf.Abs(v.Z));
+        var на_фасаде = мир.Where(v => Mathf.Abs(v.Z) > край - 0.15f).ToList();
+        if (на_фасаде.Count < 4)
+            return null;
+        var р = new Aabb(на_фасаде[0], Vector3.Zero);
+        foreach (var v in на_фасаде)
+            р = р.Expand(v);
+        return р;
+    }
+
     private (Node3D, CpuParticles3D) Труба_в_окно(MeshInstance3D стекло)
     {
-        var р = стекло.GlobalTransform * стекло.GetAabb();
+        var р = Стёкла_фасада(стекло) ?? стекло.GlobalTransform * стекло.GetAabb();
         // фасад: стекло тонкое поперёк него; наружу — от середины дома
         bool вдоль_x = р.Size.X >= р.Size.Z;
         var наружу = вдоль_x
