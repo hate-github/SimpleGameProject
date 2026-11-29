@@ -342,6 +342,15 @@ void sky() {
 		float star = step(0.986, hash3(cell)) * smoothstep(0.22, 0.04, r);
 		star *= 0.35 + 0.65 * hash3(cell + 3.3);
 		col += vec3(0.85, 0.88, 1.0) * star * night * (1.0 - clouds) * (1.0 - veil) * smoothstep(0.05, 0.3, h);
+		// луна (ночь 30.11): диск с пятнами морей и ореол; за облаками
+		// и в пелене метели тонет, как звёзды, но ореол пробивается сквозь тонкие
+		vec3 md = normalize(vec3(-0.55, 0.42, -0.62));   // над двором: видно и из окна героя
+		float m = dot(d, md);
+		float disc = smoothstep(0.99935, 0.99955, m);
+		float seas = fbm((d.xz - md.xz) * 900.0) * 0.35;
+		vec3 moon = vec3(0.92, 0.92, 0.86) * (1.0 - seas) * disc;
+		float glow = pow(max(m, 0.0), 300.0) * 0.18;
+		col += (moon * (1.0 - clouds * 0.9) + vec3(0.6, 0.65, 0.75) * glow * (1.0 - clouds * 0.5)) * night * (1.0 - veil);
 	}
 	COLOR = col;
 }
