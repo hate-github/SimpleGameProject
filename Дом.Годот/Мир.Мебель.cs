@@ -415,6 +415,42 @@ public partial class Мир
 
     private StandardMaterial3D? _арматура_мат;
 
+    // Инструменты, что лежат дома (ночь 30.11, блок 31): были только словами
+    // у полки. Лежат на полу под полкой, вдоль неё, — моделями, как в руке.
+    private Vector3? _под_полкой;
+    private readonly List<Node3D> _инструменты_дома = new();
+    private string _инструменты_дома_ключ = "";
+
+    /// <summary>Положить под полку то, что лежит дома (ассеты по порядку).</summary>
+    public void Инструменты_дома(IReadOnlyList<string> ассеты)
+    {
+        string ключ = string.Join("|", ассеты);
+        if (ключ == _инструменты_дома_ключ && _инструменты_дома.All(GodotObject.IsInstanceValid))
+            return;
+        _инструменты_дома_ключ = ключ;
+        foreach (var н in _инструменты_дома)
+            if (GodotObject.IsInstanceValid(н))
+                н.QueueFree();
+        _инструменты_дома.Clear();
+        if (_под_полкой is not { } низ)
+            return;
+        for (int i = 0; i < ассеты.Count; i++)
+        {
+            var вещь = Руки3D.Модель(ассеты[i]) ?? Руки3D.Заглушка(ассеты[i]);
+            var опора = new Node3D
+            {
+                Name = "дома_" + ассеты[i],
+                // вдоль полки (по Z), рядком поперёк неё
+                Position = низ + new Vector3(-0.12f + 0.12f * (i % 3), 0, -0.6f + 0.6f * (i / 3)),
+                RotationDegrees = new Vector3(90, 0, 0),
+            };
+            опора.AddChild(вещь);
+            вещь.Position = new Vector3(0, -0.3f, 0);
+            AddChild(опора);
+            _инструменты_дома.Add(опора);
+        }
+    }
+
     /// <summary>Звукоизоляция генератора (ГДД 15, уровень 4): короб из фанеры
     /// вокруг него, без крышки — видно, что внутри гудит.</summary>
     private void Короб_генератора(Vector3 где, float угол, Aabb рамка)
