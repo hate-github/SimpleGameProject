@@ -121,6 +121,10 @@ public partial class Мир
             case "бочка":
                 Мебель_в_мир("barrel", null, где, угол + 20);
                 return true;
+            case "генератор":
+                if (Мебель_в_мир("generator", null, где, угол) is not null)
+                    _построено.Add((_последняя_мебель!, к => к.генератор));
+                return true;
         }
         return false;
     }
@@ -192,6 +196,44 @@ public partial class Мир
         return true;
     }
 
+    // Что в квартире видно, только когда построено (план ночи 30.11, блок 6):
+    // буржуйка, плитка на её месте, пока её нет, генератор, плёнка и одеяло
+    // на окнах по слоям утепления. Каждое — со своим условием по комнате.
+    private readonly List<(Node3D что, System.Func<Дом.Экран.Комната, bool> видно)> _построено = new();
+
+    /// <summary>Показать построенное по комнате; твёрдость — только у видимого.</summary>
+    private void Построенное(Дом.Экран.Комната к)
+    {
+        if (_печь is not null)
+        {
+            _печь.Visible = к.печь;
+            _печь.CollisionLayer = к.печь ? 1u : 0u;
+        }
+        foreach (var (что, видно) in _построено)
+        {
+            if (!GodotObject.IsInstanceValid(что))
+                continue;
+            bool да = видно(к);
+            что.Visible = да;
+            foreach (var н in что.FindChildren("*", "StaticBody3D", true, false))
+                ((StaticBody3D)н).CollisionLayer = да ? Хранилище.СЛОЙ_МЕБЕЛИ : 0u;
+        }
+    }
+
+    /// <summary>У печи: плитка на табурете (пока буржуйки нет) и сковорода —
+    /// на буржуйке или на плитке, смотря что стоит.</summary>
+    private void Плитка_и_сковорода(float с, float lx, float z, float y)
+    {
+        if (Мебель_в_мир("hotplate", null, Точка(с, lx, y, z), с * 90) is { } плитка)
+        {
+            _построено.Add((_последняя_мебель!, к => !к.печь));
+            if (Мебель_в_мир("pan", null, Точка(с, lx, y + плитка.Size.Y, z), с * 30, твёрдо: false) is not null)
+                _построено.Add((_последняя_мебель!, к => !к.печь));
+        }
+        if (Мебель_в_мир("pan", null, Точка(с, lx, y + 0.75f, z), с * 30, твёрдо: false) is not null)
+            _построено.Add((_последняя_мебель!, к => к.печь));
+    }
+
     /// <summary>Рама окна в проём и батарея под ним, к стене изнутри.</summary>
     private bool Окно_мебелью(float с, float z, float lx, float ширина, float y, bool вдоль_z)
     {
@@ -210,6 +252,38 @@ public partial class Мир
             ? Точка(с, lx - ПОЛСТЕНЫ - ГЛУБИНА - 0.04f, y + 0.12f, z)
             : Точка(с, lx, y + 0.12f, z + (z < 0 ? 1 : -1) * (ПОЛСТЕНЫ + ГЛУБИНА + 0.04f));
         Мебель_в_мир("radiator", "5 section", где, вдоль_z ? с * 90 : 0);
+        Утепление_окна(с, z, lx, ширина, y, вдоль_z);
         return true;
+    }
+
+    /// <summary>Утепление окна: с первого слоя — плёнка изнутри, с третьего —
+    /// старое одеяло, прибитое поверх верхней половины.</summary>
+    private void Утепление_окна(float с, float z, float lx, float ширина, float y, bool вдоль_z)
+    {
+        float высота = ПЕРЕМЫЧКА - ПОДОКОННИК;
+        Vector3 внутрь = вдоль_z ? new Vector3(-с, 0, 0) : new Vector3(0, 0, z < 0 ? 1 : -1);
+        var середина = Точка(с, lx, y + ПОДОКОННИК + высота / 2, z);
+        Vector3 Размер(float ш, float в, float т) => вдоль_z ? new Vector3(т, в, ш) : new Vector3(ш, в, т);
+        var плёнка = new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = Размер(ширина + 0.1f, высота + 0.1f, 0.004f) },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.92f, 0.94f, 0.95f, 0.38f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                Roughness = 0.3f,
+            },
+            Position = середина + внутрь * 0.15f,
+        };
+        AddChild(плёнка);
+        _построено.Add((плёнка, к => к.утепление >= 1));
+        var одеяло = new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = Размер(ширина + 0.24f, высота * 0.62f, 0.03f) },
+            MaterialOverride = Триплан("res://модели/мебель/bed_blanket_wool.jpg", 0.7f, 1.0f),
+            Position = середина + внутрь * 0.18f + new Vector3(0, высота * 0.19f + 0.06f, 0),
+        };
+        AddChild(одеяло);
+        _построено.Add((одеяло, к => к.утепление >= 3));
     }
 }
