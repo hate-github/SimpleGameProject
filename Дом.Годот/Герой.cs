@@ -99,6 +99,38 @@ public partial class Герой : CharacterBody3D
 	public float Разброс_шагов { get; set; } = 0.03f;
 	public float Скрип_шагов { get; set; } = 0.08f;
 
+	private Node3D _ноша = null!;
+	private string? _ноша_вид;
+
+	/// <summary>Что несёт в таре (ночь 30.11, блок 32): пакеты, сумка — в левой
+	/// руке у края экрана, рюкзак — лямкой на плече; пусто — ничего.</summary>
+	public void Ноша(string? тара)
+	{
+		if (тара == _ноша_вид)
+			return;
+		_ноша_вид = тара;
+		foreach (var н in _ноша.GetChildren())
+			н.QueueFree();
+		void Брус(Color c, Vector3 размер, Vector3 где, float шерох = 0.8f)
+			=> _ноша.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = размер }, Position = где,
+				MaterialOverride = new StandardMaterial3D { AlbedoColor = c, Roughness = шерох } });
+		switch (тара)
+		{
+			case "ПАКЕТ":
+				Брус(new Color("#d8d8d0"), new Vector3(0.22f, 0.2f, 0.12f), new Vector3(0, -0.1f, 0), 0.4f);
+				Брус(new Color("#d8d8d0"), new Vector3(0.02f, 0.12f, 0.02f), new Vector3(-0.06f, 0.05f, 0), 0.4f);
+				Брус(new Color("#d8d8d0"), new Vector3(0.02f, 0.12f, 0.02f), new Vector3(0.06f, 0.05f, 0), 0.4f);
+				break;
+			case "СУМКА":
+				Брус(new Color("#4a3426"), new Vector3(0.3f, 0.2f, 0.12f), new Vector3(0, -0.12f, 0), 0.7f);
+				Брус(new Color("#2e2018"), new Vector3(0.22f, 0.02f, 0.02f), new Vector3(0, 0.02f, 0), 0.7f);
+				break;
+			case "РЮКЗАК":
+				Брус(new Color("#3a4a36"), new Vector3(0.03f, 0.3f, 0.012f), new Vector3(-0.2f, 0.1f, 0.1f), 0.9f);
+				break;
+		}
+	}
+
 	/// <summary>По чему он идёт — поверхность тела под ногами.</summary>
 	public string Под_ногами { get; private set; } = Поверхность.БЕТОН;
 
@@ -149,6 +181,9 @@ public partial class Герой : CharacterBody3D
 			RotationDegrees = new Vector3(-25, 15, -8),
 		};
 		_глаза.AddChild(руки);
+		// ноша — слева внизу: пакеты и сумка в руке, лямка рюкзака на плече
+		_ноша = new Node3D { Name = "ноша", Position = new Vector3(-0.30f, -0.27f, -0.55f), RotationDegrees = new Vector3(-10, -12, 6) };
+		_глаза.AddChild(_ноша);
 		аниматор = new Аниматор { Name = "аниматор", Рука = руки };
 		AddChild(аниматор);
 
