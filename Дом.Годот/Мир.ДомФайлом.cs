@@ -74,6 +74,10 @@ public partial class Мир
             сеток++;
             if (группа.StartsWith("секция", StringComparison.Ordinal))
                 К_месту(группа, копия, окно: часть == "стекло");
+            // стекло квартиры светится вечером, если там есть свет (`Мир.Окна.cs`)
+            if (часть == "стекло" && группа.StartsWith("квартира", StringComparison.Ordinal)
+                && int.TryParse(группа["квартира".Length..], out int кв))
+                Окно_квартиры(кв, копия);
             if (вид)
                 continue;
             for (int i = 0; i < меш.GetSurfaceCount(); i++)

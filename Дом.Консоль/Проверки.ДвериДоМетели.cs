@@ -49,8 +49,11 @@ public static partial class Проверки
             плохо.Add("небо: фон — ровный цвет, неба нет");
         if (!воздух.Contains("_воздух.FogSkyAffect = 0.2f + 0.8f * _пелена;", StringComparison.Ordinal))
             плохо.Add("небо: в метель не застилается — или до неё его съедает туман");
-        if (!узел.Contains("_воздух.Час(_час_неба ?? _партия.сеанс.я.час());", StringComparison.Ordinal))
+        if (!узел.Contains("double час = _час_неба ?? _партия.сеанс.я.час();", StringComparison.Ordinal)
+            || !узел.Contains("_воздух.Час(час);", StringComparison.Ordinal))
             плохо.Add("небо: не знает, который час, — ночью светло");
+        if (!узел.Contains("_мир.Час_окон(час);", StringComparison.Ordinal))
+            плохо.Add("окна: не знают, который час, — светятся и днём или не светятся вечером");
 
         // ---- 5. человек на площадке — не дверь (автор, 30.11) ----
         string герой = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Герой.cs"));
