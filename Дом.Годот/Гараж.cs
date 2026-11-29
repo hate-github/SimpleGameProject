@@ -84,6 +84,12 @@ public partial class Гараж : Хранилище
         return new Rect2(а.Position.X, а.Position.Z, а.Size.X, а.Size.Z);
     }
 
+    /// <summary>Объём гаража в мире — от дна ямы до крыши: снег в нём
+    /// гаснет (`Обстановка3D.Укрыть`).</summary>
+    public Aabb Объём()
+        => Transform * new Aabb(_пол.Position with { Y = _пол.Position.Y - 0.5f },
+                                _пол.Size with { Y = _крыша - _пол.Position.Y + 0.5f });
+
     /// <summary>Внутри ли точка мира: между стенами, от дна ямы до крыши.</summary>
     public bool Внутри(Vector3 где)
     {

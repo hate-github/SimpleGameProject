@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=2 format=3 uid="uid://bu10uxbut02a7"]
 
-[ext_resource type="Script" path="res://Мебель.cs" id="1_мебель"]
+[ext_resource type="Script" uid="uid://buaitaxqtrdpk" path="res://Мебель.cs" id="1_мебель"]
 
 [node name="Мебель" type="Node3D"]
 script = ExtResource("1_мебель")

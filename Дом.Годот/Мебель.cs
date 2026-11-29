@@ -24,6 +24,7 @@ public partial class Мебель : Node3D
     // комната: от стены до стены по X и Z, высота — как в панельке
     private const float Ш = 5.0f, Г = 4.4f, В = 2.6f;
     private const float ПОДОКОННИК = 0.85f;
+    private const float ДВЕРЬ_X = 1.3f;           // где дверь в передней стене
 
     private Camera3D _глаза = null!;
     private float _рыск, _тангаж;
@@ -52,8 +53,15 @@ public partial class Мебель : Node3D
         Поставить("closet", null, new Vector3(п - 0.27f, 0, -0.9f), 180, "шкаф");
         // вторая батарея — на правой стене у двери
         Поставить("radiator", "5 section", new Vector3(п - 0.2f, 0.12f, 1.2f), 90, "батарея, 5 секций");
-        Поставить("table", null, new Vector3(0.5f, 0, 0.6f), 90, "стол");
+        var стол = Поставить("table", null, new Vector3(0.5f, 0, 0.6f), 90, "стол");
         Поставить("barrel", null, new Vector3(-0.9f, 0, перёд - 0.5f), 20, "бочка");
+        // дверь — в передней стене, справа; посуда — на столе
+        Поставить("door", null, new Vector3(ДВЕРЬ_X, 0, перёд - 0.05f), 90, "дверь");
+        float верх = стол?.Size.Y ?? 0.75f;
+        Поставить("cutting_board", null, new Vector3(0.0f, верх, 0.55f), 80, "доска");
+        Поставить("plate", null, new Vector3(0.45f, верх, 0.35f), 0, "тарелка");
+        Поставить("cup", null, new Vector3(0.5f, верх, 0.85f), 30, "кружка");
+        Поставить("pan", null, new Vector3(0.95f, верх, 0.7f), -60, "сковорода");
 
         _глаза = new Camera3D { Position = new Vector3(0.3f, 1.6f, перёд - 0.4f), Fov = 75 };
         AddChild(_глаза);
@@ -84,7 +92,13 @@ public partial class Мебель : Node3D
         Плита(потолок, new Vector3(Ш, 0.1f, Г), new Vector3(0, В + 0.05f, 0));
         Плита(стена, new Vector3(0.1f, В, Г), new Vector3(л - 0.05f, В / 2, 0));
         Плита(стена, new Vector3(0.1f, В, Г), new Vector3(-л + 0.05f, В / 2, 0));
-        Плита(стена, new Vector3(Ш, В, 0.1f), new Vector3(0, В / 2, -зад + 0.05f));
+        // передняя стена — с проёмом под дверь (её рамка — у модели, она повёрнута)
+        var дверь = Рамка_файла("door");
+        float дш = дверь?.Size.Z ?? 1.05f, дв = дверь?.Size.Y ?? 2.05f;
+        float лево = ДВЕРЬ_X - дш / 2 - л, право = -л - (ДВЕРЬ_X + дш / 2);
+        Плита(стена, new Vector3(лево, В, 0.1f), new Vector3(л + лево / 2, В / 2, -зад + 0.05f));
+        Плита(стена, new Vector3(право, В, 0.1f), new Vector3(-л - право / 2, В / 2, -зад + 0.05f));
+        Плита(стена, new Vector3(дш, В - дв, 0.1f), new Vector3(ДВЕРЬ_X, дв + (В - дв) / 2, -зад + 0.05f));
         // задняя стена — с проёмом под окно: рамка окна меряется у модели
         var окно = Рамка_файла("window");
         float ош = окно?.Size.X ?? 0.92f, ов = окно?.Size.Y ?? 1.5f;
@@ -154,11 +168,11 @@ public partial class Мебель : Node3D
     /// повернув на <paramref name="поворот"/> градусов; над ней — подпись
     /// с размером в метрах.
     /// </summary>
-    private void Поставить(string файл, string? часть, Vector3 где, float поворот, string подпись)
+    private Aabb? Поставить(string файл, string? часть, Vector3 где, float поворот, string подпись)
     {
         var сцена = Загрузить(файл);
         if (сцена is null)
-            return;
+            return null;
         var опора = new Node3D { Name = подпись, Position = где, RotationDegrees = new Vector3(0, поворот, 0) };
         AddChild(опора);
         опора.AddChild(сцена);
@@ -180,6 +194,7 @@ public partial class Мебель : Node3D
         опора.AddChild(метка);
         _опоры.Add(опора);
         _подписи.Add(метка);
+        return р;
     }
 
     private static Node3D? Загрузить(string файл)

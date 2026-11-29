@@ -84,9 +84,20 @@ public partial class Обстановка3D : Node3D
 			ScaleMin = 0.5f,
 			ScaleMax = 1.4f,
 		};
+		// Снежинка проявляется и гаснет, а не возникает и не исчезает разом:
+		// новая выскакивала посреди окна целиком, и это было видно
+		// (автор, 29.11.2026). Под крышей — гаснет на касании (`Укрыть`).
+		var проявление = new Gradient();
+		проявление.SetColor(0, new Color(1, 1, 1, 0));
+		проявление.SetColor(1, new Color(1, 1, 1, 0));
+		проявление.AddPoint(0.12f, Colors.White);
+		проявление.AddPoint(0.85f, Colors.White);
+		вещество.ColorRamp = new GradientTexture1D { Gradient = проявление };
+		вещество.CollisionMode = ParticleProcessMaterial.CollisionModeEnum.HideOnContact;
 		var зерно = new QuadMesh { Size = new Vector2(0.045f, 0.045f) };
 		зерно.Material = new StandardMaterial3D
 		{
+			VertexColorUseAsAlbedo = true,
 			AlbedoColor = new Color(1, 1, 1, 0.85f),
 			Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
 			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
@@ -101,6 +112,11 @@ public partial class Обстановка3D : Node3D
 			Position = new Vector3(0, 9, 0),
 			Emitting = true,
 			Name = "снег",
+			// Рамка видимости по умолчанию — восемь метров, а снег идёт
+			// в коробке 24 на 16 и падает метров на двенадцать: стоило
+			// рамке уйти из кадра, пропадал весь снег разом
+			VisibilityAabb = new Aabb(new Vector3(-14, -16, -10), new Vector3(28, 20, 20)),
+			CollisionBaseSize = 0.03f,
 		};
 	}
 
@@ -113,6 +129,27 @@ public partial class Обстановка3D : Node3D
 	/// Снаружи он виден только в окно, и ровно так и задумано (ГДД 23).
 	/// </summary>
 	public void Следом(Vector3 где) => _снег.Position = где;
+
+	private readonly List<GpuParticlesCollisionBox3D> _крыши = new();
+
+	/// <summary>
+	/// Где снег гаснет: дом и гаражи — твёрдые коробки, частица на касании
+	/// исчезает (`HideOnContact`). Без этого метель, поставленная за окном
+	/// (`Мир.Снаружи`), заносила снег в комнаты: частицы ни с чем
+	/// не сталкиваются, если им не дать, с чем.
+	/// </summary>
+	public void Укрыть(IEnumerable<Aabb> где)
+	{
+		foreach (var к in _крыши)
+			к.QueueFree();
+		_крыши.Clear();
+		foreach (var а in где)
+		{
+			var к = new GpuParticlesCollisionBox3D { Position = а.GetCenter(), Size = а.Size };
+			AddChild(к);
+			_крыши.Add(к);
+		}
+	}
 
 	/// <summary>
 	/// Он вышел во двор или вернулся.
@@ -248,12 +285,17 @@ uniform float night = 0.0;
 uniform float dusk = 0.0;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash3(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
 float noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-	           mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+			   mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 float fbm(vec2 p) {
 	float v = 0.0;
@@ -289,9 +331,17 @@ void sky() {
 	col *= mix(1.0, 0.07, night);
 	col += vec3(0.01, 0.015, 0.035) * night;
 	if (h > 0.0) {
-		vec2 st = d.xz / (h + 0.25) * 140.0;
-		float star = step(0.9965, hash(floor(st)));
-		col += vec3(0.75) * star * night * (1.0 - clouds) * (1.0 - veil) * smoothstep(0.05, 0.3, h);
+		// звёзды — по ячейкам самого направления, в объёме: прежде сетка
+		// лежала на плоскости, проекция тянула её к горизонту, и звёзды
+		// выстраивались строчками (автор, 29.11). В ячейке звезда сидит
+		// не в середине, а со случайным сдвигом, и яркость у каждой своя
+		vec3 p = d * 90.0;
+		vec3 cell = floor(p);
+		vec3 off = vec3(hash3(cell + 7.1), hash3(cell + 13.7), hash3(cell + 29.3)) - 0.5;
+		float r = length(fract(p) - 0.5 - off * 0.6);
+		float star = step(0.986, hash3(cell)) * smoothstep(0.22, 0.04, r);
+		star *= 0.35 + 0.65 * hash3(cell + 3.3);
+		col += vec3(0.85, 0.88, 1.0) * star * night * (1.0 - clouds) * (1.0 - veil) * smoothstep(0.05, 0.3, h);
 	}
 	COLOR = col;
 }

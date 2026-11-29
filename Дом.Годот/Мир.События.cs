@@ -22,7 +22,7 @@ public partial class Мир
 {
     // место → его меши и то, какими они были построены
     private readonly Dictionary<string, List<MeshInstance3D>> _места_мира = new(StringComparer.Ordinal);
-    private readonly Dictionary<MeshInstance3D, (Color цвет, float высота)> _было = new();
+    private readonly Dictionary<StandardMaterial3D, Color> _было = new();
     private readonly Dictionary<string, Пожар> _пожары = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Node3D> _здания = new(StringComparer.Ordinal);
     private readonly HashSet<MeshInstance3D> _окна = new();
@@ -45,6 +45,31 @@ public partial class Мир
         с.Add(м);
         if (окно)
             _окна.Add(м);
+    }
+
+    /// <summary>Краски сетки места: своя на весь меш — она одна; у сетки
+    /// из файла дома (`Мир.ДомФайлом.cs`) — по краске на поверхность, копией
+    /// материала файла: текстура остаётся, цвет поверх неё и коптится.</summary>
+    private static IEnumerable<StandardMaterial3D> Краски(MeshInstance3D м)
+    {
+        if (м.MaterialOverride is StandardMaterial3D своя)
+        {
+            yield return своя;
+            yield break;
+        }
+        if (м.Mesh is null)
+            yield break;
+        for (int i = 0; i < м.Mesh.GetSurfaceCount(); i++)
+        {
+            if (м.GetSurfaceOverrideMaterial(i) is not StandardMaterial3D с)
+            {
+                if (м.Mesh.SurfaceGetMaterial(i) is not StandardMaterial3D исходная)
+                    continue;
+                с = (StandardMaterial3D)исходная.Duplicate();
+                м.SetSurfaceOverrideMaterial(i, с);
+            }
+            yield return с;
+        }
     }
 
     /// <summary>Новая постройка мира: всё прежнее — забыть.</summary>
@@ -123,14 +148,11 @@ public partial class Мир
         {
             var з = с.Здание(место);
             foreach (var м in меши)
+            foreach (var мат in Краски(м))
             {
-                if (м.MaterialOverride is not StandardMaterial3D мат)
-                    continue;
-                if (!_было.TryGetValue(м, out var было))
-                {
-                    было = (мат.AlbedoColor, м.Scale.Y);
-                    _было[м] = было;
-                }
+                if (!_было.TryGetValue(мат, out var было_цвет))
+                    _было[мат] = было_цвет = мат.AlbedoColor;
+                var было = (цвет: было_цвет, высота: м.Scale.Y);
                 bool окно = _окна.Contains(м);
                 мат.EmissionEnabled = false;
                 мат.AlbedoColor = з switch
