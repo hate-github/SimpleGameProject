@@ -45,10 +45,10 @@ public partial class Мир
     private void Вектор_построить()
     {
         _двери_корпусов.Clear();
-        var снег = Материал(new Color("#c8ccd0"), 1.0f);
-        var бетон = Материал(new Color("#6a6862"), 0.95f);
+        var снег = Триплан("res://модели/двор/car_snow_snow.jpg", 1.5f, 1.0f);   // отделка — ночь 30.11, блок 27
+        var бетон = Триплан("res://модели/двор/lamp_post_concrete.jpg", 1.5f);
         var кирпич = Материал(new Color("#6e4a3c"), 0.95f);
-        var железо = Материал(new Color("#3c3f42"), 0.6f);
+        var железо = Триплан("res://модели/мебель/generator_engine_dark.jpg", 0.8f, 0.6f);
         var тьма = Материал(new Color("#141414"), 1.0f);
         Vector3 О(float x, float y, float z) => ВЕКТОР + new Vector3(x, y, z);
         float ш = ВЕК_Ш / 2, г = ВЕК_Г / 2;

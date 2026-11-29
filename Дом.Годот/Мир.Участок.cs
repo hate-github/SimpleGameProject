@@ -53,11 +53,11 @@ public partial class Мир
     /// <summary>Стены, камера, дежурка, кладовая, оружейная, вещдоки, выход.</summary>
     private void Участок_построить()
     {
-        var бетон = Материал(new Color("#5a5650"), 0.95f);
-        var пол = Материал(new Color("#34302b"), 0.9f);
-        var краска = Материал(new Color("#3c4a52"), 0.8f);
-        var металл = Материал(new Color("#5a6066"), 0.5f);
-        var доска = Материал(new Color("#5a4a36"), 0.9f);
+        var бетон = Триплан("res://модели/дом/дом_ceiling.jpg", 1.5f);   // отделка — ночь 30.11, блок 27
+        var пол = Триплан("res://модели/дом/дом_tile.jpg", 0.6f, 0.6f);
+        var краска = Триплан("res://модели/мебель/panel_panel_paint.jpg", 0.8f, 0.7f);
+        var металл = Триплан("res://модели/мебель/stove_stove_iron.jpg", 0.5f, 0.6f);
+        var доска = Триплан("res://модели/мебель/table_veneer.jpg", 0.8f, 0.7f);
         Vector3 О(float x, float y, float z) => УЧАСТОК + new Vector3(x, y, z);
         float ш = УЧ_Ш / 2, г = УЧ_Г / 2;
 

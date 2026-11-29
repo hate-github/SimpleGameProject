@@ -59,12 +59,12 @@ public partial class Мир
     /// и агрегатом вентиляции; лаз наверх.</summary>
     private void Бункер_построить()
     {
-        var бетон = Материал(new Color("#4e4c47"), 0.95f);
-        var пол = Материал(new Color("#2e2c28"), 0.9f);
-        var краска = Материал(new Color("#4a5a48"), 0.7f);          // зелёная краска ГО
-        var металл = Материал(new Color("#565c60"), 0.5f);
-        var ржавчина = Материал(new Color("#6a4a34"), 0.8f);
-        var доска = Материал(new Color("#56462f"), 0.9f);
+        var бетон = Триплан("res://модели/дом/дом_concrete.jpg", 1.5f);   // отделка — ночь 30.11, блок 27
+        var пол = Триплан("res://модели/дом/дом_concrete.jpg", 1.0f);
+        var краска = Триплан("res://модели/мебель/mailboxes_mailbox_paint.jpg", 0.8f, 0.7f);          // зелёная краска ГО
+        var металл = Триплан("res://модели/мебель/stove_stove_iron.jpg", 0.6f, 0.6f);
+        var ржавчина = Триплан("res://модели/мебель/barrel_rust metal circle 1.jpg", 0.8f, 0.8f);
+        var доска = Триплан("res://модели/дом/дом_boards.jpg", 1.0f);
         Vector3 О(float x, float y, float z) => БУНКЕР + new Vector3(x, y, z);
         float ш = БУН_Ш / 2, г = БУН_Г / 2, т = ТАМБУР_Г;
 
