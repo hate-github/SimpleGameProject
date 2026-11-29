@@ -60,6 +60,43 @@ public partial class Гараж : Хранилище
     /// забирает герой. Чужое — взял, значит унёс.</summary>
     public List<string> на_верстаке { get; } = new();
 
+    // Инструменты на верстаке видно (ночь 30.11, блок 30): прежде они были
+    // только словами в подсказке. Лежат моделями (автора, кодом или заглушкой —
+    // `Руки3D.Модель`) поперёк столешницы; взял — исчез.
+    private Aabb? _верх_верстака;
+    private readonly List<Node3D> _на_верстаке_видно = new();
+
+    /// <summary>Положить на столешницу то, что на ней лежит (ассеты по порядку).</summary>
+    public void Верстак_показать(IReadOnlyList<string> ассеты)
+    {
+        foreach (var н in _на_верстаке_видно)
+            if (IsInstanceValid(н))
+                н.QueueFree();
+        _на_верстаке_видно.Clear();
+        if (_верх_верстака is not { } верх || ассеты.Count == 0)
+            return;
+        bool вдоль_x = верх.Size.X >= верх.Size.Z;
+        float глубина = вдоль_x ? верх.Size.Z : верх.Size.X;
+        for (int i = 0; i < ассеты.Count; i++)
+        {
+            var вещь = Руки3D.Модель(ассеты[i]) ?? Руки3D.Заглушка(ассеты[i]);
+            // вещь растёт по +Y от хвата — кладём её набок вдоль столешницы,
+            // рядом друг с другом поперёк: длинное не свешивается к стене
+            float поперёк = -глубина * 0.3f + глубина * 0.6f * (i + 0.5f) / ассеты.Count;
+            var опора = new Node3D
+            {
+                Name = "на_верстаке_" + ассеты[i],
+                Position = верх.GetCenter() + new Vector3(0, 0.03f, 0)
+                           + (вдоль_x ? new Vector3(0, 0, поперёк) : new Vector3(поперёк, 0, 0)),
+                RotationDegrees = вдоль_x ? new Vector3(0, 0, -90) : new Vector3(90, 0, 0),
+            };
+            опора.AddChild(вещь);
+            вещь.Position = new Vector3(0, -0.3f, 0);
+            AddChild(опора);
+            _на_верстаке_видно.Add(опора);
+        }
+    }
+
     private Node3D? _модель;
     private MeshInstance3D? _створка_меш;
     private StaticBody3D? _створка_тело;
@@ -272,6 +309,7 @@ public partial class Гараж : Хранилище
             var верх = new Aabb(г.Position + new Vector3(0, г.Size.Y * 0.66f, 0),
                                 new Vector3(г.Size.X, г.Size.Y * 0.34f, г.Size.Z));
             var цель = Предмет.Вокруг(this, верх, 0.05f, "верстак");
+            _верх_верстака = new Aabb(г.Position + new Vector3(0, г.Size.Y, 0), new Vector3(г.Size.X, 0, г.Size.Z));
             цель.Подсказка = () => на_верстаке.Count == 0
                 ? $"верстак\n{Жми}  открыть"
                 : "верстак — на нём " + string.Join(", ", на_верстаке.Select(
