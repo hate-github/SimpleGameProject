@@ -103,7 +103,7 @@ public partial class Мир
     }
 
     private static readonly System.Text.RegularExpressions.Regex ИМЯ_ЧАСТИ =
-        new(@"^(вид_)?(.+?)[|_](стены|стекло|перила)$");
+        new(@"^(вид_)?(.+?)[|_](стены|стекло|перила|рамы)$");
 
     /// <summary>Твёрдость одной поверхности сетки — её же треугольники.</summary>
     private static ConcavePolygonShape3D? Форма(Mesh меш, int поверхность)

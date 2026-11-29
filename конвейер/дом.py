@@ -19,6 +19,7 @@
 # blender -b --factory-startup -P дом.py -- <локация.tscn> <папка текстур> <куда>
 import bpy, bmesh, sys, os, math, re
 import numpy as np
+from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tscn import boxes
 from сетка import оси_сетки, срез as срез_коробки
@@ -482,6 +483,66 @@ def лестница():
 
 
 лестница()
+
+
+def рамы():
+    """Рамы в окна дома (план ночи 30.11, блок 10): снаружи окна были тёмными
+    проёмами. Рама окна автора (`с текстурами/window.glb`, без стёкол) —
+    в каждый проём со стеклом, в размер проёма, сеткой на группу (`вид_<группа>|рамы`)
+    без твёрдости. Стекло квартиры остаётся своим объектом — оно светится вечером."""
+    путь = os.path.join(os.path.dirname(os.path.normpath(куда)), 'с текстурами', 'window.glb')
+    if not os.path.exists(путь):
+        print('[дом] рам нет:', путь)
+        return
+    было = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=путь)
+    новые = [o for o in bpy.data.objects if o not in было]
+    рама = next((o for o in новые if o.type == 'MESH' and 'frame' in o.name), None)
+    if рама is None:
+        print('[дом] в window.glb нет рамы')
+        return
+    рама.data.transform(рама.matrix_world)
+    рама.matrix_world.identity()
+    vs = [v.co for v in рама.data.vertices]
+    lo = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+    hi = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+    шир, выс = hi.x - lo.x, hi.z - lo.z
+    копии = {}
+    for b in твёрдые:
+        if not b['name'].startswith('стекло'):
+            continue
+        x, y, z = b['pos']
+        h = b['size'][1]
+        # окно в стене вдоль X (фасад) или вдоль Z (торец): ширина — по длинной стороне
+        вдоль_x = b['size'][0] >= b['size'][2]
+        w = b['size'][0] if вдоль_x else b['size'][2]
+        o = bpy.data.objects.new('рама', рама.data.copy())
+        bpy.context.scene.collection.objects.link(o)
+        for v in o.data.vertices:
+            c = v.co
+            поперёк = (c.x - (lo.x + hi.x) / 2) * w / шир
+            вглубь = c.y - (lo.y + hi.y) / 2
+            вверх = (c.z - lo.z) * h / выс + y - h / 2
+            v.co = (Vector((поперёк + x, вглубь - z, вверх)) if вдоль_x
+                    else Vector((вглубь + x, -поперёк - z, вверх)))
+        # по группе: рама своей квартиры уходит вместе с её стенами
+        копии.setdefault(b['group'], []).append(o)
+    for o in новые:
+        bpy.data.objects.remove(o)
+    окон = граней = 0
+    for группа, список in sorted(копии.items()):
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in список:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = список[0]
+        bpy.ops.object.join()
+        список[0].name = f'вид_{группа}|рамы'
+        окон += len(список)
+        граней += len(список[0].data.polygons)
+    print(f'[дом] рамы: {окон} окон в {len(копии)} группах, граней {граней}')
+
+
+рамы()
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(куда, 'дом.blend'))
 bpy.ops.export_scene.gltf(filepath=os.path.join(куда, 'дом.glb'), export_format='GLB',
