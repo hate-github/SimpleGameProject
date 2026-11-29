@@ -234,6 +234,87 @@ public partial class Мир
             _построено.Add((_последняя_мебель!, к => к.печь));
     }
 
+    // Дверь квартиры автора (`Door.fbx` → `door_apartment.glb`, план ночи 30.11,
+    // блок 7): плита с дерматином на гвоздиках. Цвет состояния двери (копоть,
+    // голые доски, пусто) ложится на текстуру оттенком, а не заливкой.
+    private Mesh? _дверь_меш;
+    private Aabb _дверь_рамка;
+    private Texture2D? _дерматин;
+    private bool _дверь_грузили;
+
+    /// <summary>Оттенок двери: с текстурой — множитель к дерматину (живут —
+    /// как есть, пусто — пыльно, копоть — черно, разобрана — до дерева);
+    /// без неё — прежняя заливка.</summary>
+    private Color Тон_двери(Color заливка)
+    {
+        Дверь_загрузить();
+        if (_дерматин is null)
+            return заливка;
+        return заливка == КОПОТЬ ? new Color(0.28f, 0.25f, 0.22f)
+             : заливка == ГОЛО ? new Color(1.25f, 1.05f, 0.85f)
+             : заливка == ПУСТО ? new Color(0.72f, 0.72f, 0.75f)
+             : Colors.White;
+    }
+
+    private void Дверь_загрузить()
+    {
+        if (_дверь_грузили)
+            return;
+        _дверь_грузили = true;
+        string путь = МЕБЕЛЬ + "door_apartment.glb";
+        if (ResourceLoader.Exists(путь) && GD.Load<PackedScene>(путь)?.Instantiate() is Node3D сцена)
+        {
+            if (сцена.FindChildren("*", "MeshInstance3D", true, false).FirstOrDefault() is MeshInstance3D mi && mi.Mesh is { } м)
+            {
+                _дверь_меш = м;
+                _дверь_рамка = м.GetAabb();
+            }
+            сцена.Free();
+        }
+        if (ResourceLoader.Exists(МЕБЕЛЬ + "door_leather.jpg"))
+            _дерматин = GD.Load<Texture2D>(МЕБЕЛЬ + "door_leather.jpg");
+        if (_дверь_меш is null)
+            _дерматин = null;
+    }
+
+    /// <summary>Створка двери квартиры — сеткой автора в размер коробки.</summary>
+    private void Створка_дверью(MeshInstance3D? створка, Vector3 размер, StandardMaterial3D краска)
+    {
+        Дверь_загрузить();
+        if (створка is null || _дверь_меш is null || _дерматин is null)
+            return;
+        var р = _дверь_рамка.Size;
+        var масштаб = new Vector3(размер.X / р.X, размер.Y / р.Y, размер.Z / р.Z);
+        створка.Mesh = _дверь_меш;
+        створка.Scale = масштаб;
+        створка.Position += -_дверь_рамка.GetCenter() * масштаб;
+        краска.AlbedoTexture = _дерматин;
+    }
+
+    /// <summary>Входная дверь подъезда — створка двери автора со стеклом
+    /// (без коробки), повёрнутая в проём: у модели створка тонкая по X,
+    /// у подъезда — по Z. Коробка-заглушка прячется, твёрдость остаётся.</summary>
+    private void Створка_подъезда(StaticBody3D лист, Vector3 размер)
+    {
+        string путь = МЕБЕЛЬ + "door.glb";
+        if (!ResourceLoader.Exists(путь) || GD.Load<PackedScene>(путь)?.Instantiate() is not Node3D сцена)
+            return;
+        foreach (var н in сцена.FindChildren("*", "MeshInstance3D", true, false))
+            if (н.Name.ToString().Contains("frame", StringComparison.OrdinalIgnoreCase))
+                ((Node3D)н).Visible = false;
+        var р = Рамка_сцены(сцена);
+        var держатель = new Node3D
+        {
+            RotationDegrees = new Vector3(0, 90, 0),
+            Scale = new Vector3(размер.Z / р.Size.X, размер.Y / р.Size.Y, размер.X / р.Size.Z),
+        };
+        лист.AddChild(держатель);
+        держатель.AddChild(сцена);
+        сцена.Position = -р.GetCenter();
+        if (лист.GetChildOrNull<MeshInstance3D>(0) is { } заглушка)
+            заглушка.Visible = false;
+    }
+
     /// <summary>Рама окна в проём и батарея под ним, к стене изнутри.</summary>
     private bool Окно_мебелью(float с, float z, float lx, float ширина, float y, bool вдоль_z)
     {
