@@ -53,7 +53,11 @@ public partial class Взгляд3D : SkeletonModifier3D
 
     public override void _ProcessModification()
     {
-        if (Mathf.Abs(Поворот) < 0.002f || GetSkeleton() is not { } скелет)
+        // Скелет вне дерева — фигура прежнего мира: новая жизнь вынимает его
+        // из дерева посреди кадра, а отложенное обновление скелета движок
+        // исполняет после, и `GlobalBasis` вне дерева — ошибка движка
+        // (ночь 01.12, блок 9: по две строки на пересборку в пробе трёх жизней)
+        if (Mathf.Abs(Поворот) < 0.002f || GetSkeleton() is not { } скелет || !скелет.IsInsideTree())
             return;
         var мир = скелет.GlobalBasis;
         // вертикаль мира в осях скелета; зеркальный скелет вращал бы наоборот
