@@ -30,8 +30,9 @@ public partial class Мир
             Мебель_в_мир("car_snow", null, где.Origin,
                          Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y), папка: ДВОР_GLB);
         foreach (var (_, где) in Гнёзда("качели"))
-            Мебель_в_мир("swing", null, где.Origin,
-                         Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y), папка: ДВОР_GLB);
+            if (Мебель_в_мир("swing", null, где.Origin,
+                             Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y), папка: ДВОР_GLB) is not null)
+                Качели_на_шарнир(_последняя_мебель!);
     }
 
     /// <summary>Столб с плафоном. Твёрдый только столб: рамка всей модели
@@ -67,6 +68,40 @@ public partial class Мир
         опора.AddChild(свет);
         _фонари.Add((плафон, свет));
         Фонари_обновить();
+    }
+
+    // Качели качает ветер (ночь 30.11, блок 38): доска с подвесами — своя
+    // деталь модели (`seat`), висит на шарнире на высоте перекладины.
+    private const float ПЕРЕКЛАДИНА = 2.17f;
+    private readonly List<Node3D> _качели = new();
+    private double _ветер;
+
+    private void Качели_на_шарнир(Node3D опора)
+    {
+        if (опора.FindChildren("seat*", "MeshInstance3D", true, false).FirstOrDefault() is not MeshInstance3D доска)
+            return;
+        var шарнир = new Node3D { Name = "шарнир_качелей", Position = new Vector3(0, ПЕРЕКЛАДИНА, 0) };
+        опора.AddChild(шарнир);
+        var было = доска.GlobalTransform;
+        доска.GetParent().RemoveChild(доска);
+        шарнир.AddChild(доска);
+        доска.GlobalTransform = было;
+        _качели.Add(шарнир);
+    }
+
+    /// <summary>Ветер качает доску: неровно, то сильнее, то почти стоит.</summary>
+    private void Качели_кадр(double delta)
+    {
+        _ветер += delta;
+        for (int i = 0; i < _качели.Count; i++)
+        {
+            var ш = _качели[i];
+            if (!IsInstanceValid(ш))
+                continue;
+            double t = _ветер + i * 2.1;
+            float порыв = (float)(0.5 + 0.5 * Math.Sin(t * 0.23));
+            ш.Rotation = ш.Rotation with { X = (float)(Math.Sin(t * 1.9) * (0.03 + 0.09 * порыв)) };
+        }
     }
 
     /// <summary>Сеть дома: сколько горят лампы подъезда.</summary>
