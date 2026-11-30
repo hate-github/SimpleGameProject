@@ -92,6 +92,9 @@ public partial class Сосед3D : StaticBody3D
     // все фигуры мира: идущий сверяется с ними, чтобы разойтись
     private static readonly HashSet<Сосед3D> _все = new();
 
+    /// <summary>Все фигуры мира (и пробные) — например, открыть идущему дверь подъезда.</summary>
+    internal static IEnumerable<Сосед3D> Все => _все;
+
     /// <summary>Где герой — ставит `Мир.Взгляды` каждый кадр.</summary>
     public static Vector3? Герой_где { get; set; }
 
