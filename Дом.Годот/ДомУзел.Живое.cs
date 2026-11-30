@@ -697,6 +697,15 @@ public partial class ДомУзел
 
     private double? _час_неба;          // проба держит небо на своём часе
 
+    /// <summary>Проба: пробные соседи идут по сетке навстречу друг другу
+    /// (или один, если <paramref name="двое"/> — нет) — `Мир.Проба_навстречу`.</summary>
+    public string Проба_навстречу(float ax, float ay, float az, float bx, float by, float bz, bool двое)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        return _мир.Проба_навстречу(new Vector3(ax, ay, az), new Vector3(bx, by, bz), двое);
+    }
+
     /// <summary>Поставить героя в точку мира: рыск и тангаж — в градусах
     /// (рыск 0 — лицом в −Z, 180 — в +Z).</summary>
     public string Проба_встать(float x, float y, float z, float рыск, float тангаж)

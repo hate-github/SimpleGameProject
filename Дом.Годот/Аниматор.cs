@@ -32,6 +32,10 @@ public partial class Аниматор : Node
     /// лица тела нет.</summary>
     public Node3D? Тело { get; set; }
 
+    /// <summary>На сколько тело поднято над тем, по чему идёт фигура: на марше —
+    /// до проступи ступени (`Мир.Ступень_под`), иначе ноль.</summary>
+    public float Над_полом { get; set; }
+
     /// <summary>Клипы модели персонажа (`Люди`).</summary>
     public AnimationPlayer? Проигрыватель { get; set; }
 
@@ -156,7 +160,7 @@ public partial class Аниматор : Node
             var покой = _тело_покой.Value;
             Тело.Transform = new Transform3D(
                 покой.Basis * new Basis(Vector3.Forward, наклон * (Mathf.Pi / 180f)),
-                покой.Origin + сдвиг);
+                покой.Origin + сдвиг + new Vector3(0, Над_полом, 0));
         }
     }
 

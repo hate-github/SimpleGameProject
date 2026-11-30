@@ -60,6 +60,7 @@ public static class Клавиши
     public const string НАЗАД = "назад";
     public const string ВЛЕВО = "влево";
     public const string ВПРАВО = "вправо";
+    public const string БЕГ = "бег";
     public const string ДЕЙСТВИЕ = "действие";
     public const string СПИСОК = "список";
     public const string СОСТОЯНИЕ = "состояние";
@@ -79,6 +80,7 @@ public static class Клавиши
         new(НАЗАД, "назад", "S"),
         new(ВЛЕВО, "влево", "A"),
         new(ВПРАВО, "вправо", "D"),
+        new(БЕГ, "бежать (держать)", "Shift"),
         new(ДЕЙСТВИЕ, "постучать, взять, бросить дело", "E"),
         new(СПИСОК, "мысли (телефон)", "Space"),
         new(СОСТОЯНИЕ, "состояние", "Q"),

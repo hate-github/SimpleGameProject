@@ -31,6 +31,14 @@ public partial class Герой : CharacterBody3D
 	/// <summary>Шаг обычного человека — не бегуна.</summary>
 	[Export] public float Шаг { get; set; } = 2.4f;
 
+	/// <summary>Во сколько раз быстрее бегом (действие «бег», по умолчанию Shift;
+	/// просьба автора 30.11: «слишком медленно перемещается»). Усталый
+	/// и замёрзший бежит хуже: при полной тяжести — лишь на четверть быстрее шага.</summary>
+	[Export] public float Бег { get; set; } = 1.9f;
+
+	/// <summary>Бежит ли сейчас: держит «бег» и идёт.</summary>
+	public bool Бежит { get; private set; }
+
 	[Export] public float Чувствительность { get; set; } = 0.0022f;
 
 	/// <summary>Множитель к чувствительности и инверсия взгляда по вертикали —
@@ -109,42 +117,61 @@ public partial class Герой : CharacterBody3D
 	/// Решает узел: на улице, в метель — и в подъезде, дома — по градусам.</summary>
 	public bool Пар { get; set; }
 
-	/// <summary>Облачко выдоха: у героя — у камеры, у соседа — у лица (`Сосед3D`).</summary>
+	/// <summary>
+	/// Облачко выдоха: у героя — у камеры, у соседа — у лица (`Сосед3D`).
+	///
+	/// Первая версия (блок 36) выпускала половину облачка разом в одной точке
+	/// в полуметре перед глазами: в первый миг выдоха посреди кадра вставал
+	/// плотный круг (автор 30.11: «чёрная окружность перед экраном»), а на ходу
+	/// герой догонял облачко и проходил сквозь него. Теперь выдох тянется
+	/// (частицы выходят за полсекунды, из шарика, а не из точки), проявляется
+	/// из ничего и тает, а ближе полуметра к камере гаснет совсем
+	/// (`DistanceFade`): облачко видно впереди и снизу, а не у самых глаз.
+	/// </summary>
 	public static CpuParticles3D Пар_изо_рта()
 	{
 		var прозрачность = new Gradient();
-		прозрачность.SetColor(0, new Color(1, 1, 1, 0.34f));
+		прозрачность.SetColor(0, new Color(1, 1, 1, 0f));
 		прозрачность.SetColor(1, new Color(1, 1, 1, 0f));
+		прозрачность.AddPoint(0.15f, new Color(1, 1, 1, 0.22f));
+		прозрачность.AddPoint(0.45f, new Color(1, 1, 1, 0.12f));
 		var рост = new Curve();
-		рост.AddPoint(new Vector2(0, 0.5f));
-		рост.AddPoint(new Vector2(1, 2.2f));
+		рост.AddPoint(new Vector2(0, 0.6f));
+		рост.AddPoint(new Vector2(1, 2.6f));
 		return new CpuParticles3D
 		{
 			Name = "пар",
-			Position = new Vector3(0, -0.22f, -0.5f),
+			Position = new Vector3(0, -0.26f, -0.3f),
 			Emitting = false,
 			OneShot = true,
-			Amount = 8,
-			Lifetime = 1.8,
-			Explosiveness = 0.55f,
-			Direction = new Vector3(0, 0.25f, -1),
-			Spread = 18,
-			InitialVelocityMin = 0.18f,
-			InitialVelocityMax = 0.32f,
-			Gravity = new Vector3(0, 0.12f, 0),
+			Amount = 10,
+			Lifetime = 1.5,
+			Explosiveness = 0.35f,
+			EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere,
+			EmissionSphereRadius = 0.03f,
+			Direction = new Vector3(0, 0.2f, -1),
+			Spread = 14,
+			InitialVelocityMin = 0.35f,
+			InitialVelocityMax = 0.55f,
+			DampingMin = 0.25f,
+			DampingMax = 0.4f,
+			Gravity = new Vector3(0, 0.1f, 0),
 			ScaleAmountCurve = рост,
 			ColorRamp = прозрачность,
 			Mesh = new QuadMesh
 			{
-				Size = new Vector2(0.055f, 0.055f),
+				Size = new Vector2(0.07f, 0.07f),
 				Material = new StandardMaterial3D
 				{
 					Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
 					BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
 					VertexColorUseAsAlbedo = true,
-					AlbedoColor = new Color(0.82f, 0.85f, 0.9f),
+					AlbedoColor = new Color(0.86f, 0.88f, 0.92f),
 					AlbedoTexture = Мир.Пятно(),
 					ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+					DistanceFadeMode = BaseMaterial3D.DistanceFadeModeEnum.PixelAlpha,
+					DistanceFadeMinDistance = 0.3f,
+					DistanceFadeMaxDistance = 0.75f,
 				},
 			},
 		};
@@ -186,6 +213,7 @@ public partial class Герой : CharacterBody3D
 	private Шаги _шаги = null!;
 	private float _путь;
 	private const float ШАГ_ДЛИНА = 0.85f;     // метров пути на шаг
+	private const float ШАГ_БЕГОМ = 1.25f;     // бегом шаг длиннее
 
 	public override void _Ready()
 	{
@@ -328,7 +356,7 @@ public partial class Герой : CharacterBody3D
 		if (Пар && _до_вдоха <= 0 && IsInstanceValid(_пар))
 		{
 			_пар.Restart();
-			_до_вдоха = (Тяжесть > 0.5f ? 1.8 : 3.2) + GD.Randf() * 0.8;
+			_до_вдоха = (Тяжесть > 0.5f || Бежит ? 1.6 : 3.2) + GD.Randf() * 0.8;
 		}
 		_часы += delta;
 		Следить_за_захватом(delta);
@@ -347,6 +375,9 @@ public partial class Герой : CharacterBody3D
 
 			// замёрзший и усталый идёт медленнее — это и есть «замедление»
 			float скорость = Шаг * (float)(1.0 - 0.45 * Тяжесть);
+			Бежит = куда != Vector2.Zero && Управление.Зажато(Клавиши.БЕГ);
+			if (Бежит)
+				скорость *= Mathf.Lerp(Бег, 1.25f, Mathf.Clamp((float)Тяжесть, 0f, 1f));
 			var шаг = (Transform.Basis * new Vector3(куда.X, 0, куда.Y))
 					  .Normalized() * скорость;
 			v.X = шаг.X;
@@ -356,7 +387,10 @@ public partial class Герой : CharacterBody3D
 		{
 			v.X = 0;
 			v.Z = 0;
+			Бежит = false;
 		}
+		// бегом взгляд чуть шире — скорость чувствуется
+		_глаза.Fov = Mathf.Lerp(_глаза.Fov, Бежит ? 77f : 72f, 1f - Mathf.Exp(-6f * (float)delta));
 
 		Velocity = v;
 		UpDirection = Vector3.Up;
@@ -387,9 +421,10 @@ public partial class Герой : CharacterBody3D
 		if (IsOnFloor() && по_земле > 0.3f)
 		{
 			_путь += по_земле * (float)delta;
-			if (_путь >= ШАГ_ДЛИНА)
+			float длина = Бежит ? ШАГ_БЕГОМ : ШАГ_ДЛИНА;
+			if (_путь >= длина)
 			{
-				_путь -= ШАГ_ДЛИНА;
+				_путь -= длина;
 				_шаги.Шагнуть(Под_ногами);
 				// след на снегу (`Мир.Следы`)
 				if (Под_ногами == Поверхность.СНЕГ)
