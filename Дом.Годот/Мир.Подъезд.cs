@@ -39,24 +39,45 @@ public partial class Мир
         };
         if (!подвал)
             _нити.Add(колба);           // в подвале свет свой, от сети не гаснет
-        AddChild(new MeshInstance3D
+        // всё висит на шарнире у потолка — сквозняк чуть качает (ночь 30.11)
+        var шарнир = new Node3D { Name = "лампочка_на_проводе", Position = где + new Vector3(0, 0.5f, 0) };
+        AddChild(шарнир);
+        шарнир.AddChild(new MeshInstance3D
         {
             Mesh = new SphereMesh { Radius = 0.045f, Height = 0.1f, RadialSegments = 10, Rings = 6 },
             MaterialOverride = колба,
-            Position = где,
+            Position = new Vector3(0, -0.5f, 0),
         });
-        AddChild(new MeshInstance3D
+        шарнир.AddChild(new MeshInstance3D
         {
             Mesh = new CylinderMesh { TopRadius = 0.022f, BottomRadius = 0.025f, Height = 0.06f, RadialSegments = 8 },
             MaterialOverride = чёрное,
-            Position = где + new Vector3(0, 0.07f, 0),
+            Position = new Vector3(0, -0.43f, 0),
         });
-        AddChild(new MeshInstance3D
+        шарнир.AddChild(new MeshInstance3D
         {
             Mesh = new CylinderMesh { TopRadius = 0.004f, BottomRadius = 0.004f, Height = 0.4f, RadialSegments = 4 },
             MaterialOverride = чёрное,
-            Position = где + new Vector3(0, 0.3f, 0),
+            Position = new Vector3(0, -0.2f, 0),
         });
+        _провода.Add(шарнир);
+    }
+
+    private readonly List<Node3D> _провода = new();
+    private double _сквозняк;
+
+    /// <summary>Сквозняк чуть качает лампочки на проводе — каждую в свою сторону.</summary>
+    private void Провода_кадр(double delta)
+    {
+        _сквозняк += delta;
+        for (int i = 0; i < _провода.Count; i++)
+        {
+            var ш = _провода[i];
+            if (!IsInstanceValid(ш))
+                continue;
+            double t = _сквозняк * 0.9 + i * 1.37;
+            ш.Rotation = new Vector3((float)(Math.Sin(t) * 0.035), 0, (float)(Math.Sin(t * 0.7 + 0.5) * 0.03));
+        }
     }
 
     /// <summary>Колбы горят вместе с лампами подъезда.</summary>
