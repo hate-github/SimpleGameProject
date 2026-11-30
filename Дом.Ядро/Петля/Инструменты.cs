@@ -116,6 +116,10 @@ public sealed class Инструменты
     /// <summary>Что в руках у того, кто достал это оружие, — или ничего (НЕТ).</summary>
     public string? Оружие_в_руки(Оружие о) => _оружие.TryGetValue(о, out var id) ? id : null;
 
+    /// <summary>Этот предмет — оружие: так выглядит в руках оружие жильца
+    /// (нож, дубина, топор, ствол).</summary>
+    public bool Оружие_ли(string id) => _оружие.ContainsValue(id);
+
     /// <summary>Какие инструменты берут этот замок — в порядке файла.</summary>
     public IEnumerable<Инструмент> Берут(string замок)
         => _все.Values.Where(и => и.Берёт(замок) is not null);
