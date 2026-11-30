@@ -74,6 +74,7 @@ public partial class Мир
         if (_часы_следов - _следы_проверены < 2.0 || _след_мат is null)
             return;
         _следы_проверены = _часы_следов;
+        Мокрые_кадр();
         while (_следы.Count > 0 && _часы_следов - _следы.Peek().когда > ЗАНЕСЛО)
         {
             var (старый, _) = _следы.Dequeue();
@@ -89,12 +90,90 @@ public partial class Мир
         }
     }
 
-    public override void _EnterTree() => Наступили = След;
+    // Мокрые следы в подъезде (блок 45): кто вошёл со снега, тот несколько шагов
+    // несёт его на подошвах — тёмные мокрые отпечатки на полу первого этажа,
+    // которые сохнут за полторы минуты. Видно, что кто-то только что пришёл
+    // с улицы, — не кто. На ступенях не ложатся: ходят там по пандусу,
+    // и след повис бы в воздухе.
+
+    /// <summary>Мокрый шаг по полу дома: где, рыск, нога. Зовут герой и соседи.</summary>
+    public static System.Action<Vector3, float, int>? Наследили;
+
+    /// <summary>Сколько шагов после снега подошвы ещё мокрые.</summary>
+    public const int МОКРЫХ_ШАГОВ = 7;
+    private const double МОКРЫЙ = 30, ПОДСЫХАЕТ = 60, ВЫСОХ = 90;   // секунды
+    private readonly Queue<(MeshInstance3D след, double когда)> _мокрые = new();
+    private StandardMaterial3D[]? _мокрый_мат;
+
+    private void Мокрый_след(Vector3 где, float рыск, int нога)
+    {
+        if (!IsInsideTree() || !В_секции(где) || где.Y > 0.12f || где.Y < -0.12f)
+            return;
+        _след_меш ??= new QuadMesh { Size = new Vector2(0.11f, 0.27f) };
+        _мокрый_мат ??= new[] { Мат_мокрого(0.55f), Мат_мокрого(0.32f), Мат_мокрого(0.14f) };
+        var вбок = new Vector3(Mathf.Cos(рыск), 0, -Mathf.Sin(рыск)) * (нога == 0 ? -0.1f : 0.1f);
+        var след = new MeshInstance3D
+        {
+            Mesh = _след_меш,
+            MaterialOverride = _мокрый_мат[0],
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = new Vector3(где.X, 0.006f, где.Z) + вбок,
+            RotationDegrees = new Vector3(-90, Mathf.RadToDeg(рыск), 0),
+            Name = "мокрый_след",
+        };
+        AddChild(след);
+        _мокрые.Enqueue((след, _часы_следов));
+        while (_мокрые.Count > 80)
+        {
+            var (старый, _) = _мокрые.Dequeue();
+            if (IsInstanceValid(старый))
+                старый.QueueFree();
+        }
+    }
+
+    // тёмная вода на плитке: темнее и глянцевее пола
+    private static StandardMaterial3D Мат_мокрого(float сила) => new()
+    {
+        AlbedoColor = new Color(0.10f, 0.09f, 0.08f, сила),
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        Roughness = 0.15f,
+    };
+
+    /// <summary>Сохнут: раз в пару секунд (из `Следы_кадр`).</summary>
+    private void Мокрые_кадр()
+    {
+        if (_мокрый_мат is null)
+            return;
+        while (_мокрые.Count > 0 && _часы_следов - _мокрые.Peek().когда > ВЫСОХ)
+        {
+            var (старый, _) = _мокрые.Dequeue();
+            if (IsInstanceValid(старый))
+                старый.QueueFree();
+        }
+        foreach (var (след, когда) in _мокрые)
+        {
+            if (!IsInstanceValid(след))
+                continue;
+            double возраст = _часы_следов - когда;
+            след.MaterialOverride = возраст < МОКРЫЙ ? _мокрый_мат[0] : возраст < ПОДСЫХАЕТ ? _мокрый_мат[1] : _мокрый_мат[2];
+        }
+    }
+
+    /// <summary>Сколько мокрых следов на полу (проба).</summary>
+    public int Мокрых => _мокрые.Count;
+
+    public override void _EnterTree()
+    {
+        Наступили = След;
+        Наследили = Мокрый_след;
+    }
 
     public override void _ExitTree()
     {
         if (Наступили == След)
             Наступили = null;
+        if (Наследили == Мокрый_след)
+            Наследили = null;
     }
 
     public override void _Process(double delta)

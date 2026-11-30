@@ -73,6 +73,7 @@ public partial class Сосед3D : StaticBody3D
     private AudioStreamPlayer3D? _шаги;
     private float _до_шага;
     private int _нога;
+    private int _снег_на_подошвах;
     private const float ДЛИНА_ШАГА = 0.7f;  // метров на шаг
 
     private const float ШАГ = 1.25f;       // м/с — по лестнице хрущёвки не разбежишься
@@ -259,7 +260,15 @@ public partial class Сосед3D : StaticBody3D
         _нога = 1 - _нога;
         bool снег = !Мир.В_секции(GlobalPosition);
         if (снег && Мир.Во_дворе(GlobalPosition))
+        {
             Мир.Наступили?.Invoke(GlobalPosition, GlobalRotation.Y, _нога);   // след на снегу
+            _снег_на_подошвах = Мир.МОКРЫХ_ШАГОВ;
+        }
+        else if (!снег && _снег_на_подошвах > 0)
+        {
+            _снег_на_подошвах--;
+            Мир.Наследили?.Invoke(GlobalPosition, GlobalRotation.Y, _нога);   // мокрый шаг с улицы (блок 45)
+        }
         var запись = Звуки.Взять(снег ? (_нога == 0 ? "шаги_снег_1" : "шаги_снег_2") : "шаги_пол");
         if (запись is null)
             return;

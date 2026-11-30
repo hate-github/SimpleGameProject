@@ -101,6 +101,7 @@ public partial class Герой : CharacterBody3D
 
 	private Node3D _ноша = null!;
 	private int _нога_следа;
+	private int _снег_на_подошвах;
 	private CpuParticles3D _пар = null!;
 	private double _до_вдоха;
 
@@ -392,7 +393,16 @@ public partial class Герой : CharacterBody3D
 				_шаги.Шагнуть(Под_ногами);
 				// след на снегу (`Мир.Следы`)
 				if (Под_ногами == Поверхность.СНЕГ)
+				{
 					Мир.Наступили?.Invoke(GlobalPosition, GlobalRotation.Y, _нога_следа ^= 1);
+					_снег_на_подошвах = Мир.МОКРЫХ_ШАГОВ;
+				}
+				// вошёл со снега — несколько мокрых шагов по полу (блок 45)
+				else if (_снег_на_подошвах > 0 && Мир.В_секции(GlobalPosition))
+				{
+					_снег_на_подошвах--;
+					Мир.Наследили?.Invoke(GlobalPosition, GlobalRotation.Y, _нога_следа ^= 1);
+				}
 			}
 		}
 		else
