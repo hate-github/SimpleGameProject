@@ -1728,6 +1728,10 @@ public partial class Мир : Node3D
             if (!_люди.ContainsKey(с.id) && _уходят.Remove(с.id, out var вернулся)
                 && GodotObject.IsInstanceValid(вернулся))
                 _люди[с.id] = вернулся;
+            // был во дворе — тот же человек идёт со двора в подъезд (ночь 01.12, блок 8)
+            else if (!_люди.ContainsKey(с.id) && _во_дворе.Remove(с.id, out var со_двора)
+                     && GodotObject.IsInstanceValid(со_двора))
+                _люди[с.id] = со_двора;
             if (!_люди.TryGetValue(с.id, out var ф))
             {
                 ф = Сосед3D.Собрать(с.id, с.имя, Пальто(с.id), new Color("#8a6f56"));
@@ -1943,20 +1947,52 @@ public partial class Мир : Node3D
             есть.Add(с.id);
             var к = к_чему - где;
             float лицом = Mathf.RadToDeg(Mathf.Atan2(-к.X, -к.Z));
+            string зовут = $"двор_{с.id}";
             if (!_во_дворе.TryGetValue(с.id, out var ф) || !GodotObject.IsInstanceValid(ф))
             {
-                ф = Сосед3D.Собрать(с.id, с.имя, Пальто(с.id), new Color("#8a6f56"));
-                _соседи.AddChild(ф);
+                // Тот же человек, а не второй из воздуха у урны (ночь 01.12, блок 8):
+                // вышел из подъезда — дошёл; иначе — из-за двери подъезда, если дойти можно
+                if (_уходят.Remove(с.id, out var вышел) && GodotObject.IsInstanceValid(вышел))
+                    ф = вышел;
+                else
+                {
+                    ф = Сосед3D.Собрать(с.id, с.имя, Пальто(с.id), new Color("#8a6f56"));
+                    _соседи.AddChild(ф);
+                    if (_навигация?.Путь(С_улицы, где) is { } с_улицы)
+                        ф.Position = с_улицы[0];
+                }
                 _во_дворе[с.id] = ф;
                 ф.Держать(Дом.Экран.Руки.ПУСТЫ, new Дом.Экран.Движение(Дом.Экран.Анимация.Loot));
+                if (ф.Position.DistanceTo(где) > 0.3f && _навигация?.Путь(ф.Position, где) is { } путь)
+                {
+                    var кто = ф;
+                    ф.Идти(путь, бегом: false, () => кто.Встать(где, лицом, зовут, твёрдый: true));
+                    continue;
+                }
             }
-            ф.Встать(где, лицом, $"двор_{с.id}", твёрдый: true);
+            else if (ф.идёт && ф.цель.DistanceTo(где) < 0.05f)
+                continue;                          // идёт к урне — не мешать
+            ф.Встать(где, лицом, зовут, твёрдый: true);
         }
+        // ушёл со двора — к двери подъезда, и только там пропадает; войдёт
+        // в подъезд — его подхватит расстановка (`_уходят`, «передумал»)
         foreach (var id in _во_дворе.Keys.Where(id => !есть.Contains(id)).ToList())
         {
-            if (GodotObject.IsInstanceValid(_во_дворе[id]))
-                _во_дворе[id].QueueFree();
+            var ф = _во_дворе[id];
             _во_дворе.Remove(id);
+            if (!GodotObject.IsInstanceValid(ф))
+                continue;
+            if (_навигация?.Путь(ф.Position, С_улицы) is { } путь)
+            {
+                _уходят[id] = ф;
+                ф.Идти(путь, бегом: false, () =>
+                {
+                    _уходят.Remove(id);
+                    ф.QueueFree();
+                });
+            }
+            else
+                ф.QueueFree();
         }
     }
 

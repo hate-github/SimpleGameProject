@@ -25,13 +25,16 @@ public partial class Сосед3D
     /// не пишется.</summary>
     internal static List<string>? След;
 
+    /// <summary>Писать всех соседей, а не только пробных (живые соседи дома).</summary>
+    internal static bool След_всех;
+
     internal const string СЛЕД_ШАПКА =
         "t;id;x;y;z;над;пол;ступень;ступень_рядом;клип;идёт;рыск;голова;герой_x;герой_y;герой_z;" +
         "помеха;бок;поперёк;нет_прохода;ждёт;назад;скорость;точка;уступает;мешает";
 
     private void След_кадр()
     {
-        if (След is null || !id.StartsWith("проба", StringComparison.Ordinal) || !IsInsideTree())
+        if (След is null || !(След_всех || id.StartsWith("проба", StringComparison.Ordinal)) || !IsInsideTree())
             return;
         var п = GlobalPosition;
         var луч = PhysicsRayQueryParameters3D.Create(п + Vector3.Up * 1.0f, п + Vector3.Down * 1.5f, 1, Не_пол);
