@@ -436,6 +436,20 @@ public partial class Мир : Node3D
             Shape = new BoxShape3D { Size = new Vector3(1.0f, 0.2f, длина) },
         });
         AddChild(пандус);
+        // шов между двором и верхом пандуса — поверх задней стенки приямка, вровень
+        // с землёй: сетка ходьбы его не пекла (проба 01.12: двор кончался на 0.75 м
+        // раньше пандуса), и пути со двора в подвал не было. Плита невидимая
+        // и не выше земли — герою ничего не меняет
+        var шов = new StaticBody3D
+        {
+            Position = new Vector3(а.X, а.Y - 0.05f, а.Z - Mathf.Sign(пробег) * 0.25f),
+            Name = "приямок_шов",
+        };
+        шов.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(1.0f, 0.1f, 0.9f) },
+        });
+        AddChild(шов);
         Приямок_маршем();
     }
 
