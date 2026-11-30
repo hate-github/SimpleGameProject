@@ -148,73 +148,6 @@ public partial class Мир
         return false;
     }
 
-    /// <summary>
-    /// Межкомнатные двери автора (план ночи 30.11, блок 3) — в каждый проём
-    /// своей квартиры. Проёмы не прописаны: их находит сама заготовка — это
-    /// перемычки, коробки обоев от двух метров до потолка; ширина проёма —
-    /// длинная сторона перемычки. Модель — в рост проёма (пропорции свои,
-    /// наличник шире проёма — так и бывает); створка открыта к стене на 90°,
-    /// чтобы не мешала ходить, и твёрдости у двери нет.
-    /// </summary>
-    private void Двери_интерьера(Заготовка з, float с, float y)
-    {
-        int n = 0;
-        foreach (var (имя, _, размер, где) in з.коробки)
-        {
-            float низ = где.Origin.Y - размер.Y / 2, верх = где.Origin.Y + размер.Y / 2;
-            if (!имя.StartsWith("обои", StringComparison.Ordinal) || низ < 1.85f || верх > 2.7f)
-                continue;
-            bool вдоль_x = размер.X > размер.Z;
-            float ширина = вдоль_x ? размер.X : размер.Z;
-            if (ширина < 0.6f || ширина > 1.2f)
-                continue;
-            if (Дверь_в_проём(Точка(с, где.Origin.X, y, где.Origin.Z), низ, вдоль_x, n++ % 2 == 0))
-                continue;
-            return;                          // нет модели — и дальше не будет
-        }
-    }
-
-    private bool Дверь_в_проём(Vector3 где, float высота, bool вдоль_x, bool налево)
-    {
-        string путь = МЕБЕЛЬ + "door.glb";
-        if (!ResourceLoader.Exists(путь) || GD.Load<PackedScene>(путь)?.Instantiate() is not Node3D сцена)
-            return false;
-        var р = Рамка_сцены(сцена);
-        float к = высота / Mathf.Max(р.Size.Y, 0.01f);
-        // у модели проём идёт вдоль Z, створка тонкая по X; в стене вдоль X — повернуть
-        var опора = new Node3D { Name = "дверь_комнаты", Position = где, RotationDegrees = new Vector3(0, вдоль_x ? 90 : 0, 0),
-                                 Scale = Vector3.One * к };
-        AddChild(опора);
-        опора.AddChild(сцена);
-        сцена.Position = new Vector3(-(р.Position.X + р.Size.X / 2), -р.Position.Y, -(р.Position.Z + р.Size.Z / 2));
-        // створка и стекло — на петлю у края проёма, и открыть
-        var створка = сцена.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()
-                           .Where(м => !м.Name.ToString().Contains("frame", StringComparison.OrdinalIgnoreCase)).ToList();
-        if (створка.Count == 0)
-            return true;
-        Aabb? лист = null;
-        foreach (var м in створка)
-        {
-            var а = м.Transform * м.GetAabb();
-            лист = лист is { } л ? л.Merge(а) : а;
-        }
-        var л0 = лист!.Value;
-        var петля = new Node3D
-        {
-            Position = new Vector3(л0.Position.X + л0.Size.X / 2, 0, налево ? л0.Position.Z : л0.End.Z),
-            RotationDegrees = new Vector3(0, налево ? 90 : -90, 0),
-        };
-        сцена.AddChild(петля);
-        foreach (var м in створка)
-        {
-            var т = м.Transform;
-            сцена.RemoveChild(м);
-            петля.AddChild(м);
-            м.Transform = new Transform3D(т.Basis, т.Origin - петля.Position);
-        }
-        return true;
-    }
-
     // Что в квартире видно, только когда построено (план ночи 30.11, блок 6):
     // буржуйка, плитка на её месте, пока её нет, генератор, плёнка и одеяло
     // на окнах по слоям утепления. Каждое — со своим условием по комнате.
@@ -311,30 +244,6 @@ public partial class Мир
         створка.Scale = масштаб;
         створка.Position += -_дверь_рамка.GetCenter() * масштаб;
         краска.AlbedoTexture = _дерматин;
-    }
-
-    /// <summary>Входная дверь подъезда — створка двери автора со стеклом
-    /// (без коробки), повёрнутая в проём: у модели створка тонкая по X,
-    /// у подъезда — по Z. Коробка-заглушка прячется, твёрдость остаётся.</summary>
-    private void Створка_подъезда(StaticBody3D лист, Vector3 размер)
-    {
-        string путь = МЕБЕЛЬ + "door.glb";
-        if (!ResourceLoader.Exists(путь) || GD.Load<PackedScene>(путь)?.Instantiate() is not Node3D сцена)
-            return;
-        foreach (var н in сцена.FindChildren("*", "MeshInstance3D", true, false))
-            if (н.Name.ToString().Contains("frame", StringComparison.OrdinalIgnoreCase))
-                ((Node3D)н).Visible = false;
-        var р = Рамка_сцены(сцена);
-        var держатель = new Node3D
-        {
-            RotationDegrees = new Vector3(0, 90, 0),
-            Scale = new Vector3(размер.Z / р.Size.X, размер.Y / р.Size.Y, размер.X / р.Size.Z),
-        };
-        лист.AddChild(держатель);
-        держатель.AddChild(сцена);
-        сцена.Position = -р.GetCenter();
-        if (лист.GetChildOrNull<MeshInstance3D>(0) is { } заглушка)
-            заглушка.Visible = false;
     }
 
     /// <summary>Рама окна в проём и батарея под ним, к стене изнутри.</summary>
