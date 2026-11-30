@@ -35,6 +35,30 @@ public partial class Мир
         _иней?.SetShaderParameter("frost", _иней_сила);
     }
 
+    // Окна подъезда (ночь 30.11, блок 41): свой иней — по холоду подъезда
+    // (`Подача.Подъезд`), а не своей комнаты.
+    private ShaderMaterial? _иней_подъезда;
+    private float _иней_подъезда_сила;
+
+    private ShaderMaterial Иней_подъезда_вещество()
+    {
+        if (_иней_подъезда is not null)
+            return _иней_подъезда;
+        _иней_подъезда = new ShaderMaterial { Shader = new Shader { Code = ИНЕЙ } };
+        _иней_подъезда.SetShaderParameter("frost", _иней_подъезда_сила);
+        return _иней_подъезда;
+    }
+
+    /// <summary>Холод в подъезде — иней на его окнах.</summary>
+    public void Иней_подъезда(double градусов)
+    {
+        _иней_подъезда_сила = Иней_при(градусов);
+        _иней_подъезда?.SetShaderParameter("frost", _иней_подъезда_сила);
+    }
+
+    /// <summary>Сила инея на окнах подъезда (проба).</summary>
+    public float Иней_подъезда_сейчас => _иней_подъезда_сила;
+
     /// <summary>Сила инея сейчас (проба).</summary>
     public float Иней_сейчас => _иней_сила;
 
