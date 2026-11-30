@@ -108,7 +108,8 @@ public partial class Герой : CharacterBody3D
 	/// Решает узел: на улице, в метель — и в подъезде, дома — по градусам.</summary>
 	public bool Пар { get; set; }
 
-	private static CpuParticles3D Пар_изо_рта()
+	/// <summary>Облачко выдоха: у героя — у камеры, у соседа — у лица (`Сосед3D`).</summary>
+	public static CpuParticles3D Пар_изо_рта()
 	{
 		var прозрачность = new Gradient();
 		прозрачность.SetColor(0, new Color(1, 1, 1, 0.34f));

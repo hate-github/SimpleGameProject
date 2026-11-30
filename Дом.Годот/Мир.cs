@@ -1806,6 +1806,23 @@ public partial class Мир : Node3D
         }
     }
 
+    /// <summary>Пар изо рта у соседей (блок 42): во дворе — <paramref name="на_улице"/>,
+    /// в подъезде — <paramref name="в_подъезде"/>; то же правило, что у героя
+    /// (`ДомУзел.Пар_кадр`). В квартирах фигур нет.</summary>
+    public int Пар_соседей(bool на_улице, bool в_подъезде)
+    {
+        int сколько = 0;
+        foreach (var ф in _люди.Values.Concat(_во_дворе.Values).Concat(_уходят.Values))
+        {
+            if (!GodotObject.IsInstanceValid(ф))
+                continue;
+            ф.Пар = В_секции(ф.GlobalPosition) ? в_подъезде : на_улице;
+            if (ф.Пар)
+                сколько++;
+        }
+        return сколько;
+    }
+
     /// <summary>Сосед в подъезде, стоящий ближе всех к <paramref name="где"/>:
     /// не дальше <paramref name="радиус"/> по полу и на том же этаже;
     /// уходящие к выходу не в счёт.</summary>

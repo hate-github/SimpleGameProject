@@ -60,6 +60,14 @@ public partial class Сосед3D : StaticBody3D
     /// или null, и тогда лицом по делу. Ставит `Мир.Взгляды` каждый кадр.</summary>
     public Vector3? Смотреть_на { get; set; }
 
+    /// <summary>Холодно там, где стоит, — изо рта пар (ночь 30.11, блок 42):
+    /// по тому же правилу, что у героя; ставит `Мир.Пар_соседей`.</summary>
+    public bool Пар { get; set; }
+    private CpuParticles3D? _пар;
+    private BoneAttachment3D? _голова;
+    private const string ГОЛОВА = "mixamorig_Head";
+    private double _до_вдоха = GD.RandRange(0.5, 3.0);
+
     // шаги идущего (импровизация 17.11.2026): по полу и по снегу, тише своих —
     // соседа слышно на лестнице выше и ниже, пока он идёт, и не слышно, когда стоит
     private AudioStreamPlayer3D? _шаги;
@@ -125,6 +133,21 @@ public partial class Сосед3D : StaticBody3D
             Position = new Vector3(0, 0.1f, 0),
         };
         с.AddChild(с._шаги);
+        // выдох у лица (ночь 30.11, блок 42): то же облачко, что у героя, крупнее —
+        // соседа видят с нескольких шагов, а не из-под носа; лицо фигуры — к −Z
+        с._пар = Герой.Пар_изо_рта();
+        с._пар.Position = new Vector3(0, 1.58f, -0.17f);
+        с._пар.ScaleAmountMin = 1.0f;
+        с._пар.ScaleAmountMax = 1.3f;
+        с.AddChild(с._пар);
+        // рот — за костью головы: нагнулся к урне — и выдох там, где лицо
+        if (с.аниматор.Проигрыватель is not null
+            && с.FindChildren("*", "Skeleton3D", true, false).FirstOrDefault() is Skeleton3D скелет
+            && скелет.FindBone(ГОЛОВА) >= 0)
+        {
+            с._голова = new BoneAttachment3D { Name = "голова", BoneName = ГОЛОВА };
+            скелет.AddChild(с._голова);
+        }
         с._форма = new CollisionShape3D
         {
             Shape = new CapsuleShape3D { Height = 1.75f, Radius = 0.28f },
@@ -195,6 +218,15 @@ public partial class Сосед3D : StaticBody3D
     /// за пару десятых секунды: люди замечают, кто к ним подошёл.</summary>
     public override void _Process(double delta)
     {
+        // выдох: раз в три с лишним секунды, на бегу — чаще
+        _до_вдоха -= delta;
+        if (Пар && _до_вдоха <= 0 && _пар is not null)
+        {
+            if (_голова is not null && IsInstanceValid(_голова))
+                _пар.GlobalPosition = _голова.GlobalPosition - GlobalBasis.Z * 0.13f + Vector3.Down * 0.06f;
+            _пар.Restart();
+            _до_вдоха = (идёт && _бегом ? 1.6 : 3.0) + GD.Randf() * 1.2;
+        }
         if (идёт)
             return;
         _до_оглядки -= delta;
