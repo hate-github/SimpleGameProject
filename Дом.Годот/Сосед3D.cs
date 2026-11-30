@@ -119,7 +119,39 @@ public partial class Сосед3D : StaticBody3D
     /// <summary>Тела, которых луч пола не видит (герой), — ставит узел.</summary>
     public static Godot.Collections.Array<Rid> Не_пол { get; } = new();
 
-    public override void _EnterTree() => _все.Add(this);
+    // своё место и поворот — в полях C#: движок спрашивается только при записи.
+    // Чтение `Position`, `GlobalPosition`, `Rotation` из C# — вызов в движок, а их
+    // за кадр у идущего десятки; соседи читают друг у друга поле (проба нагрузки,
+    // ночь 01.12, блок 6)
+    internal Vector3 _где;
+    private float _рыск;
+
+    private Vector3 Где
+    {
+        get => _где;
+        set
+        {
+            _где = value;
+            Position = value;
+        }
+    }
+
+    private float Рыск
+    {
+        get => _рыск;
+        set
+        {
+            _рыск = value;
+            Rotation = new Vector3(0, value, 0);
+        }
+    }
+
+    public override void _EnterTree()
+    {
+        _все.Add(this);
+        _где = Position;                 // поставили снаружи (мир, проба) — запомнить
+        _рыск = Rotation.Y;
+    }
     public override void _ExitTree() => _все.Remove(this);
 
     /// <summary>Куда идёт или где стоит.</summary>
@@ -387,7 +419,7 @@ public partial class Сосед3D : StaticBody3D
     public void Встать(Vector3 где, float лицом, string зовут, bool твёрдый)
     {
         bool пришёл = _путь.Length > 0;           // дошёл ногами — только что
-        float до_цели = new Vector2(Position.X - где.X, Position.Z - где.Z).Length();
+        float до_цели = new Vector2(_где.X - где.X, _где.Z - где.Z).Length();
         bool здесь = IsInsideTree() && до_цели < 0.3f;
         // пришёл, а место загорожено (герой стоит у самой цели), — встаёт, не дойдя;
         // и потом, пока цель та же, стоит там же: мир зовёт `Встать` на каждом
@@ -406,19 +438,19 @@ public partial class Сосед3D : StaticBody3D
         Name = зовут;
         CollisionLayer = твёрдый ? Мир.СЛОЙ_ЛЮДЕЙ : 0;
         _пол_где = new Vector3(float.NaN, 0, 0);
-        var встать = не_дойдя ? Position with { Y = где.Y } : где;
+        var встать = не_дойдя ? _где with { Y = где.Y } : где;
         _не_дошёл = не_дойдя;
         float пол = Пол(встать, где.Y, сразу: true);
         _место = new Vector3(встать.X, пол, встать.Z);
         _отступ = _отступ_цель = Vector3.Zero;
-        Position = _место;
-        _ход = Position;
+        Где = _место;
+        _ход = _где;
         _уклон = Vector3.Zero;
-        _было = Position;
-        _ступни = Мир.Марш_под(Position)?.ноги ?? пол;
+        _было = _где;
+        _ступни = Мир.Марш_под(_где)?.ноги ?? пол;
         if (!здесь && !не_дойдя)
         {
-            Rotation = new Vector3(0, _лицом, 0);
+            Рыск = _лицом;
             _тело_вращ = 0;
         }
         if (аниматор is not null)
@@ -445,6 +477,9 @@ public partial class Сосед3D : StaticBody3D
     /// </summary>
     public void Идти(Vector3[] путь, bool бегом, System.Action? дошёл)
     {
+        // мир ставит новую фигуру в начало пути сам (`ф.Position = путь[0]`) — поле
+        // места сверяется с движком здесь, раз на путь
+        _где = Position;
         bool шёл = идёт;
         _путь = путь;
         _точка = 1;
@@ -454,7 +489,7 @@ public partial class Сосед3D : StaticBody3D
         // путь начинается в ближайшей точке сетки, а тело — где стоит:
         // разница уходит плавно, как отход вбок
         _ход = путь[0];
-        _уклон = (Position - путь[0]) with { Y = 0 };
+        _уклон = (_где - путь[0]) with { Y = 0 };
         _поперёк = 0;
         _назад = 0;
         _застрял = 0;
@@ -470,9 +505,9 @@ public partial class Сосед3D : StaticBody3D
             // пол — сразу: новую фигуру ставят в первую точку пути, а она лежит
             // по сетке, на 0.1–0.4 м выше пола (проба: кадр «в полу» у старта)
             _пол_где = new Vector3(float.NaN, 0, 0);
-            Position = Position with { Y = Пол(Position, путь[0].Y, сразу: true) };
-            _ступни = Мир.Марш_под(Position)?.ноги ?? Position.Y;
-            _было = Position;
+            Где = _где with { Y = Пол(_где, путь[0].Y, сразу: true) };
+            _ступни = Мир.Марш_под(_где)?.ноги ?? _где.Y;
+            _было = _где;
         }
         CollisionLayer = 0;
         Name = $"сосед_{id}_идёт";
@@ -482,6 +517,7 @@ public partial class Сосед3D : StaticBody3D
 
     public override void _Process(double delta)
     {
+        long замер = Мерить ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         float dt = (float)delta;
         // выдох: раз в три с лишним секунды, на бегу — чаще; рот — туда, куда смотрит голова
         _до_вдоха -= delta;
@@ -501,16 +537,21 @@ public partial class Сосед3D : StaticBody3D
         if (!идёт)
             Тело_стоит(dt);
         Голова(dt);
+        if (Мерить)
+            Тиков_процесса += System.Diagnostics.Stopwatch.GetTimestamp() - замер;
     }
 
     public override void _PhysicsProcess(double delta)
     {
+        long замер = Мерить ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         float dt = (float)delta;
         След_кадр();
         if (идёт)
             Ход(dt);
         else
             Стоит(dt);
+        if (Мерить)
+            Тиков_физики += System.Diagnostics.Stopwatch.GetTimestamp() - замер;
     }
 
     // ===================== ход =====================
@@ -532,7 +573,10 @@ public partial class Сосед3D : StaticBody3D
         if (_такт <= 0f)
         {
             _такт += ТАКТ;
+            long т0 = Мерить ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
             Ощупать(вправо);
+            if (Мерить)
+                Тиков_такта += System.Diagnostics.Stopwatch.GetTimestamp() - т0;
         }
 
         // вбок — к отходу, не быстрее шага в сторону; вектором: на повороте пути не прыгает
@@ -545,7 +589,7 @@ public partial class Сосед3D : StaticBody3D
                            .LimitLength(остаток * 0.7f);   // к месту — снова на линию: путь кончается в цели
 
         // вперёд — сколько можно
-        var марш = Мир.Марш_под(Position);
+        var марш = Мир.Марш_под(_где);
         float можно = (_бегом ? БЕГОМ : ШАГ) * _нрав_шаг * (марш is not null ? НА_ЛЕСТНИЦЕ : 1f);
         if (_пауза > 0f)
         {
@@ -559,7 +603,7 @@ public partial class Сосед3D : StaticBody3D
         // идти в другую сторону, чем стоишь, — сперва повернуться, потом идти,
         // а не пятиться, разворачиваясь на ходу
         float курс_рыск = Mathf.Atan2(-_курс.X, -_курс.Z);
-        if (_хода < 0.15f && _назад <= 0f && Mathf.Abs(Mathf.AngleDifference(Rotation.Y, курс_рыск)) > 1.2f)
+        if (_хода < 0.15f && _назад <= 0f && Mathf.Abs(Mathf.AngleDifference(_рыск, курс_рыск)) > 1.2f)
             можно = 0f;
         _скорость = Mathf.MoveToward(_скорость, можно, (можно > _скорость ? РАЗГОН : ТОРМОЗ) * dt);
 
@@ -595,16 +639,19 @@ public partial class Сосед3D : StaticBody3D
             _точка = была_точка;
             _уклон = был_уклон;
             _скорость = 0f;
-            где = Position;
+            где = _где;
         }
+        long т_пол = Мерить ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         float пол = Пол(где, _ход.Y, сразу: false);
-        Position = new Vector3(где.X, пол, где.Z);
+        if (Мерить)
+            Тиков_пола += System.Diagnostics.Stopwatch.GetTimestamp() - т_пол;
+        Где = new Vector3(где.X, пол, где.Z);
         Ноги(пол, dt);
 
         // по телу, а не по намерению: сдвинулось ли и куда
-        var сдвиг = (Position - _было) with { Y = 0 };
+        var сдвиг = (_где - _было) with { Y = 0 };
         float факт = сдвиг.Length() / Mathf.Max(dt, 1e-4f);
-        _было = Position;
+        _было = _где;
         _хода = Mathf.Lerp(_хода, факт, 1f - Mathf.Exp(-20f * dt));
         if (_шагает ? _хода < 0.06f : _хода > 0.15f)
             _шагает = !_шагает;
@@ -653,7 +700,7 @@ public partial class Сосед3D : StaticBody3D
             _курс_тела = _курс_тела.Lerp(сдвиг / сдвиг.Length(), 1f - Mathf.Exp(-8f * dt));
         float цель_рыск = курс_рыск;
         if (_назад > 0f)
-            цель_рыск = Rotation.Y;
+            цель_рыск = _рыск;
         else if (_пауза > 0f && Собеседник_где() is Vector3 с_кем)
             цель_рыск = Рыск_к(с_кем);                    // встретились — друг к другу
         else if (_хода > 0.1f && _курс_тела.LengthSquared() > 0.01f)
@@ -662,13 +709,6 @@ public partial class Сосед3D : StaticBody3D
             цель_рыск = курс_рыск + Mathf.Clamp(Mathf.AngleDifference(курс_рыск, ход_рыск), -0.6f, 0.6f);
         }
         Повернуть_тело(цель_рыск, 3.5f, dt);
-
-        // твёрдым становится, как только отошёл от героя с запасом, — и уже
-        // не мигает: прежде слой менялся каждый кадр на самой границе касания
-        if (CollisionLayer == 0 && (Герой_где is not Vector3 г
-                                    || Mathf.Abs(г.Y - Position.Y) > 1.0f
-                                    || Гор(г - Position) > КАСАНИЕ_ГЕРОЯ + 0.1f))
-            CollisionLayer = Мир.СЛОЙ_ЛЮДЕЙ;
 
         // до цели меньше метра, а её загородили (герой встал у самой двери) —
         // встать, не дойдя: к концу пути отход сходится к линии, и обойти
@@ -779,10 +819,10 @@ public partial class Сосед3D : StaticBody3D
         if (_помеха_герой && Герой_где is Vector3 г)
             п = г;
         else if (_помеха_сосед is { } с && IsInstanceValid(с) && с.IsInsideTree())
-            п = с.GlobalPosition;
+            п = с._где;
         else
             return float.MaxValue;
-        float вперёд = ((п - Position) with { Y = 0 }).Dot(_курс);
+        float вперёд = ((п - _где) with { Y = 0 }).Dot(_курс);
         if (вперёд < 0f)
             return float.MaxValue;
         if (_помеха_следом)
@@ -798,7 +838,7 @@ public partial class Сосед3D : StaticBody3D
     /// выталкивает его — и камеру дёргает; сквозь соседа проходить нельзя.</summary>
     private bool Входит(Vector3 где)
     {
-        var я = Position;
+        var я = _где;
         if (Герой_где is Vector3 г && Mathf.Abs(г.Y - я.Y) < 1.0f)
         {
             float d = Гор(где - г);
@@ -809,7 +849,7 @@ public partial class Сосед3D : StaticBody3D
         {
             if (!IsInstanceValid(д) || !д.IsInsideTree())
                 continue;
-            var п = д.GlobalPosition;
+            var п = д._где;
             if (Mathf.Abs(п.Y - я.Y) > 1.0f)
                 continue;
             float d = Гор(где - п);
@@ -845,7 +885,7 @@ public partial class Сосед3D : StaticBody3D
     /// </summary>
     private void Ощупать(Vector3 вправо)
     {
-        var я = Position;
+        var я = _где;
         _кто.Clear();
         _ближние.Clear();
         if (Герой_где is Vector3 г && Mathf.Abs(г.Y - я.Y) < 1.0f && Гор(г - я) < 3f)
@@ -854,7 +894,7 @@ public partial class Сосед3D : StaticBody3D
         {
             if (д == this || !IsInstanceValid(д) || !д.IsInsideTree() || !д.Visible)
                 continue;
-            var п = д.GlobalPosition;
+            var п = д._где;
             if (Mathf.Abs(п.Y - я.Y) > 1.0f)
                 continue;
             float dx = п.X - я.X, dz = п.Z - я.Z;
@@ -865,6 +905,13 @@ public partial class Сосед3D : StaticBody3D
                 _ближние.Add(д);
             Добавить(п, д, вправо);
         }
+
+        // (по такту, не каждый кадр) твёрдым становится, как только отошёл от героя с запасом, — и уже
+        // не мигает: прежде слой менялся каждый кадр на самой границе касания
+        if (CollisionLayer == 0 && (Герой_где is not Vector3 гр
+                                    || Mathf.Abs(гр.Y - _где.Y) > 1.0f
+                                    || Гор(гр - _где) > КАСАНИЕ_ГЕРОЯ + 0.1f))
+            CollisionLayer = Мир.СЛОЙ_ЛЮДЕЙ;
 
         _мешает = null;
         _остаток_такт = Остаток();
@@ -1004,7 +1051,7 @@ public partial class Сосед3D : StaticBody3D
             // Идущие, ждущие друг друга (парой или кругом), расходятся иначе:
             // тот, кого ждёт идущий первым, сходит с его дороги (`Сойти_с_дороги`)
             if ((_помеха_сосед ?? _мешает) is { идёт: false } в && IsInstanceValid(в) && _ждёт > 1.5f)
-                в.Посторониться(Position, _курс);
+                в.Посторониться(_где, _курс);
         }
         else
         {
@@ -1022,7 +1069,7 @@ public partial class Сосед3D : StaticBody3D
         {
             if (Герой_где is not Vector3 гх || Гор(гх - _герой_там) > 0.2f)
                 _отошёл_от_героя = false;
-            else if (Мир.Марш_под(Position) is not null)
+            else if (Мир.Марш_под(_где) is not null)
             {
                 if (_назад <= 0f)
                     _назад = 0.4f;
@@ -1059,7 +1106,7 @@ public partial class Сосед3D : StaticBody3D
         _до_стука -= dt;
         if (_до_стука > 0f)
             return;
-        if (Mathf.Abs(Mathf.AngleDifference(Rotation.Y, _лицом)) > 0.5f || _говорит > 0f)
+        if (Mathf.Abs(Mathf.AngleDifference(_рыск, _лицом)) > 0.5f || _говорит > 0f)
         {
             _до_стука = 1f;
             return;
@@ -1084,14 +1131,14 @@ public partial class Сосед3D : StaticBody3D
     /// </summary>
     private void Встреча()
     {
-        if (_пауза > 0f || _нет_прохода || _с_дороги is not null || Мир.Марш_под(Position) is not null)
+        if (_пауза > 0f || _нет_прохода || _с_дороги is not null || Мир.Марш_под(_где) is not null)
             return;
         foreach (var к in _кто)
         {
             if (к.сосед is not { } д || !к.навстречу || к.вперёд < 0.6f || к.вперёд > 1.8f
                 || Mathf.Abs(к.поперёк - _уклон.Dot(new Vector3(-_курс.Z, 0, _курс.X))) > 1.2f
                 || string.CompareOrdinal(id, д.id) > 0
-                || д._пауза > 0f || д._нет_прохода || Мир.Марш_под(д.Position) is not null)
+                || д._пауза > 0f || д._нет_прохода || Мир.Марш_под(д._где) is not null)
                 continue;
             var пара = (id, д.id);
             double сейчас = Time.GetTicksMsec() / 1000.0;
@@ -1148,11 +1195,11 @@ public partial class Сосед3D : StaticBody3D
         _уступает += ТАКТ;
         // его дорога: от него на 1.6 м вперёд по его пути; а если я стою там,
         // где он встал бы, обходя свою помеху, — это место
-        var а = ему.Position with { Y = 0 };
+        var а = ему._где with { Y = 0 };
         var б = ему.Впереди(1.6f) with { Y = 0 };
         if (ему._мешает == this && ему._помеха_сосед != this)
             (а, б) = (ему._обход_от with { Y = 0 }, ему._обход_до with { Y = 0 });
-        var я = Position with { Y = 0 };
+        var я = _где with { Y = 0 };
         var отрезок = б - а;
         float k = отрезок.LengthSquared() > 1e-4f ? Mathf.Clamp((я - а).Dot(отрезок) / отрезок.LengthSquared(), 0f, 1f) : 0f;
         var от_дороги = я - (а + отрезок * k);
@@ -1175,7 +1222,7 @@ public partial class Сосед3D : StaticBody3D
             if (слева > справа)
                 куда_вбок = -поперёк;
         }
-        var туда = Position + куда_вбок * (НАДО - до + 0.02f);
+        var туда = _где + куда_вбок * (НАДО - до + 0.02f);
         bool можно = (На_сетке is null || Гор(На_сетке(туда) - туда) < 0.12f)
                      && !(Мир.Марш_под(туда) is { } м && (туда.X < м.x_от || туда.X > м.x_до));
         if (можно)
@@ -1206,7 +1253,7 @@ public partial class Сосед3D : StaticBody3D
 
     private void Добавить(Vector3 п, Сосед3D? д, Vector3 вправо)
     {
-        var к = (п - Position) with { Y = 0 };
+        var к = (п - _где) with { Y = 0 };
         bool идёт_он = д is { идёт: true };
         _кто.Add(new Кто
         {
@@ -1339,7 +1386,7 @@ public partial class Сосед3D : StaticBody3D
             if (о.вперёд > -0.5f && о.вперёд < к.вперёд
                 && (о.поперёк - я) * (t - я) > 0f
                 && о.поперёк > от - о.касание && о.поперёк < до + о.касание
-                && Гор(о.где - Position) < о.касание + 0.15f)
+                && Гор(о.где - _где) < о.касание + 0.15f)
                 return false;
         }
         return true;
@@ -1354,8 +1401,14 @@ public partial class Сосед3D : StaticBody3D
             return (УКЛОН_ШИРЕ, УКЛОН_ШИРЕ);
         if (!float.IsNaN(_ширина_где.X) && _ширина_где.DistanceTo(у) < 0.2f)
             return (_справа, _слева);
+        long т0 = Мерить ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         _справа = Край(у, вправо);
         _слева = Край(у, -вправо);
+        if (Мерить)
+        {
+            Тиков_сетки += System.Diagnostics.Stopwatch.GetTimestamp() - т0;
+            Запросов_ширины++;
+        }
         _ширина_где = у;
         return (_справа, _слева);
     }
@@ -1397,10 +1450,10 @@ public partial class Сосед3D : StaticBody3D
         {
             if (к.сосед is null)
                 continue;
-            float d = Гор(к.где - Position);
+            float d = Гор(к.где - _где);
             if (d < 0.6f && d > 1e-3f)
             {
-                float s = ((к.где - Position) with { Y = 0 }).Dot(вправо);
+                float s = ((к.где - _где) with { Y = 0 }).Dot(вправо);
                 толчок -= (s >= 0 ? 1f : -1f) * (0.6f - d);
             }
         }
@@ -1451,17 +1504,17 @@ public partial class Сосед3D : StaticBody3D
         _отступ = _отступ.MoveToward(_отступ_цель, 0.9f * dt);
         var где = _место + _отступ;
         // назад на место — не в героя: стоит там — подождать ещё
-        if (Герой_где is Vector3 г && Mathf.Abs(г.Y - Position.Y) < 1.0f
-            && Гор(где - г) < КАСАНИЕ_ГЕРОЯ && Гор(где - г) < Гор(Position - г))
+        if (Герой_где is Vector3 г && Mathf.Abs(г.Y - _где.Y) < 1.0f
+            && Гор(где - г) < КАСАНИЕ_ГЕРОЯ && Гор(где - г) < Гор(_где - г))
         {
             _отступ = был_отступ;
             _отступ_ещё = Mathf.Max(_отступ_ещё, 1f);
             где = _место + _отступ;
         }
-        Position = new Vector3(где.X, Position.Y, где.Z);
+        Где = new Vector3(где.X, _где.Y, где.Z);
         // шаг в сторону — шагом, по телу
-        float факт = Гор(Position - _было) / Mathf.Max(dt, 1e-4f);
-        _было = Position;
+        float факт = Гор(_где - _было) / Mathf.Max(dt, 1e-4f);
+        _было = _где;
         _хода = Mathf.Lerp(_хода, факт, 1f - Mathf.Exp(-20f * dt));
         if (_шагает ? _хода < 0.06f : _хода > 0.15f)
         {
@@ -1525,7 +1578,7 @@ public partial class Сосед3D : StaticBody3D
     {
         // линия проступей непрерывна — ноги прямо на ней; сглаживаются только
         // мелкие скачки пола вне марша (порог, пробы луча через 0.15 м)
-        if (Мир.Марш_под(Position) is { } м)
+        if (Мир.Марш_под(_где) is { } м)
             _ступни = м.ноги;
         else
         {
@@ -1572,8 +1625,8 @@ public partial class Сосед3D : StaticBody3D
             return;
         _внимание_такт += 0.25f;
 
-        var я = GlobalPosition;
-        float рыск = Rotation.Y;
+        var я = _где;
+        float рыск = _рыск;
         bool видит_героя = false;
         float до_героя = float.MaxValue;
         if (Герой_где is Vector3 г && Mathf.Abs(г.Y - я.Y) < 1.2f)
@@ -1636,7 +1689,7 @@ public partial class Сосед3D : StaticBody3D
         float угол = (GD.Randf() < 0.5f ? -1f : 1f) * (float)GD.RandRange(0.5, 1.1);
         var к = (-GlobalBasis.Z with { Y = 0 }).Normalized().Rotated(Vector3.Up, угол);
         Не_смотреть();
-        _смотрит_туда = GlobalPosition + к * 3f;
+        _смотрит_туда = _где + к * 3f;
         _смотрит_ещё = (float)GD.RandRange(от, до);
     }
 
@@ -1686,12 +1739,12 @@ public partial class Сосед3D : StaticBody3D
     {
         Сосед3D? лучший = null;
         float ближе = 1.8f;
-        var я = GlobalPosition;
+        var я = _где;
         foreach (var д in _все)
         {
             if (д == this || !IsInstanceValid(д) || !д.IsInsideTree() || !д.Visible || д.идёт)
                 continue;
-            var п = д.GlobalPosition;
+            var п = д._где;
             if (Mathf.Abs(п.Y - я.Y) > 0.6f)
                 continue;
             float d = Гор(п - я);
@@ -1707,14 +1760,14 @@ public partial class Сосед3D : StaticBody3D
     /// <summary>Кто идёт мимо — ближе 1.6 м на том же этаже, не за спиной.</summary>
     private Сосед3D? Идущий_мимо()
     {
-        var я = GlobalPosition;
+        var я = _где;
         foreach (var д in _все)
         {
             if (д == this || !IsInstanceValid(д) || !д.IsInsideTree() || !д.Visible || !д.идёт)
                 continue;
-            var п = д.GlobalPosition;
+            var п = д._где;
             if (Mathf.Abs(п.Y - я.Y) < 1.2f && Гор(п - я) < 1.6f
-                && Mathf.Abs(Mathf.AngleDifference(Rotation.Y, Рыск_к(п))) < 2.0f)
+                && Mathf.Abs(Mathf.AngleDifference(_рыск, Рыск_к(п))) < 2.0f)
                 return д;
         }
         return null;
@@ -1726,7 +1779,7 @@ public partial class Сосед3D : StaticBody3D
         if (_смотрит_на_героя && Герой_где is Vector3 г)
             return г;
         if (_смотрит_на_соседа is { } с && IsInstanceValid(с) && с.IsInsideTree())
-            return с.GlobalPosition;
+            return с._где;
         return _смотрит_туда;
     }
 
@@ -1749,20 +1802,20 @@ public partial class Сосед3D : StaticBody3D
         float основа = _лицом + _поза;
         float скорость = _нрав_поворот * 0.6f;
         if (_рядом is { } р && IsInstanceValid(р) && _смотрит_на_соседа == р)
-            основа = Mathf.LerpAngle(_лицом, Рыск_к(р.GlobalPosition), 0.4f);
+            основа = Mathf.LerpAngle(_лицом, Рыск_к(р._где), 0.4f);
         float цель = основа;
         if (Собеседник_где() is Vector3 собеседник)
         {
             цель = Рыск_к(собеседник);
             скорость = _нрав_поворот;
         }
-        else if (_смотрит_на_героя && Герой_где is Vector3 г && Гор(г - GlobalPosition) < 2.2f)
+        else if (_смотрит_на_героя && Герой_где is Vector3 г && Гор(г - _где) < 2.2f)
         {
             // через плечо — в ту сторону, куда ближе от того, как стоит сейчас:
             // голова (`Голова`) идёт туда же, и они не расходятся (проба: от «дела»
             // тело шло вправо, а голова — через левое плечо, и её перехлёстывало)
             float к_герою = Рыск_к(г);
-            float d = Mathf.AngleDifference(Rotation.Y, к_герою);
+            float d = Mathf.AngleDifference(_рыск, к_герою);
             float хватает = ГОЛОВА_ДО * 0.85f;
             if (Mathf.Abs(d) > хватает)
             {
@@ -1781,19 +1834,19 @@ public partial class Сосед3D : StaticBody3D
     private Vector3? Собеседник_где()
         => _говорит <= 0f ? null
          : _говорит_с_героем ? Герой_где
-         : _говорит_с is { } с && IsInstanceValid(с) && с.IsInsideTree() ? с.GlobalPosition : null;
+         : _говорит_с is { } с && IsInstanceValid(с) && с.IsInsideTree() ? с._где : null;
 
     /// <summary>Повернуть тело к <paramref name="цель"/> не быстрее
     /// <paramref name="наибольшая"/> рад/с: поворот разгоняется и тормозит,
     /// без рывка в начале и в конце.</summary>
     private void Повернуть_тело(float цель, float наибольшая, float dt)
     {
-        float d = Mathf.AngleDifference(Rotation.Y, цель);
+        float d = Mathf.AngleDifference(_рыск, цель);
         float хочет = Mathf.Clamp(d * 3.5f, -наибольшая, наибольшая);
         _тело_вращ = Mathf.MoveToward(_тело_вращ, хочет, 9f * dt);
         if (Mathf.Abs(d) < 0.002f && Mathf.Abs(_тело_вращ) < 0.01f)
             return;
-        Rotation = new Vector3(0, Rotation.Y + _тело_вращ * dt, 0);
+        Рыск = _рыск + _тело_вращ * dt;
     }
 
     /// <summary>Голова — к тому, куда смотрит, не дальше `ГОЛОВА_ДО` от тела.
@@ -1802,9 +1855,9 @@ public partial class Сосед3D : StaticBody3D
     private void Голова(float dt)
     {
         float цель = 0f;
-        if (Куда_смотрит() is Vector3 т && Гор(т - GlobalPosition) > 0.2f)
+        if (Куда_смотрит() is Vector3 т && Гор(т - _где) > 0.2f)
         {
-            float d = Mathf.AngleDifference(Rotation.Y, Рыск_к(т));
+            float d = Mathf.AngleDifference(_рыск, Рыск_к(т));
             if (Mathf.Abs(d) < ГОЛОВА_ДО + 0.6f || _смотрит_на_героя || _говорит > 0f)
                 цель = Mathf.Clamp(d, -ГОЛОВА_ДО, ГОЛОВА_ДО);
         }
@@ -1823,7 +1876,7 @@ public partial class Сосед3D : StaticBody3D
     /// <summary>Рыск, при котором фигура смотрит на точку (лицо фигуры — к −Z).</summary>
     private float Рыск_к(Vector3 т)
     {
-        var к = т - GlobalPosition;
+        var к = т - _где;
         return Mathf.Atan2(-к.X, -к.Z);
     }
 
@@ -1869,16 +1922,16 @@ public partial class Сосед3D : StaticBody3D
             return;
         _до_шага = ДЛИНА_ШАГА;
         _нога = 1 - _нога;
-        bool снег = !Мир.В_секции(GlobalPosition);
-        if (снег && Мир.Во_дворе(GlobalPosition))
+        bool снег = !Мир.В_секции(_где);
+        if (снег && Мир.Во_дворе(_где))
         {
-            Мир.Наступили?.Invoke(GlobalPosition, GlobalRotation.Y, _нога);   // след на снегу
+            Мир.Наступили?.Invoke(_где, GlobalRotation.Y, _нога);   // след на снегу
             _снег_на_подошвах = Мир.МОКРЫХ_ШАГОВ;
         }
         else if (!снег && _снег_на_подошвах > 0)
         {
             _снег_на_подошвах--;
-            Мир.Наследили?.Invoke(GlobalPosition, GlobalRotation.Y, _нога);   // мокрый шаг с улицы (блок 45)
+            Мир.Наследили?.Invoke(_где, GlobalRotation.Y, _нога);   // мокрый шаг с улицы (блок 45)
         }
         var запись = Звуки.Взять(снег ? (_нога == 0 ? "шаги_снег_1" : "шаги_снег_2") : "шаги_пол");
         if (запись is null)

@@ -2039,6 +2039,78 @@ public partial class Мир : Node3D
         return FormattableString.Invariant($"у двери: {где.X:0.00} {где.Y:0.00} {где.Z:0.00} {лицом:0}");
     }
 
+    /// <summary>
+    /// Проба нагрузки (только песочница, `ДомУзел.Проба_нагрузка`): <paramref name="n"/>
+    /// соседей ходят по лестнице туда-обратно между этажами без конца — и замер
+    /// кадра. n = 0 — убрать их и вернуть итог замера.
+    /// </summary>
+    public string Проба_нагрузка(int n)
+    {
+        _соседи ??= Узел("соседи");
+        if (n <= 0)
+        {
+            string итог = _замер?.Итог(_нагрузка.Count) ?? "замера нет";
+            foreach (var ф in _нагрузка.Where(GodotObject.IsInstanceValid))
+                ф.QueueFree();
+            _нагрузка.Clear();
+            _замер?.QueueFree();
+            _замер = null;
+            Сосед3D.Мерить = false;
+            return "нагрузка: " + итог;
+        }
+        int этажей = Math.Max(2, (int)Mathf.Round(_двери.Max(д => д.перед.Y) / ЭТАЖ) + 1);
+        for (int i = 0; i < n; i++)
+        {
+            int с = i % этажей, на = (с + 1 + i / этажей % (этажей - 1)) % этажей;
+            var а = new Vector3(-0.6f + 0.3f * (i % 5), ЭТАЖ * с, -4.9f + 0.35f * (i % 4));
+            var б = new Vector3(0.6f - 0.3f * (i % 5), ЭТАЖ * на, -3.2f - 0.35f * (i % 4));
+            string id = $"нагр{i}";
+            var ф = Сосед3D.Собрать(id, id, Пальто(id), new Color("#8a6f56"));
+            _соседи.AddChild(ф);
+            ф.Держать(Дом.Экран.Руки.ПУСТЫ, new Дом.Экран.Движение(Дом.Экран.Анимация.Idle));
+            ф.Position = а;
+            _нагрузка.Add(ф);
+            Туда_обратно(ф, а, б);
+        }
+        _замер?.QueueFree();
+        _замер = new Сосед3D.Замер { Name = "замер" };
+        AddChild(_замер);
+        Сосед3D.Мерить = true;
+        return $"нагрузка: {n} соседей";
+    }
+
+    private readonly List<Сосед3D> _нагрузка = new();
+    private Сосед3D.Замер? _замер;
+
+    /// <summary>Замер без соседей нагрузки — точка отсчёта (проба).</summary>
+    public string Проба_замер(bool начать)
+    {
+        if (начать)
+        {
+            _замер?.QueueFree();
+            _замер = new Сосед3D.Замер { Name = "замер" };
+            AddChild(_замер);
+            Сосед3D.Мерить = true;
+            return "замер: идёт";
+        }
+        string итог = _замер?.Итог(0) ?? "замера нет";
+        _замер?.QueueFree();
+        _замер = null;
+        Сосед3D.Мерить = false;
+        return "замер: " + итог;
+    }
+
+    private void Туда_обратно(Сосед3D ф, Vector3 откуда, Vector3 куда)
+    {
+        if (!GodotObject.IsInstanceValid(ф) || _навигация?.Путь(ф.Position, куда) is not { } путь)
+            return;
+        ф.Идти(путь, бегом: false, () =>
+        {
+            ф.Встать(куда, 0, ф.Name, твёрдый: true);
+            GetTree().CreateTimer(GD.RandRange(0.5, 3.0)).Timeout += () => Туда_обратно(ф, куда, откуда);
+        });
+    }
+
     private int _следов;
 
     public string Проба_след(bool начать)

@@ -57,6 +57,75 @@ public partial class Сосед3D
             _нет_прохода ? "1" : "0", Ч4(_ждёт), Ч4(_назад), Ч4(_скорость), _точка.ToString(Ч), Ч4(_уступает), _мешает?.id ?? ""));
     }
 
+    // ---- нагрузка (только песочница, `ДомУзел.Проба_нагрузка`) ----
+
+    /// <summary>Мерить ли время кода соседей: секундомер в их кадре.</summary>
+    internal static bool Мерить;
+    internal static long Тиков_физики, Тиков_процесса, Тиков_такта, Тиков_сетки, Тиков_пола;
+    internal static long Запросов_ширины;
+
+    /// <summary>
+    /// Замер кадра (проба нагрузки): каждый кадр — время процесса и физики
+    /// по `Performance`; итог — средние и худшие, и сколько из них заняли
+    /// сами соседи (их секундомер).
+    /// </summary>
+    internal sealed partial class Замер : Node
+    {
+        private double _процесс, _физика, _процесс_худш, _физика_худш;
+        private int _кадров;
+        private ulong _физ_от;
+        private long _тф_от, _тп_от, _тт_от, _тс_от, _тпол_от, _зш_от;
+        private double _от;
+
+        public override void _Ready()
+        {
+            _физ_от = Engine.GetPhysicsFrames();
+            _тф_от = Тиков_физики;
+            _тп_от = Тиков_процесса;
+            _тт_от = Тиков_такта;
+            _тс_от = Тиков_сетки;
+            _тпол_от = Тиков_пола;
+            _зш_от = Запросов_ширины;
+            _от = Time.GetTicksMsec() / 1000.0;
+        }
+
+        public override void _Process(double delta)
+        {
+            double п = Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000.0;
+            double ф = Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000.0;
+            _процесс += п;
+            _физика += ф;
+            _процесс_худш = Math.Max(_процесс_худш, п);
+            _физика_худш = Math.Max(_физика_худш, ф);
+            _кадров++;
+        }
+
+        public string Итог(int соседей)
+        {
+            double сек = Math.Max(0.001, Time.GetTicksMsec() / 1000.0 - _от);
+            ulong физ = Engine.GetPhysicsFrames() - _физ_от;
+            double частота = System.Diagnostics.Stopwatch.Frequency / 1000.0;
+            double свои_физ = (Тиков_физики - _тф_от) / частота / Math.Max(1, (double)физ);
+            double свои_проц = (Тиков_процесса - _тп_от) / частота / Math.Max(1, _кадров);
+            int к = Math.Max(1, _кадров);
+            string на_соседа = соседей > 0
+                ? FormattableString.Invariant($", на соседа {свои_физ * 1000 / соседей:0.0} + {свои_проц * 1000 / соседей:0.0} мкс")
+                : "";
+            return FormattableString.Invariant(
+                $"соседей {соседей}, {сек:0.0} с: кадров {_кадров} ({_кадров / сек:0} в с), ") +
+                FormattableString.Invariant(
+                $"процесс {_процесс / к:0.00} мс (худш {_процесс_худш:0.00}), физика {_физика / к:0.00} мс (худш {_физика_худш:0.00}); ") +
+                FormattableString.Invariant(
+                $"код соседей: {свои_физ:0.000} мс на кадр физики, {свои_проц:0.000} мс на кадр экрана") + на_соседа +
+                FormattableString.Invariant(
+                $"; из физики: такт {(Тиков_такта - _тт_от) / частота / Math.Max(1, (double)физ):0.000}, ") +
+                FormattableString.Invariant(
+                $"из него сетка {(Тиков_сетки - _тс_от) / частота / Math.Max(1, (double)физ):0.000} ({(Запросов_ширины - _зш_от) / сек:0} ширин в с), ") +
+                FormattableString.Invariant(
+                $"пол {(Тиков_пола - _тпол_от) / частота / Math.Max(1, (double)физ):0.000} мс");
+        }
+    }
+
     private static readonly System.Globalization.CultureInfo Ч = System.Globalization.CultureInfo.InvariantCulture;
     private static string Ч4(float x) => x.ToString("0.0000", Ч);
 

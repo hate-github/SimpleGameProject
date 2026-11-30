@@ -44,6 +44,7 @@ public partial class Аниматор : Node
     public IReadOnlyDictionary<string, float>? Шаг_клипа { get; set; }
 
     private string? _клип_имя;          // что играет проигрыватель
+    private float _скорость_клипа = 1f; // что отдано проигрывателю
 
     private Движение _сейчас = new(Анимация.Idle);
     private Движение? _разово;
@@ -114,6 +115,7 @@ public partial class Аниматор : Node
             Проигрыватель!.Play(имя, 0.2);
         _клип_имя = имя;
         Проигрыватель.SpeedScale = 1f;
+        _скорость_клипа = 1f;
     }
 
     /// <summary>
@@ -126,7 +128,14 @@ public partial class Аниматор : Node
         if (Проигрыватель is null || _клип_имя is null
             || Шаг_клипа?.TryGetValue(_клип_имя, out float свой) != true || свой <= 0.01f)
             return;
-        Проигрыватель.SpeedScale = Mathf.Clamp(м_в_с / свой, 0.33f, 1.5f);
+        // в движок — только заметная перемена: вызов каждый кадр у каждой фигуры
+        // стоил больше, чем сам расчёт (проба нагрузки, ночь 01.12)
+        float скорость = Mathf.Clamp(м_в_с / свой, 0.33f, 1.5f);
+        if (Mathf.Abs(скорость - _скорость_клипа) > 0.02f)
+        {
+            _скорость_клипа = скорость;
+            Проигрыватель.SpeedScale = скорость;
+        }
     }
 
     public override void _Process(double delta)
