@@ -111,7 +111,7 @@ public partial class Герой : CharacterBody3D
 	private static CpuParticles3D Пар_изо_рта()
 	{
 		var прозрачность = new Gradient();
-		прозрачность.SetColor(0, new Color(1, 1, 1, 0.42f));
+		прозрачность.SetColor(0, new Color(1, 1, 1, 0.34f));
 		прозрачность.SetColor(1, new Color(1, 1, 1, 0f));
 		var рост = new Curve();
 		рост.AddPoint(new Vector2(0, 0.5f));
@@ -119,10 +119,10 @@ public partial class Герой : CharacterBody3D
 		return new CpuParticles3D
 		{
 			Name = "пар",
-			Position = new Vector3(0, -0.16f, -0.5f),
+			Position = new Vector3(0, -0.22f, -0.5f),
 			Emitting = false,
 			OneShot = true,
-			Amount = 10,
+			Amount = 8,
 			Lifetime = 1.8,
 			Explosiveness = 0.55f,
 			Direction = new Vector3(0, 0.25f, -1),
@@ -134,7 +134,7 @@ public partial class Герой : CharacterBody3D
 			ColorRamp = прозрачность,
 			Mesh = new QuadMesh
 			{
-				Size = new Vector2(0.07f, 0.07f),
+				Size = new Vector2(0.055f, 0.055f),
 				Material = new StandardMaterial3D
 				{
 					Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
