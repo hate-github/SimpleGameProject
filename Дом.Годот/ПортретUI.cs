@@ -6,6 +6,11 @@
 //
 // Кто на каком лице — `data/лица.json` (`Дом.Экран.Лица`); нет лица — нет
 // и портрета, а окно остаётся прежним.
+//
+// Лицо — в состоянии соседа (просьба автора 30.11.2026): «05_зол.png»,
+// «05_страх.png»… Какое — решает `Лица.Состояние` по тому, что видно;
+// спрашивает его узел (`Состояние`, ставит `ДомУзел`, пока дом спит).
+// Картинки состояния нет — обычное лицо.
 
 using Godot;
 using Дом.Экран;
@@ -20,9 +25,14 @@ public partial class ПортретUI : PanelContainer
     private TextureRect _лицо = null!;
 
     private static IReadOnlyDictionary<string, int>? _кто;
-    private static readonly Dictionary<int, Texture2D?> _лица = new();
+    private static readonly Dictionary<string, Texture2D?> _лица = new(StringComparer.Ordinal);
 
-    /// <summary>Лицо человека по таблице лиц — или null.</summary>
+    /// <summary>В каком состоянии лицо человека (`Лица.Состояние`) — ставит узел;
+    /// нет — обычное.</summary>
+    public static System.Func<string, string>? Состояние { get; set; }
+
+    /// <summary>Лицо человека по таблице лиц в его состоянии — или null.
+    /// Картинки состояния нет — обычное лицо.</summary>
     public static Texture2D? Лицо(string? id)
     {
         if (id is null)
@@ -30,11 +40,17 @@ public partial class ПортретUI : PanelContainer
         _кто ??= Лица.Прочитать(Пути.Данные);
         if (!_кто.TryGetValue(id, out int номер))
             return null;
-        if (!_лица.TryGetValue(номер, out var т))
+        string состояние = Состояние?.Invoke(id) ?? "";
+        return Картинка(Лица.Файл(номер, состояние)) ?? Картинка(Лица.Файл(номер));
+    }
+
+    private static Texture2D? Картинка(string файл)
+    {
+        if (!_лица.TryGetValue(файл, out var т))
         {
-            string путь = $"res://лица/{Лица.Файл(номер)}";
+            string путь = $"res://лица/{файл}";
             т = ResourceLoader.Exists(путь) ? GD.Load<Texture2D>(путь) : null;
-            _лица[номер] = т;
+            _лица[файл] = т;
         }
         return т;
     }

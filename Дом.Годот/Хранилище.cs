@@ -366,7 +366,7 @@ public abstract partial class Хранилище : Node3D
     private string? Нельзя()
     {
         if (!МожноМенять())
-            return "дом ещё считает ход — подожди";
+            return "погоди немного";
         if (!МожноПоступать())
             return Нельзя_сейчас() ?? "сейчас не до этого — сначала ответь дому";
         return null;
