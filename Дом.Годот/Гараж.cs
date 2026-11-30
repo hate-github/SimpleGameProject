@@ -174,7 +174,6 @@ public partial class Гараж : Хранилище
         foreach (var (имя, м) in части)
             if (!ОДНОСТОРОННИЕ.Contains(имя))
                 Двусторонне(м);
-        Свои_плакаты(части.Values);
 
         // ---- стены, пол, настил: форма, в которую упираются ----
         if (Часть("garage walls") is { } стены_м)
@@ -442,38 +441,6 @@ public partial class Гараж : Хранилище
     /// <summary>Рисовать деталь с обеих сторон — своими копиями материалов:
     /// материалы у деталей общие (петли и стены — один), а стены должны
     /// остаться односторонними.</summary>
-    // Плакаты на стенах гаража (просьба автора 30.11.2026). В модели стояли
-    // два настоящих советских плаката — права на них у наследников художников.
-    // Теперь свои (`конвейер/плакаты.py`): на материал, чья картинка — та,
-    // что Godot достаёт из FBX под этим именем, кладётся своя. Файлы
-    // `garage_16/17.png` переписаны тем же скриптом, но импорт FBX может
-    // однажды достать старые обратно — подмена в коде от этого не зависит.
-    private static readonly (string было, string стало)[] ПЛАКАТЫ =
-    {
-        ("garage_16.png", "res://модели/гараж/плакат_топливо.png"),
-        ("garage_17.png", "res://модели/гараж/плакат_дом.png"),
-    };
-
-    /// <summary>Свои плакаты вместо картинок из модели. Сколько подменено.</summary>
-    private static int Свои_плакаты(IEnumerable<MeshInstance3D> меши)
-    {
-        int n = 0;
-        foreach (var м in меши)
-            for (int s = 0; s < м.Mesh.GetSurfaceCount(); s++)
-                if (м.GetActiveMaterial(s) is BaseMaterial3D мат && мат.AlbedoTexture is { } т)
-                    foreach (var (было, стало) in ПЛАКАТЫ)
-                        if (т.ResourcePath.EndsWith(было, StringComparison.Ordinal) && ResourceLoader.Exists(стало))
-                        {
-                            var копия = (BaseMaterial3D)мат.Duplicate();
-                            копия.AlbedoTexture = GD.Load<Texture2D>(стало);
-                            м.SetSurfaceOverrideMaterial(s, копия);
-                            n++;
-                        }
-        if (n == 0)
-            GD.PrintErr("гараж: плакатов в модели не нашлось — свои не подставлены");
-        return n;
-    }
-
     private static void Двусторонне(MeshInstance3D м)
     {
         for (int s = 0; s < м.Mesh.GetSurfaceCount(); s++)
