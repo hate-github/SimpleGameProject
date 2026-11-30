@@ -748,6 +748,20 @@ public partial class ДомУзел
     public string Проба_в_гости(string id, float ax, float ay, float az, int кв, float стоять)
         => !Пути.Песочница ? "не песочница" : _мир.Проба_в_гости(id, new Vector3(ax, ay, az), кв, стоять);
 
+    /// <summary>Проба: фигура <paramref name="id"/> хромает (или нет) — как раненая (`Сосед3D.Хромают`).</summary>
+    public string Проба_хромает(string id, bool да)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        var кто = new HashSet<string>(Сосед3D.Хромают, System.StringComparer.Ordinal);
+        if (да)
+            кто.Add(id);
+        else
+            кто.Remove(id);
+        Сосед3D.Хромают_задать(кто);
+        return $"хромает: {string.Join(", ", Сосед3D.Хромают)}";
+    }
+
     /// <summary>Проба: n соседей ходят по целям по зерну, 0 — убрать и итог (`Мир.Проба_хаос`).</summary>
     public string Проба_хаос(int n, int зерно) => !Пути.Песочница ? "не песочница" : _мир.Проба_хаос(n, зерно);
 
