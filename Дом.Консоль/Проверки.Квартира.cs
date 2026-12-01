@@ -304,6 +304,14 @@ public static partial class Проверки
             || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Шаги.cs")).Contains("if (В_снегоступах)", StringComparison.Ordinal)
             || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Бункер.cs")).Contains("звук: \"скрежет\"", StringComparison.Ordinal))
             плохо.Add("фон: шаг в снегоступах как без них, или штурвал крутят молча");
+        // эхо подъезда: область на своём слое (не под прицелом), источники его слушают
+        {
+            string гд = Path.Combine(Пути.Корень, "Дом.Годот");
+            if (!File.ReadAllText(Path.Combine(гд, "Мир.cs")).Contains("Эхо_подъезда(этажей);", StringComparison.Ordinal)
+                || !File.ReadAllText(Path.Combine(гд, "Звуки.cs")).Contains("AreaMask = 1u | Шины.СЛОЙ_ЭХА", StringComparison.Ordinal)
+                || !File.ReadAllText(Path.Combine(гд, "Мир.Эфир.cs")).Contains("CollisionLayer = Шины.СЛОЙ_ЭХА,", StringComparison.Ordinal))
+                плохо.Add("эхо подъезда: нет области, источники её не слушают или она на слое прицела");
+        }
         // радио за дверями: только где живут и свет, днём и вечером, у части квартир
         {
             int бубнит = Enumerable.Range(1, 20).Count(кв => Дом.Экран.Фон.За_дверью_эфир(кв, true, 14) is not null);

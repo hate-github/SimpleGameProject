@@ -48,6 +48,35 @@ public partial class Мир
         }
     }
 
+    /// <summary>
+    /// Эхо подъезда (ночь 02.12, блок 31): бетонная клетка гулкая — шаги
+    /// на марше, хлопок двери, голоса, радио за дверью отдают в неё хвост.
+    /// Область на всю шахту от пола первого этажа до потолка последнего;
+    /// звук, что звучит внутри, часть себя посылает в шину эха.
+    /// </summary>
+    private void Эхо_подъезда(int этажей)
+    {
+        Шины.Завести();
+        float высота = этажей * ЭТАЖ;
+        var область = new Area3D
+        {
+            Name = "эхо_подъезда",
+            CollisionLayer = Шины.СЛОЙ_ЭХА,
+            CollisionMask = 0,
+            Monitoring = false,
+            ReverbBusEnabled = true,
+            ReverbBusName = Шины.ЭХО,
+            ReverbBusAmount = 0.35f,
+            ReverbBusUniformity = 0.3f,
+            Position = new Vector3(0, высота / 2, (ЗАД + ГЛУБИНА) / 2),
+        };
+        область.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(ШИРИНА * 2, высота, ГЛУБИНА - ЗАД) },
+        });
+        AddChild(область);
+    }
+
     /// <summary>Сколько дверей сейчас бубнит (проба).</summary>
     public int Эфир_звучит() => _эфир.Values.Count(п => IsInstanceValid(п) && п.Playing);
 }

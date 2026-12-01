@@ -426,6 +426,7 @@ public partial class Сосед3D : StaticBody3D
             MaxDistance = 16f,
             Bus = Шины.ШАГИ,
             Position = new Vector3(0, 0.1f, 0),
+            AreaMask = 1u | Шины.СЛОЙ_ЭХА,          // шаги по бетонной лестнице — с эхом
         };
         с.AddChild(с._шаги);
         с._стук = new AudioStreamPlayer3D
@@ -435,6 +436,7 @@ public partial class Сосед3D : StaticBody3D
             MaxDistance = 16f,
             Bus = Шины.ШАГИ,
             Position = new Vector3(0, 1.2f, -0.45f),   // у двери, перед лицом
+            AreaMask = 1u | Шины.СЛОЙ_ЭХА,
         };
         с.AddChild(с._стук);
         // выдох у лица (ночь 30.11, блок 42): то же облачко, что у героя, крупнее —

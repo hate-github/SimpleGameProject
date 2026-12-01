@@ -127,6 +127,7 @@ public static class Звуки
             MaxDistance = дальше_не,
             Name = "звук_" + имя,
             Bus = петля ? Шины.ФОН : Шины.ШАГИ,
+            AreaMask = 1u | Шины.СЛОЙ_ЭХА,          // на лестнице — с эхом
         };
         if (петля)
             п.ProcessMode = Node.ProcessModeEnum.Always;
@@ -149,6 +150,15 @@ public static class Шины
     public const string МЕТЕЛЬ = "Ветер";
     public const string ШАГИ = "Шаги";
     public const string ФОН = "Фон";
+
+    /// <summary>Эхо подъезда (ночь 02.12, блок 31): реверберация бетонной клетки.
+    /// Не канал громкости, а «хвост»: в него звук отдаёт часть себя, пока
+    /// звучит на лестнице (`Мир.Эхо_подъезда`).</summary>
+    public const string ЭХО = "Эхо";
+
+    /// <summary>Слой области эха: свой, чтобы прицел героя (луч видит области
+    /// на первом слое) её не задевал. Источники слушают его маской.</summary>
+    public const uint СЛОЙ_ЭХА = 1u << 19;
 
     /// <summary>Шина канала из настроек.</summary>
     public static string Канала(string канал) => канал switch
@@ -177,6 +187,17 @@ public static class Шины
                 {
                     CutoffHz = ЗвукUI.ЧАСТОТА_ДОМА,
                 });
+        }
+        if (AudioServer.GetBusIndex(ЭХО) < 0)
+        {
+            AudioServer.AddBus();
+            int эхо = AudioServer.BusCount - 1;
+            AudioServer.SetBusName(эхо, ЭХО);
+            AudioServer.SetBusSend(эхо, ОБЩАЯ);
+            AudioServer.AddBusEffect(эхо, new AudioEffectReverb
+            {
+                RoomSize = 0.62f, Damping = 0.45f, Spread = 0.8f, Hipass = 0.15f, Dry = 0f, Wet = 0.9f,
+            });
         }
     }
 
