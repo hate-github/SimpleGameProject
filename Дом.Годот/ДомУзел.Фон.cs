@@ -105,9 +105,31 @@ public partial class ДомУзел
         п.Finished += п.QueueFree;
     }
 
+    private double _собака_след;
+
+    /// <summary>Собака за гаражами: лает до метели, воет первые ночи метели.</summary>
+    private void Собака_кадр(bool на_улице)
+    {
+        double сейчас = Time.GetTicksMsec() / 1000.0;
+        if (сейчас < _собака_след || _партия is null)
+            return;
+        bool дома = _мир.ДомаЛи(_герой.GlobalPosition);
+        string? что = Дом.Экран.Фон.Собака(_пролог is not null ? 0 : _партия.сеанс.дом.day, _час_радио, на_улице, дома);
+        if (что is null)
+            return;
+        _собака_след = сейчас + (что == "вой" ? 50 : 30) + System.Random.Shared.NextDouble() * 50;
+        // далеко, за гаражами: с одной стороны двора, на уровне земли
+        var где = _герой.GlobalPosition + new Vector3((float)System.Random.Shared.NextDouble() * 20 - 10, 0, -35);
+        float громко = что == "вой" ? (на_улице ? -12f : -24f) : -14f;
+        var п = Звуки.Точка(this, что == "вой" ? "вой" : "лай", где, громкость: громко, размер: 6f, дальше_не: 90f);
+        п.Play();
+        п.Finished += п.QueueFree;
+    }
+
     private void Фон_кадр(bool на_улице, double delta)
     {
         Сверху_кадр();
+        Собака_кадр(на_улице);
         Ворона_кадр(на_улице);
         Голуби_кадр();
         Тянуть(ref _сердце, "сердце", _сердце_цель, delta);
