@@ -82,7 +82,7 @@ public partial class ДомУзел
             return "радио: нет в мире";
         var лицом = р.GetParent<Node3D>().GlobalTransform.Basis.Z;
         var стать = где + лицом * 1.3f;
-        Проба_встать(стать.X, где.Y - 1.5f + 0.05f, стать.Z, Mathf.RadToDeg(Mathf.Atan2(лицом.X, лицом.Z)), -12f);
+        Проба_встать(стать.X, где.Y - 1.5f + 0.05f, стать.Z, Mathf.RadToDeg(Mathf.Atan2(лицом.X, лицом.Z)), -3f);
         if (включить != _радио_вкл)
             р.Действие();
         return $"радио: {(_радио_вкл ? "вкл" : "выкл")}, строка «{_на_ходу?.Text}», фраз {_радио_передача.Count}";
