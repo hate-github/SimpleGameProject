@@ -58,10 +58,18 @@ public static partial class Проверки
             // пришедшее — во вкладке «сообщения» телефона
             string тел = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ТелефонUI.cs"));
             string м = Дом.Экран.Мама.В_телефоне(Дом.Экран.Мама.ВСЕ.First(х => х.день == -1));
-            if (!тел.Contains("Страница(\"сообщения\")", StringComparison.Ordinal)
+            if (!тел.Contains("new VBoxContainer { Name = \"сообщения\" }", StringComparison.Ordinal)
+                || !узел_мамы.Contains("Позвонить = Позвонить_маме", StringComparison.Ordinal)
                 || !узел_мамы.Contains("Сообщения_дай = Сообщения_телефона", StringComparison.Ordinal)
                 || !м.StartsWith("накануне, 09:00 — Мама: ", StringComparison.Ordinal))
                 плохо.Add($"мама: пришедшее не ложится во вкладку «сообщения» или пишется не так («{м}»)");
+            // звонок: до метели отвечает, в метель без сети не идёт, второй за день — занято
+            string З(int д, double с, bool уже) => Дом.Экран.Мама.Звонок(д, с, уже);
+            if (!З(-2, 1, false).StartsWith("Мама:", StringComparison.Ordinal) || !З(-1, 1, false).StartsWith("Мама:", StringComparison.Ordinal)
+                || З(-2, 1, true).StartsWith("Мама:", StringComparison.Ordinal)
+                || !З(1, 0, false).Contains("нет сети", StringComparison.Ordinal) || !З(1, 0.5, false).Contains("оборвалось", StringComparison.Ordinal)
+                || !З(5, 0.5, false).Contains("недоступен", StringComparison.Ordinal))
+                плохо.Add("мама: звонок — не отвечает до метели, отвечает дважды за день или звонит без сети");
         }
         w($"  советов {Enum.GetValues<Дом.Экран.Совет>().Length}; «{Дом.Экран.ПервыеШаги.Текст(Дом.Экран.Совет.ТЕЛЕФОН, д => $"[{д}]")}»");
         return плохо;

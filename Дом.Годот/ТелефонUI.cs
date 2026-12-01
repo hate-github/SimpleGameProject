@@ -243,7 +243,7 @@ public partial class ТелефонUI : PanelContainer
         _заметки = Страница("заметки");
         Сервисы_страница();
         _новости = Страница("новости");
-        _сообщения = Страница("сообщения");
+        Сообщения_страница();
         _камера = Страница("камера");
         _вкладки.SetTabHidden(_камера.GetParent().GetIndex(), true);
 
@@ -265,6 +265,38 @@ public partial class ТелефонUI : PanelContainer
         _фонарик.Pressed += () => Фонарик?.Invoke();
         столбец.AddChild(_фонарик);
     }
+
+    /// <summary>«Сообщения»: пришедшее от своих и кнопка «позвонить маме» (блок 55).</summary>
+    private void Сообщения_страница()
+    {
+        var столбец = new VBoxContainer { Name = "сообщения" };
+        столбец.AddThemeConstantOverride("separation", 4);
+        _вкладки.AddChild(столбец);
+        var прокрутка = new ScrollContainer
+        {
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+        };
+        столбец.AddChild(прокрутка);
+        _сообщения = new RichTextLabel
+        {
+            BbcodeEnabled = true,
+            FitContent = true,
+            ScrollActive = false,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+        };
+        прокрутка.AddChild(_сообщения);
+        var позвонить = new Button
+        {
+            Text = "позвонить маме",
+            FocusMode = Control.FocusModeEnum.None,
+        };
+        позвонить.Pressed += () => Позвонить?.Invoke();
+        столбец.AddChild(позвонить);
+    }
+
+    /// <summary>«Позвонить маме» — решает и говорит корневой узел.</summary>
+    public System.Action? Позвонить { get; set; }
 
     private void Чат_страница()
     {
