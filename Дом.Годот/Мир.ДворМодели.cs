@@ -33,7 +33,76 @@ public partial class Мир
             if (Мебель_в_мир("swing", null, где.Origin,
                              Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y), папка: ДВОР_GLB) is not null)
                 Качели_на_шарнир(_последняя_мебель!);
+        // снеговик — сбоку от первых качелей (ночь 02.12, блок 49)
+        foreach (var (_, где) in Гнёзда("качели"))
+        {
+            Снеговик_слепить(где.Origin + где.Basis.Orthonormalized() * new Vector3(2.3f, 0f, 0.8f));
+            break;
+        }
     }
+
+    // Снеговик (ночь 02.12, блок 49): три кома, нос-морковка, угольки, ведро
+    // набекрень. Не твёрдый — это снег. Метель заносит его по дням
+    // (`Фон.Снеговик`): уходит в сугроб, с седьмого дня не видно.
+    private Node3D? _снеговик;
+    private float _снеговик_низ;
+
+    private void Снеговик_слепить(Vector3 где)
+    {
+        var снег = new StandardMaterial3D { AlbedoColor = new Color("#e9eef2"), Roughness = 0.95f };
+        var уголь = new StandardMaterial3D { AlbedoColor = new Color("#151515"), Roughness = 0.9f };
+        var морковь = new StandardMaterial3D { AlbedoColor = new Color("#d0661c"), Roughness = 0.7f };
+        var ведро = new StandardMaterial3D { AlbedoColor = new Color("#4f6b8a"), Roughness = 0.5f, Metallic = 0.4f };
+        // лицом (−Z узла) — к дому: дом от двора в сторону +Z мира
+        var с = new Node3D { Name = "снеговик", Position = где, RotationDegrees = new Vector3(0, 180, 0) };
+        void Ком(float r, float y)
+            => с.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = r, Height = r * 1.9f, RadialSegments = 12, Rings = 6 },
+                                               MaterialOverride = снег, Position = new Vector3(0, y, 0) });
+        Ком(0.4f, 0.34f);
+        Ком(0.29f, 0.88f);
+        Ком(0.2f, 1.27f);
+        foreach (float x in new[] { -0.07f, 0.07f })
+            с.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.025f, Height = 0.05f },
+                                            MaterialOverride = уголь, Position = new Vector3(x, 1.33f, -0.17f) });
+        for (int i = 0; i < 3; i++)
+            с.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.03f, Height = 0.06f },
+                                            MaterialOverride = уголь, Position = new Vector3(0, 0.98f - i * 0.15f, -0.27f + i * 0.01f) });
+        с.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.0f, BottomRadius = 0.03f, Height = 0.18f, RadialSegments = 6 },
+            MaterialOverride = морковь,
+            Position = new Vector3(0, 1.27f, -0.27f),
+            RotationDegrees = new Vector3(-90, 0, 0),
+        });
+        с.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.15f, Height = 0.18f, RadialSegments = 10 },
+            MaterialOverride = ведро,
+            Position = new Vector3(0.03f, 1.5f, 0.02f),
+            RotationDegrees = new Vector3(0, 0, 14),
+        });
+        AddChild(с);
+        _снеговик = с;
+        _снеговик_низ = где.Y;
+    }
+
+    /// <summary>Сколько снеговика занесло, метров (`Фон.Снеговик`).</summary>
+    public void Снеговик(double глубина)
+    {
+        if (_снеговик is null || !IsInstanceValid(_снеговик))
+            return;
+        _снеговик.Visible = глубина < 1.5;
+        _снеговик.Position = _снеговик.Position with { Y = _снеговик_низ - (float)глубина };
+    }
+
+    /// <summary>Где стоит снеговик (у земли) — или null.</summary>
+    public Vector3? Снеговик_точка
+        => _снеговик is null || !IsInstanceValid(_снеговик) ? null : _снеговик.GlobalPosition with { Y = _снеговик_низ };
+
+    /// <summary>Где снеговик и виден ли (проба).</summary>
+    public string Снеговик_где()
+        => _снеговик is null || !IsInstanceValid(_снеговик) ? "нет"
+         : $"{_снеговик.GlobalPosition.X:0.0} {_снеговик.GlobalPosition.Y:0.00} {_снеговик.GlobalPosition.Z:0.0}, виден {_снеговик.Visible}";
 
     /// <summary>Столб с плафоном. Твёрдый только столб: рамка всей модели
     /// с кронштейном встала бы стеной в воздухе у двери.</summary>
