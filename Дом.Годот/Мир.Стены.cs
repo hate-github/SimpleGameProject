@@ -222,6 +222,36 @@ public partial class Мир
         }
     }
 
+    private MeshInstance3D? _снег_на_отливе;
+    private float _отлив_низ;
+
+    /// <summary>Снег на наружном отливе окна комнаты (ночь 02.12, блок 42):
+    /// видно изнутри сквозь стекло, растёт по дням метели (`Фон.Намело`).</summary>
+    private void Снег_на_отливе(float с, float lx, float z, float y, float ширина)
+    {
+        _отлив_низ = y + ПОДОКОННИК;
+        _снег_на_отливе = new MeshInstance3D
+        {
+            Name = "снег_на_отливе",
+            Mesh = new BoxMesh { Size = new Vector3(0.22f, 1f, ширина + 0.1f) },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#dfe6ec"), Roughness = 1f },
+            Position = Точка(с, lx + 0.2f, y + ПОДОКОННИК, z),
+            Visible = false,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(_снег_на_отливе);
+    }
+
+    /// <summary>Сколько снега на отливе, метров (0 — нет).</summary>
+    public void Снег_на_отливе(double высота)
+    {
+        if (_снег_на_отливе is null || !IsInstanceValid(_снег_на_отливе))
+            return;
+        _снег_на_отливе.Visible = высота > 0.005;
+        _снег_на_отливе.Scale = new Vector3(1, (float)Math.Max(высота, 0.01), 1);
+        _снег_на_отливе.Position = _снег_на_отливе.Position with { Y = _отлив_низ + (float)высота / 2 };
+    }
+
     /// <summary>Что на листке календаря (проба).</summary>
     public string Календарь_словами()
         => _лист_число is null ? "нет" : $"{_лист_число.Text} {_лист_месяц?.Text}, {_лист_неделя?.Text}";
