@@ -211,6 +211,13 @@ public partial class Герой : CharacterBody3D
 	public string Под_ногами { get; private set; } = Поверхность.БЕТОН;
 
 	private Шаги _шаги = null!;
+
+	/// <summary>Снегоступы на ногах — шаги по снегу звучат иначе (`Шаги`).</summary>
+	public bool В_снегоступах
+	{
+		get => _шаги?.В_снегоступах ?? false;
+		set { if (_шаги is not null) _шаги.В_снегоступах = value; }
+	}
 	private float _путь;
 	private const float ШАГ_ДЛИНА = 0.85f;     // метров пути на шаг
 	private const float ШАГ_БЕГОМ = 1.25f;     // бегом шаг длиннее
