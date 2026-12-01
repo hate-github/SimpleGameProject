@@ -209,10 +209,11 @@ public partial class Мир
         => _лист_число is null ? "нет" : $"{_лист_число.Text} {_лист_месяц?.Text}, {_лист_неделя?.Text}";
 
     /// <summary>Часы героя (от полуночи) и его день — стрелкам и календарю.</summary>
-    public void Час_квартиры(double час, int день)
+    public void Час_квартиры(double час, int день, bool ходики_идут = true)
     {
         if (_ходики is null || !IsInstanceValid(_ходики))
             return;
+        _ходики.Идти(ходики_идут);
         _ходики.Час(час);
         if (день == _лист_день || _лист_число is null)
             return;

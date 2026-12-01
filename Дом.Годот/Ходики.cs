@@ -21,7 +21,28 @@ public partial class Ходики : Node3D
     private Node3D _часовая = null!;
     private Node3D _минутная = null!;
     private Node3D _маятник = null!;
+    private AudioStreamPlayer3D? _тик;
     private double _t;
+    private float _размах = РАЗМАХ;
+
+    /// <summary>Идут ли (ночь 02.12, блок 16): гири опустились — встали,
+    /// маятник замирает, тиканье стихает, стрелки стоят на своём.</summary>
+    public bool Идут { get; private set; } = true;
+
+    /// <summary>Встать или пойти. Пошли — стрелки ставит следующий `Час`.</summary>
+    public void Идти(bool идут)
+    {
+        if (идут == Идут)
+            return;
+        Идут = идут;
+        if (_тик is not null && IsInstanceValid(_тик))
+        {
+            if (идут)
+                _тик.Play();
+            else
+                _тик.Stop();
+        }
+    }
 
     public override void _Ready()
     {
@@ -89,14 +110,15 @@ public partial class Ходики : Node3D
         }
         Час(10.1);
         // тик-так — тихо, слышно только в комнате; запись под ход маятника
-        Звуки.Точка(this, "тиканье", Vector3.Zero, громкость: -22f, размер: 0.6f, дальше_не: 5f, петля: true).Play();
+        _тик = Звуки.Точка(this, "тиканье", Vector3.Zero, громкость: -22f, размер: 0.6f, дальше_не: 5f, петля: true);
+        _тик.Play();
     }
 
     /// <summary>Поставить стрелки: <paramref name="час"/> — от полуночи,
     /// с долями (13.5 — половина второго).</summary>
     public void Час(double час)
     {
-        if (_часовая is null)
+        if (_часовая is null || !Идут)
             return;
         double ч = ((час % 12) + 12) % 12;
         double м = (час - System.Math.Floor(час)) * 60.0;
@@ -107,7 +129,9 @@ public partial class Ходики : Node3D
     public override void _Process(double delta)
     {
         _t += delta;
-        _маятник.Rotation = new Vector3(0, 0, РАЗМАХ * Mathf.Sin((float)(_t / ПЕРИОД * Mathf.Tau)));
+        // встали — маятник затухает за несколько качаний, пошли — раскачивается снова
+        _размах = Mathf.MoveToward(_размах, Идут ? РАЗМАХ : 0f, (float)delta * 0.05f);
+        _маятник.Rotation = new Vector3(0, 0, _размах * Mathf.Sin((float)(_t / ПЕРИОД * Mathf.Tau)));
     }
 
     private MeshInstance3D Ящик(StandardMaterial3D м, Vector3 размер, Vector3 где)
