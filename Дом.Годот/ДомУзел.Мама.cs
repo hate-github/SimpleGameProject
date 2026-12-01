@@ -11,6 +11,10 @@ namespace Дом.Годот;
 public partial class ДомУзел
 {
     private readonly HashSet<Сообщение> _мама_было = new();
+    private readonly List<Сообщение> _мама_пришло = new();      // по порядку — во вкладку «сообщения»
+
+    /// <summary>Пришедшие за эту жизнь — строками вкладки «сообщения».</summary>
+    private IReadOnlyList<string> Сообщения_телефона() => _мама_пришло.Select(Мама.В_телефоне).ToList();
     private double _мама_след;
 
     private void Мама_кадр()
@@ -25,6 +29,8 @@ public partial class ДомУзел
         {
             if (!_мама_было.Add(с))
                 continue;
+            _мама_пришло.Add(с);
+            _телефон.Обновить();
             На_ходу(Мама.Словами(с), 8.0);
             Звуки.Сыграть(this, "телефон_тап", -9f);
             return;                                  // по одному: второе — через секунду

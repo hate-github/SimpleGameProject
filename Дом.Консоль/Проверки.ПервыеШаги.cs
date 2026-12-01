@@ -55,6 +55,13 @@ public static partial class Проверки
             string узел_мамы = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs"));
             if (!узел_мамы.Contains("Мама_кадр();", StringComparison.Ordinal) || !шаги.Contains("_мама_было.Clear();", StringComparison.Ordinal))
                 плохо.Add("мама: узел не зовёт её в кадре или не начинает заново с новой жизнью");
+            // пришедшее — во вкладке «сообщения» телефона
+            string тел = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ТелефонUI.cs"));
+            string м = Дом.Экран.Мама.В_телефоне(Дом.Экран.Мама.ВСЕ.First(х => х.день == -1));
+            if (!тел.Contains("Страница(\"сообщения\")", StringComparison.Ordinal)
+                || !узел_мамы.Contains("Сообщения_дай = Сообщения_телефона", StringComparison.Ordinal)
+                || !м.StartsWith("накануне, 09:00 — Мама: ", StringComparison.Ordinal))
+                плохо.Add($"мама: пришедшее не ложится во вкладку «сообщения» или пишется не так («{м}»)");
         }
         w($"  советов {Enum.GetValues<Дом.Экран.Совет>().Length}; «{Дом.Экран.ПервыеШаги.Текст(Дом.Экран.Совет.ТЕЛЕФОН, д => $"[{д}]")}»");
         return плохо;

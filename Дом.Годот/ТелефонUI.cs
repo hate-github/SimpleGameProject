@@ -72,6 +72,8 @@ public partial class ТелефонUI : PanelContainer
     private RichTextLabel _заметки = null!;
     private RichTextLabel _новости = null!;
     private int _новостей = -1;             // сколько новостей нарисовано
+    private RichTextLabel _сообщения = null!;
+    private int _сообщений = -1;            // сколько сообщений нарисовано
     private VBoxContainer? _сервисы;
     private Label _сервисы_шапка = null!;
 
@@ -154,6 +156,9 @@ public partial class ТелефонUI : PanelContainer
     /// <summary>Новости (ГДД 19): до метели — летопись, в метель — события
     /// дня, пока ловит сеть. Ставится корневым узлом (`Дом.Экран.Новости`).</summary>
     public System.Func<IReadOnlyList<Новость>>? Новости_дай { get; set; }
+
+    /// <summary>Сообщения от своих (`Дом.Экран.Мама`) — строками, по порядку.</summary>
+    public System.Func<IReadOnlyList<string>>? Сообщения_дай { get; set; }
 
     /// <summary>Сел ли телефон: тогда остаются только мысли — это голова
     /// героя, а не приложение.</summary>
@@ -238,6 +243,7 @@ public partial class ТелефонUI : PanelContainer
         _заметки = Страница("заметки");
         Сервисы_страница();
         _новости = Страница("новости");
+        _сообщения = Страница("сообщения");
         _камера = Страница("камера");
         _вкладки.SetTabHidden(_камера.GetParent().GetIndex(), true);
 
@@ -791,6 +797,16 @@ public partial class ТелефонUI : PanelContainer
                 _новости.AppendText($"[color=#6f6a5e]{(н.день == -1 ? "накануне" : н.день < 0 ? $"за {-н.день} дня" : $"день {н.день}")}[/color]  "
                                     + $"{Экранировать(н.текст)}\n");
             _новостей = новости.Count;
+        }
+        // сообщения — тоже целиком: новая жизнь начинает их с пустого
+        if (Сообщения_дай?.Invoke() is { } сообщения && сообщения.Count != _сообщений)
+        {
+            _сообщения.Clear();
+            if (сообщения.Count == 0)
+                _сообщения.AppendText("[color=#6f6a5e]сообщений нет[/color]");
+            foreach (var с in сообщения)
+                _сообщения.AppendText(Экранировать(с) + "\n");
+            _сообщений = сообщения.Count;
         }
 
         // Заметки перерисовываются целиком, а не дописываются. Дописывать
