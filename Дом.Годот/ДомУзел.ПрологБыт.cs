@@ -19,6 +19,7 @@ public partial class ДомУзел
     {
         if (_пролог is null || _партия is null || !Дом_спит)
             return;
+        Итог_пролога_начать();
         double сейчас = Time.GetTicksMsec() / 1000.0;
         if (сейчас < _пролог_быт_след)
             return;

@@ -145,6 +145,29 @@ public static partial class Проверки
         if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs")).Contains("ПрологБыт.Продавщица(_пролог?.день ?? h.day, Очередь(м).Count)", StringComparison.Ordinal))
             плохо.Add("пролог быт: у прилавка продавщица молчит");
 
+        // ---- 3д. итог дня пролога: свой день у среза, сводка видит покупки ----
+        {
+            var с = new Сеанс(h, Герой.ID);
+            var утро1 = с.Срез_пролога(-2);
+            double еда = я.stock.Взять("еда", 0.0);
+            я.stock["еда"] = еда + 3.0;
+            var стало = с.Срез_пролога(-1);
+            я.stock["еда"] = еда;
+            var итог = с.Сводка(утро1, стало);
+            if (утро1.день != -2 || стало.день != -1 || !итог.строки.Any(х => х.Contains("еда +3", StringComparison.Ordinal)))
+                плохо.Add($"пролог быт: итог дня пролога — дни {утро1.день}→{стало.день}, «{string.Join("; ", итог.строки)}»");
+            if (Math.Abs(я.stock.Взять("еда", 0.0) - еда) > 1e-9)
+                плохо.Add("пролог быт: проверка итога испортила шкаф героя");
+            string узел_и = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs"));
+            if (!узел_и.Contains("Итог_пролога_утром();", StringComparison.Ordinal)
+                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.ПрологБыт.cs")).Contains("Итог_пролога_начать();", StringComparison.Ordinal))
+                плохо.Add("пролог быт: утром пролога итога за вчера нет");
+            if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.ИтогПролога.cs"))
+                     .Contains("!с.StartsWith(\"в квартире\"", StringComparison.Ordinal))
+                плохо.Add("пролог быт: в итоге пролога — тепло дома, который до метели не идёт");
+            w($"  итог пролога: {string.Join("; ", итог.строки)}");
+        }
+
         // ---- 4. узел ----
         string узел = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs"));
         if (!узел.Contains("Пролог_быт_кадр();", StringComparison.Ordinal) || !узел.Contains("_пролог_быт_был = \"\";", StringComparison.Ordinal))
