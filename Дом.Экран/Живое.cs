@@ -69,6 +69,12 @@ public sealed record Подслушано(IReadOnlyList<string> строки, IR
 public sealed partial class Беседы
 {
     private readonly Dictionary<string, List<string>> _мимоходом = new(StringComparer.Ordinal);
+
+    /// <summary>Все строки «мимоходом» из списков с этой приставкой — как
+    /// в файле, с метками рода (для проверки).</summary>
+    public IReadOnlyList<string> Мимоходом_списки(string приставка)
+        => _мимоходом.Where(kv => kv.Key.StartsWith(приставка, StringComparison.Ordinal))
+                     .SelectMany(kv => kv.Value).ToList();
     private readonly Dictionary<string, List<string>> _за_дверью = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _окно = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _подслушать = new(StringComparer.Ordinal);
@@ -102,6 +108,8 @@ public sealed partial class Беседы
         "ранен_герой_свой", "ранен_герой_чужой", "ночь_свой", "ночь_чужой", "буран", "затишье", "затихло",
         "ребёнок_голод", "ребёнок_холод", "ребёнок_болен",
         "прочёл_поговорить", "прочёл_обмен", "прочёл_помогу",
+        // до метели (ночь 02.12, блок 11): о прогнозе, очереди, запасах — по отношению
+        "до_метели", "до_метели_свой", "до_метели_знакомый", "до_метели_чужой", "до_метели_злой",
     };
 
     /// <summary>Списки ответов двери и того, что за ней слышно.</summary>
@@ -226,7 +234,7 @@ public sealed partial class Беседы
     /// <paramref name="раз"/> — который раз за день он заговорил.
     /// </summary>
     public string? Мимоходом(House h, NPC я, NPC с, Где где, int у_двери, double час, Заражение? з,
-                             long зерно, int раз)
+                             long зерно, int раз, bool до_метели = false)
     {
         double Бросок(string повод) => Округа.Бросок(зерно, "мимо_" + повод, с.id, раз + h.day * 31);
         string Из(string список) => Одна(_мимоходом[список], зерно, "мимо_" + список, с.id, раз + h.day * 31);
@@ -240,6 +248,10 @@ public sealed partial class Беседы
         // в руках топор, монтировка, нож — это видно всем, и каждый скажет по-своему
         if (я.снаряжение?.в_руках is string в_руках && Бросок("в_руках") < 0.5)
             return Слова(Из("в_руках_" + отношение).Replace("{что}", в_руках, StringComparison.Ordinal), с, я);
+        // до метели (ночь 02.12, блок 11): дом в прологе не идёт, и всё, что ниже, —
+        // о метели, нужде, сплетнях её дней — неправда. О прогнозе, очереди, запасах
+        if (до_метели)
+            return Слова(Из(Бросок("до_метели") < 0.55 ? "до_метели" : "до_метели_" + отношение), с, я);
         // злой — зло или молча отворачивается; ношу заметит и он
         if (отношение == "злой")
             return Бросок("злой") >= 0.6 ? null
