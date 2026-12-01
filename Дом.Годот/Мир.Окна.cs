@@ -77,6 +77,7 @@ public partial class Мир
         float вечер = 1f - Mathf.SmoothStep(15.5f, 17.5f, ч);
         Фонари_ночью(1f - Mathf.Min(утро, вечер));
         Окна_по_часу(1f - Mathf.Min(утро, вечер), заново: false);
+        Огни_по_ночи(1f - Mathf.Min(утро, вечер), заново: false);   // огни дальних домов (`Мир.ОгниГорода.cs`)
     }
 
     private void Окна_по_часу(float ночь, bool заново)

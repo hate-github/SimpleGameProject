@@ -312,6 +312,14 @@ public static partial class Проверки
         if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.Окна.cs"))
                  .Contains("if (!д.окно && д.живут && !д.окно_выбито && !д.разобрана && д.квартира != _своя && Жгут_свечу(д.квартира))", StringComparison.Ordinal))
             плохо.Add("окна: свеча не по правилу (живут, света нет, окно цело)");
+        // огни дальних домов: одна сеть с нашим домом, зерно постоянное, гаснут в сгоревших
+        {
+            string огни = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.ОгниГорода.cs"));
+            if (огни.Contains("GetHashCode", StringComparison.Ordinal) && !огни.Contains("string.GetHashCode в .NET", StringComparison.Ordinal)
+                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs")).Contains("_мир.Город_со_светом(_пролог is not null || дом_.power_on);", StringComparison.Ordinal)
+                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.События.cs")).Contains("Огни_места(место, з == Здание.ЦЕЛО);", StringComparison.Ordinal))
+                плохо.Add("огни города: не одна сеть с домом, или узор окон плывёт от запуска к запуску, или горят в сгоревшем");
+        }
         // голуби: до метели, днём, на лестнице
         if (!Дом.Экран.Фон.Голуби(true, 12, true) || Дом.Экран.Фон.Голуби(false, 12, true)
             || Дом.Экран.Фон.Голуби(true, 21, true) || Дом.Экран.Фон.Голуби(true, 12, false))
