@@ -186,6 +186,38 @@ public partial class Сосед3D : StaticBody3D
     /// <summary>Холодно там, где стоит, — изо рта пар (ночь 30.11, блок 42):
     /// по тому же правилу, что у героя; ставит `Мир.Пар_соседей`.</summary>
     public bool Пар { get; set; }
+
+    /// <summary>Чем светит себе в тёмном подъезде (блок 46): «свеча»,
+    /// «телефон» или null — ничем; ставит `Мир.Свет_у_соседей`
+    /// по `Фон.Свет_в_руке`.</summary>
+    public string? Свет_в_руке
+    {
+        get => _свет_чем;
+        set
+        {
+            if (value == _свет_чем)
+                return;
+            _свет_чем = value;
+            if (value is null)
+            {
+                if (_свет is not null)
+                    _свет.Visible = false;
+                return;
+            }
+            _свет ??= new OmniLight3D { Name = "свет_в_руке", ShadowEnabled = false, LightVolumetricFogEnergy = 0f };
+            if (_свет.GetParent() is null)
+                AddChild(_свет);
+            bool свеча = value == "свеча";
+            // у груди, чуть вперёд и вправо — лицо фигуры к −Z
+            _свет.Position = свеча ? new Vector3(0.22f, 1.15f, -0.3f) : new Vector3(0.2f, 1.25f, -0.35f);
+            _свет.LightColor = new Color(свеча ? "#ffb060" : "#dfe8ff");
+            _свет.LightEnergy = свеча ? 0.55f : 0.7f;
+            _свет.OmniRange = свеча ? 3.0f : 4.0f;
+            _свет.Visible = true;
+        }
+    }
+    private string? _свет_чем;
+    private OmniLight3D? _свет;
     private CpuParticles3D? _пар;
     private BoneAttachment3D? _голова;
     private const string ГОЛОВА = "mixamorig_Head";
