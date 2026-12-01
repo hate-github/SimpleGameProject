@@ -45,6 +45,20 @@ public partial class Руки3D : Node3D
         AddChild(_вещь);
     }
 
+    /// <summary>Что висит в руке по отвесу, а не лежит в кисти: пакет (ночь 02.12,
+    /// блок 14). Хват — в кисти, сама вещь — вниз, развёрнута лицом, как тело.</summary>
+    public static readonly IReadOnlySet<string> ВИСЯТ = new HashSet<string>(System.StringComparer.Ordinal) { "Bag" };
+
+    public override void _Process(double delta)
+    {
+        if (_вещь is null || _руки.ассет is not string а || !ВИСЯТ.Contains(а) || !IsInstanceValid(_вещь))
+            return;
+        // вперёд — по проекции своей оси на пол: кисть крутится, а пакет — нет
+        var вперёд = GlobalBasis.Z with { Y = 0 };
+        float рыск = вперёд.LengthSquared() > 1e-4f ? Mathf.Atan2(вперёд.X, вперёд.Z) : 0f;
+        _вещь.GlobalTransform = new Transform3D(new Basis(Vector3.Up, рыск), GlobalPosition);
+    }
+
     /// <summary>Модели, сделанные кодом (`конвейер/в_руках_кодом.py`), — ниже
     /// моделей автора: положит автор свою — возьмётся его.</summary>
     public const string КОДОМ = ПАПКА + "код/";

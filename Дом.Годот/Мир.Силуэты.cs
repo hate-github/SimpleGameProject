@@ -38,6 +38,18 @@ public partial class Мир
     /// <summary>Проба (ставит только песочница): у всех горящих окон разом.</summary>
     public bool Проба_все_силуэты { get; set; }
 
+    /// <summary>Проба: всем, кто стоит на лестнице, — это в руки.</summary>
+    public int Проба_в_руки(Дом.Экран.Руки руки)
+    {
+        int n = 0;
+        foreach (var ф in _люди.Values.Where(GodotObject.IsInstanceValid))
+        {
+            ф.Держать(руки, new Дом.Экран.Движение(Дом.Экран.Анимация.Idle));
+            n++;
+        }
+        return n;
+    }
+
     /// <summary>Сколько фигур сейчас стоит в окнах (проба).</summary>
     public int Силуэтов_видно() => _силуэты.Values.Count(ф => GodotObject.IsInstanceValid(ф) && ф.Visible);
 
