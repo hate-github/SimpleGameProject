@@ -228,12 +228,18 @@ public partial class Мир
             пустая.Visible = false;
             _урны.Add((полная, пустая));
         }
+        _скамейки.Clear();
+        foreach (var (_, где) in Гнёзда("скамейка"))
+            _скамейки.Add(где);
         foreach (var (_, где) in Гнёзда("скамейка"))
             Вещь_модели(СКАМЕЙКА, "Bench", 1.8f * Math.Max(0.2f, где.Basis.Scale.Y), где.Origin,
                         Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y),
                         форма: true, двусторонне: true);
         Двор_модели();
     }
+
+    /// <summary>Скамейки двора — где до метели сидят соседки (`ПрологБыт.СКАМЕЙКА`).</summary>
+    private readonly List<Transform3D> _скамейки = new();
 
     /// <summary>Двор выгребли — урны перевёрнуты и пусты (вид «looted»).</summary>
     public void Урны_обшарены(bool да)
