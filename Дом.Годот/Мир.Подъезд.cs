@@ -69,6 +69,34 @@ public partial class Мир
             г.Visible = есть;
     }
 
+    // Намело у входа (ночь 02.12.2026, блок 35): в метель дверь подъезда
+    // открывают — и с каждым разом заносит. Внутри у порога сугробик, с каждым
+    // днём выше (`Фон.Намело`); только вид — ходить не мешает.
+    private Node3D? _намело;
+
+    public void Намело(double высота)
+    {
+        if (_намело is null || !IsInstanceValid(_намело))
+        {
+            _намело = new Node3D { Name = "намело", Position = new Vector3(0.1f, 0, ЗАД + 0.22f) };
+            AddChild(_намело);
+            var снег = new StandardMaterial3D { AlbedoColor = new Color("#c9d1d9"), Roughness = 1f };
+            // два бугра: у самой двери — выше, сбоку — ниже и шире, неровно
+            foreach (var (где, размер) in new[] { (new Vector3(0.1f, 0, 0), new Vector3(0.95f, 1f, 0.55f)),
+                                                  (new Vector3(-0.38f, 0, 0.12f), new Vector3(0.6f, 0.6f, 0.45f)) })
+                _намело.AddChild(new MeshInstance3D
+                {
+                    Mesh = new SphereMesh { Radius = 0.5f, Height = 1.0f, RadialSegments = 10, Rings = 5 },
+                    MaterialOverride = снег,
+                    Position = где,
+                    Scale = размер,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                });
+        }
+        _намело.Visible = высота > 0.005;
+        _намело.Scale = new Vector3(1f, (float)высота * 2f, 1f);
+    }
+
     /// <summary>Лампочка на проводе: патрон, колба и шнур до потолка.</summary>
     private void Лампочка(Vector3 где, bool подвал)
     {
