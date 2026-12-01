@@ -19,6 +19,20 @@ public partial class ДомУзел
     private void Первые_шаги_завести()
     {
         _советы_были.Clear();
+        // что уже советовали в этой игре — из файла (после «Продолжить» не сначала)
+        try
+        {
+            if (_игра is { } игра && System.IO.File.Exists(Пути.Советы)
+                && System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(Пути.Советы)) is System.Text.Json.Nodes.JsonObject о
+                && о["зерно"]?.GetValue<long>() == игра.зерно && о["были"] is System.Text.Json.Nodes.JsonArray были)
+                foreach (var с in были)
+                    if (System.Enum.TryParse<Совет>(с?.GetValue<string>(), out var совет))
+                        _советы_были.Add(совет);
+        }
+        catch (System.Exception e)
+        {
+            GD.Print($"[советы] не прочитаны: {e.Message}");      // не беда: посоветуем ещё раз
+        }
         _совет_с = -1;
         _совет_ещё = 0;
         if (_совет is not null)
@@ -69,9 +83,29 @@ public partial class ДомУзел
             if (совет != Совет.ТЕЛЕФОН && !_советы_были.Contains(Совет.ТЕЛЕФОН))
                 return;
             _советы_были.Add(совет);
+            Советы_запомнить();
             Советовать(ПервыеШаги.Текст(совет, Управление.В_скобках));
             _совет_пауза_до = сейчас + ПервыеШаги.ПАУЗА;
             return;
+        }
+    }
+
+    private void Советы_запомнить()
+    {
+        if (_игра is not { } игра)
+            return;
+        try
+        {
+            var о = new System.Text.Json.Nodes.JsonObject
+            {
+                ["зерно"] = игра.зерно,
+                ["были"] = new System.Text.Json.Nodes.JsonArray(_советы_были.Select(с => (System.Text.Json.Nodes.JsonNode?)с.ToString()).ToArray()),
+            };
+            System.IO.File.WriteAllText(Пути.Советы, о.ToJsonString());
+        }
+        catch (System.Exception e)
+        {
+            GD.Print($"[советы] не записаны: {e.Message}");
         }
     }
 

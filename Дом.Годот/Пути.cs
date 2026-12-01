@@ -98,6 +98,11 @@ public static class Пути
     /// новой игрой, живёт всю петлю — после смерти герой тот же.</summary>
     public static string Игра => System.IO.Path.Combine(Папка, "игра.json");
 
+    /// <summary>Какие советы первой жизни уже были (ночь 02.12, блок 30): чтобы
+    /// «Продолжить» не начинал их сначала. Привязаны к зерну игры — новая игра
+    /// начинает их заново.</summary>
+    public static string Советы => System.IO.Path.Combine(Папка, "советы.json");
+
     public static bool ЕстьИгра => System.IO.File.Exists(Игра);
 
     /// <summary>
