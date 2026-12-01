@@ -34,7 +34,8 @@ public static partial class Проверки
     {
         var плохо = new List<string>();
         var список = Слух.ЗАПИСИ.ToHashSet(StringComparer.Ordinal);
-        bool Есть(string з) => список.Contains(з);
+        var кодом = Слух.КОДОМ.ToHashSet(StringComparer.Ordinal);
+        bool Есть(string з) => список.Contains(з) || кодом.Contains(з);
 
         // ---- 1. записи ----
         string папка = Path.Combine(Пути.Корень, "Дом.Годот", "звуки");
@@ -49,6 +50,18 @@ public static partial class Проверки
         string читай = File.ReadAllText(Path.Combine(папка, "ЧИТАЙ.md"));
         foreach (var з in Слух.ЗАПИСИ.Where(з => !читай.Contains($"`{з}.mp3`", StringComparison.Ordinal)))
             плохо.Add($"у записи «{з}» нет строки в звуки/ЧИТАЙ.md");
+        // звуки кодом — своя папка, свой список (`конвейер/звуки_кодом.py`)
+        var файлы_кодом = Directory.Exists(Path.Combine(папка, "код"))
+            ? Directory.GetFiles(Path.Combine(папка, "код"), "*.wav").Select(f => Path.GetFileNameWithoutExtension(f)).ToHashSet(StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
+        if (кодом.Count != Слух.КОДОМ.Count || кодом.Overlaps(список))
+            плохо.Add("Слух.КОДОМ: имя дважды или то же, что у записи автора");
+        foreach (var нет in кодом.Except(файлы_кодом).OrderBy(x => x, StringComparer.Ordinal))
+            плохо.Add($"звук кодом «{нет}» в списке, а файла звуки/код/{нет}.wav нет (python конвейер/звуки_кодом.py)");
+        foreach (var лишний in файлы_кодом.Except(кодом).OrderBy(x => x, StringComparer.Ordinal))
+            плохо.Add($"файл звуки/код/{лишний}.wav лежит, а в Слух.КОДОМ его нет");
+        foreach (var з in Слух.КОДОМ.Where(з => !читай.Contains($"`код/{з}.wav`", StringComparison.Ordinal)))
+            плохо.Add($"у звука кодом «{з}» нет строки в звуки/ЧИТАЙ.md");
 
         // имена в вызовах звука у узлов движка: строкой — из списка;
         // $"приставка_{…}" — есть записи с этой приставкой
@@ -87,7 +100,7 @@ public static partial class Проверки
             foreach (Match м in строка.Matches(слух[после..]))
                 if (Есть(м.Groups[1].Value))
                     играют.Add(м.Groups[1].Value);
-        var молчат = Слух.ЗАПИСИ.Where(з => !играют.Contains(з)
+        var молчат = Слух.ЗАПИСИ.Concat(Слух.КОДОМ).Where(з => !играют.Contains(з)
                                             && !приставки.Any(п => з.StartsWith(п, StringComparison.Ordinal)))
                                  .ToList();
         foreach (var з in молчат)

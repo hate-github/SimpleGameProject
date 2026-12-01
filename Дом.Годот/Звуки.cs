@@ -28,7 +28,8 @@ public static class Звуки
     /// в лог: без звука игра идёт дальше.</summary>
     public static AudioStream? Взять(string имя, bool петля = false)
     {
-        string путь = $"res://звуки/{имя}.mp3";
+        // звуки кодом — WAV в своей папке (`Слух.КОДОМ`)
+        string путь = Дом.Экран.Слух.КОДОМ.Contains(имя) ? $"res://звуки/код/{имя}.wav" : $"res://звуки/{имя}.mp3";
         if (!_кэш.TryGetValue(путь, out var поток))
         {
             поток = ResourceLoader.Exists(путь) ? GD.Load<AudioStream>(путь) : null;
@@ -41,6 +42,13 @@ public static class Звуки
         // и не петлёй не бывает — вьюга, лампа и кипение только петлёй.
         if (петля && поток is AudioStreamMP3 mp3)
             mp3.Loop = true;
+        // WAV петлёй — от начала до конца: файл и сделан петлёй
+        if (петля && поток is AudioStreamWav wav && wav.LoopMode == AudioStreamWav.LoopModeEnum.Disabled)
+        {
+            wav.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
+            wav.LoopBegin = 0;
+            wav.LoopEnd = (int)(wav.GetLength() * wav.MixRate);
+        }
         return поток;
     }
 
