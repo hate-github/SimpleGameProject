@@ -62,12 +62,24 @@ public partial class ГлавноеМенюUI : PanelContainer
         // во весь экран: SetAnchorsPreset в дереве оставил бы нулевой прямоугольник
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color("#12110f") });
+        // за меню — ночная хрущёвка в метель (`ФонМенюUI`, один шейдер)
+        AddChild(new ФонМенюUI { Name = "фон" });
 
         var середина = new CenterContainer();
         середина.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(середина);
+        // подложка под кнопками: сцена за ними живая, а читать надо буквы
+        var подложка = new PanelContainer();
+        подложка.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(0.025f, 0.025f, 0.03f, 0.74f),
+            BorderColor = new Color(0.55f, 0.52f, 0.46f, 0.35f),
+            BorderWidthTop = 1, BorderWidthBottom = 1, BorderWidthLeft = 1, BorderWidthRight = 1,
+            ContentMarginLeft = 32, ContentMarginRight = 32, ContentMarginTop = 26, ContentMarginBottom = 26,
+        });
+        середина.AddChild(подложка);
         var оба = new VBoxContainer();
-        середина.AddChild(оба);
+        подложка.AddChild(оба);
 
         // ---- меню ----
         _меню = new VBoxContainer { CustomMinimumSize = new Vector2(420, 0) };
