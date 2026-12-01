@@ -50,8 +50,11 @@ public partial class Мир
     public void Окна_светятся(IEnumerable<Дом.Экран.ДверьСнаружи> двери)
     {
         _горят.Clear();
+        _эфир_у.Clear();
         foreach (var д in двери)
         {
+            if (д.окно && д.живут && д.квартира != _своя)
+                _эфир_у.Add(д.квартира);
             if (д.окно && д.живут)
                 _горят.Add(д.квартира);
             Окно_снаружи(д);
@@ -64,6 +67,7 @@ public partial class Мир
     /// Пересчитывается, только когда стемнело заметно.</summary>
     public void Час_окон(double час)
     {
+        _час_мира = час;
         float ч = (float)(((час % 24) + 24) % 24);
         float утро = Mathf.SmoothStep(7.0f, 9.0f, ч);
         float вечер = 1f - Mathf.SmoothStep(15.5f, 17.5f, ч);
