@@ -88,6 +88,7 @@ public partial class ТелефонUI : PanelContainer
     private Label _время = null!;
     private Label _сеть = null!;
     private Button _провести = null!;
+    private Button _фонарик = null!;
     private bool _был_сел;
     private Tween? _ход;
     private int _показано;                  // сколько реплик чата уже на экране
@@ -161,6 +162,11 @@ public partial class ТелефонUI : PanelContainer
     /// <summary>«Провести время» (ГДД 19): час, заряд — за настроение.
     /// Решает и тратит корневой узел.</summary>
     public System.Action? Провести_время { get; set; }
+
+    /// <summary>Фонарик: включить или выключить — решает корневой узел;
+    /// горит ли — спрашивается каждый кадр.</summary>
+    public System.Action? Фонарик { get; set; }
+    public System.Func<bool>? Фонарик_горит { get; set; }
 
     /// <summary>Телефон убран и уехал вниз — корню: вернуть мышь миру.</summary>
     public System.Action? Спрятан { get; set; }
@@ -244,6 +250,14 @@ public partial class ТелефонUI : PanelContainer
         };
         _провести.Pressed += () => Провести_время?.Invoke();
         столбец.AddChild(_провести);
+        _фонарик = new Button
+        {
+            Text = "фонарик",
+            FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "свет в темноте: заряд садится быстрее",
+        };
+        _фонарик.Pressed += () => Фонарик?.Invoke();
+        столбец.AddChild(_фонарик);
     }
 
     private void Чат_страница()
@@ -619,6 +633,8 @@ public partial class ТелефонUI : PanelContainer
         // сел — вкладки приложений прячутся, остаются мысли; зарядился — назад
         bool сел = Сел_дай?.Invoke() == true;
         _провести.Disabled = сел;
+        _фонарик.Disabled = сел;
+        _фонарик.Text = Фонарик_горит?.Invoke() == true ? "фонарик — выключить" : "фонарик";
         if (сел == _был_сел)
             return;
         _был_сел = сел;
