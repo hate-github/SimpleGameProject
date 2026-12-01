@@ -12,6 +12,8 @@
 //   · над средним подъездом фонарь, в его конусе снег виден ярче;
 //   · снег тремя слоями с порывами ветра, позёмка у сугробов.
 // Цвета сведены сеткой дизеринга, как в мире (`ПиксельUI`).
+// И звучит (ночь 02.12, блок 9): вьюга за окном и ходики — тихо, пока меню
+// видно; меню спряталось — смолкли.
 //
 // Шейдер написан латиницей: кириллицу шейдеры Godot не принимают.
 
@@ -31,6 +33,34 @@ public partial class ФонМенюUI : ColorRect
         Material = new ShaderMaterial { Shader = new Shader { Code = КОД } };
         Обновить();
         Resized += Обновить;
+        // вьюга — на шину ветра, ходики — фон: громкость двигают те же ползунки
+        _вьюга = new AudioStreamPlayer { Stream = Звуки.Взять("вьюга", петля: true), VolumeDb = -22f, Bus = Шины.МЕТЕЛЬ };
+        _ходики = new AudioStreamPlayer { Stream = Звуки.Взять("тиканье", петля: true), VolumeDb = -30f, Bus = Шины.ФОН };
+        AddChild(_вьюга);
+        AddChild(_ходики);
+        Звучать();
+    }
+
+    private AudioStreamPlayer? _вьюга, _ходики;
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationVisibilityChanged)
+            Звучать();
+    }
+
+    /// <summary>Меню видно — звучит, нет — тихо.</summary>
+    private void Звучать()
+    {
+        bool видно = IsVisibleInTree();
+        foreach (var п in new[] { _вьюга, _ходики })
+            if (п is not null && IsInstanceValid(п) && п.Playing != видно)
+            {
+                if (видно)
+                    п.Play();
+                else
+                    п.Stop();
+            }
     }
 
     private void Обновить()

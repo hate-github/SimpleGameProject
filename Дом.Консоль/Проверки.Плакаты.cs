@@ -101,6 +101,11 @@ public static partial class Проверки
             плохо.Add("фон меню: шейдер не найден");
         else if (фон[от..до].Skip(6).Any(c => c is >= 'А' and <= 'я' or 'ё' or 'Ё'))
             плохо.Add("фон меню: в шейдере кириллица — Godot такой шейдер не соберёт");
+        // и звучит, пока видно (ночь 02.12, блок 9): вьюга и ходики, спряталось — тихо
+        if (!фон.Contains("Звуки.Взять(\"вьюга\"", StringComparison.Ordinal) || !фон.Contains("Звуки.Взять(\"тиканье\"", StringComparison.Ordinal))
+            плохо.Add("фон меню молчит: нет вьюги или ходиков");
+        if (!фон.Contains("NotificationVisibilityChanged", StringComparison.Ordinal))
+            плохо.Add("фон меню звучит и под игрой: не гаснет, когда меню спрятано");
         w($"  плакатов на стенах: {имена.Count} ({string.Join(", ", имена)}); фон меню — шейдер");
         return плохо;
     }
