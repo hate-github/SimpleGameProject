@@ -35,6 +35,19 @@ public partial class Мир
     public Предмет? Ходики_предмет { get; private set; }
 
     private Ходики? _ходики;
+    private MeshInstance3D? _ковёр;
+
+    /// <summary>Ковёр под прицелом — подсказку ставит узел.</summary>
+    public Предмет? Ковёр_предмет { get; private set; }
+
+    /// <summary>Сняли ковёр — его нет на стене до конца жизни.</summary>
+    public void Ковёр_снят(bool снят)
+    {
+        if (_ковёр is not null && IsInstanceValid(_ковёр))
+            _ковёр.Visible = !снят;
+        if (Ковёр_предмет is not null && IsInstanceValid(Ковёр_предмет))
+            Ковёр_предмет.Активен = !снят;
+    }
     private Label3D? _лист_число;
     private Label3D? _лист_месяц;
     private Label3D? _лист_неделя;
@@ -51,7 +64,8 @@ public partial class Мир
         {
             var т = GD.Load<Texture2D>("res://модели/квартира/ковёр.jpg");
             float ширина = дальняя ? 2.0f : 1.8f;
-            AddChild(new MeshInstance3D
+            float в = ширина * т.GetHeight() / т.GetWidth();
+            _ковёр = new MeshInstance3D
             {
                 Name = "ковёр",
                 Mesh = new QuadMesh { Size = new Vector2(ширина, ширина * т.GetHeight() / т.GetWidth()) },
@@ -64,7 +78,11 @@ public partial class Мир
                     TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
                 },
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            });
+            };
+            AddChild(_ковёр);
+            // под прицелом: в метель его снимают на утепление (блок 40, `Петля/Ковёр.cs`)
+            Ковёр_предмет = Предмет.Вокруг(_ковёр, new Aabb(new Vector3(-ширина / 2, -в / 2, -0.02f), new Vector3(ширина, в, 0.06f)),
+                                           0.05f, "ковёр");
         }
 
         _ходики = new Ходики
