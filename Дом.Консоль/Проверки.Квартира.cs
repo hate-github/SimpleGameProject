@@ -220,6 +220,25 @@ public static partial class Проверки
             if (!у_стены)
                 плохо.Add($"{сцена}: радио ({rx:0.###}, {ry:0.##}, {rz:0.###}, рыск {рыск}) не у стены");
         }
+        // холодильник ближней кухни: ни в одну коробку заготовки не вдавлен, ниже подоконника
+        {
+            var хол = File.ReadAllText(Path.Combine(годот, "Мир.Холодильник.cs"));
+            var мх = Regex.Match(хол, @"ХОЛОДИЛЬНИК_LX = ([0-9.]+)f, ХОЛОДИЛЬНИК_Z = -([0-9.]+)f \+ ([0-9.]+)f");
+            if (!мх.Success)
+                плохо.Add("холодильник: место не прочитано");
+            else
+            {
+                double hx = double.Parse(мх.Groups[1].Value, CultureInfo.InvariantCulture);
+                double hz = -double.Parse(мх.Groups[2].Value, CultureInfo.InvariantCulture) + double.Parse(мх.Groups[3].Value, CultureInfo.InvariantCulture);
+                var вдавлен = Коробки_заготовки(Path.Combine(годот, "квартира_ближняя.tscn"))
+                    .Where(к => hx + 0.26 > к.min.X && hx - 0.26 < к.max.X && hz + 0.28 > к.min.Z && hz - 0.28 < к.max.Z
+                                && 0.82 > к.min.Y && 0.01 < к.max.Y).Select(к => к.имя).ToList();
+                if (вдавлен.Count > 0)
+                    плохо.Add($"холодильник ({hx}, {hz}) вдавлен в «{string.Join(", ", вдавлен)}»");
+            }
+            if (!File.ReadAllText(Path.Combine(годот, "Мир.cs")).Contains("Холодильник_ток(что.свет);", StringComparison.Ordinal))
+                плохо.Add("холодильник гудит и без тока");
+        }
         if (!File.ReadAllText(Path.Combine(годот, "Мир.cs")).Contains("Радио_на_кухне(с, y, дальняя);", StringComparison.Ordinal))
             плохо.Add("радио нет на кухне: Радио_на_кухне не зовётся");
         string узел = File.ReadAllText(Path.Combine(годот, "ДомУзел.cs"));
