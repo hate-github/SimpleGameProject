@@ -508,7 +508,11 @@ public partial class ТелефонUI : PanelContainer
             Alignment = HorizontalAlignment.Left,
             FocusMode = Control.FocusModeEnum.None,
         };
-        кнопка.Pressed += () => Выбрать(номер);
+        кнопка.Pressed += () =>
+        {
+            Звуки.Сыграть(this, "телефон_тап", -16f);
+            Выбрать(номер);
+        };
         _мысли.AddChild(кнопка);
     }
 
@@ -550,6 +554,8 @@ public partial class ТелефонUI : PanelContainer
     /// <summary>Достать телефон: выезжает снизу в правую руку.</summary>
     public void Достать()
     {
+        if (!открыт)
+            Звуки.Сыграть(this, "телефон_достать", -14f);    // ночь 02.12, блок 33
         открыт = true;
         _ход?.Kill();
         var экран = GetViewportRect().Size;
@@ -572,6 +578,8 @@ public partial class ТелефонUI : PanelContainer
     {
         if (!открыт && !Visible)
             return;
+        if (открыт && !сразу)
+            Звуки.Сыграть(this, "телефон_достать", -18f);
         открыт = false;
         _ход?.Kill();
         if (сразу)
