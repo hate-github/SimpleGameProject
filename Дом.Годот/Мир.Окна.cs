@@ -50,11 +50,15 @@ public partial class Мир
     public void Окна_светятся(IEnumerable<Дом.Экран.ДверьСнаружи> двери)
     {
         _горят.Clear();
+        _свечи_окон.Clear();
         _эфир_у.Clear();
         foreach (var д in двери)
         {
             if (д.окно && д.живут && д.квартира != _своя)
                 _эфир_у.Add(д.квартира);
+            // без света в окне, но живут — у части вечером свеча (блок 36)
+            if (!д.окно && д.живут && !д.окно_выбито && !д.разобрана && Жгут_свечу(д.квартира))
+                _свечи_окон.Add(д.квартира);
             if (д.окно && д.живут)
                 _горят.Add(д.квартира);
             Окно_снаружи(д);
@@ -84,8 +88,9 @@ public partial class Мир
         {
             bool горит = _горят.Contains(кв);
             // днём стекло тёмное, как было; вечером — тёплое, с силой по сумеркам
-            м.Emission = СВЕТ_В_ОКНЕ;      // телевизор мог оставить голубым
-            м.EmissionEnergyMultiplier = горит ? 1.4f * ночь * _сквозь.GetValueOrDefault(кв, 1f) : 0;
+            м.Emission = горит ? СВЕТ_В_ОКНЕ : СВЕЧА;      // телевизор мог оставить голубым
+            м.EmissionEnergyMultiplier = горит ? 1.4f * ночь * _сквозь.GetValueOrDefault(кв, 1f)
+                                       : _свечи_окон.Contains(кв) ? 0.3f * ночь * _сквозь.GetValueOrDefault(кв, 1f) : 0;
         }
     }
 
@@ -97,9 +102,27 @@ public partial class Мир
 
     private static bool Смотрят_телевизор(int кв) => (кв * 7 + 3) % 5 == 0;
 
+    // Свеча в окне (ночь 02.12, блок 36): тока нет, а живут — у части окон
+    // вечером слабый дрожащий тёплый свет. Какие — по номеру, постоянно.
+    private static readonly Color СВЕЧА = new("#ff9a48");
+    private readonly HashSet<int> _свечи_окон = new();
+
+    private static bool Жгут_свечу(int кв) => кв * 11 % 5 < 3;
+
+    /// <summary>Горит ли в окне свеча (проба).</summary>
+    public bool Свеча_в_окне(int кв) => _свечи_окон.Contains(кв);
+
     private void Окна_кадр(double delta)
     {
         _часы_окон += delta;
+        if (_ночь_окон > 0.3)
+            foreach (int кв in _свечи_окон)
+                if (_окна_квартир.TryGetValue(кв, out var м_))
+                {
+                    double т = _часы_окон * 7.0 + кв * 2.9;
+                    float д = (float)(0.8 + 0.12 * Math.Sin(т) + 0.08 * Math.Sin(т * 2.7 + 0.4));
+                    м_.EmissionEnergyMultiplier = 0.3f * _ночь_окон * _сквозь.GetValueOrDefault(кв, 1f) * д;
+                }
         if (_фонари_сеть < 0.2 || _ночь_окон <= 0.3)
             return;
         foreach (var (кв, м) in _окна_квартир)

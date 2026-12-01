@@ -138,6 +138,16 @@ public partial class ДомУзел
         return $"свет: {сколько}, мигает {_мир.Мигает}";
     }
 
+    /// <summary>Проба (только в песочнице): в каких окнах свеча, в каких свет.</summary>
+    public string Проба_свечи()
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        var свечи = Enumerable.Range(1, 20).Where(_мир.Свеча_в_окне).ToList();
+        var свет = Enumerable.Range(1, 20).Where(_мир.Окно_горит).ToList();
+        return $"свечи: [{string.Join(",", свечи)}], горят: [{string.Join(",", свет)}]";
+    }
+
     /// <summary>Громкость к цели — на 12 дБ в секунду; цель null — к тишине
     /// и стоп. Плеер заводится, когда звук впервые нужен.</summary>
     private void Тянуть(ref AudioStreamPlayer? п, string имя, float? цель, double delta)
