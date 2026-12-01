@@ -143,6 +143,67 @@ public partial class Мир
             _ветер_в_окне.Play();
     }
 
+    private StandardMaterial3D? _лампа_мат;
+
+    /// <summary>Абажур под потолком (ночь 02.12, блок 10): провод от потолка,
+    /// тканевый конус, лампочка — горит, когда есть свет.</summary>
+    private void Абажур(Vector3 лампа)
+    {
+        var ткань = Материал(new Color("#b8763a"), 0.95f);
+        ткань.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        float потолок = лампа.Y + 0.25f;
+        Меш(Материал(new Color("#1c1a18"), 0.6f), new Vector3(0.008f, 0.2f, 0.008f), new Vector3(лампа.X, потолок - 0.1f, лампа.Z));
+        AddChild(new MeshInstance3D
+        {
+            Name = "абажур",
+            Mesh = new CylinderMesh { TopRadius = 0.07f, BottomRadius = 0.24f, Height = 0.17f, CapTop = true, CapBottom = false, RadialSegments = 16 },
+            Position = new Vector3(лампа.X, потолок - 0.27f, лампа.Z),
+            MaterialOverride = ткань,
+        });
+        _лампа_мат = new StandardMaterial3D
+        {
+            AlbedoColor = new Color("#f4ead0"),
+            EmissionEnabled = true,
+            Emission = new Color("#ffd9a0"),
+            EmissionEnergyMultiplier = 0f,
+        };
+        AddChild(new MeshInstance3D
+        {
+            Name = "лампочка",
+            Mesh = new SphereMesh { Radius = 0.04f, Height = 0.09f },
+            Position = new Vector3(лампа.X, потолок - 0.36f, лампа.Z),
+            MaterialOverride = _лампа_мат,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        // свет — из-под абажура: вниз, а не в потолок
+        _лампочка!.Position = new Vector3(лампа.X, потолок - 0.4f, лампа.Z);
+    }
+
+    private void Абажур_свет(bool свет)
+    {
+        if (_лампа_мат is not null)
+            _лампа_мат.EmissionEnergyMultiplier = свет ? 3.0f : 0f;
+    }
+
+    /// <summary>Занавески на окне комнаты (ночь 02.12, блок 10): карниз и два
+    /// полотнища по бокам проёма, от карниза почти до пола. Окно вдоль z,
+    /// в стене с +lx — полотнища на палец в комнату от стены.</summary>
+    private void Занавески(float с, float lx, float z, float y, float ширина)
+    {
+        var ткань = Материал(new Color("#6f7a5c"), 1.0f);
+        float от = lx - 0.11f - 0.07f;              // от середины стены — в комнату
+        float низ = 0.35f, верх = ПЕРЕМЫЧКА + 0.25f;
+        Меш(Материал(new Color("#3b2a1c"), 0.7f), new Vector3(0.03f, 0.03f, ширина + 1.1f), Точка(с, от + 0.02f, y + верх + 0.03f, z));
+        foreach (int знак in new[] { -1, 1 })
+        {
+            float край = z + знак * (ширина / 2 + 0.22f);
+            // складки: три полосы чуть вперёд-назад
+            for (int i = 0; i < 3; i++)
+                Меш(ткань, new Vector3(0.015f, верх - низ, 0.17f),
+                    Точка(с, от - (i % 2) * 0.03f, y + (верх + низ) / 2, край + (i - 1) * 0.15f));
+        }
+    }
+
     /// <summary>Что на листке календаря (проба).</summary>
     public string Календарь_словами()
         => _лист_число is null ? "нет" : $"{_лист_число.Text} {_лист_месяц?.Text}, {_лист_неделя?.Text}";

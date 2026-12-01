@@ -75,6 +75,10 @@ public static partial class Проверки
                 плохо.Add($"нет модели/квартира/{файл} (python конвейер/квартира_стены.py)");
         if (!File.ReadAllText(Path.Combine(годот, "Мир.cs")).Contains("Стены_квартиры(с, y, дальняя);", StringComparison.Ordinal))
             плохо.Add("своя квартира без вещей на стенах: Стены_квартиры не зовётся");
+        string мир_cs = File.ReadAllText(Path.Combine(годот, "Мир.cs"));
+        foreach (var нужно in new[] { "Абажур(_лампочка.Position);", "Абажур_свет(что.свет);", "Занавески(с, lx, z, y, ширина);" })
+            if (!мир_cs.Contains(нужно, StringComparison.Ordinal))
+                плохо.Add($"своя квартира: мир не зовёт {нужно.Split('(')[0]} — абажур и занавески (ночь 02.12, блок 10)");
         if (!File.ReadAllText(Path.Combine(годот, "ДомУзел.cs")).Contains("_мир.Час_квартиры(", StringComparison.Ordinal))
             плохо.Add("ходики стоят: узел не говорит миру час героя (Час_квартиры)");
 
