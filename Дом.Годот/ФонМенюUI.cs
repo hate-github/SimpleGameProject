@@ -23,6 +23,24 @@ namespace Дом.Годот;
 
 public partial class ФонМенюUI : ColorRect
 {
+    /// <summary>Сколько метели (0..1): в меню и в метель — вся, на экране
+    /// первой жизни до неё — редкий снег (ещё обычный ноябрь).</summary>
+    public float Метель
+    {
+        get => _метель;
+        set
+        {
+            _метель = value;
+            if (Material is ShaderMaterial м)
+                м.SetShaderParameter("storm", value);
+        }
+    }
+
+    private float _метель = 1f;
+
+    /// <summary>Без звука: под экраном перехода звучит своё.</summary>
+    public bool Тихо { get; set; }
+
     /// <summary>Строк кадра по вертикали — зерно пикселя.</summary>
     public int Строк { get; set; } = 220;
 
@@ -52,7 +70,7 @@ public partial class ФонМенюUI : ColorRect
     /// <summary>Меню видно — звучит, нет — тихо.</summary>
     private void Звучать()
     {
-        bool видно = IsVisibleInTree();
+        bool видно = IsVisibleInTree() && !Тихо;
         foreach (var п in new[] { _вьюга, _ходики })
             if (п is not null && IsInstanceValid(п) && п.Playing != видно)
             {
@@ -69,6 +87,7 @@ public partial class ФонМенюUI : ColorRect
             return;
         м.SetShaderParameter("size", new Vector2(System.Math.Max(Size.X, 1), System.Math.Max(Size.Y, 1)));
         м.SetShaderParameter("rows", (float)Строк);
+        м.SetShaderParameter("storm", _метель);
     }
 
     private const string КОД = """
@@ -76,6 +95,7 @@ shader_type canvas_item;
 
 uniform vec2 size = vec2(1280.0, 800.0);
 uniform float rows = 220.0;
+uniform float storm = 1.0;
 
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0,
                                   3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -223,12 +243,12 @@ void fragment() {
     col = mix(col, vec3(0.20, 0.22, 0.26), smoothstep(0.5, 0.85, haze) * 0.35);
 
     // falling snow, three layers, near ones bigger and faster
-    float wind = 0.25 + 0.6 * gust;
+    float wind = (0.25 + 0.6 * gust) * (0.3 + 0.7 * storm);
     float sn = snow(p, 34.0, 2.2, wind * 3.0, t, 0.13) * 0.4
              + snow(p + 3.7, 22.0, 3.0, wind * 4.0, t, 0.15) * 0.65
              + snow(p + 9.1, 13.0, 4.2, wind * 5.5, t, 0.16);
     float inlight = 1.0 + 2.0 * cone;
-    col += vec3(0.8, 0.82, 0.88) * sn * 0.55 * inlight;
+    col += vec3(0.8, 0.82, 0.88) * sn * 0.55 * inlight * (0.2 + 0.8 * storm);
 
     // vignette and a quiet middle for the menu
     vec2 v = uv - 0.5;

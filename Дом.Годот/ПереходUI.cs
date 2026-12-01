@@ -34,6 +34,10 @@ public partial class ПереходUI : PanelContainer
     private LineEdit _поле = null!;
     private Button _дальше = null!;
     private System.Action<string>? _ответ;
+    private ФонМенюUI? _фон;
+
+    /// <summary>Сколько метели на фоне экрана: 0 — ещё обычный ноябрь.</summary>
+    public float Метель_на_фоне { set { if (_фон is not null) _фон.Метель = value; } }
 
     public override void _Ready()
     {
@@ -46,6 +50,13 @@ public partial class ПереходUI : PanelContainer
         // сейчас утро первого дня
         var фон = new StyleBoxFlat { BgColor = new Color("#12110f") };
         AddThemeStyleboxOverride("panel", фон);
+        // за словами — та же ночь, что в меню, притушенная (ночь 02.12, блок 38);
+        // звуков у неё здесь нет — под экраном звучит своё
+        _фон = new ФонМенюUI { Name = "фон", Тихо = true };
+        AddChild(_фон);
+        var притушить = new ColorRect { Color = new Color(0.02f, 0.02f, 0.025f, 0.62f), MouseFilter = MouseFilterEnum.Ignore };
+        притушить.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(притушить);
 
         // не влезло в экран — листается (`Прокрутка`)
         var середина = Прокрутка.По_центру(this);
