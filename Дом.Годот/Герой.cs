@@ -39,6 +39,47 @@ public partial class Герой : CharacterBody3D
 	/// <summary>Бежит ли сейчас: держит «бег» и идёт.</summary>
 	public bool Бежит { get; private set; }
 
+	/// <summary>Присел (вечер 02.12): глаза ниже, ни шагу — первый шаг поднимает.</summary>
+	public bool Сидит { get; private set; }
+	private float _сидя;                       // 0 — стоит, 1 — сидит: глаза опускаются плавно
+	private const float ГЛАЗА = 1.62f, ГЛАЗА_СИДЯ = 1.12f;
+
+	private Vector3 _где_сел;
+	private Vector3? _встать_на;                // откуда подошёл — туда и встаёт
+
+	/// <summary>
+	/// Сесть на вещь (<paramref name="на"/> — середина сиденья по полу): тело —
+	/// на неё, сквозь мебель (иначе капсула её же и вытолкнет), развернувшись
+	/// спиной к ней, взгляд — прямо перед собой. Перенесли (сон, пролог, новая
+	/// жизнь) — встал сам.
+	/// </summary>
+	public void Сесть(Vector3 на)
+	{
+		_встать_на = GlobalPosition;
+		var от = new Vector2(на.X - GlobalPosition.X, на.Z - GlobalPosition.Z);
+		CollisionMask &= ~Хранилище.СЛОЙ_МЕБЕЛИ;
+		GlobalPosition = new Vector3(на.X, GlobalPosition.Y, на.Z);
+		// подошёл и сел — лицом туда, откуда подходил
+		if (от.Length() > 0.05f)
+			Rotation = new Vector3(0, Mathf.Atan2(от.X, от.Y), 0);
+		Прямо();
+		Сидит = true;
+		_где_сел = GlobalPosition;
+	}
+
+	/// <summary>Встать (шаг, бег, или узел — пролог, новая жизнь): туда, откуда сел,
+	/// если с тех пор не переносили.</summary>
+	public void Встать()
+	{
+		if (!Сидит)
+			return;
+		Сидит = false;
+		CollisionMask |= Хранилище.СЛОЙ_МЕБЕЛИ;
+		if (_встать_на is { } где && new Vector2(GlobalPosition.X - _где_сел.X, GlobalPosition.Z - _где_сел.Z).Length() < 0.3f)
+			GlobalPosition = new Vector3(где.X, GlobalPosition.Y, где.Z);
+		_встать_на = null;
+	}
+
 	[Export] public float Чувствительность { get; set; } = 0.0022f;
 
 	/// <summary>Множитель к чувствительности и инверсия взгляда по вертикали —
@@ -385,6 +426,14 @@ public partial class Герой : CharacterBody3D
 			if (Управление.Зажато(Клавиши.ВЛЕВО)) куда.X -= 1;
 			if (Управление.Зажато(Клавиши.ВПРАВО)) куда.X += 1;
 			куда = куда.Normalized();
+			// сидит — первый шаг поднимает, но в этот кадр ещё не идёт
+			if (Сидит && куда != Vector2.Zero)
+				Встать();
+			// перенесли (лёг у постели, новая жизнь) — уже не сидит
+			if (Сидит && new Vector2(GlobalPosition.X - _где_сел.X, GlobalPosition.Z - _где_сел.Z).Length() > 0.3f)
+				Встать();
+			if (Сидит || _сидя > 0.3f)
+				куда = Vector2.Zero;
 
 			// замёрзший и усталый идёт медленнее — это и есть «замедление»
 			float скорость = Шаг * (float)(1.0 - 0.45 * Тяжесть);
@@ -458,9 +507,11 @@ public partial class Герой : CharacterBody3D
 
 		// взгляд качает от холода и паники: мелко и медленно, не тряской
 		float кач = (float)Дрожь * 0.012f;
+		_сидя = Mathf.MoveToward(_сидя, Сидит ? 1f : 0f, (float)delta * 2.5f);
+		float глаза = Mathf.Lerp(ГЛАЗА, ГЛАЗА_СИДЯ, Mathf.SmoothStep(0f, 1f, _сидя));
 		_глаза.Position = new Vector3(
 			Mathf.Sin((float)_часы * 1.7f) * кач,
-			1.62f + Mathf.Sin((float)_часы * 2.3f) * кач,
+			глаза + Mathf.Sin((float)_часы * 2.3f) * кач,
 			0);
 
 		Перед_дверью = null;

@@ -121,6 +121,36 @@ public static partial class Проверки
             if (!стены.Contains(вещь, StringComparison.Ordinal))
                 плохо.Add($"колесо: у вещи на стене нет «посмотреть» ({вещь}) — E у неё молчит");
         w($"  колесо: узел — E открывает колесо, у вещей своё колесо");
+
+        // ---- 5. присесть: у стула и табурета, камера ниже, встаёт первым шагом ----
+        {
+            if (!Дом.Экран.Тишина.СЕСТЬ_НА.SetEquals(new[] { "стул", "табурет" })
+                || !(Дом.Экран.Тишина.Ждать(true) < Дом.Экран.Тишина.Ждать(false)))
+                плохо.Add("колесо: присесть — не у стула и табурета, или сидя думается не быстрее");
+            var присел = new[]
+            {
+                Дом.Экран.Тишина.Присел(0.0, true, false), Дом.Экран.Тишина.Присел(0.6, false, false),
+                Дом.Экран.Тишина.Присел(0.0, false, true), Дом.Экран.Тишина.Присел(0.0, false, false),
+                Дом.Экран.Тишина.Присел(0.0, true, true),
+            };
+            if (!присел[0].Contains("холодно", StringComparison.Ordinal) || !присел[1].Contains("Ноги", StringComparison.Ordinal)
+                || присел[2] == присел[3] || присел[4].Contains("холодно", StringComparison.Ordinal))
+                плохо.Add($"колесо: мысль, когда присел, — не по усталости и холоду: {string.Join(" / ", присел)}");
+            string тишина = Узел("ДомУзел.Тишина.cs"), герой = Узел("Герой.cs"), мир_дров = Узел("Мир.Дрова.cs");
+            if (!тишина.Contains("if (Тишина.СЕСТЬ_НА.Contains(id) && !_герой.Сидит)", StringComparison.Ordinal)
+                || !тишина.Contains("_стоит < Тишина.Ждать(_герой.Сидит)", StringComparison.Ordinal)
+                || !дрова.Contains("_мир.Колесо_дров = Колесо_дров;", StringComparison.Ordinal)
+                || !мир_дров.Contains("п.Колесо = () => Колесо_дров is { } к ? к(id, п)", StringComparison.Ordinal))
+                плохо.Add("колесо: у стула и табурета нет «присесть» или сидя думается как стоя");
+            if (!герой.Contains("if (Сидит && куда != Vector2.Zero)", StringComparison.Ordinal)
+                || !герой.Contains("Mathf.Lerp(ГЛАЗА, ГЛАЗА_СИДЯ,", StringComparison.Ordinal)
+                || !герой.Contains("if (Сидит || _сидя > 0.3f)", StringComparison.Ordinal)
+                || !герой.Contains("GlobalPosition.Z - _где_сел.Z).Length() > 0.3f)", StringComparison.Ordinal)
+                || !герой.Contains("CollisionMask &= ~Хранилище.СЛОЙ_МЕБЕЛИ;", StringComparison.Ordinal)
+                || !герой.Contains("CollisionMask |= Хранилище.СЛОЙ_МЕБЕЛИ;", StringComparison.Ordinal))
+                плохо.Add("колесо: сидящий герой не встаёт шагом, ходит сидя или глаза не опускаются");
+            w($"  колесо: присесть — {присел[1]}");
+        }
         return плохо;
     }
 }

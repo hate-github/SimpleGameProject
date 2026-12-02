@@ -19,6 +19,9 @@ public partial class Мир
     /// <summary>Дело у вещи по клавише действия — у узла (id вещи).</summary>
     public System.Action<string>? Разобрать_дрова { get; set; }
 
+    /// <summary>Колесо вещи (вечер 02.12: «присесть» у стула и табурета) — у узла.</summary>
+    public System.Func<string, Предмет, IReadOnlyList<КолесоUI.Дело>>? Колесо_дров { get; set; }
+
     /// <summary>Вещь своей квартиры, которую можно разобрать: область вокруг
     /// неё (в осях опоры — поворот вещи учтён сам) и посуда на ней.</summary>
     private void На_дрова(string id, Node3D опора, Aabb рамка, List<Node3D>? посуда = null)
@@ -27,8 +30,12 @@ public partial class Мир
         var п = Предмет.Вокруг(опора, местная, 0.1f, $"дрова_{id}");
         п.Подсказка = () => Подсказка_дров?.Invoke(id) ?? "";
         п.Действие = () => Разобрать_дрова?.Invoke(id);
+        п.Колесо = () => Колесо_дров is { } к ? к(id, п) : new List<КолесоUI.Дело>();
         _на_дрова[id] = (опора, (посуда ?? new()).Select(н => (н, н.Position)).ToList(), п);
     }
+
+    /// <summary>Вещь на дрова по id (пробы песочницы) — или null.</summary>
+    public Node3D? Опора_дров(string id) => _на_дрова.TryGetValue(id, out var в) ? в.опора : null;
 
     /// <summary>Показать квартиру без разобранного.</summary>
     public void Разобранное(IReadOnlyCollection<string> что)
