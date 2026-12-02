@@ -130,6 +130,19 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _жалоба_героя = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _жалоба = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _донести = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _ободрить = new(StringComparer.Ordinal);
+
+    /// <summary>Что сосед ответит, когда герой его ободрил (вечер 02.12): злой —
+    /// отмахнётся, прочие — по тому, что давит: «тоска» или «страх».</summary>
+    public string Ободрить(NPC я, NPC с, string нужда, long зерно, int раз)
+        => Слова(Одна(_ободрить[Отношение(я, с) == "злой" ? "злой" : нужда], зерно, "ободрить", с.id, раз), с, я);
+
+    /// <summary>От чего можно ободрить: «тоска» и «страх» из `Нужда`; прочее — нет.</summary>
+    public static string? Ободрить_от(NPC с) => Нужда(с) is "тоска" or "страх" ? Нужда(с) : null;
+
+    /// <summary>Строки «ободрить» — для проверки.</summary>
+    public IReadOnlyList<string> Ободрить_список(string ключ)
+        => _ободрить.TryGetValue(ключ, out var с) ? с : Array.Empty<string>();
 
     /// <summary>Что сосед скажет, когда герой взялся донести его ношу (вечер 02.12):
     /// свой — тепло, прочие — удивлённо, злой — не отдаст.</summary>
@@ -291,6 +304,8 @@ public sealed partial class Беседы
             _жалоба_героя[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("донести").EnumerateObject())
             _донести[x.Name] = Список(x.Value);
+        foreach (var x in б.GetProperty("ободрить").EnumerateObject())
+            _ободрить[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("жалоба").EnumerateObject())
             _жалоба[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("толкнул").EnumerateObject())
