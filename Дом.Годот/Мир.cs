@@ -220,6 +220,8 @@ public partial class Мир : Node3D
         _намело = null;
         _записки.Clear();               // таблички записок висели на прежних дверях
         _укрепления.Clear();            // доски и лист — на прежних створках
+        _порог = null;                  // и сосед на пороге — у прежней двери
+        _прихожая = null;
         _инструменты_дома.Clear();
         _инструменты_дома_ключ = "";
         _под_полкой = null;
@@ -2665,11 +2667,14 @@ public partial class Мир : Node3D
     /// <summary>Фигура соседа по id — в подъезде или во дворе (вечер 02.12: толкнул — обернулся).</summary>
     /// <summary>Все фигуры соседей в мире — в подъезде, во дворе, в магазине.</summary>
     public IEnumerable<Сосед3D> Все_фигуры
-        => _люди.Values.Concat(_во_дворе.Values).Where(ф => GodotObject.IsInstanceValid(ф) && ф.IsInsideTree());
+        => _люди.Values.Concat(_во_дворе.Values).Where(ф => GodotObject.IsInstanceValid(ф) && ф.IsInsideTree())
+                 .Concat(Фигура_на_пороге is { } п ? new[] { п } : System.Array.Empty<Сосед3D>());
 
     public Сосед3D? Сосед_по_id(string id)
         => _люди.Values.Concat(_во_дворе.Values)
-                 .FirstOrDefault(ф => GodotObject.IsInstanceValid(ф) && string.Equals(ф.id, id, StringComparison.Ordinal));
+                 .FirstOrDefault(ф => GodotObject.IsInstanceValid(ф) && string.Equals(ф.id, id, StringComparison.Ordinal))
+           // открыл дверь на разговор — стоит на пороге (`Мир.НаПороге.cs`)
+           ?? (Фигура_на_пороге is { } п && string.Equals(п.id, id, StringComparison.Ordinal) ? п : null);
 
     /// <summary>Кто стоит рядом с этой фигурой (ближе <paramref name="радиус"/>, на том
     /// же этаже, не идёт) — с ним она и говорит, если не с героем.</summary>

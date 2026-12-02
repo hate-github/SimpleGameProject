@@ -2297,6 +2297,16 @@ public partial class Сосед3D : StaticBody3D
         _взгляд.Вправо = лицо.Cross(Vector3.Up).Normalized();
     }
 
+    /// <summary>Дома шапку не носят (сосед на пороге своей квартиры, `Мир.НаПороге.cs`).
+    /// Снимается только шапка: под курткой и перчатками зоны тела вынуты из сетки
+    /// (`ВещьТела.прячет`), без них сосед остался бы без рук и груди.</summary>
+    public void Без_шапки()
+    {
+        foreach (var вещь in Тела.МУЖЧИНА.вещи.Where(в => в.прячет.Count == 0))
+            foreach (var н in FindChildren(вещь.сетка, "MeshInstance3D", true, false))
+                ((MeshInstance3D)н).Visible = false;
+    }
+
     /// <summary>Кивок сейчас, рад — для пробы (`ДомУзел.Проба_прицел`).</summary>
     public float Кивок_сейчас => _взгляд?.Кивок ?? 0f;
 
