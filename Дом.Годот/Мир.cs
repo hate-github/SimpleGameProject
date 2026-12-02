@@ -2608,6 +2608,11 @@ public partial class Мир : Node3D
         Звуки.Пустить(п, поток, -9f, 0f);
     }
 
+    /// <summary>Фигура соседа по id — в подъезде или во дворе (вечер 02.12: толкнул — обернулся).</summary>
+    public Сосед3D? Сосед_по_id(string id)
+        => _люди.Values.Concat(_во_дворе.Values)
+                 .FirstOrDefault(ф => GodotObject.IsInstanceValid(ф) && string.Equals(ф.id, id, StringComparison.Ordinal));
+
     /// <summary>Кто стоит рядом с этой фигурой (ближе <paramref name="радиус"/>, на том
     /// же этаже, не идёт) — с ним она и говорит, если не с героем.</summary>
     public Сосед3D? Рядом_с(Сосед3D ф, float радиус = 1.8f)

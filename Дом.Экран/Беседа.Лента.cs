@@ -125,6 +125,22 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _по_виду = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _привет_по_часу = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _чай = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _толкнул = new(StringComparer.Ordinal);
+
+    /// <summary>Толкнул соседа — не чаще, секунд (у одного и того же).</summary>
+    public const double ТОЛКНУЛ_НЕ_ЧАЩЕ = 20.0;
+
+    /// <summary>
+    /// Герой налетел на соседа (вечер 02.12): что тот скажет — по отношению
+    /// к нему (свой — «полегче!», чужой — «смотреть надо», злой — с угрозой).
+    /// Только слова: дом не трогается.
+    /// </summary>
+    public string Толкнул(NPC я, NPC с, long зерно, int раз)
+        => Слова(Одна(_толкнул[Отношение(я, с)], зерно, "толкнул", с.id, раз), с, я);
+
+    /// <summary>Строки «толкнул» для отношения — для проверки.</summary>
+    public IReadOnlyList<string> Толкнул_список(string кто)
+        => _толкнул.TryGetValue(кто, out var с) ? с : Array.Empty<string>();
 
     /// <summary>
     /// Позовёт ли сосед на чай (вечер 02.12): только до метели (в метель чужой
@@ -239,6 +255,8 @@ public sealed partial class Беседы
             _о_чём[x.Name] = x.Value.GetString()!;
         foreach (var x in б.GetProperty("по_виду").EnumerateObject())
             _по_виду[x.Name] = Список(x.Value);
+        foreach (var x in б.GetProperty("толкнул").EnumerateObject())
+            _толкнул[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("чай").EnumerateObject())
             if (x.Value.ValueKind == JsonValueKind.Object)
                 foreach (var к_ in x.Value.EnumerateObject())
