@@ -129,6 +129,7 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _толкнул = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _уставился = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _окликнуть = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _следом = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _жалоба_героя = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _жалоба = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _донести = new(StringComparer.Ordinal);
@@ -289,6 +290,35 @@ public sealed partial class Беседы
     /// <summary>Строки «уставился» одного вида — для проверки.</summary>
     public IReadOnlyList<string> Уставился_список(string кто)
         => _уставился.TryGetValue(кто, out var с) ? с : Array.Empty<string>();
+
+    /// <summary>Идёт по пятам — ближе, метров (`ДомУзел.Следом_кадр`).</summary>
+    public const float СЛЕДОМ_БЛИЖЕ = 3f;
+
+    /// <summary>Сколько секунд подряд герой держится рядом с идущим, пока тот не обернётся.</summary>
+    public const double СЛЕДОМ_СЕКУНД = 8.0;
+
+    /// <summary>И сколько метров тот за это время прошёл: стоять рядом с идущим
+    /// мимо или толкаться в заторе — не «следом».</summary>
+    public const float СЛЕДОМ_ПРОШЁЛ = 4f;
+
+    /// <summary>Обернулся — не чаще, секунд (у одного и того же).</summary>
+    public const double СЛЕДОМ_НЕ_ЧАЩЕ = 180.0;
+
+    /// <summary>
+    /// Герой идёт за соседом по пятам (ночь 03.12, просьба автора: «NPC
+    /// взаимодействовали с игроком правильно» — идущий не замечал хвоста):
+    /// свой — «нам по пути?», чужой — «вы за мной идёте?», злой — «чего
+    /// привязался?», кто боится — «не иди за мной». Как на взгляд в упор
+    /// (`Уставился_кто`). Только слова: он идёт дальше.
+    /// </summary>
+    public string Следом(NPC я, NPC с, long зерно, int раз)
+        => _следом.TryGetValue(Уставился_кто(я, с), out var из) && из.Count > 0
+            ? Слова(Одна(из, зерно, "следом", с.id, раз), с, я)
+            : "…";
+
+    /// <summary>Строки «следом» одного вида — для проверки.</summary>
+    public IReadOnlyList<string> Следом_список(string кто)
+        => _следом.TryGetValue(кто, out var с) ? с : Array.Empty<string>();
 
     /// <summary>Как далеко окликают (луч героя `Герой.Окликнуть`), метров:
     /// рука дотягивается на 2.2, голос — через площадку и марш.</summary>
@@ -469,6 +499,8 @@ public sealed partial class Беседы
             _толкнул[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("уставился").EnumerateObject())
             _уставился[x.Name] = Список(x.Value);
+        foreach (var x in б.GetProperty("следом").EnumerateObject())
+            _следом[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("окликнуть").EnumerateObject())
             if (x.Value.ValueKind == JsonValueKind.Object)          // «молчит», «не_дождался» — по отношению
                 foreach (var к_ in x.Value.EnumerateObject())

@@ -2252,6 +2252,19 @@ public partial class Мир : Node3D
         return $"пойти {id}: {путь.Length} точек";
     }
 
+    /// <summary>Проба (только песочница, `ДомУзел.Проба_вести`): настоящий сосед
+    /// <paramref name="id"/> идёт по сетке туда, где <paramref name="б"/>, и встаёт там
+    /// (проба «следом»: за ним идут по пятам — пробные фигуры в `Все_фигуры` не входят).</summary>
+    public string Проба_вести(string id, Vector3 б)
+    {
+        if (Сосед_по_id(id) is not { } ф)
+            return $"вести {id}: нет фигуры";
+        if (_навигация?.Путь(ф.GlobalPosition, б) is not { } путь)
+            return $"вести {id}: пути нет";
+        ф.Идти(путь, бегом: false, () => ф.Встать(б, 0, $"сосед_{id}", твёрдый: true));
+        return $"вести {id}: {путь.Length} точек, {ф.GlobalPosition.DistanceTo(б):0.0} м";
+    }
+
     /// <summary>Проба (только песочница, `ДомУзел.Проба_в_гости`): пробный сосед
     /// идёт к двери <paramref name="кв"/> и встаёт у косяка, как гость
     /// (`Место_у_двери`, имя «дверь{кв}_{id}»), — стоит <paramref name="стоять"/> с.</summary>
@@ -2673,12 +2686,12 @@ public partial class Мир : Node3D
         Звуки.Пустить(п, поток, -9f, 0f);
     }
 
-    /// <summary>Фигура соседа по id — в подъезде или во дворе (вечер 02.12: толкнул — обернулся).</summary>
     /// <summary>Все фигуры соседей в мире — в подъезде, во дворе, в магазине.</summary>
     public IEnumerable<Сосед3D> Все_фигуры
         => _люди.Values.Concat(_во_дворе.Values).Where(ф => GodotObject.IsInstanceValid(ф) && ф.IsInsideTree())
                  .Concat(Фигура_на_пороге is { } п ? new[] { п } : System.Array.Empty<Сосед3D>());
 
+    /// <summary>Фигура соседа по id — в подъезде, во дворе, на пороге (вечер 02.12: толкнул — обернулся).</summary>
     public Сосед3D? Сосед_по_id(string id)
         => _люди.Values.Concat(_во_дворе.Values)
                  .FirstOrDefault(ф => GodotObject.IsInstanceValid(ф) && string.Equals(ф.id, id, StringComparison.Ordinal))
