@@ -208,6 +208,14 @@ public static partial class Проверки
             if (!б.По_виду_список("болен").Any(x => болен.ToLowerInvariant().StartsWith(
                     Беседы.Слова(x, с0, я).Split(',', ';')[0].ToLowerInvariant(), StringComparison.Ordinal)))
                 плохо.Add($"беседа: больной — болезнь не первой: «{болен}»");
+            с0.trust[я.id] = 5.0; с0.hate[я.id] = 0;
+            string своему = б.По_виду(я, с0, false, false, 5, 0);
+            с0.hate[я.id] = 40;
+            string злому = б.По_виду(я, с0, false, false, 5, 0);
+            с0.hate[я.id] = 0;
+            if (!своему.EndsWith("по-доброму.", StringComparison.Ordinal)
+                || !злому.EndsWith("исподлобья.", StringComparison.Ordinal))
+                плохо.Add($"беседа: «присмотреться» не говорит, как сосед смотрит на героя: «{своему}» / «{злому}»");
             вид_итог = $"спокоен «{спокоен}», замёрз «{замёрз}», болен «{болен}»";
         }
         w($"  беседа: присмотреться — {вид_итог}");
