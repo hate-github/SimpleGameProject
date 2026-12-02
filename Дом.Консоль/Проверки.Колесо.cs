@@ -355,6 +355,31 @@ public static partial class Проверки
             w($"  колесо: лечь в снег — «{до.весть}» / «{метель.весть}»");
         }
 
+        // ---- 5т. со двора посмотрел на своё окно: по свету, метели и памяти; не сквозь стену ----
+        {
+            var слова = new[]
+            {
+                Дом.Экран.Тишина.Своё_окно(true, false, false), Дом.Экран.Тишина.Своё_окно(true, false, true),
+                Дом.Экран.Тишина.Своё_окно(false, false, false), Дом.Экран.Тишина.Своё_окно(false, true, false),
+            };
+            if (слова.Distinct().Count() != 4 || Дом.Экран.Тишина.Своё_окно(true, true, true) != слова[3]
+                || Дом.Экран.Тишина.Своё_окно(false, false, true) != слова[2] || !слова[1].Contains("инеем", StringComparison.Ordinal))
+                плохо.Add($"колесо: своё окно — слова не по свету, метели или памяти: {string.Join(" / ", слова)}");
+            string ветки = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.СВеток.cs"));
+            string тиш = Узел("ДомУзел.Тишина.cs").Replace("\r\n", "\n");
+            if (!Узел("ДомУзел.cs").Replace("\r\n", "\n").Contains("\n        Своё_окно_кадр(delta);", StringComparison.Ordinal)
+                || !тиш.Contains("if ((о - глаз).Length() > 40f || от_взгляда > НА_ОКНО_РАД)", StringComparison.Ordinal)
+                || !Узел("Мир.cs").Contains("_свои_окна.Add(Точка(с, lx, y + (ПОДОКОННИК + ПЕРЕМЫЧКА) / 2, z));", StringComparison.Ordinal)
+                || !Узел("Мир.cs").Replace("\r\n", "\n").Contains("\n        _свои_окна.Clear();\n", StringComparison.Ordinal)
+                || !тиш.Contains("\n        _своё_окно_след = сейчас + Тишина.ОКНО_НЕ_ЧАЩЕ;\n", StringComparison.Ordinal)
+                || !тиш.Contains("        if (!_мир.Видно_из(глаз, о))\n            return;", StringComparison.Ordinal)
+                || !тиш.Contains("if (_на_окно < Тишина.ОКНО_СМОТРЕТЬ || сейчас < _своё_окно_след || _на_ходу_ещё > 0)", StringComparison.Ordinal)
+                || !тиш.Contains("Тишина.Своё_окно(_пролог is not null, _мир.Окно_горит(_мир.Своя_квартира), Помнит_метель)", StringComparison.Ordinal)
+                || !ветки.Contains("return GetWorld3D().DirectSpaceState.IntersectRay(луч).Count == 0;", StringComparison.Ordinal))
+                плохо.Add("колесо: своё окно — не зовётся в кадре, видно сквозь стену или мысль без передышки");
+            w($"  колесо: своё окно — «{слова[0]}»");
+        }
+
         // ---- 5с. снежком в своего снеговика: первый сносит голову, дальше — хватит ----
         {
             var слова = new[]

@@ -120,6 +120,33 @@ public partial class Мир
                           .Select(п => (п.Key, п.Value.GlobalTransform * ((Грани_стекла(п.Value)[0] + Грани_стекла(п.Value)[1] + Грани_стекла(п.Value)[2]) / 3f)))
                           .OrderBy(п => п.Item2.Z).Select(п => ((int, Vector3)?)п).FirstOrDefault();
 
+    /// <summary>Своя квартира героя в этом мире.</summary>
+    public int Своя_квартира => _своя;
+
+    // Окна своей квартиры: её строит мир, не файл дома (там она пропущена), — середины
+    // стёкол запоминает `Окно`.
+    private readonly List<Vector3> _свои_окна = new();
+
+    /// <summary>Середины стёкол своей квартиры.</summary>
+    public IReadOnlyList<Vector3> Свои_окна => _свои_окна;
+
+    /// <summary>Своё окно, ближе всех к взгляду из <paramref name="глаз"/> вдоль
+    /// <paramref name="куда"/>, и на сколько радиан взгляд от него.</summary>
+    public (Vector3 где, float от_взгляда)? Своё_окно_у_взгляда(Vector3 глаз, Vector3 куда)
+        => _свои_окна.Count == 0 ? null
+         : _свои_окна.Select(о => (о, куда.AngleTo(о - глаз))).MinBy(п => п.Item2);
+
+    /// <summary>Видно ли <paramref name="цель"/> из <paramref name="глаз"/>: луч до неё
+    /// (без последних 30 см — самого стекла) ни во что не упёрся.</summary>
+    public bool Видно_из(Vector3 глаз, Vector3 цель)
+    {
+        var к = цель - глаз;
+        if (к.Length() < 0.4f)
+            return true;
+        var луч = PhysicsRayQueryParameters3D.Create(глаз, цель - к.Normalized() * 0.3f);
+        return GetWorld3D().DirectSpaceState.IntersectRay(луч).Count == 0;
+    }
+
     /// <summary>Где первое дерево (проба).</summary>
     public (Vector3 где, float высота)? Первое_дерево => _деревья.Count == 0 ? null : _деревья[0];
 }
