@@ -254,6 +254,35 @@ public partial class Герой : CharacterBody3D
 		}
 	}
 
+	private MeshInstance3D? _снежок;
+
+	/// <summary>Снежок в руке (вечер 02.12): белый комок справа внизу, пока не брошен
+	/// (`ДомУзел.Снежок.cs`).</summary>
+	public bool Снежок_в_руке
+	{
+		get => _снежок is not null;
+		set
+		{
+			if (value == (_снежок is not null))
+				return;
+			if (!value)
+			{
+				_снежок!.QueueFree();
+				_снежок = null;
+				return;
+			}
+			_снежок = new MeshInstance3D
+			{
+				Name = "снежок",
+				Mesh = new SphereMesh { Radius = 0.045f, Height = 0.09f, RadialSegments = 10, Rings = 6 },
+				Position = new Vector3(0.2f, -0.2f, -0.42f),
+				MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#e8ecef"), Roughness = 1f },
+				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+			};
+			_глаза.AddChild(_снежок);
+		}
+	}
+
 	/// <summary>По чему он идёт — поверхность тела под ногами.</summary>
 	public string Под_ногами { get; private set; } = Поверхность.БЕТОН;
 

@@ -566,6 +566,7 @@ public partial class Мир : Node3D
     {
         var снег = Материал(new Color("#b4bcc2"), 1.0f);
         _сугробы.Clear();
+        Сугробы_предметы.Clear();
         foreach (var (_, где) in Гнёзда("сугроб"))
         {
             var р = где.Basis.Scale;
@@ -575,6 +576,8 @@ public partial class Мир : Node3D
                             Mathf.RadToDeg(где.Basis.GetEuler().Y));
             Поверхность.Пометить(куча, Поверхность.СНЕГ);
             _сугробы.Add((куча, р, где.Origin.Y));
+            // к сугробу подходят — слепить снежок (`ДомУзел.Снежок.cs`)
+            Сугробы_предметы.Add(Предмет.Вокруг(куча, new Aabb(-р / 2, р), СУГРОБ_ЗАПАС, $"сугроб{Сугробы_предметы.Count}"));
         }
     }
 
@@ -583,6 +586,11 @@ public partial class Мир : Node3D
     // (`Фон.Сугробы`). Меняется размер коробки и формы, а не масштаб узла:
     // неравный масштаб тела физика Godot не любит.
     private readonly List<(StaticBody3D тело, Vector3 размер, float низ)> _сугробы = new();
+
+    /// <summary>Сугробы как предметы под прицелом: слепить снежок (вечер 02.12).
+    /// Область растёт вместе с сугробом (`Сугробы_по_дням`).</summary>
+    public List<Предмет> Сугробы_предметы { get; } = new();
+    private const float СУГРОБ_ЗАПАС = 0.3f;
     private double _сугробы_было = -1;
 
     public void Сугробы_по_дням(double рост)
@@ -601,6 +609,8 @@ public partial class Мир : Node3D
                     м.Size = р;
                 else if (н is CollisionShape3D { Shape: BoxShape3D ф })
                     ф.Size = р;
+                else if (н is Предмет пр && пр.GetChildOrNull<CollisionShape3D>(0) is { Shape: BoxShape3D фп })
+                    фп.Size = р + Vector3.One * СУГРОБ_ЗАПАС;
             }
             тело.Position = тело.Position with { Y = низ + р.Y / 2 };
         }
@@ -2490,6 +2500,34 @@ public partial class Мир : Node3D
                 сколько++;
         }
         return сколько;
+    }
+
+    /// <summary>Проба (зовёт только песочница): поставить соседа во двор — мишень
+    /// для снежка, когда по распорядку там никого.</summary>
+    public Сосед3D Проба_во_двор(string id, string имя, Vector3 где)
+    {
+        _соседи ??= Узел("соседи");
+        var ф = Сосед3D.Собрать(id, имя, Пальто(id), new Color("#8a6f56"));
+        _соседи.AddChild(ф);
+        ф.GlobalPosition = где;
+        _во_дворе[id] = ф;
+        return ф;
+    }
+
+    /// <summary>В кого угодил снежок в точке <paramref name="где"/> (вечер 02.12): соседи —
+    /// не тела, поэтому по месту: не дальше 0.35 м от оси человека, выше колена
+    /// и не выше макушки.</summary>
+    public Сосед3D? Попал_в(Vector3 где)
+    {
+        foreach (var ф in _люди.Values.Concat(_во_дворе.Values))
+        {
+            if (!GodotObject.IsInstanceValid(ф) || !ф.IsInsideTree())
+                continue;
+            var п = ф.GlobalPosition;
+            if (new Vector2(п.X - где.X, п.Z - где.Z).Length() < 0.35f && где.Y > п.Y + 0.3f && где.Y < п.Y + 1.9f)
+                return ф;
+        }
+        return null;
     }
 
     /// <summary>Сосед в подъезде, стоящий ближе всех к <paramref name="где"/>:

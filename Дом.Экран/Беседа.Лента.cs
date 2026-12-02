@@ -132,6 +132,22 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _донести = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _ободрить = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _спасибо_за = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _снежок = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Чьими словами ответит сосед, в которого попал снежок (вечер 02.12): злой —
+    /// всегда злыми; в метель прочим не до игр («метель»); до метели — по отношению.
+    /// </summary>
+    public static string Снежок_ключ(string отношение, bool метель)
+        => отношение == "злой" ? "злой" : метель ? "метель" : отношение;
+
+    /// <summary>Что скажет сосед <paramref name="с"/>, когда в него попал снежок героя.</summary>
+    public string Снежок(NPC я, NPC с, bool метель, long зерно, int раз)
+        => Слова(Одна(_снежок[Снежок_ключ(Отношение(я, с), метель)], зерно, "снежок", с.id, раз), с, я);
+
+    /// <summary>Строки «снежок» — для проверки.</summary>
+    public IReadOnlyList<string> Снежок_список(string ключ)
+        => _снежок.TryGetValue(ключ, out var с) ? с : Array.Empty<string>();
 
     /// <summary>
     /// За что сосед <paramref name="id"/> скажет спасибо сегодня (вечер 02.12): за доброе
@@ -329,6 +345,8 @@ public sealed partial class Беседы
             _ободрить[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("спасибо_за").EnumerateObject())
             _спасибо_за[x.Name] = Список(x.Value);
+        foreach (var x in б.GetProperty("снежок").EnumerateObject())
+            _снежок[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("жалоба").EnumerateObject())
             _жалоба[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("толкнул").EnumerateObject())
