@@ -123,6 +123,30 @@ public sealed partial class Беседы
     private readonly Dictionary<string, string> _ответы_герою = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _отклик = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _по_виду = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _привет_по_часу = new(StringComparer.Ordinal);
+
+    /// <summary>Пора суток для приветствия (вечер 02.12): утро — с шести
+    /// до десяти, вечер — с шести до десяти вечера, поздно — ночью; днём — null.</summary>
+    public static string? Пора(double час)
+        => час >= 22.0 || час < 6.0 ? "поздно"
+         : час < 10.0 ? "утро"
+         : час >= 18.0 ? "вечер"
+         : null;
+
+    /// <summary>Приветствие по поре суток — или null: днём его нет, утром
+    /// и вечером — через раз, ночью — всегда (ночной стук не бывает «просто так»).</summary>
+    private string? Привет_по_часу(NPC я, NPC с, string кто, double час, long зерно, int раз)
+    {
+        if (Пора(час) is not string пора || !_привет_по_часу.TryGetValue(пора + "." + кто, out var из))
+            return null;
+        if (пора != "поздно" && Округа.Бросок(зерно, "привет_час", с.id, раз) >= 0.5)
+            return null;
+        return Слова(Одна(из, зерно, "привет_" + пора, с.id, раз), с, я);
+    }
+
+    /// <summary>Приветствия поры для отношения — для проверки.</summary>
+    public IReadOnlyList<string> Приветы_поры(string пора, string кто)
+        => _привет_по_часу.TryGetValue(пора + "." + кто, out var с) ? с : Array.Empty<string>();
     private readonly Dictionary<string, List<string>> _помнит = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _прощание_соседа = new(StringComparer.Ordinal);
     private readonly List<string> _подарок = new();
@@ -192,6 +216,9 @@ public sealed partial class Беседы
             _о_чём[x.Name] = x.Value.GetString()!;
         foreach (var x in б.GetProperty("по_виду").EnumerateObject())
             _по_виду[x.Name] = Список(x.Value);
+        foreach (var x in б.GetProperty("привет_по_часу").EnumerateObject())
+            foreach (var к_ in x.Value.EnumerateObject())
+                _привет_по_часу[x.Name + "." + к_.Name] = Список(к_.Value);
         foreach (var x in б.GetProperty("отклик").EnumerateObject())
             foreach (var к_ in x.Value.EnumerateObject())
                 _отклик[x.Name + "." + к_.Name] = Список(к_.Value);
