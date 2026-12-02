@@ -155,7 +155,7 @@ public partial class Мир
     private void Нити(double сколько)
     {
         Фонари_ток(сколько);
-        foreach (var к in _нити)
-            к.EmissionEnergyMultiplier = сколько >= 0.2 ? (float)(0.6 + 2.4 * сколько) : 0f;
+        for (int i = 0; i < _нити.Count; i++)
+            _нити[i].EmissionEnergyMultiplier = сколько >= 0.2 && !_перегорели.Contains(i) ? (float)(0.6 + 2.4 * сколько) : 0f;
     }
 }

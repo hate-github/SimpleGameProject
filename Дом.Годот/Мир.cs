@@ -2628,6 +2628,22 @@ public partial class Мир : Node3D
     public Vector3? УДвери(int квартира)
         => _двери.FirstOrDefault(д => д.квартира == квартира)?.перед;
 
+    // перегоревшие лампочки подъезда — по номеру в `_лампы` (`Фон.Перегорели`, блок 66)
+    private IReadOnlySet<int> _перегорели = new HashSet<int>();
+
+    /// <summary>Перегорели к этому дню метели: свет и колба гаснут насовсем.</summary>
+    public void Лампы_перегорели(int день_метели)
+    {
+        var новые = Дом.Экран.Фон.Перегорели(_лампы.Count, день_метели);
+        if (новые.SetEquals(_перегорели))
+            return;
+        _перегорели = новые;
+        Свет_ламп(_свет_был < 0 ? 1.0 : _свет_цель);
+    }
+
+    /// <summary>Сколько лампочек перегорело (проба).</summary>
+    public int Перегоревших => _перегорели.Count;
+
     /// <summary>Свет в подъезде: гаснет вместе с домом.</summary>
     public void Освещение(double сколько)
     {
@@ -2639,8 +2655,8 @@ public partial class Мир : Node3D
 
     private void Свет_ламп(double сколько)
     {
-        foreach (var л in _лампы)
-            л.LightEnergy = (float)(0.20 + 1.05 * сколько);
+        for (int i = 0; i < _лампы.Count; i++)
+            _лампы[i].LightEnergy = _перегорели.Contains(i) ? 0.12f : (float)(0.20 + 1.05 * сколько);
         Нити(сколько);
         // без тока лампы не гудят
         foreach (var г in _гул_ламп)
