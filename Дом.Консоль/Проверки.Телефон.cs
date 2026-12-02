@@ -211,11 +211,15 @@ public static partial class Проверки
             // главный экран со значками (автор, 02.12: «иконки на экране телефона»)
             if (!ui.Contains("TabsVisible = false,", StringComparison.Ordinal))
                 плохо.Add("телефон: сверху снова ярлыки вкладок, а не значки на экране");
-            foreach (var вид in new[] { "мысли", "сообщения", "чат", "новости", "заметки", "сервисы", "камера", "время", "фонарик" })
+            foreach (var вид in new[] { "мысли", "сообщения", "чат", "новости", "заметки", "сервисы", "камера", "время", "фонарик", "дневник" })
                 if (!ui.Contains($"Значок(\"{вид}\",", StringComparison.Ordinal))
                     плохо.Add($"телефон: на главном экране нет значка «{вид}»");
             if (!ui.Contains("з.Можно = !сел || вид == \"мысли\";", StringComparison.Ordinal))
                 плохо.Add("телефон: сел — а значки приложений живые (или мысли погасли)");
+            string живое_узел = Файл("ДомУзел.Живое.cs");
+            if (!живое_узел.Contains("if (что.StartsWith(\"— \", System.StringComparison.Ordinal) && _партия is not null)", StringComparison.Ordinal)
+                || !узел.Contains("Дневник_дай = Дневник_телефона,", StringComparison.Ordinal))
+                плохо.Add("телефон: мысли героя не ложатся в дневник");
             if (!узел.Contains("_телефон.Домой();", StringComparison.Ordinal))
                 плохо.Add("телефон: открывается не на главном экране");
         }

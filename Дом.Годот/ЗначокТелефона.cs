@@ -119,6 +119,13 @@ public partial class ЗначокТелефона : Control
                     DrawCircle(ц + new Vector2(i * 8, -1.5f), 2.4f, фон);
                 break;
             }
+            case "дневник":     // книжка с закладкой
+            {
+                DrawRect(new Rect2(ц.X - 13, ц.Y - 16, 26, 32), б);
+                DrawRect(new Rect2(ц.X - 13, ц.Y - 16, 5, 32), б.Darkened(0.25f));
+                DrawColoredPolygon(new[] { ц + new Vector2(5, -16), ц + new Vector2(10, -16), ц + new Vector2(10, -4), ц + new Vector2(7.5f, -7), ц + new Vector2(5, -4) }, new Color("#c84a3a"));
+                break;
+            }
             case "заметки":     // блокнот с линейками
                 DrawRect(new Rect2(ц.X - 13, ц.Y - 17, 26, 34), б);
                 for (int i = 0; i < 4; i++)
