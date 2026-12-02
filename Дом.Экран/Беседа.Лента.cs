@@ -128,6 +128,7 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _чай = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _толкнул = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _уставился = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _окликнуть = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _жалоба_героя = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _жалоба = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _донести = new(StringComparer.Ordinal);
@@ -289,6 +290,38 @@ public sealed partial class Беседы
     public IReadOnlyList<string> Уставился_список(string кто)
         => _уставился.TryGetValue(кто, out var с) ? с : Array.Empty<string>();
 
+    /// <summary>Как далеко окликают (луч героя `Герой.Окликнуть`), метров:
+    /// рука дотягивается на 2.2, голос — через площадку и марш.</summary>
+    public const float ОКЛИКНУТЬ_ДАЛЬШЕ = 9f;
+
+    /// <summary>Сколько окликнутый ждёт, пока герой подойдёт, секунд.</summary>
+    public const double ОКЛИКНУТ_ЖДЁТ = 10.0;
+
+    /// <summary>Герой ушёл дальше — окликнутый не ждёт, метров.</summary>
+    public const float ОКЛИКНУТ_УШЁЛ = 12f;
+
+    /// <summary>
+    /// Чем герой окликает соседа издали (ночь 03.12, просьба автора: «NPC
+    /// на лестнице не был кликабельным» — идущего по маршу лучом в руку
+    /// не догнать): знает, как зовут (`Знакомство.Знает`), — по имени, нет —
+    /// «подождите!». Говорит герой: род — его.
+    /// </summary>
+    public string Зов(NPC я, NPC с, bool по_имени, long зерно, int раз)
+        => _окликнуть.TryGetValue(по_имени ? "зов_по_имени" : "зов", out var из) && из.Count > 0
+            ? Слова(Одна(из, зерно, "зов", с.id, раз).Replace("{имя}", с.@short, StringComparison.Ordinal), я, я)
+            : "Подождите!";
+
+    /// <summary>Что окликнутый отвечает — как на взгляд в упор: кто боится —
+    /// своими словами, прочие по отношению (`Уставился_кто`). Только слова.</summary>
+    public string Отозвался(NPC я, NPC с, long зерно, int раз)
+        => _окликнуть.TryGetValue(Уставился_кто(я, с), out var из) && из.Count > 0
+            ? Слова(Одна(из, зерно, "отозвался", с.id, раз), с, я)
+            : "…";
+
+    /// <summary>Строки «окликнуть» одного вида — для проверки.</summary>
+    public IReadOnlyList<string> Окликнуть_список(string кто)
+        => _окликнуть.TryGetValue(кто, out var с) ? с : Array.Empty<string>();
+
     /// <summary>
     /// Позовёт ли сосед на чай (вечер 02.12): только до метели (в метель чужой
     /// шкаф — не угощение, а дело дома), днём и вечером, свой или знакомый,
@@ -418,6 +451,8 @@ public sealed partial class Беседы
             _толкнул[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("уставился").EnumerateObject())
             _уставился[x.Name] = Список(x.Value);
+        foreach (var x in б.GetProperty("окликнуть").EnumerateObject())
+            _окликнуть[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("чай").EnumerateObject())
             if (x.Value.ValueKind == JsonValueKind.Object)
                 foreach (var к_ in x.Value.EnumerateObject())
