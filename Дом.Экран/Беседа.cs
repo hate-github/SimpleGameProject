@@ -140,6 +140,7 @@ public sealed partial class Беседы
         foreach (var x in бол.GetProperty("свои").EnumerateObject())
             б._болезнь_свои[x.Name] = Список(x.Value);
         б.Прочитать_живое(к);
+        б.Прочитать_беседу(к);           // живая беседа (`Беседа.Лента.cs`)
         return б;
     }
 

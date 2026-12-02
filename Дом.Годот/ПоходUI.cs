@@ -43,6 +43,28 @@ public partial class ПоходUI : PanelContainer
     private bool _разговор;
     private readonly List<Button> _ответы = new();   // кнопки по номерам — для цифр
 
+    // Реплики печатаются по буквам (живая беседа, 02.12.2026): в разговоре
+    // новое в ленте проявляется, как его говорят, а не всё разом. Сколько
+    // знаков уже видно и с какой скоростью; −1 — видно всё.
+    private float _видно = -1;
+    private const float ЗНАКОВ_В_СЕКУНДУ = 75f;
+
+    /// <summary>С какого знака печатать новый текст: прежний текст — уже сказан.
+    /// Лента сдвинулась (старые строки ушли за «…») — ищется последняя прежняя
+    /// строка; не нашлась — текст новый целиком.</summary>
+    public static int Новое_с(string было, string стало)
+    {
+        if (было.Length == 0)
+            return 0;
+        if (стало.StartsWith(было, System.StringComparison.Ordinal))
+            return было.Length;
+        string хвост = было[(было.LastIndexOf('\n') + 1)..];
+        if (хвост.Length < 4)
+            return 0;
+        int i = стало.LastIndexOf(хвост, System.StringComparison.Ordinal);
+        return i < 0 ? 0 : i + хвост.Length;
+    }
+
     private static readonly Color ТЕМНО = new(0.07f, 0.065f, 0.06f, 0.92f);
     private static readonly Color ПОЧТИ_ВИДНО = new(0.07f, 0.065f, 0.06f, 0.22f);
 
@@ -191,7 +213,16 @@ public partial class ПоходUI : PanelContainer
             _строки.RemoveChild(узел);
             узел.QueueFree();
         }
+        string было = Visible && _разговор ? _текст.Text : "";
         _текст.Text = _текст_дай();
+        // в разговоре новое печатается по буквам; в прочих окнах — сразу
+        if (_разговор && _текст.Text != было)
+        {
+            _видно = Новое_с(было, _текст.Text);
+            _текст.VisibleCharacters = (int)_видно;
+        }
+        else if (_видно < 0)
+            _текст.VisibleCharacters = -1;
         _ответы.Clear();
         foreach (var с in _строки_дай())
         {
@@ -226,6 +257,17 @@ public partial class ПоходUI : PanelContainer
     /// строк много — листаются, а полоса не выше половины экрана.</summary>
     public override void _Process(double delta)
     {
+        if (_видно >= 0)
+        {
+            _видно += (float)delta * ЗНАКОВ_В_СЕКУНДУ;
+            if (!Visible || _видно >= _текст.Text.Length)
+            {
+                _видно = -1;
+                _текст.VisibleCharacters = -1;
+            }
+            else
+                _текст.VisibleCharacters = (int)_видно;
+        }
         if (!Visible || !_разговор)
             return;
         var экран = Size;

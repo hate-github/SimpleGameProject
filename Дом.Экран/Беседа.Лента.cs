@@ -1,0 +1,225 @@
+// Живая беседа (просьба автора 02.12.2026: «переработай сами диалоги — они
+// слишком неживые»).
+//
+// Раньше беседа была анкетой: сосед говорил строку, герой молча жал тему,
+// строка соседа сменялась другой. Не было ни героя, ни разговора — только
+// ответы. Теперь:
+//
+//   · **лента** (`ЛентаБеседы`): реплики идут друг за другом, последние видны
+//     все — что спросил герой и что ответил сосед, разговор держит нить;
+//   · **герой говорит** (`Спросить`): тема — не кнопка, а его слова, на «вы»
+//     с чужим и на «ты» со знакомым, свои до метели и в метель;
+//   · **ремарка** (`Ремарка`): как сосед стоит в дверях — по тому, что с ним
+//     видно (мёрзнет, болен, боится, голоден, сонный ночью, злой на героя,
+//     до метели — в фартуке, за спиной телевизор); не всякий раз, а чаще всего;
+//   · **повтор замечают** (`Ещё_раз`): спросил о том же второй раз за беседу —
+//     «я ж говорил{|а} уже»;
+//   · **встречный вопрос** (`Встречный`, `Отклик`): сосед иногда спрашивает
+//     сам — «а ты-то как? тепло у тебя?» — и ждёт ответа: «держусь»,
+//     «честно — плохо» или пожать плечами; на каждый — своё слово, свой
+//     и чужой отвечают по-разному.
+//
+// Всё — только слова, как вся беседа: бросок `Округа.Бросок` мимо `h.rng`,
+// дом не меняется. Тексты — `data/разговоры.json`, раздел «беседа».
+
+using System.Text;
+using System.Text.Json;
+using Дом.Ядро;
+
+namespace Дом.Экран;
+
+/// <summary>Реплика ленты: кто сказал (герой или сосед), что и как стоял.</summary>
+public sealed record РепликаБеседы(bool герой, string текст, string? ремарка = null);
+
+/// <summary>Встречный вопрос соседа и ответы героя на него (ключ, подпись).</summary>
+public sealed record Встречный(string вопрос, IReadOnlyList<(string ключ, string подпись)> ответы);
+
+/// <summary>Лента одной беседы: с кем, что сказано, о чём спрашивали.</summary>
+public sealed class ЛентаБеседы
+{
+    private readonly List<РепликаБеседы> _реплики = new();
+    private readonly Dictionary<string, int> _тем = new(StringComparer.Ordinal);
+
+    public const int ВИДНО = 6;
+
+    /// <summary>С кем беседа — id соседа; null — беседы нет.</summary>
+    public string? с_кем { get; private set; }
+
+    /// <summary>Сосед спросил и ждёт ответа — или null.</summary>
+    public Встречный? ждёт { get; set; }
+
+    public IReadOnlyList<РепликаБеседы> реплики => _реплики;
+
+    /// <summary>Новая беседа: сосед встретил — ремаркой и приветствием.</summary>
+    public void Начать(string кто, string привет, string? ремарка)
+    {
+        _реплики.Clear();
+        _тем.Clear();
+        ждёт = null;
+        с_кем = кто;
+        _реплики.Add(new РепликаБеседы(false, привет, ремарка));
+    }
+
+    public void Герой(string текст) => _реплики.Add(new РепликаБеседы(true, текст));
+
+    public void Сосед(string текст, string? ремарка = null) => _реплики.Add(new РепликаБеседы(false, текст, ремарка));
+
+    /// <summary>Сколько раз за беседу уже спрашивали о теме — и отметить ещё раз.</summary>
+    public int Спрошено(string тема)
+    {
+        int было = _тем.TryGetValue(тема, out var н) ? н : 0;
+        _тем[тема] = было + 1;
+        return было;
+    }
+
+    /// <summary>Лента словами: последние реплики, герой — «ты: «…»», сосед —
+    /// с тире, ремарка — в скобках перед словами.</summary>
+    public string Текст(int видно = ВИДНО)
+    {
+        var т = new StringBuilder();
+        int с = Math.Max(0, _реплики.Count - видно);
+        if (с > 0)
+            т.Append("…\n");
+        for (int i = с; i < _реплики.Count; i++)
+        {
+            var р = _реплики[i];
+            if (i > с)
+                т.Append('\n');
+            if (р.герой && р.текст.StartsWith('('))
+                т.Append("ты ").Append(р.текст);           // «ты (пожимаешь плечами)»
+            else if (р.герой)
+                т.Append("ты: «").Append(р.текст).Append('»');
+            else
+            {
+                if (р.ремарка is { Length: > 0 } рем)
+                    т.Append(рем).Append(' ');
+                т.Append("— ").Append(р.текст);
+            }
+        }
+        return т.ToString();
+    }
+
+    /// <summary>Последняя реплика соседа (для журнала и проб).</summary>
+    public string? Последняя_соседа => _реплики.LastOrDefault(р => !р.герой)?.текст;
+}
+
+public sealed partial class Беседы
+{
+    private readonly Dictionary<string, List<string>> _герой = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _ремарки = new(StringComparer.Ordinal);
+    private readonly List<string> _ещё_раз = new();
+    private readonly Dictionary<string, List<string>> _встречный = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _ответы_герою = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _отклик = new(StringComparer.Ordinal);
+
+    /// <summary>Темы, у которых есть слова героя, — проверка сверяет с темами беседы.</summary>
+    public IReadOnlyCollection<string> слова_героя => _герой.Keys;
+
+    /// <summary>Виды ремарок — проверка сверяет со списком.</summary>
+    public static readonly IReadOnlyList<string> РЕМАРКИ = new[]
+    {
+        "болен", "ранен", "холод", "голод", "жажда", "усталость", "страх", "тоска",
+        "злой", "свой", "ночь", "до_метели", "метель",
+    };
+
+    /// <summary>Ответы героя на встречный вопрос — ключи.</summary>
+    public static readonly IReadOnlyList<string> ОТВЕТЫ_ГЕРОЯ = new[] { "держусь", "плохо", "молчать" };
+
+    private void Прочитать_беседу(JsonElement к)
+    {
+        var б = к.GetProperty("беседа");
+        List<string> Список(JsonElement э) => э.EnumerateArray().Select(x => x.GetString()!).ToList();
+        foreach (var тема in б.GetProperty("герой").EnumerateObject())
+            foreach (var к_ in тема.Value.EnumerateObject())
+                _герой[тема.Name + "." + к_.Name] = Список(к_.Value);
+        foreach (var x in б.GetProperty("ремарки").EnumerateObject())
+            _ремарки[x.Name] = Список(x.Value);
+        _ещё_раз.AddRange(Список(б.GetProperty("ещё_раз")));
+        foreach (var x in б.GetProperty("встречный").EnumerateObject())
+            _встречный[x.Name] = Список(x.Value);
+        foreach (var x in б.GetProperty("ответы_героя").EnumerateObject())
+            _ответы_герою[x.Name] = x.Value.GetString()!;
+        foreach (var x in б.GetProperty("отклик").EnumerateObject())
+            foreach (var к_ in x.Value.EnumerateObject())
+                _отклик[x.Name + "." + к_.Name] = Список(к_.Value);
+    }
+
+    /// <summary>Списки слов героя по теме и обращению — для проверки.</summary>
+    public IReadOnlyList<string> Слова_героя(string тема, string обращение)
+        => _герой.TryGetValue(тема + "." + обращение, out var с) ? с : Array.Empty<string>();
+
+    /// <summary>Ремарки одного вида — для проверки.</summary>
+    public IReadOnlyList<string> Ремарки(string вид)
+        => _ремарки.TryGetValue(вид, out var с) ? с : Array.Empty<string>();
+
+    /// <summary>Как тема зовётся в окне — «расспросить о ней», если перед
+    /// героем соседка (в данных тема одна, «о нём»).</summary>
+    public static string Имя_темы(ТемаБеседы т, NPC с)
+        => с.sex == "ж" ? т.имя.Replace("о нём", "о ней", StringComparison.Ordinal) : т.имя;
+
+    /// <summary>На «ты» герой с тем, кого знает (знакомый, свой) и с тем, кто
+    /// сам с ним на «ты» от злости; с чужим — на «вы».</summary>
+    public static string Обращение(NPC я, NPC с) => Отношение(я, с) == "чужой" ? "вы" : "ты";
+
+    /// <summary>Что говорит герой, заводя тему: своими словами, на «вы» или «ты»;
+    /// быт в метель — свои слова. Нет слов на тему — пусто.</summary>
+    public string Спросить(NPC я, NPC с, string тема, bool пролог, long зерно, int раз)
+    {
+        string ключ = тема == "быт" && !пролог ? "быт_метель" : тема;
+        if (!_герой.TryGetValue(ключ + "." + Обращение(я, с), out var из) || из.Count == 0)
+            return "";
+        // говорит герой: «{|а}» — по нему же
+        return Слова(Одна(из, зерно, "герой_" + тема, с.id, раз), я, я);
+    }
+
+    /// <summary>
+    /// Как сосед стоит в дверях — ремарка в скобках или null. По тому, что
+    /// с ним видно (болен — первым, потом рана и то, что давит сильнее всего),
+    /// ночью — сонный, злой на героя — через цепочку, свой — рад, до метели —
+    /// быт за спиной. Три раза из четырёх: не всякая встреча с ремаркой.
+    /// </summary>
+    public string? Ремарка(House h, NPC я, NPC с, bool пролог, double час, bool болен_на_вид,
+                           long зерно, int раз)
+    {
+        if (Округа.Бросок(зерно, "ремарка_есть", с.id, раз) >= 0.75)
+            return null;
+        string? вид = болен_на_вид ? "болен"
+            : Ранен_на_вид(с) ? "ранен"
+            : !пролог && Нужда(с) is string нужда && нужда != "ранен" ? нужда
+            : час >= 22 || час < 6 ? "ночь"
+            : Отношение(я, с) == "злой" ? "злой"
+            : Отношение(я, с) == "свой" ? "свой"
+            : пролог ? "до_метели"
+            : "метель";
+        if (!_ремарки.TryGetValue(вид, out var из) || из.Count == 0)
+            return null;
+        return Слова(Одна(из, зерно, "ремарка_" + вид, с.id, раз), с, я);
+    }
+
+    /// <summary>Спросили второй раз за беседу — сосед это замечает.</summary>
+    public string Ещё_раз(NPC я, NPC с, long зерно, int раз)
+        => Слова(Одна(_ещё_раз, зерно, "ещё_раз", с.id, раз), с, я);
+
+    /// <summary>
+    /// Встречный вопрос — сосед спрашивает сам и ждёт ответа. Злой не спрашивает,
+    /// чужой — редко, знакомый и свой — чаще; не два раза подряд за беседу
+    /// (<paramref name="уже"/> — сколько встречных было).
+    /// </summary>
+    public Встречный? Спросит_сам(NPC я, NPC с, bool пролог, long зерно, int раз, int уже)
+    {
+        string кто = Отношение(я, с);
+        double шанс = кто switch { "злой" => 0, "чужой" => 0.15, "знакомый" => 0.35, _ => 0.5 } / (1 + уже);
+        if (Округа.Бросок(зерно, "встречный", с.id, раз) >= шанс)
+            return null;
+        var из = _встречный[пролог ? "пролог" : "метель"];
+        string вопрос = Слова(Одна(из, зерно, "встречный_вопрос", с.id, раз), с, я);
+        return new Встречный(вопрос, ОТВЕТЫ_ГЕРОЯ.Select(к => (к, Слова(_ответы_герою[к], я, я))).ToList());
+    }
+
+    /// <summary>Что сосед скажет на ответ героя: свой — по-доброму, прочие — как придётся.</summary>
+    public string Отклик(NPC я, NPC с, string ответ, long зерно, int раз)
+    {
+        string кто = Отношение(я, с) == "свой" ? "свой" : "другой";
+        return Слова(Одна(_отклик[ответ + "." + кто], зерно, "отклик_" + ответ, с.id, раз), с, я);
+    }
+}
