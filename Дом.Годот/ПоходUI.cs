@@ -50,6 +50,7 @@ public partial class ПоходUI : PanelContainer
     // новое в ленте проявляется, как его говорят, а не всё разом. Сколько
     // знаков уже видно и с какой скоростью; −1 — видно всё.
     private float _видно = -1;
+    private double _жизнь;                    // часы портрета: дыхание и речь (вечер 02.12)
     private const float ЗНАКОВ_В_СЕКУНДУ = 75f;
 
     /// <summary>
@@ -314,6 +315,12 @@ public partial class ПоходUI : PanelContainer
         }
         if (!Visible || !_разговор)
             return;
+        // портрет живой: еле заметно дышит, а пока печатается реплика — «говорит»
+        _жизнь += delta;
+        _портрет.PivotOffset = _портрет.Size / 2;
+        float дыхание = 1f + 0.008f * Mathf.Sin((float)_жизнь * 1.6f);
+        float речь = _видно >= 0 ? 0.012f * Mathf.Abs(Mathf.Sin((float)_жизнь * 17f)) : 0f;
+        _портрет.Scale = new Vector2(дыхание, дыхание + речь);
         var экран = Size;
         float ширина = Mathf.Min(1000, экран.X * 0.8f);
         // ширина текста известна заранее: подпись с переносом при нулевой
