@@ -217,6 +217,7 @@ public partial class Сосед3D : StaticBody3D
         }
     }
     private string? _свет_чем;
+    private double _свеча_t;
     private OmniLight3D? _свет;
     private CpuParticles3D? _пар;
     private BoneAttachment3D? _голова;
@@ -660,6 +661,12 @@ public partial class Сосед3D : StaticBody3D
             }
             _пар.Restart();
             _до_вдоха = (идёт && _бегом ? 1.6 : 3.0) + GD.Randf() * 1.2;
+        }
+        // свеча в руке дрожит: язычок от шага и сквозняка (блок 77); телефон — ровно
+        if (_свет_чем == "свеча" && _свет is not null && _свет.Visible)
+        {
+            _свеча_t += delta * (идёт ? 13.0 : 7.0);
+            _свет.LightEnergy = (float)(0.55 * (0.8 + 0.12 * System.Math.Sin(_свеча_t) + 0.08 * System.Math.Sin(_свеча_t * 2.7 + 1.1)));
         }
         Внимание(dt);
         if (!идёт)

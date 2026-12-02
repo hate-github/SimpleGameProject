@@ -423,6 +423,9 @@ public static partial class Проверки
             || Enumerable.Range(0, 3).Select(i => Дом.Экран.Фон.Светят_в_глаза(true, i)).Distinct().Count() != 3
             || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Живое.cs")).Contains("Дом.Экран.Фон.Светят_в_глаза(Телефон_?.фонарик == true,", StringComparison.Ordinal))
             плохо.Add("фонарик в лицо: сосед молчит, когда светят, или щурится без фонарика");
+        // свеча в руке соседа дрожит, телефон светит ровно
+        if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Сосед3D.cs")).Contains("if (_свет_чем == \"свеча\" && _свет is not null && _свет.Visible)", StringComparison.Ordinal))
+            плохо.Add("свет в руке: свеча не дрожит");
         // голуби: до метели, днём, на лестнице
         if (!Дом.Экран.Фон.Голуби(true, 12, true) || Дом.Экран.Фон.Голуби(false, 12, true)
             || Дом.Экран.Фон.Голуби(true, 21, true) || Дом.Экран.Фон.Голуби(true, 12, false))
