@@ -623,7 +623,13 @@ public static partial class Проверки
                 с.trust[я.id] = было;
             else
                 с.trust.Убрать(я.id);
+            if (!Беседы.Снежок_в_ответ("свой", false) || Беседы.Снежок_в_ответ("свой", true)
+                || Беседы.Снежок_в_ответ("знакомый", false) || Беседы.Снежок_в_ответ("чужой", false) || Беседы.Снежок_в_ответ("злой", false))
+                плохо.Add("беседа: снежок в ответ — не только свой до метели");
             string узел = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Снежок.cs"));
+            if (!узел.Contains("if (Беседы.Снежок_в_ответ(Беседы.Отношение(я, с), _пролог is null))", StringComparison.Ordinal)
+                || !узел.Contains(".Попал = Снежок_в_героя;", StringComparison.Ordinal))
+                плохо.Add("беседа: снежок в ответ — свой не отвечает или ответ не летит в героя");
             if (!узел.Contains("if (_мир.Попал_в(где) is not { } ф)", StringComparison.Ordinal)
                 || !узел.Contains("_беседы.Снежок(я, с, _пролог is null,", StringComparison.Ordinal)
                 || !узел.Contains("if (!Мир.Во_дворе(_герой.GlobalPosition))", StringComparison.Ordinal)
