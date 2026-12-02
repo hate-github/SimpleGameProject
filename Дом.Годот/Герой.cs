@@ -95,10 +95,14 @@ public partial class Герой : CharacterBody3D
 	{
 		if (!Сидит)
 			return;
+		bool на_месте = new Vector2(GlobalPosition.X - _где_сел.X, GlobalPosition.Z - _где_сел.Z).Length() < 0.3f;
+		// встал из снега сам (не перенесли) — в сугробе остаётся отпечаток (вечер 02.12)
+		if (Лежит && на_месте)
+			Мир.Отлежали?.Invoke(_где_сел, GlobalRotation.Y);
 		Сидит = false;
 		Лежит = false;
 		CollisionMask |= Хранилище.СЛОЙ_МЕБЕЛИ;
-		if (_встать_на is { } где && new Vector2(GlobalPosition.X - _где_сел.X, GlobalPosition.Z - _где_сел.Z).Length() < 0.3f)
+		if (_встать_на is { } где && на_месте)
 			GlobalPosition = new Vector3(где.X, GlobalPosition.Y, где.Z);
 		_встать_на = null;
 	}

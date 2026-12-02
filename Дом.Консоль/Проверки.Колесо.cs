@@ -258,6 +258,20 @@ public static partial class Проверки
             w($"  колесо: снег с веток — «{слова[0]}»");
         }
 
+        // ---- 5н. встал из сугроба сам — отпечаток в снегу; заносит, как следы ----
+        {
+            string герой = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Герой.cs"));
+            string следы = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.Следы.cs"));
+            int кадр = следы.IndexOf("private void Следы_кадр(", StringComparison.Ordinal);
+            if (!герой.Replace("\r\n", "\n").Contains("\t\tif (Лежит && на_месте)\n\t\t\tМир.Отлежали?.Invoke(_где_сел, GlobalRotation.Y);", StringComparison.Ordinal)
+                || !герой.Contains("bool на_месте = new Vector2(GlobalPosition.X - _где_сел.X, GlobalPosition.Z - _где_сел.Z).Length() < 0.3f;", StringComparison.Ordinal)
+                || !следы.Contains("Отлежали = Отпечаток;", StringComparison.Ordinal)
+                || !следы.Contains("if (!IsInsideTree() || !Во_дворе(где))", StringComparison.Ordinal)
+                || кадр < 0 || !следы[кадр..].Replace("\r\n", "\n").Contains("\n        Отпечатки_кадр();", StringComparison.Ordinal))
+                плохо.Add("колесо: отпечаток в сугробе — не ложится, ложится после переноса или не заносит");
+            w("  колесо: встал из сугроба — отпечаток, заносит за пять минут");
+        }
+
         // ---- 5е. поднял голову во дворе: небо по поре, погоде и памяти; ночь по часу героя ----
         {
             var небо = new[]

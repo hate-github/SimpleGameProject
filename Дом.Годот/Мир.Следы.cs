@@ -67,14 +67,85 @@ public partial class Мир
         Roughness = 1f,
     };
 
+    // Отпечаток в сугробе (вечер 02.12): полежал в снегу и встал сам — на снегу
+    // остаётся вмятина в рост человека, мягкая по краям; заносит её, как следы.
+
+    /// <summary>Встал из снега: где лежал, куда смотрел. Зовёт герой; слушает текущий мир.</summary>
+    public static System.Action<Vector3, float>? Отлежали;
+
+    private readonly Queue<(MeshInstance3D след, double когда)> _отпечатки = new();
+    private StandardMaterial3D[]? _отпечаток_мат;
+    private const float ОТПЕЧАТОК_ВПЕРЁД = 0.6f;   // лёг навзничь: глаза у места, тело — перед ними
+
+    private void Отпечаток(Vector3 где, float рыск)
+    {
+        if (!IsInsideTree() || !Во_дворе(где))
+            return;
+        _отпечаток_мат ??= new[] { Мат_отпечатка(0.5f), Мат_отпечатка(0.3f), Мат_отпечатка(0.13f) };
+        var вперёд = new Vector3(-Mathf.Sin(рыск), 0, -Mathf.Cos(рыск));
+        var след = new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(0.75f, 1.8f) },
+            MaterialOverride = _отпечаток_мат[0],
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = где + вперёд * ОТПЕЧАТОК_ВПЕРЁД + new Vector3(0, 0.017f, 0),
+            RotationDegrees = new Vector3(-90, Mathf.RadToDeg(рыск), 0),
+            Name = "отпечаток",
+        };
+        AddChild(след);
+        _отпечатки.Enqueue((след, _часы_следов));
+        while (_отпечатки.Count > 12)
+        {
+            var (старый, _) = _отпечатки.Dequeue();
+            if (IsInstanceValid(старый))
+                старый.QueueFree();
+        }
+    }
+
+    // вмятина в снегу: та же синеватая тень, что у следов, мягкая по краям
+    private static StandardMaterial3D Мат_отпечатка(float сила) => new()
+    {
+        AlbedoColor = new Color(0.32f, 0.36f, 0.44f, сила),
+        AlbedoTexture = Пятно(),
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        Roughness = 1f,
+    };
+
+    /// <summary>Заносит отпечатки: раз в пару секунд (из `Следы_кадр`), сроки — следов.</summary>
+    private void Отпечатки_кадр()
+    {
+        if (_отпечаток_мат is null)
+            return;
+        while (_отпечатки.Count > 0 && _часы_следов - _отпечатки.Peek().когда > ЗАНЕСЛО)
+        {
+            var (старый, _) = _отпечатки.Dequeue();
+            if (IsInstanceValid(старый))
+                старый.QueueFree();
+        }
+        foreach (var (след, когда) in _отпечатки)
+        {
+            if (!IsInstanceValid(след))
+                continue;
+            double возраст = _часы_следов - когда;
+            след.MaterialOverride = возраст < СВЕЖИЙ ? _отпечаток_мат[0] : возраст < ЗАНОСИТ ? _отпечаток_мат[1] : _отпечаток_мат[2];
+        }
+    }
+
+    /// <summary>Сколько отпечатков в снегу и где последний (проба).</summary>
+    public (int сколько, Vector3? где) Отпечатки
+        => (_отпечатки.Count, _отпечатки.Count == 0 || !IsInstanceValid(_отпечатки.Last().след) ? null : _отпечатки.Last().след.GlobalPosition);
+
     /// <summary>Заносит: раз в пару секунд следы стареют на ступень и пропадают.</summary>
     private void Следы_кадр(double delta)
     {
         _часы_следов += delta;
-        if (_часы_следов - _следы_проверены < 2.0 || _след_мат is null)
+        if (_часы_следов - _следы_проверены < 2.0)
             return;
         _следы_проверены = _часы_следов;
         Мокрые_кадр();
+        Отпечатки_кадр();
+        if (_след_мат is null)
+            return;
         while (_следы.Count > 0 && _часы_следов - _следы.Peek().когда > ЗАНЕСЛО)
         {
             var (старый, _) = _следы.Dequeue();
@@ -166,6 +237,7 @@ public partial class Мир
     {
         Наступили = След;
         Наследили = Мокрый_след;
+        Отлежали = Отпечаток;
     }
 
     public override void _ExitTree()
@@ -174,6 +246,8 @@ public partial class Мир
             Наступили = null;
         if (Наследили == Мокрый_след)
             Наследили = null;
+        if (Отлежали == Отпечаток)
+            Отлежали = null;
     }
 
     public override void _Process(double delta)
