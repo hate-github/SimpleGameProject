@@ -127,6 +127,7 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _пока_по_часу = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _чай = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _толкнул = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _уставился = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _жалоба_героя = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _жалоба = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _донести = new(StringComparer.Ordinal);
@@ -259,6 +260,35 @@ public sealed partial class Беседы
     public IReadOnlyList<string> Толкнул_список(string кто)
         => _толкнул.TryGetValue(кто, out var с) ? с : Array.Empty<string>();
 
+    /// <summary>Сколько секунд герой смотрит на соседа в упор, молча, пока тот
+    /// не заметит (`ДомУзел.Уставился_кадр`).</summary>
+    public const double УСТАВИЛСЯ_СЕКУНД = 3.0;
+
+    /// <summary>Заметил взгляд — не чаще, секунд (у одного и того же).</summary>
+    public const double УСТАВИЛСЯ_НЕ_ЧАЩЕ = 90.0;
+
+    /// <summary>Чьими словами сосед ответит на взгляд в упор: кто героя боится
+    /// (`Сторонится` — страх перед ним или паника), тот — «я ничего, я просто
+    /// стою», даже свой; прочие — по отношению (`Отношение`).</summary>
+    public static string Уставился_кто(NPC я, NPC с)
+        => Сторонится(с, я) ? "боится" : Отношение(я, с);
+
+    /// <summary>
+    /// Герой смотрит на соседа в упор и молчит (ночь 03.12, просьба автора: «NPC
+    /// взаимодействовали с игроком правильно» — истукан, на которого глядят
+    /// сколько угодно, выдавал куклу): свой — «случилось что?», чужой — «вам
+    /// что-то нужно?», злой — «чего уставился?», кто боится — «я просто стою».
+    /// Только слова: дом не трогается.
+    /// </summary>
+    public string Уставился(NPC я, NPC с, long зерно, int раз)
+        => _уставился.TryGetValue(Уставился_кто(я, с), out var из) && из.Count > 0
+            ? Слова(Одна(из, зерно, "уставился", с.id, раз), с, я)
+            : "…";
+
+    /// <summary>Строки «уставился» одного вида — для проверки.</summary>
+    public IReadOnlyList<string> Уставился_список(string кто)
+        => _уставился.TryGetValue(кто, out var с) ? с : Array.Empty<string>();
+
     /// <summary>
     /// Позовёт ли сосед на чай (вечер 02.12): только до метели (в метель чужой
     /// шкаф — не угощение, а дело дома), днём и вечером, свой или знакомый,
@@ -386,6 +416,8 @@ public sealed partial class Беседы
             _жалоба[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("толкнул").EnumerateObject())
             _толкнул[x.Name] = Список(x.Value);
+        foreach (var x in б.GetProperty("уставился").EnumerateObject())
+            _уставился[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("чай").EnumerateObject())
             if (x.Value.ValueKind == JsonValueKind.Object)
                 foreach (var к_ in x.Value.EnumerateObject())
