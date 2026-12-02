@@ -66,6 +66,8 @@ public partial class СитуацияUI : Control
     private static Vector2 _проба_рука;
     private static float _проба_скорость;
     private static bool _проба_зажата, _проба_была;
+    /// <summary>Где рука в этом кадре (поле) — то, что ушло сценке.</summary>
+    private Vector2 _мышь;
 
     /// <summary>Проба: вести руку к (x, y) поля со скоростью (поле в секунду;
     /// 0 — сразу), кнопка зажата или нет. Вне песочницы — ничего.</summary>
@@ -91,9 +93,11 @@ public partial class СитуацияUI : Control
             bool нажал_ = _проба_зажата && !_проба_была;
             _проба_была = _проба_зажата;
             _нажали = false;
+            _мышь = _проба_рука;
             return new Дом.Экран.Ввод(_проба_рука.X, _проба_рука.Y, _проба_зажата, нажал_);
         }
         var м = (GetLocalMousePosition() - НАЧАЛО) / МАСШТАБ;
+        _мышь = м;
         bool нажал = _нажали;
         _нажали = false;
         bool зажата = нажал || Input.IsMouseButtonPressed(MouseButton.Left);
@@ -339,7 +343,7 @@ public partial class СитуацияUI : Control
         DrawCircle(Т(Жарка.ЦX, Жарка.ЦY), Р(Жарка.Р), ЧУГУН);
         // масло блестит
         DrawCircle(Т(Жарка.ЦX - 0.06f, Жарка.ЦY - 0.05f), Р(Жарка.Р * 0.6f), new Color(0.85f, 0.75f, 0.3f, 0.06f));
-        var мышь = (GetLocalMousePosition() - НАЧАЛО) / МАСШТАБ;
+        var мышь = _мышь;                     // та же рука, что ведёт сценку
         var под = ж.Под(мышь.X, мышь.Y);
         var сырой = Мякоть(ж.что);
         int горит = 0;
