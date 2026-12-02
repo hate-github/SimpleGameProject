@@ -64,6 +64,12 @@ public static partial class Проверки
                 || !узел_мамы.Contains("Сообщения_дай = Сообщения_телефона", StringComparison.Ordinal)
                 || !м.StartsWith("накануне, 09:00 — Мама: ", StringComparison.Ordinal))
                 плохо.Add($"мама: пришедшее не ложится во вкладку «сообщения» или пишется не так («{м}»)");
+            // помнящий метель узнаёт слова, впервые живущий — нет
+            var перв = Дом.Экран.Мама.ВСЕ[0];
+            if (Дом.Экран.Мама.Словами(перв).Contains("как тогда", StringComparison.Ordinal)
+                || !Дом.Экран.Мама.Словами(перв, true).Contains("слово в слово", StringComparison.Ordinal)
+                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Мама.cs")).Contains("Мама.Словами(с, Помнит_метель)", StringComparison.Ordinal))
+                плохо.Add("мама: помнящий не узнаёт её слов или узнаёт впервые живущий");
             // звонок: до метели отвечает, в метель без сети не идёт, второй за день — занято
             string З(int д, double с, bool уже) => Дом.Экран.Мама.Звонок(д, с, уже);
             if (!З(-2, 1, false).StartsWith("Мама:", StringComparison.Ordinal) || !З(-1, 1, false).StartsWith("Мама:", StringComparison.Ordinal)
