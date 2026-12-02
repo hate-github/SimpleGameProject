@@ -119,6 +119,13 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _отклик = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _по_виду = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _помнит = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _помочь = new(StringComparer.Ordinal);
+
+    /// <summary>Чем помочь — виды ответа (вечер 02.12).</summary>
+    public static readonly IReadOnlyList<string> ПОМОЧЬ = new[]
+    {
+        "голод", "жажда", "холод", "усталость", "ранен", "страх", "тоска", "ничего", "злой", "ребёнок",
+    };
     private readonly Dictionary<string, string> _о_чём = new(StringComparer.Ordinal);
 
     /// <summary>Когда была прошлая беседа — виды «помнит».</summary>
@@ -157,6 +164,8 @@ public sealed partial class Беседы
             _встречный[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("ответы_героя").EnumerateObject())
             _ответы_герою[x.Name] = x.Value.GetString()!;
+        foreach (var x in б.GetProperty("помочь").EnumerateObject())
+            _помочь[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("помнит").EnumerateObject())
             foreach (var к_ in x.Value.EnumerateObject())
                 _помнит[x.Name + "." + к_.Name] = Список(к_.Value);
@@ -240,6 +249,45 @@ public sealed partial class Беседы
         string вопрос = Слова(Одна(из, зерно, "встречный_вопрос", с.id, раз), с, я);
         return new Встречный(вопрос, ОТВЕТЫ_ГЕРОЯ.Select(к => (к, Слова(_ответы_герою[к], я, я))).ToList());
     }
+
+    /// <summary>Строки «помочь» одного вида — для проверки.</summary>
+    public IReadOnlyList<string> Помочь_список(string вид)
+        => _помочь.TryGetValue(вид, out var с) ? с : Array.Empty<string>();
+
+    /// <summary>Какой ответ на «чем помочь»: злой — «своё береги»; мать
+    /// голодного или мёрзнущего ребёнка — о нём; дальше — что давит сильнее
+    /// всего; чужой о своей беде говорит, только если она велика (вдвое ниже
+    /// порога), иначе «держимся».</summary>
+    public static string Помочь_вид(NPC я, NPC с)
+    {
+        string кто = Отношение(я, с);
+        if (кто == "злой")
+            return "злой";
+        if (с.дети.Any(д => д.у is null && (д.сытость < 40 || д.тепло < 40)))
+            return "ребёнок";
+        if (Нужда(с) is not string нужда)
+            return "ничего";
+        if (кто == "чужой")
+        {
+            bool велика = нужда switch
+            {
+                "голод" => с.satiety < 15, "жажда" => с.hydration < 15, "холод" => с.warmth < 18,
+                "усталость" => с.rest < 12, "ранен" => с.health < 20, "страх" => с.panic > 80, "тоска" => с.mood < 12,
+                _ => false,
+            };
+            if (!велика)
+                return "ничего";
+        }
+        return нужда;
+    }
+
+    /// <summary>
+    /// «Спросить, чем помочь» (вечер 02.12, тема беседы в метель): сосед говорит,
+    /// чего ему не хватает, — по тому, что давит сильнее всего (`Помочь_вид`).
+    /// Только слова: дом не меняется; что ему нужно, герой узнаёт ушами.
+    /// </summary>
+    public string Чем_помочь(NPC я, NPC с, long зерно, int раз)
+        => Слова(Одна(_помочь[Помочь_вид(я, с)], зерно, "помочь", с.id, раз), с, я);
 
     /// <summary>Строки «помнит» одного вида и отношения — для проверки.</summary>
     public IReadOnlyList<string> Помнит_список(string когда, string кто)
