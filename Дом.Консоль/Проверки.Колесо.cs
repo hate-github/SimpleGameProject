@@ -454,7 +454,9 @@ public static partial class Проверки
                 плохо.Add("колесо: снеговик героя — второй раз за день лепится");
             var помнит = ВСнегу.Снеговик(я, ручки, true, true, false);
             var слова = new[] { до.весть, метель.весть, помнит.весть, опять.весть };
-            if (слова.Distinct().Count() != 4 || слова.Any(с => с.Contains('{') || с.Contains('|')) || !до.весть.StartsWith("слепила", StringComparison.Ordinal))
+            // морковка нужнее в супе — в метель, когда еды нет; до метели — просто так
+            if (слова.Distinct().Count() != 4 || слова.Any(с => с.Contains('{') || с.Contains('|')) || !до.весть.StartsWith("слепила", StringComparison.Ordinal)
+                || !метель.весть.Contains("суп", StringComparison.Ordinal) || до.весть.Contains("суп", StringComparison.Ordinal))
                 плохо.Add($"колесо: снеговик героя — слова не по метели, памяти или роду: {string.Join(" / ", слова)}");
             string мир = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.СнеговикиГероя.cs"));
             string сн = Узел("ДомУзел.Снежок.cs");
