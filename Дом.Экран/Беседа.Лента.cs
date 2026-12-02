@@ -125,6 +125,7 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _по_виду = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _помнит = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _прощание_соседа = new(StringComparer.Ordinal);
+    private readonly List<string> _подарок = new();
     private readonly Dictionary<string, List<string>> _о_соседе = new(StringComparer.Ordinal);
 
     /// <summary>Тема «о соседе» — с тем, о ком: «о_соседе:id».</summary>
@@ -179,6 +180,7 @@ public sealed partial class Беседы
             _ответы_герою[x.Name] = x.Value.GetString()!;
         foreach (var x in б.GetProperty("о_соседе").EnumerateObject())
             _о_соседе[x.Name] = Список(x.Value);
+        _подарок.AddRange(Список(б.GetProperty("подарок")));
         foreach (var x in б.GetProperty("прощание_соседа").EnumerateObject())
             _прощание_соседа[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("помочь").EnumerateObject())
@@ -322,6 +324,11 @@ public sealed partial class Беседы
         return т.Replace("{вин}", как_зовут, StringComparison.Ordinal)
                 .Replace("{Вин}", СЗаглавной(как_зовут), StringComparison.Ordinal);
     }
+
+    /// <summary>Сосед нашёл под дверью воду — и говорит об этом при встрече,
+    /// не зная, кто оставил (`Петля/Подарок.cs`).</summary>
+    public string О_подарке(NPC я, NPC с, long зерно, int раз)
+        => Слова(Одна(_подарок, зерно, "подарок", с.id, раз), с, я);
 
     /// <summary>Сосед прощается с уходящим героем: свой — тепло, прочие — коротко.</summary>
     public string Прощание_соседа(NPC я, NPC с, long зерно, int раз)
