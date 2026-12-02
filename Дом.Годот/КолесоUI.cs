@@ -223,9 +223,12 @@ public partial class КолесоUI : Control
             const int РАЗМЕР = 16;
             string имя = _дела[i].пункт.имя;
             var размер = шрифт.GetMultilineStringSize(имя, HorizontalAlignment.Center, ширина, РАЗМЕР, 3);
-            var верх = где - размер / 2 + new Vector2(0, шрифт.GetAscent(РАЗМЕР));
+            // значок над подписью (вечер 02.12): по словам дела (`Колесо.Значок`)
+            var цвет_букв = (под ? БУКВЫ_НАВЕДЁН : БУКВЫ) with { A = _раскрыто };
+            Значок(Колесо.Значок(имя), где + new Vector2(0, -размер.Y / 2 - 6), цвет_букв, под ? НАВЕДЁН : ФОН);
+            var верх = где - размер / 2 + new Vector2(0, 12 + шрифт.GetAscent(РАЗМЕР));
             DrawMultilineString(шрифт, new Vector2(где.X - ширина / 2, верх.Y), имя, HorizontalAlignment.Center,
-                                ширина, РАЗМЕР, 3, (под ? БУКВЫ_НАВЕДЁН : БУКВЫ) with { A = _раскрыто });
+                                ширина, РАЗМЕР, 3, цвет_букв);
             // номер — у внешнего края: цифрой тоже можно
             var номер_где = На_круге(ц, середина, снаружи - 13);
             DrawString(шрифт, номер_где + new Vector2(-4, 5), (i + 1).ToString(), HorizontalAlignment.Left, -1, 12,
@@ -268,6 +271,79 @@ public partial class КолесоUI : Control
             string как = $"щелчок, {Управление.В_скобках(Клавиши.ДЕЙСТВИЕ)} или цифра — сделать · [Esc] — отмена";
             DrawString(шрифт, new Vector2(ц.X - 280, у + раз.Y + 30), как, HorizontalAlignment.Center, 560, 13,
                        ТУСКЛО with { A = 0.85f * _раскрыто });
+        }
+    }
+
+    /// <summary>Значок сектора — линиями и кругами, около 22 точек в поперечнике.</summary>
+    private void Значок(string вид, Vector2 ц, Color к, Color фон)
+    {
+        const float Т = 2f;
+        switch (вид)
+        {
+            case "говорить":        // пузырь с хвостиком
+                DrawArc(ц, 9, 0, Mathf.Tau, 20, к, Т, true);
+                DrawLine(ц + new Vector2(-4, 8), ц + new Vector2(-8, 13), к, Т, true);
+                for (int i = -1; i <= 1; i++)
+                    DrawCircle(ц + new Vector2(i * 4, 0), 1.3f, к);
+                break;
+            case "стук":            // кулак у двери: косяк и три дуги удара
+                DrawLine(ц + new Vector2(6, -11), ц + new Vector2(6, 11), к, Т, true);
+                for (int i = 0; i < 3; i++)
+                    DrawArc(ц + new Vector2(6, 0), 5 + i * 4, Mathf.Pi * 0.75f, Mathf.Pi * 1.25f, 8, к, 1.6f, true);
+                break;
+            case "слушать":         // ухо
+                DrawArc(ц + new Vector2(0, -2), 8, -Mathf.Pi * 1.1f, Mathf.Pi * 0.35f, 16, к, Т, true);
+                DrawLine(ц + new Vector2(5, 5), ц + new Vector2(0, 11), к, Т, true);
+                DrawArc(ц + new Vector2(0, -2), 3.5f, -Mathf.Pi, 0, 8, к, 1.6f, true);
+                break;
+            case "глаз":            // глаз
+                DrawPolyline(new[] { ц + new Vector2(-11, 0), ц + new Vector2(-4, -6), ц + new Vector2(4, -6), ц + new Vector2(11, 0),
+                                     ц + new Vector2(4, 6), ц + new Vector2(-4, 6), ц + new Vector2(-11, 0) }, к, Т, true);
+                DrawCircle(ц, 3.2f, к);
+                break;
+            case "огонь":           // язык пламени
+                DrawColoredPolygon(new[] { ц + new Vector2(0, -11), ц + new Vector2(7, 2), ц + new Vector2(4, 9), ц + new Vector2(-4, 9),
+                                           ц + new Vector2(-7, 2), ц + new Vector2(-2, -3) }, к);
+                DrawCircle(ц + new Vector2(0, 5), 2.5f, фон);
+                break;
+            case "еда":             // миска с паром
+                DrawArc(ц + new Vector2(0, 1), 9, 0, Mathf.Pi, 12, к, Т, true);
+                DrawLine(ц + new Vector2(-10, 1), ц + new Vector2(10, 1), к, Т, true);
+                for (int i = -1; i <= 1; i++)
+                    DrawLine(ц + new Vector2(i * 4, -3), ц + new Vector2(i * 4 + 1.5f, -10), к, 1.5f, true);
+                break;
+            case "вода":            // капля
+                DrawColoredPolygon(new[] { ц + new Vector2(0, -11), ц + new Vector2(6, 1), ц + new Vector2(0, 8), ц + new Vector2(-6, 1) }, к);
+                DrawCircle(ц + new Vector2(0, 3), 6, к);
+                break;
+            case "сон":             // месяц
+                DrawCircle(ц, 9, к);
+                DrawCircle(ц + new Vector2(4, -3), 8, фон);
+                break;
+            case "записка":         // листок с загнутым углом
+                DrawPolyline(new[] { ц + new Vector2(-7, -10), ц + new Vector2(3, -10), ц + new Vector2(8, -5), ц + new Vector2(8, 10),
+                                     ц + new Vector2(-7, 10), ц + new Vector2(-7, -10) }, к, Т, true);
+                for (int i = 0; i < 3; i++)
+                    DrawLine(ц + new Vector2(-4, -3 + i * 4), ц + new Vector2(5, -3 + i * 4), к, 1.4f, true);
+                break;
+            case "дорога":          // стрелка вдаль
+                DrawLine(ц + new Vector2(-10, 6), ц + new Vector2(8, -6), к, Т, true);
+                DrawColoredPolygon(new[] { ц + new Vector2(11, -8), ц + new Vector2(3, -8), ц + new Vector2(9, 0) }, к);
+                break;
+            case "свет":            // лампочка
+                DrawArc(ц + new Vector2(0, -3), 7, 0, Mathf.Tau, 18, к, Т, true);
+                DrawLine(ц + new Vector2(-3, 5), ц + new Vector2(3, 5), к, Т, true);
+                DrawLine(ц + new Vector2(-2, 9), ц + new Vector2(2, 9), к, Т, true);
+                break;
+            case "рука":            // ладонь: четыре пальца и большой
+                DrawRect(new Rect2(ц.X - 6, ц.Y - 1, 12, 10), к);
+                for (int i = 0; i < 4; i++)
+                    DrawLine(ц + new Vector2(-5 + i * 3.4f, -1), ц + new Vector2(-5 + i * 3.4f, -10 + (i == 0 || i == 3 ? 2 : 0)), к, 2.2f, true);
+                DrawLine(ц + new Vector2(6, 4), ц + new Vector2(10, -1), к, 2.2f, true);
+                break;
+            default:                // дело: ромб
+                DrawColoredPolygon(new[] { ц + new Vector2(0, -8), ц + new Vector2(8, 0), ц + new Vector2(0, 8), ц + new Vector2(-8, 0) }, к);
+                break;
         }
     }
 
