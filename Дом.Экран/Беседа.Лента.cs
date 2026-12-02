@@ -131,6 +131,27 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _жалоба = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _донести = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _ободрить = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _спасибо_за = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// За что сосед <paramref name="id"/> скажет спасибо сегодня (вечер 02.12): за доброе
+    /// дело героя вчера (`Добро` — донёс ношу, ободрил), если ещё не говорил
+    /// (<paramref name="сказал"/> — ключи <see cref="Добро.Ключ"/>). Донести — прежде.
+    /// Вчера пролога −1 — это первый день метели: дня 0 нет.
+    /// </summary>
+    public static Добро? Спасибо_за_что(IEnumerable<Добро> добро, string id, int сегодня, IReadOnlySet<string> сказал)
+        => добро.Where(д => string.Equals(д.id, id, StringComparison.Ordinal) && (д.день == -1 ? 1 : д.день + 1) == сегодня
+                            && !сказал.Contains(д.Ключ))
+                .OrderBy(д => д.что == "донести" ? 0 : 1)
+                .FirstOrDefault();
+
+    /// <summary>Что сосед скажет в благодарность за <paramref name="за"/> («донести», «ободрить»).</summary>
+    public string Спасибо(NPC я, NPC с, string за, long зерно, int раз)
+        => Слова(Одна(_спасибо_за[за], зерно, "спасибо_за", с.id, раз), с, я);
+
+    /// <summary>Строки «спасибо_за» — для проверки (слова — `Добро`).</summary>
+    public IReadOnlyList<string> Спасибо_список(string за)
+        => _спасибо_за.TryGetValue(за, out var с) ? с : Array.Empty<string>();
 
     /// <summary>Что сосед ответит, когда герой его ободрил (вечер 02.12): злой —
     /// отмахнётся, прочие — по тому, что давит: «тоска» или «страх».</summary>
@@ -306,6 +327,8 @@ public sealed partial class Беседы
             _донести[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("ободрить").EnumerateObject())
             _ободрить[x.Name] = Список(x.Value);
+        foreach (var x in б.GetProperty("спасибо_за").EnumerateObject())
+            _спасибо_за[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("жалоба").EnumerateObject())
             _жалоба[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("толкнул").EnumerateObject())
@@ -622,4 +645,12 @@ public sealed partial class Беседы
         string кто = Отношение(я, с) == "свой" ? "свой" : "другой";
         return Слова(Одна(_отклик[ответ + "." + кто], зерно, "отклик_" + ответ, с.id, раз), с, я);
     }
+}
+
+/// <summary>Доброе дело героя соседу (вечер 02.12): кому, в какой день (пролога или метели)
+/// и что — «донести», «ободрить». Сосед скажет спасибо назавтра (`Беседы.Спасибо_за_что`).</summary>
+public sealed record Добро(string id, int день, string что)
+{
+    /// <summary>Ключ «поблагодарил»: id@день@что.</summary>
+    public string Ключ => $"{id}@{день}@{что}";
 }
