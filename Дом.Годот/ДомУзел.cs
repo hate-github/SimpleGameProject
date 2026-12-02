@@ -1455,8 +1455,33 @@ public partial class ДомУзел : Node
     {
         var в = _в_подъезде.FirstOrDefault(x => x.id == id);
         if (в is null)
+            return Не_в_подъезде(id);
+        return Человек_под_прицелом(id, На_площадке(id, в.имя));
+    }
+
+    // как зовут тех, кого нет в списке стоящих (идут, во дворе): дом читается,
+    // только пока спит, — пока он идёт, подсказка берёт последнее известное
+    private readonly Dictionary<string, string> _кто_на_ходу = new(System.StringComparer.Ordinal);
+
+    /// <summary>Человек под прицелом, которого нет в списке стоящих в подъезде
+    /// (`Сеанс.В_подъезде`): идёт по лестнице, стоит во дворе. Просьба автора
+    /// 03.12: «NPC на лестнице не был кликабельным» — подсказка была пустой.</summary>
+    private string Не_в_подъезде(string id)
+    {
+        if (_партия is null)
             return "";
-        string имя = На_площадке(id, в.имя);
+        if (Дом_спит)
+        {
+            if (_партия.прогон.h.живой(id) is NPC с && !ReferenceEquals(с, _партия.сеанс.я))
+                _кто_на_ходу[id] = На_площадке(id, Как_зовут(с));
+            else
+                _кто_на_ходу.Remove(id);
+        }
+        return _кто_на_ходу.TryGetValue(id, out string? имя) ? Человек_под_прицелом(id, имя) : "";
+    }
+
+    private string Человек_под_прицелом(string id, string имя)
+    {
         // знакомый по имени — номер отдельно, если видел, откуда он
         string где = !имя.Contains("кв.", System.StringComparison.Ordinal) && _где_живёт.TryGetValue(id, out int кв)
             ? $", кв.{кв}" : "";

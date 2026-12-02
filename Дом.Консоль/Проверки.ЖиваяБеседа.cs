@@ -395,7 +395,7 @@ public static partial class Проверки
             }
             string живое = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Живое.cs"));
             if (!живое.Contains("        Толкнул_кадр(сейчас);", StringComparison.Ordinal)
-                || !живое.Contains("if (!имя.StartsWith(\"сосед_\", System.StringComparison.Ordinal))", StringComparison.Ordinal)
+                || !живое.Contains("if (Прицел.Сосед(имя) is not string id)", StringComparison.Ordinal)
                 || !живое.Contains("_толкнул_след[id] = сейчас + Беседы.ТОЛКНУЛ_НЕ_ЧАЩЕ;", StringComparison.Ordinal)
                 || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Сосед3D.cs")).Contains("Name = $\"сосед_{id}\"", StringComparison.Ordinal))
                 плохо.Add("беседа: налетел на соседа — узел этого не слышит или сосед повторяет каждый кадр");

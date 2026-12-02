@@ -126,6 +126,9 @@ public partial class ПоходUI : PanelContainer
 
     public bool открыт => Visible;
 
+    /// <summary>Чьё лицо в открытом окне (id соседа, продавца) — или null.</summary>
+    public string? Лицо => Visible ? _лицо : null;
+
     /// <summary>Закрыли — корневому узлу надо вернуть мышь и ходьбу.</summary>
     public System.Action Закрыт { get; set; } = () => { };
 
