@@ -41,6 +41,14 @@
 // Пока он в руке, в руке нет ничего другого (`ДомУзел` прячет предмет).
 // Что «открыт» — отдельно от того, виден ли: убранный телефон ещё уезжает
 // вниз, а мышь и время уже вернулись миру.
+//
+// **Главный экран со значками** (просьба автора 02.12.2026: «кнопки сверху
+// не очень — хочу иконки на экране телефона»). Вкладок сверху больше нет:
+// телефон открывается на главном экране — сетка значков (`ЗначокТелефона`),
+// нажал — приложение во весь экран, сверху «← назад» и его имя. Фонарик
+// и «провести время» — тоже значки: фонарик горит жёлтым, пока включён.
+// Непрочитанные сообщения — красный кружок на конверте. Сел телефон — значки
+// серые, кроме мыслей: мысли — голова героя, а не приложение.
 
 using Godot;
 using Дом.Экран;
@@ -88,10 +96,13 @@ public partial class ТелефонUI : PanelContainer
     private RichTextLabel _камера = null!;
     private string? _камера_текст;          // что нарисовано: перерисовывать, только если иное
     private TabContainer _вкладки = null!;
+    private Control _главный = null!;          // главный экран — сетка значков
+    private HBoxContainer _шапка = null!;      // «← назад» и имя приложения
+    private Label _шапка_имя = null!;
+    private readonly Dictionary<string, ЗначокТелефона> _значки = new(System.StringComparer.Ordinal);
+    private readonly Dictionary<int, string> _имена_страниц = new();
     private Label _время = null!;
     private Label _сеть = null!;
-    private Button _провести = null!;
-    private Button _фонарик = null!;
     private bool _был_сел;
     private Tween? _ход;
     private int _показано;                  // сколько реплик чата уже на экране
@@ -233,12 +244,26 @@ public partial class ТелефонUI : PanelContainer
         состояние.AddChild(_сеть);
         столбец.AddChild(состояние);
 
+        // шапка приложения: «← назад» на главный экран и имя; на главном — не видна
+        _шапка = new HBoxContainer { Visible = false };
+        var назад = new Button { Text = "←", FocusMode = Control.FocusModeEnum.None, Flat = true };
+        назад.AddThemeFontSizeOverride("font_size", 18);
+        назад.Pressed += Домой;
+        _шапка.AddChild(назад);
+        _шапка_имя = new Label { VerticalAlignment = VerticalAlignment.Center };
+        _шапка_имя.AddThemeColorOverride("font_color", new Color("#e8d8a8"));
+        _шапка_имя.AddThemeFontSizeOverride("font_size", 15);
+        _шапка.AddChild(_шапка_имя);
+        столбец.AddChild(_шапка);
+
         _вкладки = new TabContainer
         {
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            TabsVisible = false,               // ярлыков нет — значки на главном экране
         };
         столбец.AddChild(_вкладки);
 
+        Главный_экран();
         Мысли_страница();
         Чат_страница();
         _заметки = Страница("заметки");
@@ -247,24 +272,75 @@ public partial class ТелефонUI : PanelContainer
         Сообщения_страница();
         _камера = Страница("камера");
         _вкладки.SetTabHidden(_камера.GetParent().GetIndex(), true);
+        foreach (var (вид, имя) in new[] { ("мысли", "мысли"), ("чат", "чат подъезда"), ("заметки", "заметки"),
+                                         ("сервисы", "сервисы"), ("новости", "новости"), ("сообщения", "сообщения"),
+                                         ("камера", "камера") })
+            _имена_страниц[_вкладки.GetNode(вид).GetIndex()] = имя;
+        _вкладки.TabChanged += _ => Шапка_страницы();
+    }
 
-        // развлечения — одна кнопка (ГДД 19), под экраном, на любой вкладке
-        _провести = new Button
+    /// <summary>
+    /// Главный экран: значки приложений сеткой по три. Приложение — страница
+    /// во весь экран; фонарик и «провести время» — действие сразу. Камера
+    /// появляется, когда она есть (`Камера_обновить`).
+    /// </summary>
+    private void Главный_экран()
+    {
+        var прокрутка = new ScrollContainer
         {
-            Text = "провести время",
-            FocusMode = Control.FocusModeEnum.None,
-            TooltipText = "час в телефоне: настроение лучше, заряд меньше",
+            Name = "главный",
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
-        _провести.Pressed += () => Провести_время?.Invoke();
-        столбец.AddChild(_провести);
-        _фонарик = new Button
+        _вкладки.AddChild(прокрутка);
+        _главный = прокрутка;
+        var сетка = new GridContainer { Columns = 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        сетка.AddThemeConstantOverride("h_separation", 2);
+        сетка.AddThemeConstantOverride("v_separation", 10);
+        прокрутка.AddChild(сетка);
+        void Значок(string вид, string подпись, string цвет, System.Action нажат)
         {
-            Text = "фонарик",
-            FocusMode = Control.FocusModeEnum.None,
-            TooltipText = "свет в темноте: заряд садится быстрее",
-        };
-        _фонарик.Pressed += () => Фонарик?.Invoke();
-        столбец.AddChild(_фонарик);
+            var з = new ЗначокТелефона
+            {
+                Вид = вид, Подпись = подпись, Цвет = new Color(цвет),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            };
+            з.Нажат += нажат;
+            сетка.AddChild(з);
+            _значки[вид] = з;
+        }
+        void Открыть(string страница) => _вкладки.CurrentTab = _вкладки.GetNode(страница).GetIndex();
+        Значок("мысли", "мысли", "#6b5a8e", () => Открыть("мысли"));
+        Значок("сообщения", "сообщения", "#3f6fa8", () => Открыть("сообщения"));
+        Значок("чат", "чат", "#3d7a5a", () => Открыть("чат"));
+        Значок("новости", "новости", "#8e4a3d", () => Открыть("новости"));
+        Значок("заметки", "заметки", "#a8863a", () => Открыть("заметки"));
+        Значок("сервисы", "сервисы", "#3d6a8e", () => Открыть("сервисы"));
+        Значок("камера", "камера", "#5a5a5a", () => Открыть("камера"));
+        // развлечения — одна кнопка (ГДД 19); фонарик — свет в темноте
+        Значок("время", "провести время", "#8a4f7a", () => Провести_время?.Invoke());
+        Значок("фонарик", "фонарик", "#4a4a46", () => Фонарик?.Invoke());
+        _значки["камера"].Visible = false;
+        _значки["время"].TooltipText = "час в телефоне: настроение лучше, заряд меньше";
+        _значки["фонарик"].TooltipText = "свет в темноте: заряд садится быстрее";
+    }
+
+    /// <summary>Проба: открыть приложение по имени страницы.</summary>
+    public void Открыть_страницу(string страница)
+    {
+        if (_вкладки.HasNode(страница))
+            _вкладки.CurrentTab = _вкладки.GetNode(страница).GetIndex();
+    }
+
+    /// <summary>На главный экран.</summary>
+    public void Домой() => _вкладки.CurrentTab = _главный.GetIndex();
+
+    /// <summary>Шапка приложения: на главном не видна, в приложении — «← имя».</summary>
+    private void Шапка_страницы()
+    {
+        Сообщения_метка();                     // открыл сообщения — прочитано
+        int i = _вкладки.CurrentTab;
+        _шапка.Visible = i != _главный.GetIndex();
+        _шапка_имя.Text = _имена_страниц.TryGetValue(i, out var имя) ? имя : "";
     }
 
     /// <summary>«Сообщения»: пришедшее от своих и кнопка «позвонить маме» (блок 55).</summary>
@@ -308,7 +384,10 @@ public partial class ТелефонUI : PanelContainer
         if (_сообщений_прочитано > всего)
             _сообщений_прочитано = 0;          // новая жизнь — с пустого
         int новых = всего - _сообщений_прочитано;
-        _вкладки.SetTabTitle(i, новых > 0 ? $"сообщения •{новых}" : "сообщения");
+        // непрочитанное — красным кружком на конверте и точкой в шапке приложения
+        _имена_страниц[i] = новых > 0 ? $"сообщения •{новых}" : "сообщения";
+        if (_значки.TryGetValue("сообщения", out var конверт))
+            конверт.Метка = новых;
     }
 
     /// <summary>«Позвонить маме» — решает и говорит корневой узел.</summary>
@@ -466,11 +545,14 @@ public partial class ТелефонUI : PanelContainer
         }
     }
 
+    private Control _мысли_страница = null!;
+
     private void Мысли_страница()
     {
         var столбец = new VBoxContainer { Name = "мысли" };
         столбец.AddThemeConstantOverride("separation", 6);
         _вкладки.AddChild(столбец);
+        _мысли_страница = столбец;
 
         _мысли_шапка = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _мысли_шапка.AddThemeColorOverride("font_color", new Color("#a8a294"));
@@ -606,7 +688,7 @@ public partial class ТелефонUI : PanelContainer
     }
 
     /// <summary>Открыть телефон на мыслях.</summary>
-    public void К_мыслям() => _вкладки.CurrentTab = 0;
+    public void К_мыслям() => _вкладки.CurrentTab = _мысли_страница.GetIndex();
 
     /// <summary>Перелистнуть на вкладку камеры, если она видна.</summary>
     public void К_камере()
@@ -617,7 +699,7 @@ public partial class ТелефонUI : PanelContainer
     }
 
     /// <summary>Открыта ли вкладка мыслей.</summary>
-    public bool на_мыслях => _вкладки.CurrentTab == 0;
+    public bool на_мыслях => _вкладки.CurrentTab == _мысли_страница.GetIndex();
 
     /// <summary>Достать телефон: выезжает снизу в правую руку.</summary>
     public void Достать()
@@ -686,18 +768,20 @@ public partial class ТелефонUI : PanelContainer
         _сеть.Text = Сеть_дай?.Invoke() ?? "";
         // сел — вкладки приложений прячутся, остаются мысли; зарядился — назад
         bool сел = Сел_дай?.Invoke() == true;
-        _провести.Disabled = сел;
-        _фонарик.Disabled = сел;
-        _фонарик.Text = Фонарик_горит?.Invoke() == true ? "фонарик — выключить" : "фонарик";
+        _значки["фонарик"].Горит = Фонарик_горит?.Invoke() == true;
         if (сел == _был_сел)
             return;
         _был_сел = сел;
-        for (int i = 1; i < _вкладки.GetTabCount(); i++)
-            _вкладки.SetTabHidden(i, сел);
-        // камеры нет — её вкладки не видно и с зарядом
+        // сел — приложения серые и закрыты, остаются мысли; зарядился — назад
+        foreach (var (вид, з) in _значки)
+            з.Можно = !сел || вид == "мысли";
+        for (int i = 0; i < _вкладки.GetTabCount(); i++)
+            if (i != _главный.GetIndex() && i != _мысли_страница.GetIndex())
+                _вкладки.SetTabHidden(i, сел);
+        // камеры нет — её страницы не видно и с зарядом
         _вкладки.SetTabHidden(_камера.GetParent().GetIndex(), сел || _камера_текст is null);
-        if (сел)
-            _вкладки.CurrentTab = 0;
+        if (сел && _вкладки.CurrentTab != _мысли_страница.GetIndex())
+            Домой();
     }
 
     /// <summary>
@@ -738,8 +822,9 @@ public partial class ТелефонUI : PanelContainer
         {
             int i = _камера.GetParent().GetIndex();
             _вкладки.SetTabHidden(i, текст is null || _был_сел);
+            _значки["камера"].Visible = текст is not null;
             if (текст is null && _вкладки.CurrentTab == i)
-                _вкладки.CurrentTab = 0;
+                Домой();
         }
     }
 
