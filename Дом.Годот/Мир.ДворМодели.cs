@@ -35,8 +35,12 @@ public partial class Мир
         }
         foreach (var (_, где) in Гнёзда("качели"))
             if (Мебель_в_мир("swing", null, где.Origin,
-                             Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y), папка: ДВОР_GLB) is not null)
-                Качели_на_шарнир(_последняя_мебель!);
+                             Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y), папка: ДВОР_GLB) is Aabb р)
+            {
+                var шарнир = Качели_на_шарнир(_последняя_мебель!);
+                // раскачать (вечер 02.12, `ДомУзел.Качели.cs`): область над моделью
+                Качели_предметы.Add((Предмет.Вокруг(_последняя_мебель!, р, 0.05f, $"качели{Качели_предметы.Count}"), шарнир));
+            }
         // снеговик — сбоку от первых качелей (ночь 02.12, блок 49)
         foreach (var (_, где) in Гнёзда("качели"))
         {
@@ -154,10 +158,29 @@ public partial class Мир
     private readonly List<Node3D> _качели = new();
     private double _ветер;
 
-    private void Качели_на_шарнир(Node3D опора)
+    /// <summary>Качели под прицелом (вечер 02.12): область и шарнир доски (нет доски — null).</summary>
+    public List<(Предмет п, Node3D? шарнир)> Качели_предметы { get; } = new();
+
+    // толчок героя поверх ветра: сила (затухает) и своё время качания
+    private readonly Dictionary<Node3D, (float сила, double t)> _толчок = new();
+    private const float ТОЛЧОК_РАД = 0.5f;          // размах от толчка, радиан
+    private const float ТОЛЧОК_ГАСНЕТ = 5f;          // секунд до e-кратного затухания
+
+    /// <summary>Раскачать качели <paramref name="i"/>: размах от толчка, гаснет сам.</summary>
+    public void Раскачать(int i)
+    {
+        if (i >= 0 && i < Качели_предметы.Count && Качели_предметы[i].шарнир is { } ш && IsInstanceValid(ш))
+            _толчок[ш] = (1f, 0);
+    }
+
+    /// <summary>Размах доски качелей <paramref name="i"/> сейчас, радиан (проба).</summary>
+    public float Размах(int i)
+        => i >= 0 && i < Качели_предметы.Count && Качели_предметы[i].шарнир is { } ш && _толчок.TryGetValue(ш, out var т) ? т.сила * ТОЛЧОК_РАД : 0f;
+
+    private Node3D? Качели_на_шарнир(Node3D опора)
     {
         if (опора.FindChildren("seat*", "MeshInstance3D", true, false).FirstOrDefault() is not MeshInstance3D доска)
-            return;
+            return null;
         var шарнир = new Node3D { Name = "шарнир_качелей", Position = new Vector3(0, ПЕРЕКЛАДИНА, 0) };
         опора.AddChild(шарнир);
         var было = доска.GlobalTransform;
@@ -165,6 +188,7 @@ public partial class Мир
         шарнир.AddChild(доска);
         доска.GlobalTransform = было;
         _качели.Add(шарнир);
+        return шарнир;
     }
 
     /// <summary>Ветер качает доску: неровно, то сильнее, то почти стоит.</summary>
@@ -178,7 +202,18 @@ public partial class Мир
                 continue;
             double t = _ветер + i * 2.1;
             float порыв = (float)(0.5 + 0.5 * Math.Sin(t * 0.23));
-            ш.Rotation = ш.Rotation with { X = (float)(Math.Sin(t * 1.9) * (0.03 + 0.09 * порыв)) };
+            float угол = (float)(Math.Sin(t * 1.9) * (0.03 + 0.09 * порыв));
+            if (_толчок.TryGetValue(ш, out var т))
+            {
+                // толкнули: от покоя вперёд, размах гаснет; погас — снова один ветер
+                т = (т.сила * (float)Math.Exp(-delta / ТОЛЧОК_ГАСНЕТ), т.t + delta);
+                угол += т.сила * ТОЛЧОК_РАД * (float)Math.Sin(т.t * 2.4);
+                if (т.сила < 0.02f)
+                    _толчок.Remove(ш);
+                else
+                    _толчок[ш] = т;
+            }
+            ш.Rotation = ш.Rotation with { X = угол };
         }
     }
 
