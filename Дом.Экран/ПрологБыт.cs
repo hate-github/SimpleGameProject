@@ -120,6 +120,7 @@ public static class ПрологБыт
     public static bool Мигнуть(int день, double час) => день == -1 && час >= 21.0;
 
     public const string МИГНУЛ_ПОМНИТ = "— Свет мигнул. Начинается.";
+    public const string МИГНУЛ_ВПЕРВЫЕ = "— Свет мигнул. Пробки, что ли…";
 
     public static readonly string[] УЖИН =
     {
