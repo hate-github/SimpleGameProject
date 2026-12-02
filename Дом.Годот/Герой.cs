@@ -165,6 +165,12 @@ public partial class Герой : CharacterBody3D
 	/// стоять у чужой, и номер его квартиры герою не виден (автор, 30.11.2026).</summary>
 	public string? Перед_соседом { get; private set; }
 
+	/// <summary>Во что упёрся луч прицела — имя узла и расстояние (пробы:
+	/// что заслоняет человека, когда прицел пуст).</summary>
+	public string Под_лучом => _луч.IsColliding() && _луч.GetCollider() is Node узел
+		? $"{узел.Name} в {_глаза.GlobalPosition.DistanceTo(_луч.GetCollisionPoint()):0.00} м"
+		: "ничего";
+
 	/// <summary>На какой предмет смотрит: замок, ящик, дверь погреба, верстак.
 	/// Кладовые — гаражи и погреба — говорят только предметами.</summary>
 	public Предмет? Перед_предметом { get; private set; }

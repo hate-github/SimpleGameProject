@@ -1070,6 +1070,45 @@ public partial class ДомУзел
         return $"сосед {n % все.Count + 1} из {все.Count}: {ф.id} ({ф.Name})";
     }
 
+    /// <summary>Проба (только песочница): встать в метре от n-го соседа мира
+    /// с одной из восьми сторон (<paramref name="сторона"/> 0–7, через 45°)
+    /// лицом к нему; если с этой стороны стена или створка — не вставать.
+    /// Обход по кругу проверяет, что человека у двери выбрать с любой стороны,
+    /// откуда к нему можно подойти (проба соседей пролога, ночь 03.12: с одной
+    /// стороны прицел взял соседнюю дверь).</summary>
+    public string Проба_вокруг_соседа(int n, int сторона)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        var все = _мир.Все_фигуры.OrderBy(ф => ф.id, System.StringComparer.Ordinal).ToList();
+        if (все.Count == 0)
+            return "никого";
+        var ф = все[((n % все.Count) + все.Count) % все.Count];
+        float а = сторона * Mathf.Pi / 4f;
+        var к = new Vector3(Mathf.Sin(а), 0, Mathf.Cos(а)) * 1.0f;
+        var грудь = ф.GlobalPosition + new Vector3(0, 1.4f, 0);
+        var луч = PhysicsRayQueryParameters3D.Create(грудь, грудь + к * 1.25f, 1);
+        if (_герой.GetWorld3D().DirectSpaceState.IntersectRay(луч).Count > 0)
+            return $"{ф.id} {сторона}: стена";
+        _окно.Убрать();
+        _герой.GlobalPosition = ф.GlobalPosition + к + new Vector3(0, 0.05f, 0);
+        _герой.Rotation = new Vector3(0, Mathf.Atan2(к.X, к.Z), 0);
+        _герой.Прямо();
+        _герой.глаза.Rotation = new Vector3(Mathf.DegToRad(-8), 0, 0);
+        return $"{ф.id} {сторона}: встал ({ф.Name})";
+    }
+
+    /// <summary>Проба: что сейчас под прицелом — цель и первая строка подсказки.</summary>
+    public string Проба_прицел()
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        var ближе = _мир.Все_фигуры.OrderBy(ф => ф.GlobalPosition.DistanceTo(_герой.GlobalPosition)).FirstOrDefault();
+        string до = ближе is null ? "" : $" | до {ближе.id}: {ближе.GlobalPosition.DistanceTo(_герой.GlobalPosition):0.00} м, "
+            + $"по высоте {_герой.GlobalPosition.Y - ближе.GlobalPosition.Y:0.00}";
+        return $"прицел: {Цель_прицела()} | {Первая_строка(Под_прицелом())} | луч: {_герой.Под_лучом}{до}";
+    }
+
     /// <summary>Проба: из колеса того, что под прицелом, сделать дело, имя которого
     /// начинается с <paramref name="имя"/>; ответ — что вышло.</summary>
     public string Проба_дело_колеса(string имя)
