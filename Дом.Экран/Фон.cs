@@ -125,6 +125,16 @@ public static class Фон
         return Enumerable.Range(0, ламп).OrderBy(i => (i * 37 + 11) % 101).Take(сколько).ToHashSet();
     }
 
+    /// <summary>Градусник за окном своей комнаты (блок 70): до метели — обычный
+    /// конец ноября и похолодание накануне; в метель — мороз дома (`House.outside`).
+    /// Минус — типографский.</summary>
+    public static string Градусник(int? день_пролога, double снаружи)
+    {
+        double t = день_пролога is int д ? (д <= -2 ? -4 : -9) : снаружи;
+        int г = (int)Math.Round(t);
+        return $"градусник за окном: {(г < 0 ? "−" + (-г) : г > 0 ? "+" + г : "0")}°";
+    }
+
     public static float? Зубы(double тепло)
         => тепло >= 30.0 ? null : (float)(-22.0 + 12.0 * Math.Min(1.0, (30.0 - тепло) / 25.0));
 
