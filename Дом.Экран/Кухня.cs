@@ -540,7 +540,10 @@ public sealed class Разбить : Этап
     public float яйцо_x { get; private set; } = 0.3f;
     public float яйцо_y { get; private set; } = 0.5f;
     private readonly Queue<(double t, float x, float y)> _след = new();
-    private float _было_до = 1f;
+    /// <summary>Где рука была кадром раньше; до первого кадра — неизвестно:
+    /// мышь, стоявшая над сковородой при открытии (после жарки она там),
+    /// ударом не считается.</summary>
+    private float? _было_до;
 
     public Разбить(string что, string слово, int кусков, int зерно, double лёгкость)
         : base(ЭтапГотовки.РАЗБИТЬ, что, слово, 4.0 + 3.0 * Math.Clamp(кусков <= 0 ? 2 : кусков, 1, 4), зерно, лёгкость)
@@ -576,7 +579,7 @@ public sealed class Разбить : Этап
             _след.Dequeue();
         float до = Расст(в.x, в.y, ЦX, ЦY);
         // удар — рука снаружи пересекла обод
-        if (_было_до > Р + ОБОД && до <= Р + ОБОД)
+        if (_было_до is float было && было > Р + ОБОД && до <= Р + ОБОД)
         {
             double v = скорость;
             float к = Math.Max(до, 0.001f);
