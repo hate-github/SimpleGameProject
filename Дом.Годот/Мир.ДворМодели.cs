@@ -82,16 +82,68 @@ public partial class Мир
             Position = new Vector3(0, 1.27f, -0.27f),
             RotationDegrees = new Vector3(-90, 0, 0),
         });
-        с.AddChild(new MeshInstance3D
+        _ведро = new MeshInstance3D
         {
+            Name = "ведро",
             Mesh = new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.15f, Height = 0.18f, RadialSegments = 10 },
             MaterialOverride = ведро,
-            Position = new Vector3(0.03f, 1.5f, 0.02f),
-            RotationDegrees = new Vector3(0, 0, 14),
-        });
+        };
+        с.AddChild(_ведро);
+        _сбито = 0;
+        Ведро_по_сбитому();
+        // посмотреть и поправить ведро (вечер 02.12, `ДомУзел.Снеговик.cs`)
+        Снеговик_предмет = Предмет.Вокруг(с, new Aabb(new Vector3(-0.4f, 0f, -0.4f), new Vector3(0.8f, СНЕГОВИК_ВЫСОТА, 0.8f)),
+                                          0.05f, "снеговик_предмет");
         AddChild(с);
         _снеговик = с;
         _снеговик_низ = где.Y;
+    }
+
+    // Снежок в снеговика (вечер 02.12): ведро съезжает набок, с `Тишина.ВЕДРО_ПАДАЕТ`-го
+    // попадания слетает в снег; «поправить ведро» — обратно набекрень, как лепили.
+    private MeshInstance3D? _ведро;
+    private int _сбито;
+    private const float СНЕГОВИК_ШИРЕ = 0.42f, СНЕГОВИК_ВЫСОТА = 1.65f;
+
+    /// <summary>Посмотреть на снеговика и поправить ведро — подсказку и колесо ставит узел.</summary>
+    public Предмет? Снеговик_предмет { get; private set; }
+
+    /// <summary>Сколько раз в снеговика попали снежком с тех пор, как ведро поправляли.</summary>
+    public int Снеговик_сбито => _сбито;
+
+    /// <summary>Снежок в точке <paramref name="где"/> — в снеговика ли: у его оси,
+    /// от земли до макушки, и пока его видно. Да — ведро съезжает или слетает.</summary>
+    public bool В_снеговика(Vector3 где)
+    {
+        if (_снеговик is null || !IsInstanceValid(_снеговик) || !_снеговик.Visible)
+            return false;
+        var н = _снеговик.GlobalPosition;
+        if (new Vector2(н.X - где.X, н.Z - где.Z).Length() > СНЕГОВИК_ШИРЕ || где.Y < _снеговик_низ || где.Y > н.Y + СНЕГОВИК_ВЫСОТА)
+            return false;
+        _сбито++;
+        Ведро_по_сбитому();
+        return true;
+    }
+
+    /// <summary>Надеть ведро обратно — набекрень, как было.</summary>
+    public void Поправить_ведро()
+    {
+        _сбито = 0;
+        Ведро_по_сбитому();
+    }
+
+    private void Ведро_по_сбитому()
+    {
+        if (_ведро is null || !IsInstanceValid(_ведро))
+            return;
+        if (_сбито >= Дом.Экран.Тишина.ВЕДРО_ПАДАЕТ)
+        {
+            _ведро.Position = new Vector3(-0.5f, 0.12f, 0.15f);     // лежит на боку у ног
+            _ведро.RotationDegrees = new Vector3(0, 30, 95);
+            return;
+        }
+        _ведро.Position = new Vector3(0.03f - 0.05f * _сбито, 1.5f - 0.03f * _сбито, 0.02f);
+        _ведро.RotationDegrees = new Vector3(0, 0, 14 + 22 * _сбито);
     }
 
     /// <summary>Сколько снеговика занесло, метров (`Фон.Снеговик`).</summary>
@@ -100,6 +152,8 @@ public partial class Мир
         if (_снеговик is null || !IsInstanceValid(_снеговик))
             return;
         _снеговик.Visible = глубина < 1.5;
+        if (Снеговик_предмет is not null && IsInstanceValid(Снеговик_предмет))
+            Снеговик_предмет.Активен = _снеговик.Visible;
         _снеговик.Position = _снеговик.Position with { Y = _снеговик_низ - (float)глубина };
     }
 

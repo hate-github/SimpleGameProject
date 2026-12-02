@@ -72,7 +72,7 @@ public partial class ДомУзел
     private bool Снежок_в(Vector3 где)
     {
         if (_мир.Попал_в(где) is not { } ф)
-            return false;
+            return Снежок_в_снеговика(где);
         _снежок_попал = ф.id;
         ф.Заговорил_с_героем();
         if (_партия is not null && _беседы is not null && Дом_спит && _партия.прогон.h.живой(ф.id) is NPC с)
