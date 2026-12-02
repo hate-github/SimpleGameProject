@@ -84,6 +84,18 @@ public partial class ДомУзел
         Сделать_тут(сделано);
     }
 
+    /// <summary>Проба (только песочница): встать в метре от вещи квартиры
+    /// («печь», «окно», «полка», «матрас», «дверь») и посмотреть на неё.</summary>
+    public string Проба_к_вещи(string вещь)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        foreach (var (в_, где) in _мир.Вещи)
+            if (string.Equals(в_.ToString(), вещь, System.StringComparison.OrdinalIgnoreCase))
+                return Встать_перед(где.GlobalPosition) + $" ({вещь})";
+        return "нет такой вещи";
+    }
+
     /// <summary>Проба (только песочница): встать в метре от ведра и посмотреть на него.</summary>
     public string Проба_к_ведру()
     {
@@ -91,7 +103,11 @@ public partial class ДомУзел
             return "не песочница";
         if (_мир.Ведро_предмет is not { } в)
             return "ведра нет";
-        var цель = в.GlobalPosition;
+        return Встать_перед(в.GlobalPosition);
+    }
+
+    private string Встать_перед(Vector3 цель)
+    {
         var от = _герой.GlobalPosition - цель;
         от.Y = 0;
         от = от.Length() < 0.01f ? new Vector3(1, 0, 0) : от.Normalized();
