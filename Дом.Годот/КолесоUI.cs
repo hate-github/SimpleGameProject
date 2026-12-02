@@ -127,6 +127,14 @@ public partial class КолесоUI : Control
                 Убрать();
                 AcceptEvent();
                 break;
+            // колесом мыши — по секторам, не двигая её (вечер 02.12)
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown or MouseButton.WheelUp } к
+                when _дела.Count > 0:
+                int шаг = к.ButtonIndex == MouseButton.WheelDown ? 1 : -1;
+                _под = _под < 0 ? (шаг > 0 ? 0 : _дела.Count - 1) : (_под + шаг + _дела.Count) % _дела.Count;
+                QueueRedraw();
+                AcceptEvent();
+                break;
         }
     }
 
@@ -268,7 +276,7 @@ public partial class КолесоUI : Control
             DrawMultilineString(шрифт, new Vector2(ц.X - ш / 2, у + шрифт.GetAscent(Р)), что,
                                 HorizontalAlignment.Center, ш, Р, 3,
                                 (_под >= 0 ? БУКВЫ : ТУСКЛО) with { A = _раскрыто });
-            string как = $"щелчок, {Управление.В_скобках(Клавиши.ДЕЙСТВИЕ)} или цифра — сделать · [Esc] — отмена";
+            string как = $"щелчок, {Управление.В_скобках(Клавиши.ДЕЙСТВИЕ)} или цифра — сделать · колесо мыши — выбрать · [Esc] — отмена";
             DrawString(шрифт, new Vector2(ц.X - 280, у + раз.Y + 30), как, HorizontalAlignment.Center, 560, 13,
                        ТУСКЛО with { A = 0.85f * _раскрыто });
         }

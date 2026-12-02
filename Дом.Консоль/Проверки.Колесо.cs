@@ -80,6 +80,8 @@ public static partial class Проверки
         foreach (var з in Дом.Экран.Колесо.ЗНАЧКИ.Where(з => з != "дело"))
             if (!рисует.Contains($"case \"{з}\":", StringComparison.Ordinal))
                 плохо.Add($"колесо: значок «{з}» не нарисован — сектор был бы с ромбом");
+        if (!рисует.Contains("MouseButton.WheelDown or MouseButton.WheelUp", StringComparison.Ordinal))
+            плохо.Add("колесо: колесом мыши сектора не выбрать");
         if (!рисует.Contains("Значок(Колесо.Значок(имя),", StringComparison.Ordinal))
             плохо.Add("колесо: сектора без значков");
         w($"  колесо: значков {Дом.Экран.Колесо.ЗНАЧКИ.Count}, у каждого — картинка");
