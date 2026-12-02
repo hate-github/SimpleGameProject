@@ -2504,12 +2504,13 @@ public partial class Мир : Node3D
 
     /// <summary>Проба (зовёт только песочница): поставить соседа во двор — мишень
     /// для снежка, когда по распорядку там никого.</summary>
-    public Сосед3D Проба_во_двор(string id, string имя, Vector3 где)
+    public Сосед3D Проба_во_двор(string id, string имя, Vector3 где, float лицом)
     {
         _соседи ??= Узел("соседи");
         var ф = Сосед3D.Собрать(id, имя, Пальто(id), new Color("#8a6f56"));
         _соседи.AddChild(ф);
         ф.GlobalPosition = где;
+        ф.Встать(где, лицом, $"двор_{id}", твёрдый: false);
         _во_дворе[id] = ф;
         return ф;
     }

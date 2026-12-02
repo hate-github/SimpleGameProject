@@ -104,7 +104,7 @@ public partial class ДомУзел
         {
             var я = _партия.сеанс.я;
             var с = _партия.прогон.h.others(я).First();
-            ф = _мир.Проба_во_двор(с.id, Как_зовут(с), цель);
+            ф = _мир.Проба_во_двор(с.id, Как_зовут(с), цель, Mathf.RadToDeg(Mathf.Atan2(-вперёд.X, -вперёд.Z)));   // спиной к герою
         }
         var грудь = ф.GlobalPosition + Vector3.Up * 1.3f;
         _герой.LookAt(ф.GlobalPosition with { Y = _герой.GlobalPosition.Y }, Vector3.Up);
