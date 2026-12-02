@@ -318,9 +318,27 @@ public sealed partial class Беседы
             ? Слова(Одна(из, зерно, "отозвался", с.id, раз), с, я)
             : "…";
 
-    /// <summary>Строки «окликнуть» одного вида — для проверки.</summary>
+    /// <summary>Строки «окликнуть» одного вида — для проверки («молчит.свой»,
+    /// «не_дождался.злой» — через точку).</summary>
     public IReadOnlyList<string> Окликнуть_список(string кто)
         => _окликнуть.TryGetValue(кто, out var с) ? с : Array.Empty<string>();
+
+    /// <summary>Окликнутый дождался — а герой подошёл и молчит (`ДомУзел.Уставился_кадр`
+    /// вместо «чего уставился?» — он же сам позвал): «звал — так говори».
+    /// По отношению, кто боится — своими словами (`Уставился_кто`). Только слова.</summary>
+    public string Окликнул_молчит(NPC я, NPC с, long зерно, int раз)
+        => Из_окликнуть("молчит." + Уставился_кто(я, с), я, с, зерно, "молчит", раз);
+
+    /// <summary>Окликнутый не дождался: срок вышел, герой в слышимости
+    /// (ближе `ОКЛИКНУТ_УШЁЛ`), а так и не подошёл (`ДомУзел.Не_дождался`) —
+    /// уходит со словами, а не молча. Только слова.</summary>
+    public string Не_дождался(NPC я, NPC с, long зерно, int раз)
+        => Из_окликнуть("не_дождался." + Уставился_кто(я, с), я, с, зерно, "не дождался", раз);
+
+    private string Из_окликнуть(string ключ, NPC я, NPC с, long зерно, string повод, int раз)
+        => _окликнуть.TryGetValue(ключ, out var из) && из.Count > 0
+            ? Слова(Одна(из, зерно, повод, с.id, раз), с, я)
+            : "…";
 
     /// <summary>
     /// Позовёт ли сосед на чай (вечер 02.12): только до метели (в метель чужой
@@ -452,7 +470,11 @@ public sealed partial class Беседы
         foreach (var x in б.GetProperty("уставился").EnumerateObject())
             _уставился[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("окликнуть").EnumerateObject())
-            _окликнуть[x.Name] = Список(x.Value);
+            if (x.Value.ValueKind == JsonValueKind.Object)          // «молчит», «не_дождался» — по отношению
+                foreach (var к_ in x.Value.EnumerateObject())
+                    _окликнуть[x.Name + "." + к_.Name] = Список(к_.Value);
+            else
+                _окликнуть[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("чай").EnumerateObject())
             if (x.Value.ValueKind == JsonValueKind.Object)
                 foreach (var к_ in x.Value.EnumerateObject())
