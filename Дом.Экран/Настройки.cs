@@ -150,6 +150,7 @@ public static class Громкость
     public const string МЕТЕЛЬ = "метель";
     public const string ШАГИ = "шаги";
     public const string ФОН = "фон";
+    public const string МУЗЫКА = "музыка";
 
     public static readonly IReadOnlyList<Канал> ВСЕ = new Канал[]
     {
@@ -157,6 +158,7 @@ public static class Громкость
         new(МЕТЕЛЬ, "метель", "ветер за стенами и во дворе"),
         new(ШАГИ, "шаги и вещи", "шаги, ворота, замок, коробки, шум у дверей"),
         new(ФОН, "фон", "лампы, печь, генератор"),
+        new(МУЗЫКА, "музыка", "пьесы между делом — до метели, в метель и ночью"),
     };
 
     /// <summary>Ниже этого — тишина, а не «очень тихо».</summary>

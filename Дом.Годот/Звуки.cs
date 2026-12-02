@@ -150,6 +150,7 @@ public static class Шины
     public const string МЕТЕЛЬ = "Ветер";
     public const string ШАГИ = "Шаги";
     public const string ФОН = "Фон";
+    public const string МУЗЫКА = "Музыка";      // `Музыкант`: своя громкость в настройках
 
     /// <summary>Эхо подъезда (ночь 02.12, блок 31): реверберация бетонной клетки.
     /// Не канал громкости, а «хвост»: в него звук отдаёт часть себя, пока
@@ -167,6 +168,7 @@ public static class Шины
         Громкость.МЕТЕЛЬ => МЕТЕЛЬ,
         Громкость.ШАГИ => ШАГИ,
         Громкость.ФОН => ФОН,
+        Громкость.МУЗЫКА => МУЗЫКА,
         _ => throw new ArgumentException($"у канала «{канал}» нет шины"),
     };
 
@@ -174,7 +176,7 @@ public static class Шины
     /// источник, чья шина не заведена, играет в общую — мимо своей громкости.</summary>
     public static void Завести()
     {
-        foreach (var имя in new[] { МЕТЕЛЬ, ШАГИ, ФОН })
+        foreach (var имя in new[] { МЕТЕЛЬ, ШАГИ, ФОН, МУЗЫКА })
         {
             if (AudioServer.GetBusIndex(имя) >= 0)
                 continue;
