@@ -58,6 +58,7 @@ public partial class НастройкиUI : PanelContainer
     private HSlider _мышь = null!;
     private Label _мышь_число = null!;
     private CheckBox _инверсия = null!;
+    private CheckBox _колесо = null!;
     private OptionButton _режим = null!;
     private OptionButton _разрешение = null!;
     private Label _разрешение_что = null!;
@@ -311,6 +312,16 @@ public partial class НастройкиUI : PanelContainer
             Применено();
         };
         столбец.AddChild(_инверсия);
+
+        // колесо дел по E: всегда — или одно дело сразу (вечер 02.12)
+        _колесо = Галочка("колесо дел по E, даже когда дело одно");
+        _колесо.Toggled += да =>
+        {
+            Настройки.колесо_всегда = да;
+            Записать();
+            Применено();
+        };
+        столбец.AddChild(_колесо);
         return прокрутка;
     }
 
@@ -408,6 +419,7 @@ public partial class НастройкиUI : PanelContainer
         _мышь.SetValueNoSignal(Настройки.чувствительность);
         _мышь_число.Text = "×" + Текст.Ф(Настройки.чувствительность, 2);
         _инверсия.SetPressedNoSignal(Настройки.инверсия);
+        _колесо.SetPressedNoSignal(Настройки.колесо_всегда);
         foreach (var к in Громкость.ВСЕ)
         {
             var (полоса, число) = _громкость[к.ключ];
