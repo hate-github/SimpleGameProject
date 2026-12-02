@@ -461,6 +461,24 @@ public static partial class Проверки
             || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs")).Contains("_подача.Иней(Дом.Экран.Фон.Иней_у_глаз(я.warmth, _пролог is not null));", StringComparison.Ordinal)
             || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ПодачаUI.cs")).Contains("_иней = Слой(ИНЕЙ_ШЕЙДЕР);", StringComparison.Ordinal))
             плохо.Add("фон: иней у глаз — не по холоду героя, до метели есть, или на экран не ставится");
+        // глазок в инее: ниже нуля в метель — есть, теплее и до метели — нет; мир его рисует
+        {
+            var строки = Enumerable.Range(0, 8).Select(r => Дом.Экран.Фон.Продышать(-5, false, r)).ToList();
+            if (строки.Any(x => x is null) || строки.Distinct().Count() != Дом.Экран.Фон.Глазок_строки.Count
+                || Дом.Экран.Фон.Продышать(Дом.Экран.Фон.ПРОДЫШАТЬ_НИЖЕ, false, 0) is null
+                || Дом.Экран.Фон.Продышать(Дом.Экран.Фон.ПРОДЫШАТЬ_НИЖЕ + 0.5, false, 0) is not null
+                || Дом.Экран.Фон.Продышать(-10, true, 0) is not null || Дом.Экран.Фон.Продышать(-5, false, -3) is null)
+                плохо.Add($"глазок: не по холоду в комнате, до метели есть или строки не по кругу: {string.Join(" / ", строки)}");
+            string живое = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Живое.cs"));
+            string иней = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.Иней.cs"));
+            if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Колесо.cs")).Contains("if (Глазок_можно())", StringComparison.Ordinal)
+                || живое.Split("_мир.Продышать(Куда_дышать(окно.GlobalPosition), (float)Дом.Экран.Фон.ГЛАЗОК_СЕКУНД);").Length != 3
+                || !живое.Contains("=> _партия is not null && Дом_спит && _пролог is null", StringComparison.Ordinal)
+                || !иней.Contains("cover *= smoothstep(hole_r * 0.55, hole_r, d);", StringComparison.Ordinal)
+                || !иней.Contains("TweenMethod(Callable.From<float>(r => в.SetShaderParameter(\"hole_r\", r)), ГЛАЗОК_М, 0f, секунд)", StringComparison.Ordinal))
+                плохо.Add("глазок: у окна нет «продышать», мир его не рисует или он не зарастает");
+            w($"  глазок: «{строки[0]}»");
+        }
         // воробьи: до метели днём во дворе громче, дома глухо; в метель и ночью — нет
         if (Дом.Экран.Фон.Воробьи(0, 12, true, false) is not float во_дворе_в || Дом.Экран.Фон.Воробьи(0, 12, false, true) is not float дома_в
             || !(дома_в < во_дворе_в) || Дом.Экран.Фон.Воробьи(1, 12, true, false) is not null || Дом.Экран.Фон.Воробьи(0, 20, true, false) is not null

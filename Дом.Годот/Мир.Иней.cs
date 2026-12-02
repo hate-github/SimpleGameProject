@@ -28,6 +28,29 @@ public partial class Мир
     /// <summary>Наложить иней на стекло (меш окна своей квартиры).</summary>
     private void Заиндеветь(MeshInstance3D стекло) => стекло.MaterialOverlay = Иней_вещество();
 
+    private Tween? _глазок;
+
+    /// <summary>
+    /// Продышать глазок (вечер 02.12): в инее своего окна у этой точки —
+    /// чистый круг в 0.24 м, и он зарастает за <paramref name="секунд"/>.
+    /// </summary>
+    public void Продышать(Vector3 где, float секунд)
+    {
+        var в = Иней_вещество();
+        в.SetShaderParameter("hole", где);
+        в.SetShaderParameter("hole_r", ГЛАЗОК_М);
+        _глазок?.Kill();
+        _глазок = CreateTween();
+        _глазок.TweenMethod(Callable.From<float>(r => в.SetShaderParameter("hole_r", r)), ГЛАЗОК_М, 0f, секунд)
+               .SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
+    }
+
+    /// <summary>Поперечник глазка, м.</summary>
+    public const float ГЛАЗОК_М = 0.24f;
+
+    /// <summary>Сколько глазка ещё не заросло (проба), м.</summary>
+    public float Глазок_сейчас => _иней is null ? 0f : (float)_иней.GetShaderParameter("hole_r");
+
     /// <summary>Холод в комнате — иней на всех её окнах.</summary>
     public void Иней(double градусов)
     {
@@ -68,6 +91,8 @@ shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never, specular_disabled;
 
 uniform float frost : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 hole = vec3(0.0, -1000.0, 0.0);
+uniform float hole_r = 0.0;
 
 float hash3(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -95,6 +120,15 @@ void fragment() {
 	n += (0.5 - fract(wp.y / 2.8)) * 0.15;
 	float edge = 0.85 - frost * 0.75;
 	float cover = smoothstep(edge, edge + 0.12, n);
+	// a peephole breathed into the frost: clear in the middle, ragged at the rim
+	if (hole_r > 0.002) {
+		// in the plane of the glass: the item sits mid-wall, the pane is offset outward
+		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 dv = wp - hole;
+		dv -= nw * dot(dv, nw);
+		float d = length(dv) + (n - 0.5) * 0.04;
+		cover *= smoothstep(hole_r * 0.55, hole_r, d);
+	}
 	ALBEDO = vec3(0.86, 0.9, 0.94);
 	ROUGHNESS = 0.9;
 	ALPHA = cover * 0.88 * smoothstep(0.0, 0.08, frost);
