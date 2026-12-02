@@ -399,6 +399,16 @@ public partial class Сосед3D : StaticBody3D
     private const float ТАКТ = 0.1f;        // как часто смотрят, кто впереди
     private const float ГОЛОВА_ДО = 1.15f;  // дальше голова не повернётся (~66°)
 
+    /// <summary>На какой из трёх ступенек подпись над головой: от id, одна и та же
+    /// во всех запусках (`string.GetHashCode` в .NET от запуска к запуску разный).</summary>
+    public static int Ступенька_подписи(string id)
+    {
+        int с = 0;
+        foreach (char ч in id)
+            с = (с * 31 + ч) % 9973;
+        return с % 3;
+    }
+
     public static Сосед3D Собрать(string id, string имя, Color пальто, Color лицо)
     {
         var с = new Сосед3D { id = id, Name = $"сосед_{id}", CollisionLayer = 0, CollisionMask = 0 };
@@ -510,7 +520,10 @@ public partial class Сосед3D : StaticBody3D
             PixelSize = 0.0013f,
             Modulate = new Color("#e6dfcd"),
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-            Position = new Vector3(0, 1.90f, 0),
+            // двое на скамейке или у одной двери писали имя в одну строку —
+            // «соседка из кв.10» поверх «соседки из кв.5» (проба соседей пролога,
+            // ночь 03.12): подпись — на одной из трёх ступенек, по соседу
+            Position = new Vector3(0, 1.90f + 0.13f * Ступенька_подписи(id), 0),
             DoubleSided = true,
             Shaded = false,
             // вплотную подпись не нужна — имя и так в подсказке и в окне,
