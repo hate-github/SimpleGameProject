@@ -54,6 +54,12 @@ public partial class Герой : CharacterBody3D
 
 	private Vector3 _где_сел;
 	private Vector3? _встать_на;                // откуда подошёл — туда и встаёт
+	private CollisionObject3D? _сиденье;        // на чём сидит — его прицел не видит
+
+	/// <summary>Куда смотреть, пока скован делом (за ноутбуком — на экран;
+	/// критика пролога 03.12): тело и глаза плавно наводятся на точку.
+	/// Встал — снято.</summary>
+	public Vector3? Глядеть_на { get; set; }
 
 	/// <summary>
 	/// Сесть на вещь (<paramref name="на"/> — середина сиденья по полу): тело —
@@ -61,9 +67,17 @@ public partial class Герой : CharacterBody3D
 	/// спиной к ней, взгляд — прямо перед собой. Перенесли (сон, пролог, новая
 	/// жизнь) — встал сам.
 	/// </summary>
-	public void Сесть(Vector3 на, Vector3? лицом = null)
+	public void Сесть(Vector3 на, Vector3? лицом = null, CollisionObject3D? сиденье = null)
 	{
 		_встать_на = GlobalPosition;
+		// своё сиденье прицел не видит (критика пролога 03.12: «сел на стул —
+		// работать за ПК с него не мог»: луч вниз, на стол, входил в область
+		// стула сверху и упирался в неё)
+		if (_сиденье is not null && IsInstanceValid(_сиденье))
+			_луч.RemoveException(_сиденье);
+		_сиденье = сиденье;
+		if (сиденье is not null)
+			_луч.AddException(сиденье);
 		var от = new Vector2(на.X - GlobalPosition.X, на.Z - GlobalPosition.Z);
 		// лавочка — лицом во двор, а не туда, откуда подошёл (вечер 02.12)
 		if (лицом is { } л)
@@ -101,6 +115,10 @@ public partial class Герой : CharacterBody3D
 			Мир.Отлежали?.Invoke(_где_сел, GlobalRotation.Y);
 		Сидит = false;
 		Лежит = false;
+		Глядеть_на = null;
+		if (_сиденье is not null && IsInstanceValid(_сиденье))
+			_луч.RemoveException(_сиденье);
+		_сиденье = null;
 		CollisionMask |= Хранилище.СЛОЙ_МЕБЕЛИ;
 		if (_встать_на is { } где && на_месте)
 			GlobalPosition = new Vector3(где.X, GlobalPosition.Y, где.Z);
@@ -399,6 +417,20 @@ public partial class Герой : CharacterBody3D
 		_с_захвата = 0;
 	}
 
+	/// <summary>Повернуть тело и наклонить глаза к точке — плавно, за кадр
+	/// на долю пути (`Глядеть_на`).</summary>
+	private void Навести(Vector3 цель, float delta)
+	{
+		var к = цель - _глаза.GlobalPosition;
+		float гор = new Vector2(к.X, к.Z).Length();
+		if (гор < 0.05f)
+			return;
+		float доля = Mathf.Min(1f, delta * 4f);
+		Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, Mathf.Atan2(-к.X, -к.Z), доля), 0);
+		float наклон = Mathf.Clamp(Mathf.Atan2(к.Y, гор), -1.4f, 1.4f);
+		_глаза.Rotation = new Vector3(Mathf.Lerp(_глаза.Rotation.X, наклон, доля), 0, 0);
+	}
+
 	/// <summary>
 	/// Сколько секунд назад захватили мышь.
 	///
@@ -574,6 +606,8 @@ public partial class Герой : CharacterBody3D
 			Mathf.Sin((float)_часы * 1.7f) * кач,
 			глаза + Mathf.Sin((float)_часы * 2.3f) * кач,
 			0);
+		if (Глядеть_на is { } цель && Скован)
+			Навести(цель, (float)delta);
 
 		Перед_дверью = null;
 		Перед_выходом = false;
