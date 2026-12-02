@@ -16,9 +16,11 @@ public partial class Мир
     {
         foreach (var д in _двери)
         {
-            if (!GodotObject.IsInstanceValid(д.узел) || д.квартира * 37 % 10 >= 7)
+            // какой коврик — одно правило со словами у двери (`ВидДвери.Коврик`)
+            int к = Дом.Экран.ВидДвери.Коврик(д.квартира);
+            if (!GodotObject.IsInstanceValid(д.узел) || к < 0)
                 continue;                   // у трёх дверей из десяти — без коврика
-            var цвет = new Color(КОВРИКИ[д.квартира * 7 % КОВРИКИ.Length]);
+            var цвет = new Color(КОВРИКИ[к]);
             var низ = д.перед with { X = д.перед.X - д.в_дом * 0.9f + д.в_дом * 0.3f };
             AddChild(new MeshInstance3D
             {
