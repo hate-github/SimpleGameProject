@@ -72,6 +72,10 @@ public partial class ВопросUI : PanelContainer
     /// <summary>Открыто ли окно: пока открыто, герой стоит и мышь свободна.</summary>
     public bool Развёрнут => Visible;
 
+    /// <summary>С кем вопрос, пока окно открыто: гость у двери, просящий,
+    /// зовущий — он стоит и смотрит на героя, как собеседник беседы.</summary>
+    public string? Лицо => Visible ? _текущий?.с_кем : null;
+
     public ВопросИгроку? текущий => _текущий;
 
     public override void _Ready()
