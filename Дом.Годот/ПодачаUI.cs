@@ -31,6 +31,8 @@ namespace Дом.Годот;
 public partial class ПодачаUI : Control
 {
     private ColorRect _края = null!;
+    private ColorRect _иней = null!;            // морозный узор у краёв (вечер 02.12)
+    private float _иней_цель, _иней_сейчас;
     private Обстановка _что = new(0, 0, 0, 0, 0.6, 0.55, 1);
     private double _часы;
 
@@ -54,6 +56,8 @@ public partial class ПодачаUI : Control
 
         // ---- края: краснота и потемнение ----
         _края = Слой(КРАЯ_ШЕЙДЕР);
+        // ---- иней: герою холодно — края затягивает узором ----
+        _иней = Слой(ИНЕЙ_ШЕЙДЕР);
     }
 
     private void По_окну()
@@ -92,12 +96,21 @@ public partial class ПодачаUI : Control
         Ставить(_края, "light", что.свет);
     }
 
+    /// <summary>Сколько инея у глаз — 0..1 (`Фон.Иней_у_глаз`); наползает
+    /// и тает плавно, а не скачком на вопросе.</summary>
+    public void Иней(double сколько) => _иней_цель = Mathf.Clamp((float)сколько, 0f, 1f);
+
     private static void Ставить(ColorRect где, string имя, double v)
         => ((ShaderMaterial)где.Material).SetShaderParameter(имя, (float)v);
 
     public override void _Process(double delta)
     {
         _часы += delta;
+        if (Mathf.Abs(_иней_сейчас - _иней_цель) > 0.001f)
+        {
+            _иней_сейчас = Mathf.MoveToward(_иней_сейчас, _иней_цель, (float)delta * 0.08f);
+            Ставить(_иней, "frost", _иней_сейчас);
+        }
 
         // дыхание — медленное, дрожь — быстрая и мелкая. Обе из тела,
         // а не из таймера настроения: человек дрожит, потому что замёрз
@@ -121,6 +134,47 @@ public partial class ПодачаUI : Control
     /// краснеют и тем меньше остаётся видно; при этом ничто не мигает
     /// и не мелькает: тревога должна нарастать, а не привлекать внимание.
     /// </summary>
+    /// <summary>
+    /// Иней: морозный узор по краям — шумом, с ветвистыми прожилками; чем
+    /// гуще, тем дальше к середине. Середина остаётся чистой всегда: игроку
+    /// надо видеть, куда он идёт.
+    /// </summary>
+    private const string ИНЕЙ_ШЕЙДЕР = """
+        shader_type canvas_item;
+        uniform float frost = 0.0;
+
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p) {
+            vec2 i = floor(p); vec2 f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+        }
+        float fbm(vec2 p) {
+            float v = 0.0; float a = 0.5;
+            for (int k = 0; k < 5; k++) { v += a * noise(p); p *= 2.07; a *= 0.5; }
+            return v;
+        }
+
+        void fragment() {
+            if (frost <= 0.001) { COLOR = vec4(0.0); }
+            else {
+                vec2 uv = SCREEN_UV;
+                vec2 p = uv - vec2(0.5);
+                p.x *= SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
+                float r = length(p * vec2(1.0, 1.35));
+                // граница узора неровная: шум по краю; середина чиста всегда
+                float n = fbm(uv * 7.0);
+                float reach = mix(0.95, 0.52, frost) - n * 0.10;
+                float m = smoothstep(reach, reach + 0.25, r);
+                // мелкое зерно и тонкие ледяные прожилки — гребни шума
+                float grain = fbm(uv * 48.0);
+                float ridge = 1.0 - smoothstep(0.0, 0.035, abs(fbm(uv * 14.0 + n * 2.0) - 0.5));
+                float a = m * (0.35 + 0.35 * grain + 0.5 * ridge);
+                COLOR = vec4(vec3(0.88, 0.93, 0.98), clamp(a, 0.0, 1.0) * 0.7 * clamp(frost * 1.3, 0.0, 1.0));
+            }
+        }
+        """;
+
     private const string КРАЯ_ШЕЙДЕР = """
         shader_type canvas_item;
         uniform float red = 0.0;
