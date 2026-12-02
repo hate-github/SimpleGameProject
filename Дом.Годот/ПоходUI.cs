@@ -30,6 +30,7 @@ public partial class ПоходUI : PanelContainer
     private RichTextLabel _лента = null!;
     private VBoxContainer _строки = null!;
     private Button _закрыть = null!;
+    private bool _без_выхода;      // окно ждёт ответа: не отойти ни кнопкой, ни E, ни Esc
     private System.Func<IReadOnlyList<СтрокаОкна>> _строки_дай = () => System.Array.Empty<СтрокаОкна>();
     private System.Func<string> _текст_дай = () => "";
 
@@ -215,10 +216,14 @@ public partial class ПоходUI : PanelContainer
     /// <summary>Показать окно: заголовок, строки (их просят заново после
     /// каждого нажатия — склад и кошелёк меняются) и текст над ними.
     /// <paramref name="лицо"/> — с кем разговор (id жильца или «продавщица»):
-    /// есть у него лицо — окно встаёт разговором внизу.</summary>
+    /// есть у него лицо — окно встаёт разговором внизу. <paramref name="без_выхода"/> —
+    /// закрывает окно только ответ (сценарий пролога: отошёл — и окно встало бы снова).</summary>
     public void Показать(string заголовок, System.Func<string> текст,
-                         System.Func<IReadOnlyList<СтрокаОкна>> строки, string? лицо = null)
+                         System.Func<IReadOnlyList<СтрокаОкна>> строки, string? лицо = null,
+                         bool без_выхода = false)
     {
+        _без_выхода = без_выхода;
+        _закрыть.Visible = !без_выхода;
         _заголовок.Text = заголовок;
         _текст_дай = текст;
         _строки_дай = строки;
@@ -417,8 +422,8 @@ public partial class ПоходUI : PanelContainer
     {
         if (!Visible)
             return;
-        if (Управление.Нажато(e, Клавиши.ДЕЙСТВИЕ)
-            || e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
+        if (!_без_выхода && (Управление.Нажато(e, Клавиши.ДЕЙСТВИЕ)
+            || e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }))
         {
             Убрать();
             AcceptEvent();

@@ -80,13 +80,35 @@ public static class Пути
     }
 
     /// <summary>
+    /// Пролог по сценарию автора (заметки 02.12.2026: «сделай пока что пролог
+    /// отдельной кнопкой, чтобы ничего не сломать»). Пока он идёт, наследие,
+    /// игра, жизнь и советы лежат в подпапке `сценарий/` — петля и сохранение
+    /// автора не трогаются; настройки общие. Ставит и снимает узел
+    /// (`ДомУзел.Начать_сценарий`, `Из_сценария`).
+    /// </summary>
+    public static bool Сценарий { get; set; }
+
+    /// <summary>Где лежат файлы петли: `Папка`, а в сценарии — её подпапка.</summary>
+    private static string Петли
+    {
+        get
+        {
+            if (!Сценарий)
+                return Папка;
+            string п = System.IO.Path.Combine(Папка, "сценарий");
+            System.IO.Directory.CreateDirectory(п);
+            return п;
+        }
+    }
+
+    /// <summary>
     /// Файл наследия (ГДД 24): одно сохранение на петлю, рядом с игрой.
     ///
     /// `user://` — то место, куда движок пускает игру писать на любой
     /// машине; класть сейв в папку проекта нельзя, у собранной игры её
     /// может не быть вовсе. Под MCP — песочница (`Папка`).
     /// </summary>
-    public static string Наследие => System.IO.Path.Combine(Папка, "наследие.json");
+    public static string Наследие => System.IO.Path.Combine(Петли, "наследие.json");
 
     public static bool ЕстьНаследие => System.IO.File.Exists(Наследие);
 
@@ -96,12 +118,12 @@ public static class Пути
 
     /// <summary>Кем и в каком мире идёт петля (`ИграГероя`): пишется
     /// новой игрой, живёт всю петлю — после смерти герой тот же.</summary>
-    public static string Игра => System.IO.Path.Combine(Папка, "игра.json");
+    public static string Игра => System.IO.Path.Combine(Петли, "игра.json");
 
     /// <summary>Какие советы первой жизни уже были (ночь 02.12, блок 30): чтобы
     /// «Продолжить» не начинал их сначала. Привязаны к зерну игры — новая игра
     /// начинает их заново.</summary>
-    public static string Советы => System.IO.Path.Combine(Папка, "советы.json");
+    public static string Советы => System.IO.Path.Combine(Петли, "советы.json");
 
     public static bool ЕстьИгра => System.IO.File.Exists(Игра);
 
@@ -110,7 +132,7 @@ public static class Пути
     /// автоматическое, перезаписывается при каждом сне. Жизнь кончилась —
     /// файла нет: загрузиться раньше смерти нельзя.
     /// </summary>
-    public static string Жизнь => System.IO.Path.Combine(Папка, "жизнь.json");
+    public static string Жизнь => System.IO.Path.Combine(Петли, "жизнь.json");
 
     public static bool ЕстьЖизнь => System.IO.File.Exists(Жизнь);
 
