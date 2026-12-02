@@ -33,6 +33,8 @@ public partial class ПодачаUI : Control
     private ColorRect _края = null!;
     private ColorRect _иней = null!;            // морозный узор у краёв (вечер 02.12)
     private float _иней_цель, _иней_сейчас;
+    private bool _тает_быстро;                  // снег в лицо тает быстрее инея (`Залепило`)
+    private const float ТАЕТ_ИНЕЙ = 0.08f, ТАЕТ_СНЕГ = 0.3f;     // доля в секунду
     private Обстановка _что = new(0, 0, 0, 0, 0.6, 0.55, 1);
     private double _часы;
 
@@ -100,6 +102,18 @@ public partial class ПодачаUI : Control
     /// и тает плавно, а не скачком на вопросе.</summary>
     public void Иней(double сколько) => _иней_цель = Mathf.Clamp((float)сколько, 0f, 1f);
 
+    /// <summary>Снег в лицо (вечер 02.12): края залепило сразу на <paramref name="сколько"/>
+    /// и тает быстрее инея — пара секунд, а не минута. Середина чистая, как всегда.</summary>
+    public void Залепило(float сколько)
+    {
+        _иней_сейчас = Mathf.Max(_иней_сейчас, Mathf.Clamp(сколько, 0f, 1f));
+        _тает_быстро = true;
+        Ставить(_иней, "frost", _иней_сейчас);
+    }
+
+    /// <summary>Сколько инея у краёв сейчас (проба).</summary>
+    public float Иней_сейчас => _иней_сейчас;
+
     private static void Ставить(ColorRect где, string имя, double v)
         => ((ShaderMaterial)где.Material).SetShaderParameter(имя, (float)v);
 
@@ -108,8 +122,11 @@ public partial class ПодачаUI : Control
         _часы += delta;
         if (Mathf.Abs(_иней_сейчас - _иней_цель) > 0.001f)
         {
-            _иней_сейчас = Mathf.MoveToward(_иней_сейчас, _иней_цель, (float)delta * 0.08f);
+            float скорость = _тает_быстро && _иней_сейчас > _иней_цель ? ТАЕТ_СНЕГ : ТАЕТ_ИНЕЙ;
+            _иней_сейчас = Mathf.MoveToward(_иней_сейчас, _иней_цель, (float)delta * скорость);
             Ставить(_иней, "frost", _иней_сейчас);
+            if (_иней_сейчас <= _иней_цель)
+                _тает_быстро = false;
         }
 
         // дыхание — медленное, дрожь — быстрая и мелкая. Обе из тела,

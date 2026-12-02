@@ -630,6 +630,13 @@ public static partial class Проверки
             if (!узел.Contains("if (Беседы.Снежок_в_ответ(Беседы.Отношение(я, с), _пролог is null))", StringComparison.Ordinal)
                 || !узел.Contains(".Попал = Снежок_в_героя;", StringComparison.Ordinal))
                 плохо.Add("беседа: снежок в ответ — свой не отвечает или ответ не летит в героя");
+            string подача = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ПодачаUI.cs"));
+            string ком = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Снежок.cs"));
+            if (!узел.Replace("\r\n", "\n").Contains("_в_героя++;\n        _подача.Залепило(ЗАЛЕПИЛО);", StringComparison.Ordinal)
+                || !подача.Contains("_иней_сейчас = Mathf.Max(_иней_сейчас, Mathf.Clamp(сколько, 0f, 1f));", StringComparison.Ordinal)
+                || !подача.Contains("float скорость = _тает_быстро && _иней_сейчас > _иней_цель ? ТАЕТ_СНЕГ : ТАЕТ_ИНЕЙ;", StringComparison.Ordinal)
+                || !ком.Contains("глаз.GlobalPosition.DistanceTo(где) < БРЫЗГИ_НЕ_БЛИЖЕ)", StringComparison.Ordinal))
+                плохо.Add("беседа: снежок в лицо — не ложится на края или брызги кляксой у камеры");
             if (!узел.Contains("if (_мир.Попал_в(где) is not { } ф)", StringComparison.Ordinal)
                 || !узел.Contains("_беседы.Снежок(я, с, _пролог is null,", StringComparison.Ordinal)
                 || !узел.Contains("if (!Мир.Во_дворе(_герой.GlobalPosition))", StringComparison.Ordinal)

@@ -65,12 +65,22 @@ public partial class Снежок : RigidBody3D
             Рассыпаться();
     }
 
+    /// <summary>Ближе этого к глазам брызг не видно: у самой камеры частицы —
+    /// во весь экран кляксами; там снег ложится на края (`ПодачаUI.Залепило`).</summary>
+    public const float БРЫЗГИ_НЕ_БЛИЖЕ = 0.8f;
+
     /// <summary>Рассыпаться: облачко снега и хруст на месте — и исчезнуть.</summary>
     private void Рассыпаться()
     {
         _рассыпался = true;
         var где = GlobalPosition;
         var родитель = GetParent<Node3D>();
+        if (GetViewport().GetCamera3D() is { } глаз && глаз.GlobalPosition.DistanceTo(где) < БРЫЗГИ_НЕ_БЛИЖЕ)
+        {
+            Хруст(родитель, где);
+            QueueFree();
+            return;
+        }
         var брызги = new CpuParticles3D
         {
             Name = "брызги_снега",
@@ -109,11 +119,16 @@ public partial class Снежок : RigidBody3D
             if (IsInstanceValid(брызги))
                 брызги.QueueFree();
         };
+        Хруст(родитель, где);
+        QueueFree();
+    }
+
+    private static void Хруст(Node3D родитель, Vector3 где)
+    {
         var звук = Звуки.Точка(родитель, "шаги_снег_1", где, громкость: -4f, размер: 1.5f, дальше_не: 15f);
         if (звук.Stream is { } поток)
             Звуки.Пустить(звук, поток, -4f, 0f);
         else
             звук.QueueFree();
-        QueueFree();
     }
 }
