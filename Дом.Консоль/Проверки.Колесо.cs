@@ -208,7 +208,7 @@ public static partial class Проверки
             if (!мир.Contains("if (_снеговик is null || !IsInstanceValid(_снеговик) || !_снеговик.Visible)", StringComparison.Ordinal)
                 || !мир.Contains("if (_сбито >= Дом.Экран.Тишина.ВЕДРО_ПАДАЕТ)", StringComparison.Ordinal)
                 || !мир.Contains("Снеговик_предмет.Активен = _снеговик.Visible;", StringComparison.Ordinal)
-                || !Узел("ДомУзел.Снежок.cs").Contains("return Снежок_в_снеговика(где) || Снежок_в_машину(где) || Снежок_в_дерево(где) || Снежок_в_окно(где);", StringComparison.Ordinal)
+                || !Узел("ДомУзел.Снежок.cs").Contains("return Снежок_в_снеговика(где) || Снежок_в_своего(где) || Снежок_в_машину(где) || Снежок_в_дерево(где) || Снежок_в_окно(где);", StringComparison.Ordinal)
                 || !сн.Contains("Тишина.Снеговик(День_снеговика, Помнит_метель, _мир.Снеговик_сбито >= Тишина.ВЕДРО_ПАДАЕТ)", StringComparison.Ordinal)
                 || !сн.Contains("if (_мир.Снеговик_сбито > 0 && Дом.Экран.Фон.Снеговик(День_снеговика) < 1.0)", StringComparison.Ordinal)
                 || !Узел("ДомУзел.cs").Replace("\r\n", "\n").Contains("\n        Снеговик_завести();", StringComparison.Ordinal))
@@ -353,6 +353,29 @@ public static partial class Проверки
                 || !сн.Contains("_в_небо = Тишина.НЕБО_СМОТРЕТЬ - ЛЁГ_И_НЕБО;", StringComparison.Ordinal))
                 плохо.Add("колесо: лечь в снег — у сугроба нет, не поступком героя или глаза не опускаются к земле");
             w($"  колесо: лечь в снег — «{до.весть}» / «{метель.весть}»");
+        }
+
+        // ---- 5с. снежком в своего снеговика: первый сносит голову, дальше — хватит ----
+        {
+            var слова = new[]
+            {
+                Дом.Экран.Тишина.В_своего_снеговика(false, false), Дом.Экран.Тишина.В_своего_снеговика(false, true),
+                Дом.Экран.Тишина.В_своего_снеговика(true, false),
+            };
+            if (слова.Distinct().Count() != 3 || Дом.Экран.Тишина.В_своего_снеговика(true, true) != слова[2]
+                || !Util.Gform(слова[0], "ж").StartsWith("Снесла", StringComparison.Ordinal))
+                плохо.Add($"колесо: свой снеговик — слова не по голове, метели или роду: {string.Join(" / ", слова)}");
+            string св = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.СнеговикиГероя.cs"));
+            string мир = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.cs"));
+            string сг = Узел("ДомУзел.Снеговик.cs");
+            if (!св.Contains("bool была = _без_головы.Add(у);", StringComparison.Ordinal)
+                || !св.Replace("\r\n", "\n").Contains("            if (была)\n                foreach (int i in new[] { 2, 3, 4 })", StringComparison.Ordinal)
+                || !св.Contains("float верх = _без_головы.Contains(у) ? БЕЗ_ГОЛОВЫ_ВЫСОТА : СВОЙ_ВЫСОТА;", StringComparison.Ordinal)
+                || !св.Contains("if (!IsInstanceValid(у) || !у.Visible)", StringComparison.Ordinal)
+                || !мир.Contains("_без_головы.Clear();", StringComparison.Ordinal)
+                || !сг.Contains("Тишина.В_своего_снеговика(!была_голова, _пролог is null)", StringComparison.Ordinal))
+                плохо.Add("колесо: свой снеговик — снежок мимо, голова не слетает или мысль не по голове");
+            w($"  колесо: свой снеговик — «{Util.Gform(слова[0], "ж")}»");
         }
 
         // ---- 5р. написать на снегу: до метели — имя, помнящий — «опять», в метель — SOS; заносит ----

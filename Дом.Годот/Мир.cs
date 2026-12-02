@@ -207,6 +207,7 @@ public partial class Мир : Node3D
         Снеговик_предмет = null;
         _деревья.Clear();
         _снеговики_героя.Clear();
+        _без_головы.Clear();
         _мусор.Clear();
         _санки.Clear();
         _сосульки.Clear();
