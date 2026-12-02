@@ -85,6 +85,7 @@ public partial class КолесоUI : Control
         if (i < 0 || i >= _дела.Count)
             return;
         var дело = _дела[i];
+        Звуки.Сыграть(this, "телефон_тап", -16f);
         Visible = false;
         Закрыт();
         дело.сделать();
@@ -112,6 +113,8 @@ public partial class КолесоUI : Control
                 if (под != _под)
                 {
                     _под = под;
+                    if (под >= 0)
+                        Звуки.Сыграть(this, "телефон_тап", -26f);   // наведение — едва слышный щелчок
                     QueueRedraw();
                 }
                 break;

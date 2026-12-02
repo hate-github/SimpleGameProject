@@ -2352,8 +2352,9 @@ public partial class ДомУзел : Node
                    День_героя);
         if (_дело.занят)
             _подсказка.Text = "";
-        // плашка подсказки — по тексту, под прицелом
+        // плашка подсказки — по тексту, под прицелом; выбранная мысль — наверху
         Подложка.По_тексту(_подсказка, _панели.Size.X * 0.76f, _панели.Size.X / 2, _панели.Size.Y * 0.54f);
+        Подложка.По_тексту(_цель_строка, _панели.Size.X * 0.8f, _панели.Size.X / 2, 10);
         Время(delta);
         Телефон_кадр();
         Мама_кадр();                        // сообщения от мамы (`ДомУзел.Мама.cs`)
@@ -4164,7 +4165,7 @@ public partial class ДомУзел : Node
         _панели.AddChild(_телом);
 
         // выбранная мысль — строкой наверху, пока не сделана
-        _цель_строка = new Label
+        _цель_строка = new СтрокаНаФоне
         {
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -4172,6 +4173,7 @@ public partial class ДомУзел : Node
         _цель_строка.AddThemeColorOverride("font_color", new Color("#e8d8a8"));
         _цель_строка.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.8f));
         _цель_строка.AddThemeConstantOverride("outline_size", 3);
+        Подложка.Дать(_цель_строка, 0.5f);   // читается и на светлом потолке
         _панели.AddChild(_цель_строка);
 
         // сколько мыслей и где их смотреть — мелко в углу
