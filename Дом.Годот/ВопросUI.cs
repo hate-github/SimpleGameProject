@@ -221,10 +221,21 @@ public partial class ВопросUI : PanelContainer
                                _разговор ? экран.Y - высота - 28 : (экран.Y - высота) / 2);
     }
 
+    private double _жизнь;                    // дыхание портрета (вечер 02.12)
+
     public override void _Process(double delta)
     {
-        if (Visible)
-            Лечь();
+        if (!Visible)
+            return;
+        Лечь();
+        // лицо того, кто у двери, еле заметно дышит — как в окне беседы (`ПоходUI`)
+        if (_разговор)
+        {
+            _жизнь += delta;
+            _портрет.PivotOffset = _портрет.Size / 2;
+            float дыхание = 1f + 0.008f * Mathf.Sin((float)_жизнь * 1.6f);
+            _портрет.Scale = new Vector2(дыхание, дыхание);
+        }
     }
 
     /// <summary>Убрать кнопки. `QueueFree` снимает узел не сразу, поэтому
