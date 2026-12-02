@@ -146,7 +146,8 @@ public static partial class Проверки
                 || !мир_дров.Contains("п.Колесо = () => Колесо_дров is { } к ? к(id, п)", StringComparison.Ordinal))
                 плохо.Add("колесо: у стула и табурета нет «присесть» или сидя думается как стоя");
             if (!герой.Contains("if (Сидит && куда != Vector2.Zero)", StringComparison.Ordinal)
-                || !герой.Contains("Mathf.Lerp(ГЛАЗА, ГЛАЗА_СИДЯ,", StringComparison.Ordinal)
+                || !герой.Contains("Mathf.Lerp(ГЛАЗА, _глаза_низ,", StringComparison.Ordinal)
+                || !герой.Contains("_глаза_низ = ГЛАЗА_СИДЯ;", StringComparison.Ordinal)
                 || !герой.Contains("if (Сидит || _сидя > 0.3f)", StringComparison.Ordinal)
                 || !герой.Contains("GlobalPosition.Z - _где_сел.Z).Length() > 0.3f)", StringComparison.Ordinal)
                 || !герой.Contains("CollisionMask &= ~Хранилище.СЛОЙ_МЕБЕЛИ;", StringComparison.Ordinal)
@@ -236,6 +237,42 @@ public static partial class Проверки
                 || !Узел("ДомУзел.cs").Replace("\r\n", "\n").Contains("\n        Небо_кадр(delta);", StringComparison.Ordinal))
                 плохо.Add("колесо: небо — думается не во дворе, не глядя вверх или не по погоде дома");
             w($"  колесо: небо — «{небо[0]}» / «{небо[4]}»");
+        }
+
+        // ---- 5з. лечь в снег: до метели — настроение и чуть холоднее, в метель — только холод ----
+        {
+            var ручки = РучкиПетли.Прочитать(Пути.Данные);
+            var прогон = new Прогон(Пути.Данные, seed: 5, days: 1, журнал: new Журнал(0, false, TextWriter.Null));
+            var я = прогон.h.people.Значения.First(p => p.sex == "ж");
+            я.mood = 50; я.warmth = 50;
+            var до = ВСнегу.Лечь(я, ручки, true, false);
+            if (!до.да || Math.Abs(я.mood - (50 + ручки["снег_лечь_настроения"])) > 1e-9
+                || Math.Abs(я.warmth - (50 - ручки["снег_лечь_тепла_до"])) > 1e-9 || Math.Abs(до.часов - ручки["снег_лечь_часов"]) > 1e-9)
+                плохо.Add($"колесо: лечь в снег до метели — настроение {я.mood}, тепло {я.warmth}, часов {до.часов}");
+            я.mood = 50; я.warmth = 50;
+            var метель = ВСнегу.Лечь(я, ручки, false, true);
+            if (я.mood != 50 || Math.Abs(я.warmth - (50 - ручки["снег_лечь_тепла_метель"])) > 1e-9
+                || ручки["снег_лечь_тепла_метель"] <= ручки["снег_лечь_тепла_до"])
+                плохо.Add($"колесо: лечь в снег в метель — настроение {я.mood}, тепло {я.warmth}: не только холод или холод не сильнее");
+            я.warmth = 0.5;
+            ВСнегу.Лечь(я, ручки, false, false);
+            if (я.warmth < 0)
+                плохо.Add($"колесо: лечь в снег — тепло ниже нуля: {я.warmth}");
+            var помнит = ВСнегу.Лечь(я, ручки, true, true);
+            var слова = new[] { до.весть, метель.весть, помнит.весть };
+            if (слова.Distinct().Count() != 3 || слова.Any(с => с.Contains('{') || с.Contains('|')) || !до.весть.StartsWith("упала", StringComparison.Ordinal))
+                плохо.Add($"колесо: лечь в снег — слова не по метели, памяти или роду: {string.Join(" / ", слова)}");
+            string гер = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Герой.cs"));
+            string сн = Узел("ДомУзел.Снежок.cs");
+            if (!гер.Contains("float глаза = Mathf.Lerp(ГЛАЗА, _глаза_низ, Mathf.SmoothStep(0f, 1f, _сидя));", StringComparison.Ordinal)
+                || !гер.Contains("_глаза_низ = ГЛАЗА_ЛЁЖА;", StringComparison.Ordinal)
+                || !гер.Replace("\r\n", "\n").Contains("Сидит = false;\n\t\tЛежит = false;", StringComparison.Ordinal)
+                || !сн.Contains("дела.Add(Дело(\"лечь в сугроб\", \"на спину — и в небо\", Лечь_в_снег));", StringComparison.Ordinal)
+                || !сн.Contains("Сделать_тут(ВСнегу.Лечь(_партия.сеанс.я, _ручки, _пролог is not null, Помнит_метель));", StringComparison.Ordinal)
+                || !сн.Contains("        _герой.Лечь();", StringComparison.Ordinal)
+                || !сн.Contains("_в_небо = Тишина.НЕБО_СМОТРЕТЬ - ЛЁГ_И_НЕБО;", StringComparison.Ordinal))
+                плохо.Add("колесо: лечь в снег — у сугроба нет, не поступком героя или глаза не опускаются к земле");
+            w($"  колесо: лечь в снег — «{до.весть}» / «{метель.весть}»");
         }
 
         // ---- 5д. качели: до метели — настроение, в метель — только скрип; слова по метели и памяти ----

@@ -42,7 +42,12 @@ public partial class Герой : CharacterBody3D
 	/// <summary>Присел (вечер 02.12): глаза ниже, ни шагу — первый шаг поднимает.</summary>
 	public bool Сидит { get; private set; }
 	private float _сидя;                       // 0 — стоит, 1 — сидит: глаза опускаются плавно
-	private const float ГЛАЗА = 1.62f, ГЛАЗА_СИДЯ = 1.12f;
+	private const float ГЛАЗА = 1.62f, ГЛАЗА_СИДЯ = 1.12f, ГЛАЗА_ЛЁЖА = 0.3f;
+	private float _глаза_низ = ГЛАЗА_СИДЯ;      // куда опускаются глаза: сидя или лёжа (встаёт — оттуда же)
+
+	/// <summary>Лёг в снег (вечер 02.12): как сел, только глаза у самой земли
+	/// и взгляд в небо; первый шаг поднимает.</summary>
+	public bool Лежит { get; private set; }
 
 	/// <summary>Проба (только песочница): столько секунд идти вперёд, как по клавише.</summary>
 	public double Проба_вперёд { get; set; }
@@ -70,7 +75,18 @@ public partial class Герой : CharacterBody3D
 			Rotation = new Vector3(0, Mathf.Atan2(от.X, от.Y), 0);
 		Прямо();
 		Сидит = true;
+		_глаза_низ = ГЛАЗА_СИДЯ;
 		_где_сел = GlobalPosition;
+	}
+
+	/// <summary>Лечь на спину там, где стоит: глаза у земли, взгляд вверх.</summary>
+	public void Лечь()
+	{
+		Сесть(GlobalPosition);
+		Лежит = true;
+		_глаза_низ = ГЛАЗА_ЛЁЖА;
+		if (_глаза is not null)
+			_глаза.Rotation = new Vector3(1.2f, 0, 0);
 	}
 
 	/// <summary>Встать (шаг, бег, или узел — пролог, новая жизнь): туда, откуда сел,
@@ -80,6 +96,7 @@ public partial class Герой : CharacterBody3D
 		if (!Сидит)
 			return;
 		Сидит = false;
+		Лежит = false;
 		CollisionMask |= Хранилище.СЛОЙ_МЕБЕЛИ;
 		if (_встать_на is { } где && new Vector2(GlobalPosition.X - _где_сел.X, GlobalPosition.Z - _где_сел.Z).Length() < 0.3f)
 			GlobalPosition = new Vector3(где.X, GlobalPosition.Y, где.Z);
@@ -548,7 +565,7 @@ public partial class Герой : CharacterBody3D
 		// взгляд качает от холода и паники: мелко и медленно, не тряской
 		float кач = (float)Дрожь * 0.012f;
 		_сидя = Mathf.MoveToward(_сидя, Сидит ? 1f : 0f, (float)delta * 2.5f);
-		float глаза = Mathf.Lerp(ГЛАЗА, ГЛАЗА_СИДЯ, Mathf.SmoothStep(0f, 1f, _сидя));
+		float глаза = Mathf.Lerp(ГЛАЗА, _глаза_низ, Mathf.SmoothStep(0f, 1f, _сидя));
 		_глаза.Position = new Vector3(
 			Mathf.Sin((float)_часы * 1.7f) * кач,
 			глаза + Mathf.Sin((float)_часы * 2.3f) * кач,
