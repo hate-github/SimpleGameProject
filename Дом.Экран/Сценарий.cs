@@ -27,16 +27,31 @@
 //                у вещи «у»: «часов», «мини» («ремонт»), «сделано»
 //   все        — список событий, нужны все (порядок любой)
 //   часы       — прожить часы героя
-//   заметка    — запись в телефон
+//   заметка    — запись в телефон (приложение «заметки»); «тихо» — без
+//                строки внизу (заметка «уже была»)
+//   вычеркнуть — заметку с этим текстом: сделано
+//   сообщение  — сообщение в телефон, «от» — от кого
+//   по_пути    — {"событие": "мысль", …}: мысль, если это случится, пока
+//                ждём другого, — один раз; {} или утро — снять
 //   отношение  — кто (id соседа) и «доверие» — на сколько ближе
 //   звук       — запись из `звуки/` (стук, звонок…)
 //   конец      — сценарий кончился, дальше — обычная игра
 //
+// У «ждать дело» — «даёт»: что дело меняет в доме по-настоящему (пока одно —
+// «утепление»: уровень утепления своей квартиры, `Щели.Заткнуть`).
+//
+// Слово пророка (`data/пророк.json`) — только частями: {слово:начало},
+// {слово:конец}, заглавными — {СЛОВО:начало}, {СЛОВО:конец} (заметки
+// автора 03.12: старик бубнит под нос — слышна часть слова; на заборе —
+// тоже часть, не успел дописать).
+//
 // События: дело (сектор этого шага), сон, дома, подъезд, подвал, двор,
-// у_выхода, приготовил, дверь:N, пошёл:место, дошёл:место, вернулся:место,
-// в:место, купил:товар. «a|b» — любое из.
+// у_выхода, приготовил, ячейка (осмотрел ячейку в подвале), дверь:N,
+// пошёл:место, дошёл:место, вернулся:место, в:место, купил:товар,
+// телефон:страница (открыта в телефоне). «a|b» — любое из.
 
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Дом.Экран;
 
@@ -48,20 +63,21 @@ public sealed class Сценарий
     /// а не молча пропущенный шаг.</summary>
     public static readonly IReadOnlyList<string> ВИДЫ = new[]
     {
-        "день", "метка", "если", "если_нет", "перейти", "цель", "нельзя",
-        "мысль", "весть", "окно", "ждать", "все", "часы", "заметка", "отношение", "звук", "конец",
+        "день", "метка", "если", "если_нет", "перейти", "цель", "нельзя", "по_пути",
+        "мысль", "весть", "окно", "ждать", "все", "часы", "заметка", "вычеркнуть", "сообщение",
+        "отношение", "звук", "конец",
     };
 
     /// <summary>Шаги, которые сценарий проходит сам, без движка.</summary>
     private static readonly HashSet<string> САМ = new(StringComparer.Ordinal)
-        { "день", "метка", "если", "если_нет", "перейти", "цель", "нельзя" };
+        { "день", "метка", "если", "если_нет", "перейти", "цель", "нельзя", "по_пути" };
 
     /// <summary>События без хвоста и события с хвостом (до двоеточия).</summary>
     public static readonly IReadOnlySet<string> СОБЫТИЯ = new HashSet<string>(StringComparer.Ordinal)
-        { "дело", "сон", "дома", "подъезд", "подвал", "двор", "у_выхода", "приготовил" };
+        { "дело", "сон", "дома", "подъезд", "подвал", "двор", "у_выхода", "приготовил", "ячейка" };
 
     public static readonly IReadOnlySet<string> СОБЫТИЯ_С_ХВОСТОМ = new HashSet<string>(StringComparer.Ordinal)
-        { "дверь", "пошёл", "дошёл", "вернулся", "в", "купил" };
+        { "дверь", "пошёл", "дошёл", "вернулся", "в", "купил", "телефон" };
 
     /// <summary>Вещи, у которых бывает сектор «ждать дело» («у»): ключ —
     /// `Ключ_предмета` от имени узла мира (раздел «сценарий пролога» сверяет,
@@ -70,14 +86,26 @@ public sealed class Сценарий
     public static readonly IReadOnlySet<string> ВЕЩИ = new HashSet<string>(StringComparer.Ordinal)
     {
         "стол", "стул", "табурет", "шкаф", "тумба", "печь", "полка", "окно", "матрас",
-        "холодильник", "прилавок", "своя_дверь", "выход",
+        "холодильник", "прилавок", "своя_дверь", "выход", "ячейка",
     };
+
+    /// <summary>Что дело шага «ждать дело» меняет в доме по-настоящему
+    /// (поле «даёт»): «утепление» — уровень утепления своей квартиры.</summary>
+    public static readonly IReadOnlySet<string> ДАЁТ = new HashSet<string>(StringComparer.Ordinal) { "утепление" };
+
+    /// <summary>Подстановки слова пророка — закрытый список.</summary>
+    public static readonly IReadOnlyList<string> ПОДСТАНОВКИ = new[]
+        { "{слово:начало}", "{слово:конец}", "{СЛОВО:начало}", "{СЛОВО:конец}" };
+
+    private static readonly Regex ПОДСТАНОВКА = new(@"\{[^{}]*\}");
 
     private readonly List<JsonObject> _шаги;
     private readonly Dictionary<string, int> _где = new(StringComparer.Ordinal);
     private readonly HashSet<string> _метки = new(StringComparer.Ordinal);
     private readonly HashSet<string> _было = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _нельзя = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _по_пути = new(StringComparer.Ordinal);
+    private readonly Queue<string> _мысли_по_пути = new();
 
     /// <summary>Номер текущего шага.</summary>
     public int номер { get; private set; }
@@ -89,12 +117,19 @@ public sealed class Сценарий
 
     public int шагов => _шаги.Count;
 
-    public Сценарий(JsonObject корень)
+    /// <summary>Сценарий из файла; <paramref name="слово"/> — слово пророка:
+    /// его части встают на место подстановок (в копию шагов — файл
+    /// не меняется).</summary>
+    public Сценарий(JsonObject корень, string слово)
     {
         var ошибки = Ошибки(корень);
         if (ошибки.Count > 0)
             throw new InvalidDataException($"{ФАЙЛ}: " + string.Join("; ", ошибки.Take(5)));
-        _шаги = ((JsonArray)корень["шаги"]!).Select(ш => (JsonObject)ш!).ToList();
+        if (слово.Trim().Length == 0)
+            throw new InvalidDataException($"{ФАЙЛ}: слово пророка пустое — подставлять нечего");
+        var шаги = (JsonArray)корень["шаги"]!.DeepClone();
+        Подставить_в(шаги, слово);
+        _шаги = шаги.Select(ш => (JsonObject)ш!).ToList();
         for (int i = 0; i < _шаги.Count; i++)
             if (Строка(_шаги[i], "id") is { Length: > 0 } id)
                 _где[id] = i;
@@ -102,7 +137,69 @@ public sealed class Сценарий
 
     public static Сценарий Прочитать(string папка)
         => new(JsonNode.Parse(File.ReadAllText(Path.Combine(папка, ФАЙЛ))) as JsonObject
-               ?? throw new InvalidDataException($"{ФАЙЛ}: не объект"));
+               ?? throw new InvalidDataException($"{ФАЙЛ}: не объект"),
+               Дом.Ядро.Пророк.Прочитать(папка).слово);
+
+    /// <summary>
+    /// Слово пророка двумя частями (заметки автора 03.12.2026: «слово
+    /// не должно быть законченным: старик бубнит под нос — герой слышит
+    /// только часть слова; на заборе тоже только часть — не успел
+    /// дописать»). Начало — первая половина, конец — последняя (у нечётного
+    /// середина в обеих); целым слово не бывает ни в одной: сложить его —
+    /// дело игрока.
+    /// </summary>
+    public static (string начало, string конец) Части(string слово)
+    {
+        string с = слово.Trim();
+        int n = (с.Length + 1) / 2;
+        return (с[..n], с[^n..]);
+    }
+
+    /// <summary>Подстановки слова в строке: строчными — {слово:…}, заглавными — {СЛОВО:…}.</summary>
+    public static string Подставить(string текст, string слово)
+    {
+        if (текст.IndexOf('{') < 0)
+            return текст;
+        var (н, к) = Части(слово);
+        return текст.Replace("{слово:начало}", н.ToLowerInvariant(), StringComparison.Ordinal)
+                    .Replace("{слово:конец}", к.ToLowerInvariant(), StringComparison.Ordinal)
+                    .Replace("{СЛОВО:начало}", н.ToUpperInvariant(), StringComparison.Ordinal)
+                    .Replace("{СЛОВО:конец}", к.ToUpperInvariant(), StringComparison.Ordinal);
+    }
+
+    private static void Подставить_в(JsonNode? н, string слово)
+    {
+        switch (н)
+        {
+            case JsonObject о:
+                foreach (string к in о.Select(п => п.Key).ToList())
+                    if (о[к] is JsonValue з && з.TryGetValue(out string? с))
+                        о[к] = Подставить(с, слово);
+                    else
+                        Подставить_в(о[к], слово);
+                break;
+            case JsonArray м:
+                for (int i = 0; i < м.Count; i++)
+                    if (м[i] is JsonValue з && з.TryGetValue(out string? с))
+                        м[i] = Подставить(с, слово);
+                    else
+                        Подставить_в(м[i], слово);
+                break;
+        }
+    }
+
+    /// <summary>Все строки узла — вглубь.</summary>
+    private static IEnumerable<string> Все_строки(JsonNode? н)
+        => н switch
+        {
+            JsonObject о => о.SelectMany(п => Все_строки(п.Value)),
+            JsonArray м => м.SelectMany(Все_строки),
+            JsonValue з when з.TryGetValue(out string? с) => new[] { с },
+            _ => Array.Empty<string>(),
+        };
+
+    /// <summary>Все строки шагов — после подстановок (для проверки).</summary>
+    public IEnumerable<string> Строки() => _шаги.SelectMany(ш => Все_строки(ш));
 
     /// <summary>Вид шага — первый ключ из `ВИДЫ`, что в нём есть.</summary>
     public static string Вид(JsonObject ш) => ВИДЫ.FirstOrDefault(ш.ContainsKey) ?? "";
@@ -139,6 +236,8 @@ public sealed class Сценарий
             return плохо;
         }
         var ids = new HashSet<string>(StringComparer.Ordinal);
+        var заметки = шаги.OfType<JsonObject>().Where(з => Вид(з) == "заметка")
+                          .Select(з => Строка(з, "заметка")).ToHashSet(StringComparer.Ordinal);
         for (int i = 0; i < шаги.Count; i++)
         {
             if (шаги[i] is not JsonObject ш)
@@ -159,6 +258,13 @@ public sealed class Сценарий
                 if (куда.Length > 0 && !ids.Contains(куда))
                     плохо.Add($"шаг {i}: переход в «{куда}» — такого id нет");
             }
+            if (Строка(ш, "даёт") is { Length: > 0 } даёт
+                && (!ДАЁТ.Contains(даёт) || вид != "ждать" || Строка(ш, "ждать") != "дело"))
+                плохо.Add($"шаг {i}: «даёт: {даёт}» — бывает только {string.Join(", ", ДАЁТ)} и только у «ждать дело»");
+            foreach (string стр in Все_строки(ш))
+                foreach (Match п in ПОДСТАНОВКА.Matches(стр))
+                    if (!ПОДСТАНОВКИ.Contains(п.Value))
+                        плохо.Add($"шаг {i}: подстановка «{п.Value}» неизвестна (есть: {string.Join(", ", ПОДСТАНОВКИ)})");
             switch (вид)
             {
                 case "":
@@ -182,6 +288,27 @@ public sealed class Сценарий
                 case "нельзя":
                     if (ш["нельзя"] is not JsonObject)
                         плохо.Add($"шаг {i}: «нельзя» — не объект");
+                    break;
+                case "по_пути":
+                    if (ш["по_пути"] is not JsonObject пути)
+                        плохо.Add($"шаг {i}: «по_пути» — не объект");
+                    else
+                        foreach (var (что, мысль) in пути)
+                        {
+                            foreach (string с in что.Split('|'))
+                                if (Событие_ошибка(с) is string о)
+                                    плохо.Add($"шаг {i}: по пути — {о}");
+                            if (мысль is not JsonValue зм || !зм.TryGetValue(out string? тм) || тм.Length == 0)
+                                плохо.Add($"шаг {i}: по пути «{что}» — мысль пустая");
+                        }
+                    break;
+                case "вычеркнуть":
+                    if (!заметки.Contains(Строка(ш, "вычеркнуть")))
+                        плохо.Add($"шаг {i}: вычеркнуть «{Строка(ш, "вычеркнуть")}» — такой заметки в файле нет");
+                    break;
+                case "сообщение":
+                    if (Строка(ш, "сообщение").Length == 0 || Строка(ш, "от").Length == 0)
+                        плохо.Add($"шаг {i}: «сообщение» без текста или без «от»");
                     break;
                 case "окно":
                     if (Текст(ш).Length == 0)
@@ -250,6 +377,13 @@ public sealed class Сценарий
     /// <summary>Что пока нельзя («дверь», «ворота») — мысль героя об этом, или null.</summary>
     public string? Нельзя(string что) => _нельзя.TryGetValue(что, out var т) ? т : null;
 
+    /// <summary>Мысль по пути, которую пора сказать (шаг «по_пути»), или null.</summary>
+    public string? Мысль_по_пути() => _мысли_по_пути.TryDequeue(out var м) ? м : null;
+
+    /// <summary>Ждёт ли текущий шаг этого события (сна, например).</summary>
+    public bool Ждёт(string что)
+        => Шаг() is { } ш && Вид(ш) == "ждать" && Подходит(Строка(ш, "ждать"), что);
+
     /// <summary>
     /// Текущий шаг, который делает движок: свои шаги (метки, цели, переходы,
     /// начало дня) сценарий проходит сам. Кончился — null.
@@ -274,6 +408,11 @@ public sealed class Сценарий
                     _нельзя.Clear();
                     foreach (var (что, мысль) in (JsonObject)ш["нельзя"]!)
                         _нельзя[что] = мысль?.GetValue<string>() ?? "";
+                    break;
+                case "по_пути":
+                    _по_пути.Clear();
+                    foreach (var (что, мысль) in (JsonObject)ш["по_пути"]!)
+                        _по_пути[что] = мысль?.GetValue<string>() ?? "";
                     break;
                 case "если" or "если_нет":
                     if (Есть(Строка(ш, "если").Length > 0 ? Строка(ш, "если") : Строка(ш, "если_нет")) == (вид == "если"))
@@ -314,7 +453,15 @@ public sealed class Сценарий
     /// </summary>
     public bool Событие(string что)
     {
-        if (Шаг() is not { } ш)
+        var шаг = Шаг();
+        // мысль по пути — один раз, чего бы ни ждал шаг
+        foreach (string ключ in _по_пути.Keys.ToList())
+            if (Подходит(ключ, что))
+            {
+                _мысли_по_пути.Enqueue(_по_пути[ключ]);
+                _по_пути.Remove(ключ);
+            }
+        if (шаг is not { } ш)
             return false;
         switch (Вид(ш))
         {
@@ -357,6 +504,8 @@ public sealed class Сценарий
             {
                 номер = i;
                 _было.Clear();
+                _по_пути.Clear();       // мысли по пути — того дня
+                _мысли_по_пути.Clear();
                 return;
             }
     }

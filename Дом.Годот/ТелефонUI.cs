@@ -106,7 +106,7 @@ public partial class ТелефонUI : PanelContainer
     private bool _был_сел;
     private Tween? _ход;
     private int _показано;                  // сколько реплик чата уже на экране
-    private int _заметок = -1;              // сколько заметок нарисовано
+    private string _заметки_подпись = "";   // что нарисовано в заметках: прежние, свои, вычеркнутые
     private readonly HashSet<string> _раскрыто = new(System.StringComparer.Ordinal);   // какие дела раскрыты
 
     /// <summary>Как назвать цель мысли — соседа так, как его знает герой;
@@ -418,6 +418,13 @@ public partial class ТелефонUI : PanelContainer
 
     /// <summary>Дневник — мысли героя этой жизни строками (вечер 02.12). Ставится корневым узлом.</summary>
     public System.Func<IReadOnlyList<string>>? Дневник_дай { get; set; }
+
+    /// <summary>Заметки этой жизни: когда, что, сделано ли (`ДомУзел.Заметки.cs`).
+    /// В приложении «заметки» — над записями прежних жизней.</summary>
+    public System.Func<IReadOnlyList<(string когда, string текст, bool сделано)>>? Заметки_дай { get; set; }
+
+    /// <summary>Какая страница открыта («сообщения», «заметки»…); убран — пусто.</summary>
+    public string Открыта_страница => открыт ? (_вкладки.GetCurrentTabControl()?.Name.ToString() ?? "") : "";
     private RichTextLabel _дневник = null!;
     private int _дневника = -1;
 
@@ -992,14 +999,24 @@ public partial class ТелефонUI : PanelContainer
         // обрезки счётчик показывал бы уже на другие записи — молча
         // и незаметно. Их две сотни, и рисуются они не каждый кадр,
         // а когда дом задал вопрос
-        if (Наследие is not null && Наследие.записи.Count != _заметок)
+        // свои — сверху: записанное в этой жизни, сделанное зачёркнуто
+        var свои = Заметки_дай?.Invoke() ?? System.Array.Empty<(string когда, string текст, bool сделано)>();
+        string подпись = $"{Наследие?.записи.Count ?? -1}|{свои.Count}|{свои.Count(з => з.сделано)}";
+        if (подпись != _заметки_подпись)
         {
             _заметки.Clear();
-            foreach (var з in Наследие.записи)
-                _заметки.AppendText(
-                    $"[color=#6f6a5e]жизнь {з.жизнь}, день {з.день}[/color]  "
-                    + $"{Экранировать(з.текст)}\n");
-            _заметок = Наследие.записи.Count;
+            foreach (var (когда, текст, сделано) in свои)
+                _заметки.AppendText($"[color=#6f6a5e]{когда}[/color]  "
+                                    + (сделано ? $"[color=#6f6a5e][s]{Экранировать(текст)}[/s]  ✓[/color]" : Экранировать(текст))
+                                    + "\n");
+            if (свои.Count > 0 && Наследие is { записи.Count: > 0 })
+                _заметки.AppendText("\n");
+            if (Наследие is not null)
+                foreach (var з in Наследие.записи)
+                    _заметки.AppendText(
+                        $"[color=#6f6a5e]жизнь {з.жизнь}, день {з.день}[/color]  "
+                        + $"{Экранировать(з.текст)}\n");
+            _заметки_подпись = подпись;
         }
     }
 
