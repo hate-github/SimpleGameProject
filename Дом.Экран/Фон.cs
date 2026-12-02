@@ -156,6 +156,11 @@ public static class Фон
     public static string? Светят_в_глаза(bool фонарик, int раз)
         => фонарик ? В_ГЛАЗА[((раз % В_ГЛАЗА.Count) + В_ГЛАЗА.Count) % В_ГЛАЗА.Count] : null;
 
+    /// <summary>Снег сечёт по стеклу (блок 78): в буран, слышно дома; окно
+    /// заложено одеялом — глуше. Громкость петли или null.</summary>
+    public static float? Снег_в_стекло(bool буран, bool дома, double утепление)
+        => буран && дома ? (утепление >= 3 ? -30f : -20f) : null;
+
     public static float? Зубы(double тепло)
         => тепло >= 30.0 ? null : (float)(-22.0 + 12.0 * Math.Min(1.0, (30.0 - тепло) / 25.0));
 
