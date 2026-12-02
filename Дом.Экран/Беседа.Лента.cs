@@ -127,6 +127,23 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _пока_по_часу = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _чай = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _толкнул = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _жалоба_героя = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _жалоба = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Ответ на жалобу героя (вечер 02.12): свой посочувствует и позовёт, знакомый —
+    /// «всем несладко», чужой — «а кому легко», злой — «мне-то что». Только слова.
+    /// </summary>
+    public string Жалоба(NPC я, NPC с, long зерно, int раз)
+        => Слова(Одна(_жалоба[Отношение(я, с)], зерно, "жалоба", с.id, раз), с, я);
+
+    /// <summary>Ответы на жалобу для отношения — для проверки.</summary>
+    public IReadOnlyList<string> Жалоба_список(string кто)
+        => _жалоба.TryGetValue(кто, out var с) ? с : Array.Empty<string>();
+
+    /// <summary>Слова героя о том, что давит (`Нужда`), — для проверки.</summary>
+    public IReadOnlyList<string> Жалоба_героя_список(string нужда)
+        => _жалоба_героя.TryGetValue(нужда, out var с) ? с : Array.Empty<string>();
 
     /// <summary>Толкнул соседа — не чаще, секунд (у одного и того же).</summary>
     public const double ТОЛКНУЛ_НЕ_ЧАЩЕ = 20.0;
@@ -256,6 +273,10 @@ public sealed partial class Беседы
             _о_чём[x.Name] = x.Value.GetString()!;
         foreach (var x in б.GetProperty("по_виду").EnumerateObject())
             _по_виду[x.Name] = Список(x.Value);
+        foreach (var x in б.GetProperty("жалоба_героя").EnumerateObject())
+            _жалоба_героя[x.Name] = Список(x.Value);
+        foreach (var x in б.GetProperty("жалоба").EnumerateObject())
+            _жалоба[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("толкнул").EnumerateObject())
             _толкнул[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("чай").EnumerateObject())
@@ -296,6 +317,9 @@ public sealed partial class Беседы
     /// быт в метель — свои слова. Нет слов на тему — пусто.</summary>
     public string Спросить(NPC я, NPC с, string тема, bool пролог, long зерно, int раз, string? обращение = null)
     {
+        // жалуется герой — на то, что давит на него самого; ничего не давит — общими словами
+        if (тема == "пожаловаться" && Нужда(я) is string нужда && _жалоба_героя.TryGetValue(нужда, out var своё))
+            return Слова(Одна(своё, зерно, "герой_жалоба", с.id, раз), я, я);
         string ключ = тема == "быт" && !пролог ? "быт_метель" : тема;
         if (!_герой.TryGetValue(ключ + "." + (обращение ?? Обращение(я, с)), out var из) || из.Count == 0)
             return "";

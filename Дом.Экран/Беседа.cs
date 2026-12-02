@@ -243,6 +243,8 @@ public sealed partial class Беседы
                 return Город(h, я, с, пролог, л, зерно, раз);
             case "помочь":
                 return Чем_помочь(я, с, зерно, раз);
+            case "пожаловаться":
+                return Жалоба(я, с, зерно, раз);
             default:
                 return Слова("…", с, я);
         }
