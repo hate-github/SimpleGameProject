@@ -131,6 +131,60 @@ public partial class Мир
         }
     }
 
+    // Надпись пальцем на снегу (вечер 02.12): лежит перед тем, кто писал, читается
+    // оттуда, где он стоял; заносит теми же сроками, что следы.
+    private readonly Queue<(Label3D надпись, double когда)> _надписи = new();
+
+    public void Надпись_на_снегу(Vector3 где, float рыск, string текст)
+    {
+        if (!IsInsideTree() || !Во_дворе(где) || string.IsNullOrWhiteSpace(текст))
+            return;
+        var л = new Label3D
+        {
+            Text = текст,
+            FontSize = 64,
+            PixelSize = 0.004f,
+            Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
+            DoubleSided = false,
+            Modulate = new Color(0.30f, 0.34f, 0.42f, 0.85f),
+            OutlineSize = 0,
+            Position = где + new Vector3(0, 0.02f, 0),
+            RotationDegrees = new Vector3(-90, Mathf.RadToDeg(рыск), 0),
+            Name = "надпись",
+        };
+        AddChild(л);
+        _надписи.Enqueue((л, _часы_следов));
+        while (_надписи.Count > 6)
+        {
+            var (старая, _) = _надписи.Dequeue();
+            if (IsInstanceValid(старая))
+                старая.QueueFree();
+        }
+    }
+
+    /// <summary>Заносит надписи: раз в пару секунд (из `Следы_кадр`), сроки — следов.</summary>
+    private void Надписи_кадр()
+    {
+        while (_надписи.Count > 0 && _часы_следов - _надписи.Peek().когда > ЗАНЕСЛО)
+        {
+            var (старая, _) = _надписи.Dequeue();
+            if (IsInstanceValid(старая))
+                старая.QueueFree();
+        }
+        foreach (var (л, когда) in _надписи)
+        {
+            if (!IsInstanceValid(л))
+                continue;
+            double возраст = _часы_следов - когда;
+            л.Modulate = л.Modulate with { A = возраст < СВЕЖИЙ ? 0.85f : возраст < ЗАНОСИТ ? 0.5f : 0.2f };
+        }
+    }
+
+    /// <summary>Сколько надписей на снегу и последняя (проба).</summary>
+    public (int сколько, string? текст, Vector3? где) Надписи
+        => _надписи.Count == 0 || !IsInstanceValid(_надписи.Last().надпись) ? (_надписи.Count, null, null)
+         : (_надписи.Count, _надписи.Last().надпись.Text, _надписи.Last().надпись.GlobalPosition);
+
     /// <summary>Сколько отпечатков в снегу и где последний (проба).</summary>
     public (int сколько, Vector3? где) Отпечатки
         => (_отпечатки.Count, _отпечатки.Count == 0 || !IsInstanceValid(_отпечатки.Last().след) ? null : _отпечатки.Last().след.GlobalPosition);
@@ -144,6 +198,7 @@ public partial class Мир
         _следы_проверены = _часы_следов;
         Мокрые_кадр();
         Отпечатки_кадр();
+        Надписи_кадр();
         if (_след_мат is null)
             return;
         while (_следы.Count > 0 && _часы_следов - _следы.Peek().когда > ЗАНЕСЛО)
