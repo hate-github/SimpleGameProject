@@ -112,8 +112,8 @@ public static class Колесо
         var строки = new List<string>();
         if (что.Length > 0)
             строки.Add(есть_дела && жми.Length > 0 ? $"{жми}  {что}" : что);
-        else if (есть_дела && жми.Length > 0)
-            строки.Add(жми);
+        else if (есть_дела && жми.Length > 0 && подсказка.Length > 0)
+            строки.Add(жми);                 // под прицелом ничего — и метки нет
         строки.AddRange(пояснение.Where(с => !Отказ(с)));
         return string.Join("\n", строки);
     }
