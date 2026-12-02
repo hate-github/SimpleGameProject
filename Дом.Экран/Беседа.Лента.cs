@@ -111,6 +111,13 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _встречный = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _ответы_герою = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _отклик = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _по_виду = new(StringComparer.Ordinal);
+
+    /// <summary>Что видно по соседу — виды (вечер 02.12, «присмотреться»).</summary>
+    public static readonly IReadOnlyList<string> ПО_ВИДУ = new[]
+    {
+        "болен", "ранен", "холод", "голод", "жажда", "усталость", "страх", "тоска", "ничего", "до_метели",
+    };
 
     /// <summary>Темы, у которых есть слова героя, — проверка сверяет с темами беседы.</summary>
     public IReadOnlyCollection<string> слова_героя => _герой.Keys;
@@ -139,6 +146,8 @@ public sealed partial class Беседы
             _встречный[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("ответы_героя").EnumerateObject())
             _ответы_герою[x.Name] = x.Value.GetString()!;
+        foreach (var x in б.GetProperty("по_виду").EnumerateObject())
+            _по_виду[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("отклик").EnumerateObject())
             foreach (var к_ in x.Value.EnumerateObject())
                 _отклик[x.Name + "." + к_.Name] = Список(к_.Value);
@@ -214,6 +223,32 @@ public sealed partial class Беседы
         var из = _встречный[пролог ? "пролог" : "метель"];
         string вопрос = Слова(Одна(из, зерно, "встречный_вопрос", с.id, раз), с, я);
         return new Встречный(вопрос, ОТВЕТЫ_ГЕРОЯ.Select(к => (к, Слова(_ответы_герою[к], я, я))).ToList());
+    }
+
+    /// <summary>Строки «по виду» одного вида — для проверки.</summary>
+    public IReadOnlyList<string> По_виду_список(string вид)
+        => _по_виду.TryGetValue(вид, out var с) ? с : Array.Empty<string>();
+
+    /// <summary>
+    /// Присмотреться к соседу (вечер 02.12): что по нему видно — без слов
+    /// и без времени. Болезнь и рана — первыми, потом то, что давит сильнее
+    /// всего (в метель); до метели — по-житейски; ничего не видно — так
+    /// и сказано. Не больше двух черт.
+    /// </summary>
+    public string По_виду(NPC я, NPC с, bool до_метели, bool болен_на_вид, long зерно, int раз)
+    {
+        var виды = new List<string>();
+        if (болен_на_вид)
+            виды.Add("болен");
+        if (Ранен_на_вид(с))
+            виды.Add("ранен");
+        if (!до_метели && Нужда(с) is string нужда && нужда != "ранен" && виды.Count < 2)
+            виды.Add(нужда);
+        if (виды.Count == 0)
+            виды.Add(до_метели ? "до_метели" : "ничего");
+        var черты = виды.Select(в => Слова(Одна(_по_виду[в], зерно, "по_виду_" + в, с.id, раз), с, я));
+        string т = string.Join("; ", черты);
+        return СЗаглавной(т) + ".";
     }
 
     /// <summary>Что сосед скажет на ответ героя: свой — по-доброму, прочие — как придётся.</summary>
