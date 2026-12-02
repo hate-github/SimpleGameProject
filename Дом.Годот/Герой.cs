@@ -56,10 +56,13 @@ public partial class Герой : CharacterBody3D
 	/// спиной к ней, взгляд — прямо перед собой. Перенесли (сон, пролог, новая
 	/// жизнь) — встал сам.
 	/// </summary>
-	public void Сесть(Vector3 на)
+	public void Сесть(Vector3 на, Vector3? лицом = null)
 	{
 		_встать_на = GlobalPosition;
 		var от = new Vector2(на.X - GlobalPosition.X, на.Z - GlobalPosition.Z);
+		// лавочка — лицом во двор, а не туда, откуда подошёл (вечер 02.12)
+		if (лицом is { } л)
+			от = new Vector2(-л.X, -л.Z);
 		CollisionMask &= ~Хранилище.СЛОЙ_МЕБЕЛИ;
 		GlobalPosition = new Vector3(на.X, GlobalPosition.Y, на.Z);
 		// подошёл и сел — лицом туда, откуда подходил

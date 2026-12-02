@@ -79,7 +79,8 @@ public partial class Мир
     /// <param name="мерка">Рамка целой вещи: половина батона и ломоть
     /// меряются по целому батону, иначе ломоть встал бы размером с буханку.</param>
     private Node3D? Вещь_модели(string путь, string вариант, float размер, Vector3 где, float поворот,
-                                bool форма = false, bool двусторонне = false, Aabb? мерка = null)
+                                bool форма = false, bool двусторонне = false, Aabb? мерка = null,
+                                uint слой = 1)
     {
         if (МоделиАвтора.Меш(путь, вариант, двусторонне) is not { } м)
             return null;
@@ -110,6 +111,7 @@ public partial class Мир
             {
                 Position = где with { Y = где.Y + размеры.Y / 2 },
                 RotationDegrees = new Vector3(0, поворот, 0),
+                CollisionLayer = слой,
             };
             тело.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = размеры } });
             AddChild(тело);
@@ -229,17 +231,49 @@ public partial class Мир
             _урны.Add((полная, пустая));
         }
         _скамейки.Clear();
+        Скамейки_предметы.Clear();
         foreach (var (_, где) in Гнёзда("скамейка"))
             _скамейки.Add(где);
         foreach (var (_, где) in Гнёзда("скамейка"))
-            Вещь_модели(СКАМЕЙКА, "Bench", 1.8f * Math.Max(0.2f, где.Basis.Scale.Y), где.Origin,
-                        Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y),
-                        форма: true, двусторонне: true);
+        {
+            float длина = 1.8f * Math.Max(0.2f, где.Basis.Scale.Y);
+            float поворот = где.Basis.Orthonormalized().GetEuler().Y;
+            // твёрдая слоем мебели (вечер 02.12): присевший проходит сквозь неё,
+            // как сквозь стул; соседи её обходят — сетка ходьбы этот слой видит
+            Вещь_модели(СКАМЕЙКА, "Bench", длина, где.Origin, Mathf.RadToDeg(поворот),
+                        форма: true, двусторонне: true, слой: Хранилище.СЛОЙ_МЕБЕЛИ);
+            var п = Предмет.Вокруг(this, new Aabb(где.Origin + new Vector3(-длина / 2, 0, -0.3f), new Vector3(длина, 0.9f, 0.6f)),
+                                   0.05f, $"скамейка{Скамейки_предметы.Count}");
+            п.Rotation = new Vector3(0, поворот, 0);
+            Скамейки_предметы.Add((п, где with { Basis = где.Basis.Orthonormalized() }, длина));
+        }
         Двор_модели();
     }
 
     /// <summary>Скамейки двора — где до метели сидят соседки (`ПрологБыт.СКАМЕЙКА`).</summary>
     private readonly List<Transform3D> _скамейки = new();
+
+    /// <summary>Скамейки под прицелом (вечер 02.12): «присесть» ставит узел
+    /// (`ДомУзел.Скамейка.cs`); место, поворот без масштаба и длина.</summary>
+    public List<(Предмет п, Transform3D где, float длина)> Скамейки_предметы { get; } = new();
+
+    /// <summary>
+    /// Где сесть на скамейку <paramref name="i"/>: на сиденье, против того места
+    /// вдоль скамейки, где стоит герой (не ближе 0.3 м к краю), чуть ближе
+    /// к краю сиденья; и куда смотреть — во двор, спинкой к дому.
+    /// </summary>
+    public (Vector3 место, Vector3 лицом)? Место_на_скамейке(int i, Vector3 герой)
+    {
+        if (i < 0 || i >= Скамейки_предметы.Count)
+            return null;
+        var (_, где, длина) = Скамейки_предметы[i];
+        // спинка у модели по +Z (к дому) — сидят лицом по −Z, во двор
+        var вперёд = -где.Basis.Z with { Y = 0 };
+        вперёд = вперёд.LengthSquared() > 1e-4f ? вперёд.Normalized() : Vector3.Back;
+        var вдоль = new Vector3(вперёд.Z, 0, -вперёд.X);
+        float t = Mathf.Clamp((герой - где.Origin).Dot(вдоль), -длина / 2 + 0.3f, длина / 2 - 0.3f);
+        return (где.Origin + вдоль * t + вперёд * 0.08f, вперёд);
+    }
 
     /// <summary>Двор выгребли — урны перевёрнуты и пусты (вид «looted»).</summary>
     public void Урны_обшарены(bool да)
