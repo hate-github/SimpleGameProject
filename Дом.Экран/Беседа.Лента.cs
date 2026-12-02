@@ -124,6 +124,29 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _отклик = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _по_виду = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _привет_по_часу = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _чай = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Позовёт ли сосед на чай (вечер 02.12): только до метели (в метель чужой
+    /// шкаф — не угощение, а дело дома), днём и вечером, свой или знакомый,
+    /// и раз в день (<paramref name="уже"/> — сегодня у него уже сидели). Чужой
+    /// зовёт, когда разговорились (<paramref name="тем"/> — о скольком спросили
+    /// за эту беседу, от двух); злой — никогда; кто «знал заранее» — никого.
+    /// </summary>
+    public static bool Позовёт_на_чай(NPC я, NPC с, double час, bool пролог, bool уже, int тем = 0)
+        => пролог && !уже && час >= 9.0 && час < 21.0 && !с.пунктики.Contains("знал_заранее")
+           && Отношение(я, с) switch { "свой" or "знакомый" => true, "чужой" => тем >= РАЗГОВОРИЛИСЬ, _ => false };
+
+    /// <summary>С чужим разговорились — от стольких тем за беседу (зовёт на чай).</summary>
+    public const int РАЗГОВОРИЛИСЬ = 2;
+
+    /// <summary>Строка чая: «герой.вы», «герой.ты», «хозяин», «ремарка», «посидели».</summary>
+    public string Чай(string что, NPC я, NPC с, long зерно, int раз)
+        => Слова(Одна(_чай[что], зерно, "чай_" + что, с.id, раз), с, я);
+
+    /// <summary>Строки чая одного вида — для проверки.</summary>
+    public IReadOnlyList<string> Чай_список(string что)
+        => _чай.TryGetValue(что, out var с) ? с : Array.Empty<string>();
 
     /// <summary>Пора суток для приветствия (вечер 02.12): утро — с шести
     /// до десяти, вечер — с шести до десяти вечера, поздно — ночью; днём — null.</summary>
@@ -216,6 +239,12 @@ public sealed partial class Беседы
             _о_чём[x.Name] = x.Value.GetString()!;
         foreach (var x in б.GetProperty("по_виду").EnumerateObject())
             _по_виду[x.Name] = Список(x.Value);
+        foreach (var x in б.GetProperty("чай").EnumerateObject())
+            if (x.Value.ValueKind == JsonValueKind.Object)
+                foreach (var к_ in x.Value.EnumerateObject())
+                    _чай[x.Name + "." + к_.Name] = Список(к_.Value);
+            else
+                _чай[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("привет_по_часу").EnumerateObject())
             foreach (var к_ in x.Value.EnumerateObject())
                 _привет_по_часу[x.Name + "." + к_.Name] = Список(к_.Value);
