@@ -213,6 +213,12 @@ public partial class Герой : CharacterBody3D
 	private Шаги _шаги = null!;
 
 	/// <summary>Снегоступы на ногах — шаги по снегу звучат иначе (`Шаги`).</summary>
+	/// <summary>Скрип снега в мороз (`Шаги.Скрип`).</summary>
+	public (float высота, float громче) Скрип_снега
+	{
+		set { if (_шаги is not null) _шаги.Скрип = value; }
+	}
+
 	public bool В_снегоступах
 	{
 		get => _шаги?.В_снегоступах ?? false;
