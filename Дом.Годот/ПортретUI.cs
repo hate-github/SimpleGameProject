@@ -31,6 +31,11 @@ public partial class ПортретUI : PanelContainer
     /// нет — обычное.</summary>
     public static System.Func<string, string>? Состояние { get; set; }
 
+    /// <summary>Что написать под лицом (кто он герою, как смотрит) — ставит узел;
+    /// нет — пусто (замечание автора 02.12: под портретом было пусто, окно
+    /// «скудно, неинтересно»).</summary>
+    public static System.Func<string, string>? Подпись { get; set; }
+
     /// <summary>Лицо человека по таблице лиц в его состоянии — или null.
     /// Картинки состояния нет — обычное лицо.</summary>
     public static Texture2D? Лицо(string? id)

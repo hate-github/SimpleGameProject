@@ -363,6 +363,28 @@ public static partial class Проверки
             w($"  колесо: лечь в снег — «{до.весть}» / «{метель.весть}»");
         }
 
+        // ---- 5ф. окно разговора не пустое: под лицом — кто он и как смотрит; ответы — строками ----
+        {
+            string гд(string ф) => File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", ф));
+            string поход = гд("ПоходUI.cs"), портрет = гд("ПортретUI.cs"), узел = гд("ДомУзел.cs"),
+                   знакомые = гд("ДомУзел.Знакомые.cs");
+            var нет = new List<string>();
+            if (!портрет.Contains("public static System.Func<string, string>? Подпись { get; set; }", StringComparison.Ordinal))
+                нет.Add("у портрета нет подписи");
+            if (!узел.Contains("ПортретUI.Подпись = Подпись_лица;", StringComparison.Ordinal))
+                нет.Add("узел не ставит подпись");
+            if (!поход.Contains("_под_портретом.Text = _разговор && _лицо is not null ? ПортретUI.Подпись?.Invoke(_лицо) ?? \"\" : \"\";", StringComparison.Ordinal)
+                || !поход.Contains("левый.AddChild(_под_портретом);", StringComparison.Ordinal))
+                нет.Add("окно не пишет подпись под лицом");
+            if (!поход.Replace("\r\n", "\n").Contains("            if (_разговор)\n                Ответом(к, с.текст);", StringComparison.Ordinal))
+                нет.Add("ответы разговора — серыми кнопками");
+            if (!знакомые.Contains("string кто = Знакомство.Знает(_партия.сеанс.дом, я, с) ? с.role : На_вид_лет(с.age, она);", StringComparison.Ordinal))
+                нет.Add("роль под лицом видна незнакомому");
+            if (нет.Count > 0)
+                плохо.Add("колесо: окно разговора — " + string.Join("; ", нет));
+            w($"  колесо: окно разговора — подпись под лицом и ответы строками ({(нет.Count == 0 ? "на месте" : "нет")})");
+        }
+
         // ---- 5у. чужая дверь до метели — не одно дело: позвонить, прислушаться, рассмотреть ----
         {
             var за = new HashSet<string>(StringComparer.Ordinal);

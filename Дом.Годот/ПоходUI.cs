@@ -42,7 +42,13 @@ public partial class ПоходUI : PanelContainer
     private VBoxContainer _низ_столбец = null!;
     private ScrollContainer _низ_строки = null!;
     private ПортретUI _портрет = null!;
+    private Label _под_портретом = null!;      // кто он герою и как смотрит (`ПортретUI.Подпись`)
+    private ColorRect _черта = null!;          // тонкая черта под именем
+    private string? _лицо;
     private StyleBoxFlat _фон = null!;
+    // ответы в разговоре — строками с чертой слева, а не серыми кнопками
+    // (замечание автора 02.12: окно после колеса «скудно, неинтересно»)
+    private StyleBoxFlat _ответ = null!, _ответ_наведён = null!, _ответ_нажат = null!, _ответ_нельзя = null!;
     private bool _разговор;
     private readonly List<Button> _ответы = new();   // кнопки по номерам — для цифр
 
@@ -169,8 +175,32 @@ public partial class ПоходUI : PanelContainer
         var ряд = new HBoxContainer();
         ряд.AddThemeConstantOverride("separation", 18);
         _низ.AddChild(ряд);
+        var левый = new VBoxContainer();
+        левый.AddThemeConstantOverride("separation", 8);
+        ряд.AddChild(левый);
         _портрет = new ПортретUI();
-        ряд.AddChild(_портрет);
+        левый.AddChild(_портрет);
+        _под_портретом = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(ПортретUI.РАЗМЕР.X + 10, 0),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _под_портретом.AddThemeFontSizeOverride("font_size", 13);
+        _под_портретом.AddThemeColorOverride("font_color", new Color("#a39a86"));
+        _под_портретом.AddThemeConstantOverride("line_spacing", 2);
+        левый.AddChild(_под_портретом);
+        _черта = new ColorRect
+        {
+            Color = new Color(0.85f, 0.69f, 0.44f, 0.35f),
+            CustomMinimumSize = new Vector2(0, 1),
+            MouseFilter = MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        _ответ = Плашка_ответа(new Color(1, 1, 1, 0.035f), new Color("#5a5346"), 2);
+        _ответ_наведён = Плашка_ответа(new Color(0.85f, 0.69f, 0.44f, 0.15f), new Color("#d8b070"), 3);
+        _ответ_нажат = Плашка_ответа(new Color(0.85f, 0.69f, 0.44f, 0.26f), new Color("#f0d090"), 3);
+        _ответ_нельзя = Плашка_ответа(new Color(0, 0, 0, 0), new Color("#36322b"), 2);
         _низ_столбец = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _низ_столбец.AddThemeConstantOverride("separation", 8);
         ряд.AddChild(_низ_столбец);
@@ -193,9 +223,43 @@ public partial class ПоходUI : PanelContainer
         _текст_дай = текст;
         _строки_дай = строки;
         Весть("");
+        _лицо = лицо;
         Разговором(_портрет.Показать(лицо));
         Visible = true;
         Разложить();
+    }
+
+    /// <summary>Плашка строки ответа: еле видный фон и черта слева.</summary>
+    private static StyleBoxFlat Плашка_ответа(Color фон, Color черта, int ширина) => new()
+    {
+        BgColor = фон,
+        BorderColor = черта,
+        BorderWidthLeft = ширина,
+        CornerRadiusTopRight = 3,
+        CornerRadiusBottomRight = 3,
+        ContentMarginLeft = 12,
+        ContentMarginRight = 10,
+        ContentMarginTop = 5,
+        ContentMarginBottom = 5,
+    };
+
+    /// <summary>Строка ответа в разговоре: черта слева, наведён — теплее;
+    /// «попрощаться», «отойти» — тише прочих.</summary>
+    private void Ответом(Button к, string текст)
+    {
+        к.AddThemeStyleboxOverride("normal", _ответ);
+        к.AddThemeStyleboxOverride("hover", _ответ_наведён);
+        к.AddThemeStyleboxOverride("pressed", _ответ_нажат);
+        к.AddThemeStyleboxOverride("hover_pressed", _ответ_нажат);
+        к.AddThemeStyleboxOverride("disabled", _ответ_нельзя);
+        к.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        bool уйти = текст.StartsWith("попрощаться", System.StringComparison.Ordinal)
+                    || текст.StartsWith("отойти", System.StringComparison.Ordinal)
+                    || текст.StartsWith("уйти", System.StringComparison.Ordinal);
+        к.AddThemeColorOverride("font_color", new Color(уйти ? "#a39a86" : "#ddd4c2"));
+        к.AddThemeColorOverride("font_hover_color", new Color("#f3e4b8"));
+        к.AddThemeColorOverride("font_pressed_color", new Color("#fff0c8"));
+        к.AddThemeColorOverride("font_disabled_color", new Color("#6a6458"));
     }
 
     /// <summary>Сказать под строками, чем кончилось нажатие.</summary>
@@ -212,8 +276,9 @@ public partial class ПоходUI : PanelContainer
         if (да)
         {
             В(_заголовок, _низ_столбец, 0);
-            В(_текст, _низ_столбец, 1);
-            В(_лента, _низ_столбец, 2);
+            В(_черта, _низ_столбец, 1);
+            В(_текст, _низ_столбец, 2);
+            В(_лента, _низ_столбец, 3);
             В(_строки, _низ_строки);
             В(_весть, _низ_столбец);
             В(_закрыть, _низ_столбец);
@@ -232,6 +297,7 @@ public partial class ПоходUI : PanelContainer
         _текст.AddThemeColorOverride("font_color", new Color(да ? "#e8d8a8" : "#b8b0a0"));
         _текст.Visible = !да;
         _лента.Visible = да;
+        _черта.Visible = да;
         _закрыть.SizeFlagsHorizontal = да ? SizeFlags.ShrinkEnd : SizeFlags.Fill;
         _середина.Visible = !да;
         _низ_слой.Visible = да;
@@ -269,6 +335,10 @@ public partial class ПоходUI : PanelContainer
         else if (_видно < 0)
             _лента.VisibleCharacters = -1;
         _ответы.Clear();
+        // под лицом — кто он герою и как смотрит; после ответа может перемениться
+        _под_портретом.Text = _разговор && _лицо is not null ? ПортретUI.Подпись?.Invoke(_лицо) ?? "" : "";
+        _под_портретом.Visible = _под_портретом.Text.Length > 0;
+        _строки.AddThemeConstantOverride("separation", _разговор ? 3 : 4);
         foreach (var с in _строки_дай())
         {
             if (с.сделать is null)
@@ -286,6 +356,8 @@ public partial class ПоходUI : PanelContainer
                 Alignment = HorizontalAlignment.Left,
                 Disabled = !с.можно,
             };
+            if (_разговор)
+                Ответом(к, с.текст);
             _ответы.Add(к);
             var дело = с.сделать;
             к.Pressed += () =>
