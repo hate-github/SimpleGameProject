@@ -60,11 +60,16 @@ public partial class Музыкант : Node
         return поток;
     }
 
+    // сколько раз начиналась каждая пьеса — варианты по очереди (`Музыка.Вариант`)
+    private readonly Dictionary<string, int> _начиналась = new(System.StringComparer.Ordinal);
+
     private void Начать(string имя)
     {
-        if (Пьеса(имя) is not { } поток)
+        int раз = _начиналась.GetValueOrDefault(имя);
+        string файл = Музыка.Вариант(имя, раз);
+        if (Пьеса(файл) is not { } поток)
         {
-            _пьесы.Remove(имя);               // попробовать снова — файл мог подоспеть
+            _пьесы.Remove(файл);              // попробовать снова — файл мог подоспеть
             _тишина_до = _время + 30;
             return;
         }
@@ -73,9 +78,10 @@ public partial class Музыкант : Node
         _игрок.VolumeDb = Mathf.LinearToDb(_доля);
         _игрок.Play();
         _играет = имя;
+        _начиналась[имя] = раз + 1;
         _гаснет = false;
         if (Пути_следить)
-            GD.Print($"[музыка] {имя}");
+            GD.Print($"[музыка] {файл}");
     }
 
     /// <summary>Печатать ли в журнал, что заиграло (слежка корня).</summary>
