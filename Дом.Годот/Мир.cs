@@ -2659,9 +2659,10 @@ public partial class Мир : Node3D
             _лампы[i].LightEnergy = _перегорели.Contains(i) ? 0.12f : (float)(0.20 + 1.05 * сколько);
         Нити(сколько);
         // без тока лампы не гудят
-        foreach (var г in _гул_ламп)
+        for (int i = 0; i < _гул_ламп.Count; i++)
         {
-            bool есть = сколько >= 0.2;
+            var г = _гул_ламп[i];
+            bool есть = сколько >= 0.2 && !_перегорели.Contains(i);   // перегоревшая не гудит
             if (есть && !г.Playing)
                 г.Play();
             else if (!есть && г.Playing)

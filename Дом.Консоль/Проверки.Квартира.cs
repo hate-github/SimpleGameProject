@@ -399,8 +399,9 @@ public static partial class Проверки
             var п = Enumerable.Range(0, 31).Select(д => Дом.Экран.Фон.Перегорели(10, д)).ToList();
             bool растут = Enumerable.Range(1, 30).All(д => п[д - 1].IsSubsetOf(п[д]));
             if (п[0].Count != 0 || п[2].Count != 0 || п[5].Count == 0 || п[30].Count != 9 || !растут
-                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs")).Contains("_мир.Лампы_перегорели(", StringComparison.Ordinal))
-                плохо.Add("лампочки подъезда: перегорают до метели, все разом, не те же или гаснет последняя");
+                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs")).Contains("_мир.Лампы_перегорели(", StringComparison.Ordinal)
+                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.cs")).Contains("bool есть = сколько >= 0.2 && !_перегорели.Contains(i);", StringComparison.Ordinal))
+                плохо.Add("лампочки подъезда: перегорают до метели, все разом, не те же, гаснет последняя или перегоревшая гудит");
         }
         // сигналы точного времени: на новый час, при включённом радио и пока эфир
         if (!Дом.Экран.Радио.Пипы(1, 9, 10.01, true) || Дом.Экран.Радио.Пипы(1, 9, 9.9, true) || Дом.Экран.Радио.Пипы(1, 9, 10.01, false)
