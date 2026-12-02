@@ -369,6 +369,24 @@ public partial class ТелефонUI : PanelContainer
             FocusMode = Control.FocusModeEnum.None,
         };
         позвонить.Pressed += () => Позвонить?.Invoke();
+        // ответить маме (вечер 02.12): три слова — до метели дойдут, в метель — нет
+        var ответы = new HFlowContainer();
+        ответы.AddThemeConstantOverride("h_separation", 4);
+        ответы.AddThemeConstantOverride("v_separation", 4);
+        foreach (var (ключ, слова) in Мама.ОТВЕТЫ)
+        {
+            string к_ = ключ;
+            var к = new Button
+            {
+                Text = "«" + слова.Split('.')[0] + "»",
+                FocusMode = Control.FocusModeEnum.None,
+                TooltipText = "ответить маме",
+            };
+            к.AddThemeFontSizeOverride("font_size", 12);
+            к.Pressed += () => Ответить_маме?.Invoke(к_);
+            ответы.AddChild(к);
+        }
+        столбец.AddChild(ответы);
         столбец.AddChild(позвонить);
         // непрочитанное — точкой в названии вкладки; открыл — прочитано
         _вкладки.TabChanged += _ => Сообщения_метка();
@@ -389,6 +407,9 @@ public partial class ТелефонUI : PanelContainer
         if (_значки.TryGetValue("сообщения", out var конверт))
             конверт.Метка = новых;
     }
+
+    /// <summary>Ответить маме (ключ из `Мама.ОТВЕТЫ`) — решает корневой узел.</summary>
+    public System.Action<string>? Ответить_маме { get; set; }
 
     /// <summary>«Позвонить маме» — решает и говорит корневой узел.</summary>
     public System.Action? Позвонить { get; set; }
