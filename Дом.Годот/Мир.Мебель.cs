@@ -433,13 +433,19 @@ public partial class Мир
     private Node3D? _гладь;
     private StandardMaterial3D? _вода_мат;
 
+    /// <summary>Ведро под прицелом — «посмотреть» ставит узел (вечер 02.12).</summary>
+    public Предмет? Ведро_предмет { get; private set; }
+
     /// <summary>Ведро с водой у печи.</summary>
     private void Ведро(Vector3 где)
     {
         _гладь = null;
+        Ведро_предмет = null;
         if (Мебель_в_мир("bucket", null, где, 15, твёрдо: false) is null)
             return;
         var опора = _последняя_мебель!;
+        Ведро_предмет = Предмет.Вокруг(this, new Aabb(где + new Vector3(-0.16f, 0, -0.16f), new Vector3(0.32f, 0.34f, 0.32f)),
+                                       0.06f, "ведро");
         _гладь = опора.FindChildren("water*", "MeshInstance3D", true, false).FirstOrDefault() as Node3D;
         if (_гладь is null)
             return;
