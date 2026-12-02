@@ -15,6 +15,11 @@
 // поэтому неважно, как кости лежат в покое (у модели автора покой развёрнут
 // на 90°, см. `Люди.Лицом_вперёд`). Все глобальные позы снимаются до первой
 // правки: так скелет не пересчитывает себя посреди модификатора.
+//
+// Кивок (ночь 03.12, «чтобы NPC взаимодействовали с игроком правильно»):
+// сосед, который говорит, стоял истуканом — двигались только буквы в окне.
+// Теперь голова и шея кивают вокруг горизонтальной оси лица (её ставит
+// фигура: справа от того, куда смотрит голова), шея 0.35, голова 0.65.
 
 using Godot;
 
@@ -26,6 +31,12 @@ public partial class Взгляд3D : SkeletonModifier3D
     /// (против часовой, если смотреть сверху). Ставит фигура каждый кадр.</summary>
     public float Поворот { get; set; }
 
+    /// <summary>Кивок, рад; плюс — подбородок вниз. Ставит фигура, пока говорит.</summary>
+    public float Кивок { get; set; }
+
+    /// <summary>Ось кивка в мире: горизонталь вправо от лица.</summary>
+    public Vector3 Вправо { get; set; } = Vector3.Right;
+
     private static readonly (string кость, float доля)[] ЦЕПЬ =
     {
         ("mixamorig_Spine2", 0.2f),
@@ -33,9 +44,13 @@ public partial class Взгляд3D : SkeletonModifier3D
         ("mixamorig_Head", 0.5f),
     };
 
+    // доля кивка на ту же цепь: спина не кивает
+    private static readonly float[] КИВОК = { 0f, 0.35f, 0.65f };
+
     private readonly int[] _кости = { -1, -1, -1 };
     private readonly int[] _отцы = { -1, -1, -1 };
     private readonly Vector3[] _оси = new Vector3[3];
+    private readonly Vector3[] _оси_кивка = new Vector3[3];
 
     /// <summary>Есть ли у скелета голова — без неё и смотреть нечем.</summary>
     public static bool Можно(Skeleton3D скелет) => скелет.FindBone(ЦЕПЬ[^1].кость) >= 0;
@@ -57,23 +72,30 @@ public partial class Взгляд3D : SkeletonModifier3D
         // из дерева посреди кадра, а отложенное обновление скелета движок
         // исполняет после, и `GlobalBasis` вне дерева — ошибка движка
         // (ночь 01.12, блок 9: по две строки на пересборку в пробе трёх жизней)
-        if (Mathf.Abs(Поворот) < 0.002f || GetSkeleton() is not { } скелет || !скелет.IsInsideTree())
+        bool кивает = Mathf.Abs(Кивок) >= 0.002f;
+        if ((Mathf.Abs(Поворот) < 0.002f && !кивает) || GetSkeleton() is not { } скелет || !скелет.IsInsideTree())
             return;
         var мир = скелет.GlobalBasis;
         // вертикаль мира в осях скелета; зеркальный скелет вращал бы наоборот
         var вверх = (мир.Inverse() * Vector3.Up).Normalized();
+        var вправо = (мир.Inverse() * Вправо).Normalized();
         float знак = мир.Determinant() < 0 ? -1f : 1f;
         // оси — до первой правки позы: иначе скелет пересчитывал бы себя трижды
         for (int i = 0; i < ЦЕПЬ.Length; i++)
-            _оси[i] = _кости[i] < 0 ? Vector3.Zero
-                    : _отцы[i] < 0 ? вверх
-                    : (скелет.GetBoneGlobalPose(_отцы[i]).Basis.Inverse() * вверх).Normalized();
+        {
+            var отец = _кости[i] < 0 || _отцы[i] < 0 ? Basis.Identity : скелет.GetBoneGlobalPose(_отцы[i]).Basis.Inverse();
+            _оси[i] = _кости[i] < 0 ? Vector3.Zero : (отец * вверх).Normalized();
+            _оси_кивка[i] = _кости[i] < 0 ? Vector3.Zero : (отец * вправо).Normalized();
+        }
         for (int i = 0; i < ЦЕПЬ.Length; i++)
         {
             if (_кости[i] < 0 || _оси[i].LengthSquared() < 0.5f)
                 continue;
             var поза = скелет.GetBonePose(_кости[i]);
             поза.Basis = new Basis(_оси[i], знак * Поворот * ЦЕПЬ[i].доля) * поза.Basis;
+            // подбородок вниз — поворот против оси «вправо» (лицо смотрит к −Z)
+            if (кивает && КИВОК[i] > 0f && _оси_кивка[i].LengthSquared() > 0.5f)
+                поза.Basis = new Basis(_оси_кивка[i], -знак * Кивок * КИВОК[i]) * поза.Basis;
             скелет.SetBonePose(_кости[i], поза);
         }
     }
