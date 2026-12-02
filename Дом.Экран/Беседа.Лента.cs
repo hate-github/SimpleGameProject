@@ -125,6 +125,13 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _по_виду = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _помнит = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _прощание_соседа = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _о_соседе = new(StringComparer.Ordinal);
+
+    /// <summary>Тема «о соседе» — с тем, о ком: «о_соседе:id».</summary>
+    public const string О_СОСЕДЕ = "о_соседе:";
+
+    /// <summary>Что сосед думает о третьем — виды ответа.</summary>
+    public static readonly IReadOnlyList<string> О_СОСЕДЕ_ВИДЫ = new[] { "тепло", "так", "плохо", "злость", "умер", "я" };
     private readonly Dictionary<string, List<string>> _помочь = new(StringComparer.Ordinal);
 
     /// <summary>Чем помочь — виды ответа (вечер 02.12).</summary>
@@ -170,6 +177,8 @@ public sealed partial class Беседы
             _встречный[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("ответы_героя").EnumerateObject())
             _ответы_герою[x.Name] = x.Value.GetString()!;
+        foreach (var x in б.GetProperty("о_соседе").EnumerateObject())
+            _о_соседе[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("прощание_соседа").EnumerateObject())
             _прощание_соседа[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("помочь").EnumerateObject())
@@ -266,6 +275,47 @@ public sealed partial class Беседы
         "злой" => "Смотрит зло, исподлобья.",
         _ => "На тебя — настороженно.",
     };
+
+    /// <summary>Строки «о соседе» одного вида — для проверки.</summary>
+    public IReadOnlyList<string> О_соседе_список(string вид)
+        => _о_соседе.TryGetValue(вид, out var с) ? с : Array.Empty<string>();
+
+    /// <summary>
+    /// Что <paramref name="с"/> думает о соседе <paramref name="кто"/> (вечер 02.12):
+    /// по своему доверию и злобе к нему — тепло, никак, с недоверием, со злостью;
+    /// об умершем — коротко; о самом себе — «это ты про меня?». Сосед говорит
+    /// о своём отношении — то, что знает лучше всех.
+    /// </summary>
+    public static string О_соседе_вид(House h, NPC с, string кто)
+    {
+        if (string.Equals(кто, с.id, StringComparison.Ordinal))
+            return "я";
+        if (h.get(кто) is not NPC о || !о.alive)
+            return "умер";
+        double доверие = с.trust.Взять(о.id, 3.0), злоба = с.hate.Взять(о.id, 0.0);
+        return злоба > 30 ? "злость" : доверие >= 4.5 ? "тепло" : доверие < 2.0 ? "плохо" : "так";
+    }
+
+    public string О_соседе(House h, NPC я, NPC с, string кто, long зерно, int раз)
+    {
+        string вид = О_соседе_вид(h, с, кто);
+        string т = Одна(_о_соседе[вид], зерно, "о_соседе_" + вид, с.id + кто, раз);
+        if (h.get(кто) is NPC о)
+            т = т.Replace("{кто}", о.form("short"), StringComparison.Ordinal)
+                 .Replace("{кому}", о.form("dat"), StringComparison.Ordinal)
+                 .Replace("{кем}", о.form("ins"), StringComparison.Ordinal)
+                 .Replace("{кого}", о.form("gen"), StringComparison.Ordinal);
+        return Слова(т, с, я);
+    }
+
+    /// <summary>Как герой спрашивает о соседе — на «вы» или «ты», с его именем
+    /// так, как герой его знает (<paramref name="как_зовут"/> — винительный).</summary>
+    public string Спросить_о(NPC я, NPC с, string как_зовут, long зерно, int раз, string? обращение = null)
+    {
+        string т = Спросить(я, с, "о_соседе", false, зерно, раз, обращение);
+        return т.Replace("{вин}", как_зовут, StringComparison.Ordinal)
+                .Replace("{Вин}", СЗаглавной(как_зовут), StringComparison.Ordinal);
+    }
 
     /// <summary>Сосед прощается с уходящим героем: свой — тепло, прочие — коротко.</summary>
     public string Прощание_соседа(NPC я, NPC с, long зерно, int раз)
