@@ -31,6 +31,9 @@ namespace Дом.Экран;
 /// <summary>Реплика ленты: кто сказал (герой или сосед), что и как стоял.</summary>
 public sealed record РепликаБеседы(bool герой, string текст, string? ремарка = null);
 
+/// <summary>Прошлая беседа с соседом: в какой день и час, о каких темах.</summary>
+public sealed record БылаБеседа(int день, double час, IReadOnlyList<string> темы);
+
 /// <summary>Встречный вопрос соседа и ответы героя на него (ключ, подпись).</summary>
 public sealed record Встречный(string вопрос, IReadOnlyList<(string ключ, string подпись)> ответы);
 
@@ -99,6 +102,9 @@ public sealed class ЛентаБеседы
         return т.ToString();
     }
 
+    /// <summary>О чём спрашивали в этой беседе — по порядку первого вопроса.</summary>
+    public IReadOnlyList<string> темы => _тем.Keys.ToList();
+
     /// <summary>Последняя реплика соседа (для журнала и проб).</summary>
     public string? Последняя_соседа => _реплики.LastOrDefault(р => !р.герой)?.текст;
 }
@@ -112,6 +118,11 @@ public sealed partial class Беседы
     private readonly Dictionary<string, string> _ответы_герою = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _отклик = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _по_виду = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _помнит = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _о_чём = new(StringComparer.Ordinal);
+
+    /// <summary>Когда была прошлая беседа — виды «помнит».</summary>
+    public static readonly IReadOnlyList<string> ПОМНИТ = new[] { "только_что", "сегодня", "вчера" };
 
     /// <summary>Что видно по соседу — виды (вечер 02.12, «присмотреться»).</summary>
     public static readonly IReadOnlyList<string> ПО_ВИДУ = new[]
@@ -146,6 +157,11 @@ public sealed partial class Беседы
             _встречный[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("ответы_героя").EnumerateObject())
             _ответы_герою[x.Name] = x.Value.GetString()!;
+        foreach (var x in б.GetProperty("помнит").EnumerateObject())
+            foreach (var к_ in x.Value.EnumerateObject())
+                _помнит[x.Name + "." + к_.Name] = Список(к_.Value);
+        foreach (var x in б.GetProperty("о_чём").EnumerateObject())
+            _о_чём[x.Name] = x.Value.GetString()!;
         foreach (var x in б.GetProperty("по_виду").EnumerateObject())
             _по_виду[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("отклик").EnumerateObject())
@@ -223,6 +239,48 @@ public sealed partial class Беседы
         var из = _встречный[пролог ? "пролог" : "метель"];
         string вопрос = Слова(Одна(из, зерно, "встречный_вопрос", с.id, раз), с, я);
         return new Встречный(вопрос, ОТВЕТЫ_ГЕРОЯ.Select(к => (к, Слова(_ответы_герою[к], я, я))).ToList());
+    }
+
+    /// <summary>Строки «помнит» одного вида и отношения — для проверки.</summary>
+    public IReadOnlyList<string> Помнит_список(string когда, string кто)
+        => _помнит.TryGetValue(когда + "." + кто, out var с) ? с : Array.Empty<string>();
+
+    /// <summary>Как назвать тему в «вчера про … спрашивал» — для проверки.</summary>
+    public string? О_чём(string тема) => _о_чём.TryGetValue(тема, out var с) ? с : null;
+
+    /// <summary>
+    /// Сосед помнит прошлую беседу (вечер 02.12): говорили меньше трёх часов
+    /// назад — «опять ты?»; сегодня — «мы ж утром говорили»; вчера — «вчера
+    /// про город спрашивал[|а]» (если о чём-то спрашивали). Раньше — не помнит,
+    /// злой — тоже не вспоминает: у него на героя слова другие. null — нечего.
+    /// </summary>
+    public string? Помнит(NPC я, NPC с, БылаБеседа? была, int день, double час, long зерно, int раз)
+    {
+        if (была is null || Отношение(я, с) == "злой")
+            return null;
+        string? когда = день == была.день ? (час - была.час < 3.0 ? "только_что" : "сегодня")
+                      : день == была.день + 1 ? "вчера"
+                      : null;
+        if (когда is null)
+            return null;
+        string кто = Отношение(я, с) == "свой" ? "свой" : "другой";
+        var из = _помнит[когда + "." + кто];
+        string? тема = была.темы.FirstOrDefault(т => _о_чём.ContainsKey(т));
+        if (когда == "вчера")
+        {
+            // «про {о_чём}» — только если о чём-то спрашивали; нет — строки без темы
+            var годные = из.Where(с_ => тема is not null || !с_.Contains("{о_чём}", StringComparison.Ordinal)).ToList();
+            if (годные.Count == 0)
+                return null;
+            из = годные;
+        }
+        string слова = Одна(из, зерно, "помнит_" + когда, с.id, раз);
+        string в = была.час < 12 ? "утром" : была.час < 17 ? "днём" : "вечером";
+        слова = слова.Replace("{когда}", в, StringComparison.Ordinal)
+                     .Replace("{Когда}", СЗаглавной(в), StringComparison.Ordinal);
+        if (тема is not null)
+            слова = слова.Replace("{о_чём}", _о_чём[тема], StringComparison.Ordinal);
+        return Слова(слова, с, я);
     }
 
     /// <summary>Строки «по виду» одного вида — для проверки.</summary>
