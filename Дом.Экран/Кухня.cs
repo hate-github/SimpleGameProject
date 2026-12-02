@@ -60,15 +60,13 @@ public sealed class ГенКухни
     public double Д(double от, double до) => от + (до - от) * Д();
 }
 
-/// <summary>Этап готовки на экране: сцена, ход за кадр, качество.</summary>
-public abstract class Этап
+/// <summary>Сценка мини-игры на экране (готовка — `Этап`, ремонт и работа
+/// руками — `Руками`): поле, ход за кадр, качество.</summary>
+public abstract class Сценка
 {
     /// <summary>Поле — <see cref="ШИРИНА"/> × 1, y вниз.</summary>
     public const float ШИРИНА = 1.6f;
 
-    public ЭтапГотовки вид { get; }
-    /// <summary>С чем этап: продукт («картошка», «свинина|говядина») или блюдо у варки.</summary>
-    public string что { get; }
     /// <summary>Как назвать на экране: «Почистить картошку».</summary>
     public string слово { get; }
     /// <summary>Сколько секунд на этап — дальше он кончается сам, как сыграно.</summary>
@@ -88,10 +86,8 @@ public abstract class Этап
     /// `Готовка.Зона` / обычная зона).</summary>
     protected readonly double лёгкость;
 
-    protected Этап(ЭтапГотовки вид, string что, string слово, double срок, int зерно, double лёгкость)
+    protected Сценка(string слово, double срок, int зерно, double лёгкость)
     {
-        this.вид = вид;
-        this.что = что;
         this.слово = слово;
         this.срок = срок;
         ген = new ГенКухни(зерно);
@@ -155,6 +151,21 @@ public abstract class Этап
     }
 
     protected static double Доля(double x) => Math.Clamp(x, 0.0, 1.0);
+}
+
+/// <summary>Этап готовки на экране: какой и с чем.</summary>
+public abstract class Этап : Сценка
+{
+    public ЭтапГотовки вид { get; }
+    /// <summary>С чем этап: продукт («картошка», «свинина|говядина») или блюдо у варки.</summary>
+    public string что { get; }
+
+    protected Этап(ЭтапГотовки вид, string что, string слово, double срок, int зерно, double лёгкость)
+        : base(слово, срок, зерно, лёгкость)
+    {
+        this.вид = вид;
+        this.что = что;
+    }
 }
 
 /// <summary>Почистить: кожура пятнами по клубню; зажал и ведёшь — сходит
