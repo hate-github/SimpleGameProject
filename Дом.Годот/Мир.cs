@@ -205,6 +205,7 @@ public partial class Мир : Node3D
         _толчок.Clear();
         Качели_предметы.Clear();
         Снеговик_предмет = null;
+        _деревья.Clear();
         _снеговики_героя.Clear();
         _мусор.Clear();
         _санки.Clear();
@@ -542,11 +543,13 @@ public partial class Мир : Node3D
             {
                 int какое = имя.Length > 0 && char.IsDigit(имя[^1])
                             ? (имя[^1] - '0') % 3 : 0;
+                float высота = 4.2f * Math.Max(0.2f, где.Basis.Scale.Y);
                 Модель("res://модели/деревья_мёртвые.fbx",
                        где.Origin,
                        поворот: Mathf.RadToDeg(где.Basis.GetEuler().Y),
-                       высота: 4.2f * Math.Max(0.2f, где.Basis.Scale.Y),
+                       высота: высота,
                        какое: какое);
+                _деревья.Add((где.Origin, высота));
             }
             return;
         }
@@ -560,6 +563,7 @@ public partial class Мир : Node3D
         {
             Модель("res://модели/деревья_мёртвые.fbx", new Vector3(x, 0, z),
                    поворот: 37 * i, высота: 4.2f + (i % 3) * 0.7f, какое: i % 3);
+            _деревья.Add((new Vector3(x, 0, z), 4.2f + (i % 3) * 0.7f));
             i++;
         }
     }

@@ -208,7 +208,7 @@ public static partial class Проверки
             if (!мир.Contains("if (_снеговик is null || !IsInstanceValid(_снеговик) || !_снеговик.Visible)", StringComparison.Ordinal)
                 || !мир.Contains("if (_сбито >= Дом.Экран.Тишина.ВЕДРО_ПАДАЕТ)", StringComparison.Ordinal)
                 || !мир.Contains("Снеговик_предмет.Активен = _снеговик.Visible;", StringComparison.Ordinal)
-                || !Узел("ДомУзел.Снежок.cs").Contains("return Снежок_в_снеговика(где) || Снежок_в_машину(где);", StringComparison.Ordinal)
+                || !Узел("ДомУзел.Снежок.cs").Contains("return Снежок_в_снеговика(где) || Снежок_в_машину(где) || Снежок_в_дерево(где);", StringComparison.Ordinal)
                 || !сн.Contains("Тишина.Снеговик(День_снеговика, Помнит_метель, _мир.Снеговик_сбито >= Тишина.ВЕДРО_ПАДАЕТ)", StringComparison.Ordinal)
                 || !сн.Contains("if (_мир.Снеговик_сбито > 0 && Дом.Экран.Фон.Снеговик(День_снеговика) < 1.0)", StringComparison.Ordinal)
                 || !Узел("ДомУзел.cs").Replace("\r\n", "\n").Contains("\n        Снеговик_завести();", StringComparison.Ordinal))
@@ -239,6 +239,23 @@ public static partial class Проверки
                 || !сн.Contains("На_ходу(\"— \" + Тишина.В_машину(день), 6.0);", StringComparison.Ordinal))
                 плохо.Add("колесо: машина — снежок мимо неё, воет без аккумулятора или чаще раза в двадцать секунд");
             w($"  колесо: машина — «{слова[0]}» / «{слова[2]}»");
+        }
+
+        // ---- 5м. снежком в дерево: снег с веток всякий раз, мысль — по погоде и памяти, не чаще ----
+        {
+            var слова = new[] { Дом.Экран.Тишина.С_веток(false, false), Дом.Экран.Тишина.С_веток(false, true), Дом.Экран.Тишина.С_веток(true, false) };
+            if (слова.Distinct().Count() != 3 || Дом.Экран.Тишина.С_веток(true, true) != слова[2] || !слова[2].Contains("ветром", StringComparison.Ordinal))
+                плохо.Add($"колесо: снег с веток — слова не по метели или памяти: {string.Join(" / ", слова)}");
+            string мир = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.cs"));
+            string ветки = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.СВеток.cs"));
+            string сн = Узел("ДомУзел.Снежок.cs");
+            if (!мир.Contains("_деревья.Add((где.Origin, высота));", StringComparison.Ordinal)
+                || !ветки.Contains("<= СТВОЛ_ШИРЕ && где.Y >= д.Y && где.Y <= д.Y + в * 0.66f)", StringComparison.Ordinal)
+                || !сн.Replace("\r\n", "\n").Contains("        _снежок_попал = \"дерево\";\n        _мир.С_веток(ствол, высота);", StringComparison.Ordinal)
+                || !сн.Contains("if (_партия is not null && сейчас >= _ветки_след)", StringComparison.Ordinal)
+                || !сн.Contains("На_ходу(\"— \" + Тишина.С_веток(_пролог is null, Помнит_метель), 5.0);", StringComparison.Ordinal))
+                плохо.Add("колесо: снег с веток — дерево не мишень, снег не сыплется или мысль без передышки");
+            w($"  колесо: снег с веток — «{слова[0]}»");
         }
 
         // ---- 5е. поднял голову во дворе: небо по поре, погоде и памяти; ночь по часу героя ----
