@@ -26,9 +26,13 @@ public partial class Мир
     {
         foreach (var (_, где) in Гнёзда("фонарь"))
             Фонарь(где.Origin, Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y));
+        _машина_где = null;
         foreach (var (_, где) in Гнёзда("машина"))
+        {
+            _машина_где ??= где.Origin;
             Мебель_в_мир("car_snow", null, где.Origin,
                          Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y), папка: ДВОР_GLB);
+        }
         foreach (var (_, где) in Гнёзда("качели"))
             if (Мебель_в_мир("swing", null, где.Origin,
                              Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y), папка: ДВОР_GLB) is not null)
@@ -103,6 +107,11 @@ public partial class Мир
     public string Снеговик_где()
         => _снеговик is null || !IsInstanceValid(_снеговик) ? "нет"
          : $"{_снеговик.GlobalPosition.X:0.0} {_снеговик.GlobalPosition.Y:0.00} {_снеговик.GlobalPosition.Z:0.0}, виден {_снеговик.Visible}";
+
+    private Vector3? _машина_где;
+
+    /// <summary>Где стоит машина под снегом — первая из гнёзд (звук сигнализации).</summary>
+    public Vector3? Машина_где => _машина_где;
 
     /// <summary>Столб с плафоном. Твёрдый только столб: рамка всей модели
     /// с кронштейном встала бы стеной в воздухе у двери.</summary>
