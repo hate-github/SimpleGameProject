@@ -179,6 +179,19 @@ public partial class ЗначокТелефона : Control
                 DrawLine(ц + new Vector2(-6, -9), ц + new Vector2(-12, -16), луч, 2.5f);
                 DrawLine(ц + new Vector2(6, -9), ц + new Vector2(12, -16), луч, 2.5f);
                 break;
+            case "на себя":     // фронтальная камера: голова и плечи в рамке видоискателя
+            {
+                DrawCircle(ц + new Vector2(0, -5), 7, б);
+                DrawColoredPolygon(new[] { ц + new Vector2(-13, 15), ц + new Vector2(-10, 6), ц + new Vector2(0, 3),
+                                           ц + new Vector2(10, 6), ц + new Vector2(13, 15) }, б);
+                foreach (var (x, y) in new[] { (-1, -1), (1, -1), (-1, 1), (1, 1) })
+                {
+                    var у = ц + new Vector2(x * 18, y * 17);
+                    DrawLine(у, у + new Vector2(-x * 6, 0), б, 2);
+                    DrawLine(у, у + new Vector2(0, -y * 6), б, 2);
+                }
+                break;
+            }
             default:
                 DrawCircle(ц, 10, б);
                 break;

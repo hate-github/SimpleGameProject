@@ -240,6 +240,38 @@ public static partial class Проверки
         }
 
         w($"  заряд: {заряд_итог}");
+        // ---- на себя: фронтальная камера — приметы по телу, взгляд по рассудку ----
+        {
+            var прогон = new Прогон(Пути.Данные, seed: 5, days: 1, журнал: new Журнал(0, false, TextWriter.Null));
+            var я = прогон.h.people.Значения.First(p => p.sex == "ж");
+            я.satiety = я.hydration = я.rest = я.warmth = я.health = 80;
+            string Л(Порог п = Порог.ОБЫЧНО, bool болен = false, bool до = false, int день = 2)
+                => Дом.Экран.Отражение.Словами(я, п, болен, до, день);
+            string чисто = Л(), до_метели = Л(до: true, день: -1);
+            if (чисто == до_метели || чисто.Contains(",", StringComparison.Ordinal))
+                плохо.Add($"на себя: здоровое лицо — не по метели: «{чисто}» / «{до_метели}»");
+            я.satiety = 10;
+            if (!Л().Contains("щёки ввалились", StringComparison.OrdinalIgnoreCase))
+                плохо.Add($"на себя: голод не виден: «{Л()}»");
+            я.rest = 10; я.warmth = 10; я.hydration = 10;
+            string много = Л(болен: true, день: Дом.Экран.Отражение.НЕУХОЖЕН_С);
+            if (!много.StartsWith("Лихорадочный", StringComparison.Ordinal) || !много.Contains("губы потрескались", StringComparison.Ordinal)
+                || много.Contains("кожа", StringComparison.Ordinal) || много.Contains("волосы", StringComparison.OrdinalIgnoreCase))
+                плохо.Add($"на себя: примет больше трёх или болезнь не первой: «{много}»");
+            я.satiety = я.hydration = я.rest = я.warmth = 80;
+            if (!Л(день: Дом.Экран.Отражение.НЕУХОЖЕН_С).Contains("волосы", StringComparison.OrdinalIgnoreCase)
+                || Л(день: Дом.Экран.Отражение.НЕУХОЖЕН_С - 1).Contains("волосы", StringComparison.OrdinalIgnoreCase)
+                || Л(до: true, день: -1).Contains("волосы", StringComparison.OrdinalIgnoreCase))
+                плохо.Add("на себя: неухоженность — не с пятого дня метели");
+            if (Л(Порог.ТРЕВОГА) == чисто || Л(Порог.ОТСТРАНЕНИЕ) == Л(Порог.ТРЕВОГА) || Л(Порог.НЕВОЗВРАТ) != Л(Порог.ОТСТРАНЕНИЕ))
+                плохо.Add($"на себя: взгляд — не по рассудку: «{Л(Порог.ТРЕВОГА)}» / «{Л(Порог.ОТСТРАНЕНИЕ)}»");
+            string узел = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Телефон.cs"));
+            if (!узел.Contains("if (_партия is null || !Дом_спит || Телефон_ is not { сел: false })", StringComparison.Ordinal)
+                || !узел.Contains("Рассудок.Где(_наследие.рассудок, _ручки)", StringComparison.Ordinal)
+                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs")).Contains("На_себя = На_себя_посмотреть,", StringComparison.Ordinal))
+                плохо.Add("на себя: значок не подключён, читает тело, пока дом идёт, или работает севшим");
+            w($"  на себя: «{много}» / «{Л(Порог.ОТСТРАНЕНИЕ)}»");
+        }
         w($"  провести время: {время_итог}");
         w($"  сеть: {сеть_итог}");
         return плохо;
