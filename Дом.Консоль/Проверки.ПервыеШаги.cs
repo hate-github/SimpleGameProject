@@ -60,6 +60,7 @@ public static partial class Проверки
             string м = Дом.Экран.Мама.В_телефоне(Дом.Экран.Мама.ВСЕ.First(х => х.день == -1));
             if (!тел.Contains("new VBoxContainer { Name = \"сообщения\" }", StringComparison.Ordinal)
                 || !узел_мамы.Contains("Позвонить = Позвонить_маме", StringComparison.Ordinal)
+                || !тел.Contains("новых > 0 ? $\"сообщения •{новых}\" : \"сообщения\"", StringComparison.Ordinal)
                 || !узел_мамы.Contains("Сообщения_дай = Сообщения_телефона", StringComparison.Ordinal)
                 || !м.StartsWith("накануне, 09:00 — Мама: ", StringComparison.Ordinal))
                 плохо.Add($"мама: пришедшее не ложится во вкладку «сообщения» или пишется не так («{м}»)");
