@@ -472,12 +472,15 @@ public static partial class Проверки
         // ---- 5л. сосед во дворе видит: лёг в снег, лепит снеговика — по отношению; чужой молчит ----
         {
             var все = new List<string>();
-            foreach (var дело in new[] { "лежит", "лепит" })
+            foreach (var дело in new[] { "лежит", "лепит", "ест", "пишет" })
                 foreach (var отн in new[] { "свой", "знакомый", "чужой", "злой" })
                     foreach (bool метель in new[] { false, true })
                         if (Дом.Экран.Беседы.Видит_во_дворе(дело, отн, метель) is { } с)
                             все.Add(с);
-            if (все.Distinct().Count() != все.Count || все.Count < 10
+            // «{м|ж}» подставляет форму целиком: возвратный глагол перед «{|» дал бы «разлёгсяась»
+            if (все.Distinct().Count() != все.Count || все.Count < 19 || все.Any(с => с.Contains("ся{|", StringComparison.Ordinal))
+                || Дом.Экран.Беседы.Видит_во_дворе("ест", "чужой", true) is not null || Дом.Экран.Беседы.Видит_во_дворе("пишет", "чужой", false) is not null
+                || Дом.Экран.Беседы.Видит_во_дворе("пишет", "свой", true)?.Contains("SOS", StringComparison.Ordinal) != true
                 || Дом.Экран.Беседы.Видит_во_дворе("лежит", "чужой", false) is not null || Дом.Экран.Беседы.Видит_во_дворе("лепит", "чужой", true) is not null
                 || Дом.Экран.Беседы.Видит_во_дворе("лежит", "свой", true)?.Contains("замерзают", StringComparison.Ordinal) != true
                 || Дом.Экран.Беседы.Видит_во_дворе("лежит", "злой", true)?.Contains("Замёрзнешь", StringComparison.Ordinal) != true
@@ -487,7 +490,9 @@ public static partial class Проверки
             if (!сн.Contains("if (Беседы.Видит_во_дворе(дело, Беседы.Отношение(я, с), _пролог is null) is not { } слова)", StringComparison.Ordinal)
                 || !сн.Contains(".Where(x => x.GlobalPosition.DistanceTo(п) < ВИДИТ_ДАЛЬШЕ)", StringComparison.Ordinal)
                 || !сн.Replace("\r\n", "\n").Contains("_герой.Лечь();\n        Звуки.Сыграть(this, \"шаги_снег_1\", -6f);\n        Сосед_видит(\"лежит\");", StringComparison.Ordinal)
-                || !сн.Replace("\r\n", "\n").Contains("\n        Сосед_видит(\"лепит\");", StringComparison.Ordinal))
+                || !сн.Replace("\r\n", "\n").Contains("\n        Сосед_видит(\"лепит\");", StringComparison.Ordinal)
+                || !сн.Replace("\r\n", "\n").Contains("        if (!с.да)\n            return;\n        Звуки.Сыграть(this, \"шаги_снег_1\", -14f);\n        Сосед_видит(\"ест\");", StringComparison.Ordinal)
+                || !сн.Replace("\r\n", "\n").Contains("        На_ходу(\"— \" + мысль, 5.0);\n        Сосед_видит(\"пишет\");", StringComparison.Ordinal))
                 плохо.Add("колесо: сосед во дворе видит — не зовётся, не по отношению или видит через весь двор");
             w($"  колесо: сосед видит — «{Дом.Экран.Беседы.Видит_во_дворе("лежит", "свой", true)}»");
         }
