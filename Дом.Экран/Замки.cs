@@ -76,6 +76,8 @@ public sealed class Перекусить : СценкаЗамка
     public float губки_y { get; private set; } = 0.4f;
     /// <summary>Насколько сведены ручки в этом хвате — для рисунка.</summary>
     public float сведено { get; private set; }
+    /// <summary>Где губки взялись за ногу (по высоте) — там они и держат, пока сводят ручки.</summary>
+    public float хват_y => _y0;
     private float _y0;
     private float? _бy;
 
