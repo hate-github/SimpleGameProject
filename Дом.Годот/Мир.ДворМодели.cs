@@ -27,11 +27,13 @@ public partial class Мир
         foreach (var (_, где) in Гнёзда("фонарь"))
             Фонарь(где.Origin, Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y));
         _машина_где = null;
+        _машины.Clear();
         foreach (var (_, где) in Гнёзда("машина"))
         {
             _машина_где ??= где.Origin;
-            Мебель_в_мир("car_snow", null, где.Origin,
-                         Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y), папка: ДВОР_GLB);
+            if (Мебель_в_мир("car_snow", null, где.Origin,
+                             Mathf.RadToDeg(где.Basis.Orthonormalized().GetEuler().Y), папка: ДВОР_GLB) is Aabb р)
+                _машины.Add((_последняя_мебель!, р.Size));
         }
         foreach (var (_, где) in Гнёзда("качели"))
             if (Мебель_в_мир("swing", null, где.Origin,
@@ -167,6 +169,26 @@ public partial class Мир
          : $"{_снеговик.GlobalPosition.X:0.0} {_снеговик.GlobalPosition.Y:0.00} {_снеговик.GlobalPosition.Z:0.0}, виден {_снеговик.Visible}";
 
     private Vector3? _машина_где;
+
+    // машины под снегом: опора (низ посередине, `Мебель_в_мир`) и размер — куда попал снежок
+    private readonly List<(Node3D опора, Vector3 размер)> _машины = new();
+    private const float МАШИНА_ЗАПАС = 0.15f;
+
+    /// <summary>Снежок в точке <paramref name="где"/> — в машину ли (в её осях, с запасом
+    /// в ладонь: тело твёрдое, снежок рассыпается у самой обшивки). Да — где она.</summary>
+    public Vector3? В_машину(Vector3 где)
+    {
+        foreach (var (опора, размер) in _машины)
+        {
+            if (!IsInstanceValid(опора))
+                continue;
+            var л = опора.ToLocal(где);
+            if (Mathf.Abs(л.X) <= размер.X / 2 + МАШИНА_ЗАПАС && Mathf.Abs(л.Z) <= размер.Z / 2 + МАШИНА_ЗАПАС
+                && л.Y >= -0.1f && л.Y <= размер.Y + МАШИНА_ЗАПАС)
+                return опора.GlobalPosition;
+        }
+        return null;
+    }
 
     /// <summary>Где стоит машина под снегом — первая из гнёзд (звук сигнализации).</summary>
     public Vector3? Машина_где => _машина_где;
