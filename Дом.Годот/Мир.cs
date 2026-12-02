@@ -2663,6 +2663,10 @@ public partial class Мир : Node3D
     }
 
     /// <summary>Фигура соседа по id — в подъезде или во дворе (вечер 02.12: толкнул — обернулся).</summary>
+    /// <summary>Все фигуры соседей в мире — в подъезде, во дворе, в магазине.</summary>
+    public IEnumerable<Сосед3D> Все_фигуры
+        => _люди.Values.Concat(_во_дворе.Values).Where(ф => GodotObject.IsInstanceValid(ф) && ф.IsInsideTree());
+
     public Сосед3D? Сосед_по_id(string id)
         => _люди.Values.Concat(_во_дворе.Values)
                  .FirstOrDefault(ф => GodotObject.IsInstanceValid(ф) && string.Equals(ф.id, id, StringComparison.Ordinal));

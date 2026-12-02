@@ -128,6 +128,13 @@ public partial class ПоходUI : PanelContainer
 
     /// <summary>Чьё лицо в открытом окне (id соседа, продавца) — или null.</summary>
     public string? Лицо => Visible ? _лицо : null;
+    /// <summary>Заголовок открытого окна (пробы).</summary>
+    public string Заголовок => _заголовок.Text;
+
+    /// <summary>Верх полосы разговора внизу экрана — или null, если окно
+    /// закрыто или стоит посередине. Весть о поступке кладётся над ним: прежде
+    /// она ложилась на ответы 1–2 (проба соседей подряд, ночь 03.12).</summary>
+    public float? Верх_полосы => Visible && _низ_слой.Visible ? _низ.Position.Y : null;
 
     /// <summary>Закрыли — корневому узлу надо вернуть мышь и ходьбу.</summary>
     public System.Action Закрыт { get; set; } = () => { };

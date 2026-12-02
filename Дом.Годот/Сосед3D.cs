@@ -513,6 +513,12 @@ public partial class Сосед3D : StaticBody3D
             Position = new Vector3(0, 1.90f, 0),
             DoubleSided = true,
             Shaded = false,
+            // вплотную подпись не нужна — имя и так в подсказке и в окне,
+            // а у двери трое соседей давали три подписи кашей у самого лица
+            // (проба соседей подряд, ночь 03.12): ближе двух метров гаснет
+            VisibilityRangeBegin = 2.0f,
+            VisibilityRangeBeginMargin = 0.6f,
+            VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self,
         });
         return с;
     }
