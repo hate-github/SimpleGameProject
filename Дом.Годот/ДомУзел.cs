@@ -481,6 +481,7 @@ public partial class ДомУзел : Node
         Закрыть_панели(null);
         _когда_уснёт.Clear();
         _ждут_разговора.Clear();
+        _колесо_ждёт = null;
         _на_экране = null;
         _распорядок = null;
         if (_распорядок_строка is not null)
