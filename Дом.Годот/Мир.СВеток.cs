@@ -65,6 +65,61 @@ public partial class Мир
         };
     }
 
+    /// <summary>Снежок в точке <paramref name="где"/> — в стекло ли квартиры (из файла дома,
+    /// с запасом на радиус снежка и отскок); да — какая квартира, своя ли и где стекло.
+    /// Стекло квартиры — одна сетка на все её окна, и рамка накрывает простенки: рамка —
+    /// только отсев, попадание решают треугольники стекла.</summary>
+    public (int кв, bool своё, Vector3 стекло)? В_окно(Vector3 где)
+    {
+        foreach (var (кв, стекло) in _стёкла_квартир)
+        {
+            if (!GodotObject.IsInstanceValid(стекло) || !стекло.IsInsideTree())
+                continue;
+            var рамка = (стекло.GlobalTransform * стекло.GetAabb()).Grow(ОКНО_ЗАПАС);
+            if (!рамка.HasPoint(где))
+                continue;
+            var т = стекло.GlobalTransform;
+            var грани = Грани_стекла(стекло);
+            for (int i = 0; i + 2 < грани.Length; i += 3)
+                if (У_треугольника(где, т * грани[i], т * грани[i + 1], т * грани[i + 2], ОКНО_ЗАПАС))
+                    return (кв, кв == _своя, (т * грани[i] + т * грани[i + 1] + т * грани[i + 2]) / 3f);
+        }
+        return null;
+    }
+
+    private const float ОКНО_ЗАПАС = 0.25f;
+    private readonly Dictionary<MeshInstance3D, Vector3[]> _грани_стёкол = new();
+
+    private Vector3[] Грани_стекла(MeshInstance3D стекло)
+    {
+        if (!_грани_стёкол.TryGetValue(стекло, out var г))
+            _грани_стёкол[стекло] = г = стекло.Mesh?.GetFaces() ?? Array.Empty<Vector3>();
+        return г;
+    }
+
+    /// <summary>Точка <paramref name="п"/> — не дальше <paramref name="запас"/> от плоскости
+    /// треугольника и над ним самим (проекция внутри).</summary>
+    private static bool У_треугольника(Vector3 п, Vector3 a, Vector3 b, Vector3 c, float запас)
+    {
+        var н = (b - a).Cross(c - a);
+        if (н.LengthSquared() < 1e-10f)
+            return false;
+        н = н.Normalized();
+        float d = (п - a).Dot(н);
+        if (Mathf.Abs(d) > запас)
+            return false;
+        var q = п - н * d;
+        return (b - a).Cross(q - a).Dot(н) >= 0 && (c - b).Cross(q - b).Dot(н) >= 0 && (a - c).Cross(q - c).Dot(н) >= 0;
+    }
+
+    /// <summary>Стекло квартиры, ближайшее ко двору на первых двух этажах (проба):
+    /// середина первого его треугольника — на стекле, а не в простенке.</summary>
+    public (int кв, Vector3 где)? Окно_во_двор
+        => _стёкла_квартир.Where(п => GodotObject.IsInstanceValid(п.Value) && п.Value.IsInsideTree() && п.Value.GlobalPosition.Y < 6f
+                                       && Грани_стекла(п.Value).Length >= 3)
+                          .Select(п => (п.Key, п.Value.GlobalTransform * ((Грани_стекла(п.Value)[0] + Грани_стекла(п.Value)[1] + Грани_стекла(п.Value)[2]) / 3f)))
+                          .OrderBy(п => п.Item2.Z).Select(п => ((int, Vector3)?)п).FirstOrDefault();
+
     /// <summary>Где первое дерево (проба).</summary>
     public (Vector3 где, float высота)? Первое_дерево => _деревья.Count == 0 ? null : _деревья[0];
 }

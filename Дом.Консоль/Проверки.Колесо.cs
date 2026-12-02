@@ -208,7 +208,7 @@ public static partial class Проверки
             if (!мир.Contains("if (_снеговик is null || !IsInstanceValid(_снеговик) || !_снеговик.Visible)", StringComparison.Ordinal)
                 || !мир.Contains("if (_сбито >= Дом.Экран.Тишина.ВЕДРО_ПАДАЕТ)", StringComparison.Ordinal)
                 || !мир.Contains("Снеговик_предмет.Активен = _снеговик.Visible;", StringComparison.Ordinal)
-                || !Узел("ДомУзел.Снежок.cs").Contains("return Снежок_в_снеговика(где) || Снежок_в_машину(где) || Снежок_в_дерево(где);", StringComparison.Ordinal)
+                || !Узел("ДомУзел.Снежок.cs").Contains("return Снежок_в_снеговика(где) || Снежок_в_машину(где) || Снежок_в_дерево(где) || Снежок_в_окно(где);", StringComparison.Ordinal)
                 || !сн.Contains("Тишина.Снеговик(День_снеговика, Помнит_метель, _мир.Снеговик_сбито >= Тишина.ВЕДРО_ПАДАЕТ)", StringComparison.Ordinal)
                 || !сн.Contains("if (_мир.Снеговик_сбито > 0 && Дом.Экран.Фон.Снеговик(День_снеговика) < 1.0)", StringComparison.Ordinal)
                 || !Узел("ДомУзел.cs").Replace("\r\n", "\n").Contains("\n        Снеговик_завести();", StringComparison.Ordinal))
@@ -239,6 +239,30 @@ public static partial class Проверки
                 || !сн.Contains("На_ходу(\"— \" + Тишина.В_машину(день), 6.0);", StringComparison.Ordinal))
                 плохо.Add("колесо: машина — снежок мимо неё, воет без аккумулятора или чаще раза в двадцать секунд");
             w($"  колесо: машина — «{слова[0]}» / «{слова[2]}»");
+        }
+
+        // ---- 5п. снежком в окно: своё, до метели горит — отругают, в метель — не до тебя ----
+        {
+            var слова = new[]
+            {
+                Дом.Экран.Тишина.В_окно(true, true, false), Дом.Экран.Тишина.В_окно(true, false, false),
+                Дом.Экран.Тишина.В_окно(false, true, false), Дом.Экран.Тишина.В_окно(false, false, false),
+                Дом.Экран.Тишина.В_окно(true, true, true),
+            };
+            if (слова.Distinct().Count() != 5 || Дом.Экран.Тишина.В_окно(false, false, true) != слова[4]
+                || !слова[0].Contains("Форточка", StringComparison.Ordinal) || слова[2].Contains("Форточка", StringComparison.Ordinal))
+                плохо.Add($"колесо: снежком в окно — слова не по метели, свету или своему окну: {string.Join(" / ", слова)}");
+            string ветки = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.СВеток.cs"));
+            string сн = Узел("ДомУзел.Снежок.cs").Replace("\r\n", "\n");
+            if (!ветки.Contains("var рамка = (стекло.GlobalTransform * стекло.GetAabb()).Grow(ОКНО_ЗАПАС);", StringComparison.Ordinal)
+                || !ветки.Contains("if (У_треугольника(где, т * грани[i], т * грани[i + 1], т * грани[i + 2], ОКНО_ЗАПАС))", StringComparison.Ordinal)
+                || !ветки.Contains("return (кв, кв == _своя, (т * грани[i] + т * грани[i + 1] + т * грани[i + 2]) / 3f);", StringComparison.Ordinal)
+                || !ветки.Contains("return (b - a).Cross(q - a).Dot(н) >= 0 && (c - b).Cross(q - b).Dot(н) >= 0 && (a - c).Cross(q - c).Dot(н) >= 0;", StringComparison.Ordinal)
+                || !сн.Contains("        _снежок_попал = \"окно \" + кв;\n        var шлёп = Звуки.Точка(this, \"снег_в_стекло\"", StringComparison.Ordinal)
+                || !сн.Contains("if (_партия is not null && сейчас >= _окно_след)", StringComparison.Ordinal)
+                || !сн.Contains("На_ходу(\"— \" + Тишина.В_окно(_пролог is not null, _мир.Окно_горит(кв), своё), 6.0);", StringComparison.Ordinal))
+                плохо.Add("колесо: снежком в окно — стекло не мишень, не звенит или мысль без передышки");
+            w($"  колесо: снежком в окно — «{слова[0]}»");
         }
 
         // ---- 5м. снежком в дерево: снег с веток всякий раз, мысль — по погоде и памяти, не чаще ----
