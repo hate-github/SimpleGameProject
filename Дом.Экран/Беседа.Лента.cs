@@ -48,18 +48,23 @@ public sealed class ЛентаБеседы
     /// <summary>С кем беседа — id соседа; null — беседы нет.</summary>
     public string? с_кем { get; private set; }
 
+    /// <summary>На «вы» или на «ты» — как начали, так и до конца беседы: доверие,
+    /// выросшее от разговора, не переводит героя на «ты» на полуслове.</summary>
+    public string? обращение { get; private set; }
+
     /// <summary>Сосед спросил и ждёт ответа — или null.</summary>
     public Встречный? ждёт { get; set; }
 
     public IReadOnlyList<РепликаБеседы> реплики => _реплики;
 
     /// <summary>Новая беседа: сосед встретил — ремаркой и приветствием.</summary>
-    public void Начать(string кто, string привет, string? ремарка)
+    public void Начать(string кто, string привет, string? ремарка, string? обращение = null)
     {
         _реплики.Clear();
         _тем.Clear();
         ждёт = null;
         с_кем = кто;
+        this.обращение = обращение;
         _реплики.Add(new РепликаБеседы(false, привет, ремарка));
     }
 
@@ -119,6 +124,7 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _отклик = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _по_виду = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _помнит = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _прощание_соседа = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _помочь = new(StringComparer.Ordinal);
 
     /// <summary>Чем помочь — виды ответа (вечер 02.12).</summary>
@@ -164,6 +170,8 @@ public sealed partial class Беседы
             _встречный[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("ответы_героя").EnumerateObject())
             _ответы_герою[x.Name] = x.Value.GetString()!;
+        foreach (var x in б.GetProperty("прощание_соседа").EnumerateObject())
+            _прощание_соседа[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("помочь").EnumerateObject())
             _помочь[x.Name] = Список(x.Value);
         foreach (var x in б.GetProperty("помнит").EnumerateObject())
@@ -197,10 +205,10 @@ public sealed partial class Беседы
 
     /// <summary>Что говорит герой, заводя тему: своими словами, на «вы» или «ты»;
     /// быт в метель — свои слова. Нет слов на тему — пусто.</summary>
-    public string Спросить(NPC я, NPC с, string тема, bool пролог, long зерно, int раз)
+    public string Спросить(NPC я, NPC с, string тема, bool пролог, long зерно, int раз, string? обращение = null)
     {
         string ключ = тема == "быт" && !пролог ? "быт_метель" : тема;
-        if (!_герой.TryGetValue(ключ + "." + Обращение(я, с), out var из) || из.Count == 0)
+        if (!_герой.TryGetValue(ключ + "." + (обращение ?? Обращение(я, с)), out var из) || из.Count == 0)
             return "";
         // говорит герой: «{|а}» — по нему же
         return Слова(Одна(из, зерно, "герой_" + тема, с.id, раз), я, я);
@@ -258,6 +266,10 @@ public sealed partial class Беседы
         "злой" => "Смотрит зло, исподлобья.",
         _ => "На тебя — настороженно.",
     };
+
+    /// <summary>Сосед прощается с уходящим героем: свой — тепло, прочие — коротко.</summary>
+    public string Прощание_соседа(NPC я, NPC с, long зерно, int раз)
+        => Слова(Одна(_прощание_соседа[Отношение(я, с) == "свой" ? "свой" : "другой"], зерно, "прощание_соседа", с.id, раз), с, я);
 
     /// <summary>Строки «помочь» одного вида — для проверки.</summary>
     public IReadOnlyList<string> Помочь_список(string вид)

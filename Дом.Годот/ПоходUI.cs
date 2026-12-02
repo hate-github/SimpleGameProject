@@ -25,6 +25,9 @@ public sealed record СтрокаОкна(string текст, bool можно, Sy
 public partial class ПоходUI : PanelContainer
 {
     private Label _заголовок = null!, _текст = null!, _весть = null!;
+    // в разговоре текст — лентой в цвете (вечер 02.12): герой — приглушённо-голубым,
+    // ремарка — серым курсивом, сосед — тёплым; печатается по буквам так же
+    private RichTextLabel _лента = null!;
     private VBoxContainer _строки = null!;
     private Button _закрыть = null!;
     private System.Func<IReadOnlyList<СтрокаОкна>> _строки_дай = () => System.Array.Empty<СтрокаОкна>();
@@ -48,6 +51,31 @@ public partial class ПоходUI : PanelContainer
     // знаков уже видно и с какой скоростью; −1 — видно всё.
     private float _видно = -1;
     private const float ЗНАКОВ_В_СЕКУНДУ = 75f;
+
+    /// <summary>
+    /// Ленту беседы — в цвет: строка героя («ты: …», «ты (…)») — приглушённо-
+    /// голубым, ремарка в скобках в начале строки соседа — серым курсивом,
+    /// прочее — тёплым по умолчанию. Видимых знаков столько же, сколько
+    /// в простом тексте: печать по буквам считает по нему.
+    /// </summary>
+    public static string Раскрасить(string текст)
+    {
+        var т = new System.Text.StringBuilder();
+        var строки = текст.Split((char)10);
+        for (int i = 0; i < строки.Length; i++)
+        {
+            if (i > 0)
+                т.Append((char)10);
+            string с = строки[i].Replace("[", "[lb]", System.StringComparison.Ordinal);
+            if (с.StartsWith("ты", System.StringComparison.Ordinal))
+                т.Append("[color=#9fb6c8]").Append(с).Append("[/color]");
+            else if (с.StartsWith("(", System.StringComparison.Ordinal) && с.IndexOf(')') is int к and > 0)
+                т.Append("[i][color=#8a8474]").Append(с[..(к + 1)]).Append("[/color][/i]").Append(с[(к + 1)..]);
+            else
+                т.Append(с);
+        }
+        return т.ToString();
+    }
 
     /// <summary>С какого знака печатать новый текст: прежний текст — уже сказан.
     /// Лента сдвинулась (старые строки ушли за «…») — ищется последняя прежняя
@@ -98,6 +126,17 @@ public partial class ПоходUI : PanelContainer
         };
         _текст.AddThemeColorOverride("font_color", new Color("#b8b0a0"));
         _столбец.AddChild(_текст);
+        _лента = new RichTextLabel
+        {
+            BbcodeEnabled = true,
+            FitContent = true,
+            ScrollActive = false,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Visible = false,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _лента.AddThemeColorOverride("default_color", new Color("#e8d8a8"));
+        _столбец.AddChild(_лента);
 
         _строки = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _строки.AddThemeConstantOverride("separation", 4);
@@ -173,13 +212,14 @@ public partial class ПоходUI : PanelContainer
         {
             В(_заголовок, _низ_столбец, 0);
             В(_текст, _низ_столбец, 1);
+            В(_лента, _низ_столбец, 2);
             В(_строки, _низ_строки);
             В(_весть, _низ_столбец);
             В(_закрыть, _низ_столбец);
         }
         else
         {
-            foreach (var у in new Control[] { _заголовок, _текст, _строки, _весть, _закрыть })
+            foreach (var у in new Control[] { _заголовок, _текст, _лента, _строки, _весть, _закрыть })
                 В(у, _столбец);
             _текст.CustomMinimumSize = Vector2.Zero;
         }
@@ -189,6 +229,8 @@ public partial class ПоходUI : PanelContainer
         _весть.HorizontalAlignment = выровнять;
         _заголовок.AddThemeFontSizeOverride("font_size", да ? 20 : 26);
         _текст.AddThemeColorOverride("font_color", new Color(да ? "#e8d8a8" : "#b8b0a0"));
+        _текст.Visible = !да;
+        _лента.Visible = да;
         _закрыть.SizeFlagsHorizontal = да ? SizeFlags.ShrinkEnd : SizeFlags.Fill;
         _середина.Visible = !да;
         _низ_слой.Visible = да;
@@ -215,14 +257,16 @@ public partial class ПоходUI : PanelContainer
         }
         string было = Visible && _разговор ? _текст.Text : "";
         _текст.Text = _текст_дай();
+        if (_разговор)
+            _лента.Text = Раскрасить(_текст.Text);
         // в разговоре новое печатается по буквам; в прочих окнах — сразу
         if (_разговор && _текст.Text != было)
         {
             _видно = Новое_с(было, _текст.Text);
-            _текст.VisibleCharacters = (int)_видно;
+            _лента.VisibleCharacters = (int)_видно;
         }
         else if (_видно < 0)
-            _текст.VisibleCharacters = -1;
+            _лента.VisibleCharacters = -1;
         _ответы.Clear();
         foreach (var с in _строки_дай())
         {
@@ -263,10 +307,10 @@ public partial class ПоходUI : PanelContainer
             if (!Visible || _видно >= _текст.Text.Length)
             {
                 _видно = -1;
-                _текст.VisibleCharacters = -1;
+                _лента.VisibleCharacters = -1;
             }
             else
-                _текст.VisibleCharacters = (int)_видно;
+                _лента.VisibleCharacters = (int)_видно;
         }
         if (!Visible || !_разговор)
             return;
@@ -275,6 +319,7 @@ public partial class ПоходUI : PanelContainer
         // ширина текста известна заранее: подпись с переносом при нулевой
         // ширине просит высоту в строку на слово (ловушка телефона)
         _текст.CustomMinimumSize = new Vector2(ширина - ПортретUI.РАЗМЕР.X - 90, 0);
+        _лента.CustomMinimumSize = new Vector2(ширина - ПортретUI.РАЗМЕР.X - 90, 0);
         _низ_строки.CustomMinimumSize = new Vector2(0, Mathf.Min(экран.Y * 0.42f, _строки.GetCombinedMinimumSize().Y));
         float высота = Mathf.Min(экран.Y - 60, _низ.GetCombinedMinimumSize().Y);
         _низ.Size = new Vector2(ширина, высота);
