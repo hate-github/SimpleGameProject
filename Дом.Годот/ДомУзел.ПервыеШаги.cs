@@ -50,9 +50,7 @@ public partial class ДомУзел
         if (_совет is not null && _совет_ещё > 0)
         {
             _совет_ещё -= delta;
-            float ширина = _панели.Size.X * 0.6f;
-            _совет.Position = new Vector2((_панели.Size.X - ширина) / 2, 58);
-            _совет.Size = new Vector2(ширина, 30);
+            Подложка.По_тексту(_совет, _панели.Size.X * 0.6f, _панели.Size.X / 2, 58);   // плашка по тексту
             _совет.Modulate = new Color(1, 1, 1, (float)System.Math.Clamp(System.Math.Min(_совет_ещё, ПервыеШаги.СЕКУНД - _совет_ещё) * 2, 0, 1));
             if (_совет_ещё <= 0)
                 _совет.Text = "";
@@ -121,7 +119,7 @@ public partial class ДомУзел
     {
         if (_совет is null)
         {
-            _совет = new Label
+            _совет = new СтрокаНаФоне
             {
                 HorizontalAlignment = HorizontalAlignment.Center,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
@@ -132,6 +130,7 @@ public partial class ДомУзел
             _совет.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.85f));
             _совет.AddThemeConstantOverride("outline_size", 4);
             _совет.AddThemeFontSizeOverride("font_size", 16);
+            Подложка.Дать(_совет);
             _панели.AddChild(_совет);
         }
         _совет.Text = что;
