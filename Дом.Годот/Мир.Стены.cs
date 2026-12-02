@@ -83,6 +83,34 @@ public partial class Мир
             // под прицелом: в метель его снимают на утепление (блок 40, `Петля/Ковёр.cs`)
             Ковёр_предмет = Предмет.Вокруг(_ковёр, new Aabb(new Vector3(-ширина / 2, -в / 2, -0.02f), new Vector3(ширина, в, 0.06f)),
                                            0.05f, "ковёр");
+            // фотография в рамке — справа от ковра, на той же стене (блок 74);
+            // своя вещь, не на ковре: сняли ковёр — фото висит
+            if (ResourceLoader.Exists("res://модели/квартира/фото.jpg"))
+            {
+                var фт = GD.Load<Texture2D>("res://модели/квартира/фото.jpg");
+                var б = _ковёр.Basis;
+                var фото = new MeshInstance3D
+                {
+                    Name = "фото",
+                    Mesh = new QuadMesh { Size = new Vector2(0.22f, 0.22f * фт.GetHeight() / фт.GetWidth()) },
+                    Position = _ковёр.Position + б.X * (ширина / 2 + 0.38f) + б.Y * 0.1f + б.Z * 0.012f,
+                    RotationDegrees = _ковёр.RotationDegrees,
+                    MaterialOverride = new StandardMaterial3D { AlbedoTexture = фт, Roughness = 0.6f },
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                };
+                AddChild(фото);
+                // рамка — тёмное дерево чуть больше снимка, за ним
+                AddChild(new MeshInstance3D
+                {
+                    Mesh = new QuadMesh { Size = new Vector2(0.26f, 0.26f * фт.GetHeight() / фт.GetWidth() + 0.01f) },
+                    Position = фото.Position - б.Z * 0.004f,
+                    RotationDegrees = _ковёр.RotationDegrees,
+                    MaterialOverride = Материал(new Color("#3a2618"), 0.7f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                });
+                Фото_предмет = Предмет.Вокруг(фото, new Aabb(new Vector3(-0.13f, -0.16f, -0.02f), new Vector3(0.26f, 0.32f, 0.06f)),
+                                              0.06f, "фото");
+            }
         }
 
         _ходики = new Ходики
@@ -247,6 +275,9 @@ public partial class Мир
                     Точка(с, от - (i % 2) * 0.03f, y + (верх + низ) / 2, край + (i - 1) * 0.15f));
         }
     }
+
+    /// <summary>Фотография на стене (блок 74): подсказку ставит узел.</summary>
+    public Предмет? Фото_предмет { get; private set; }
 
     private MeshInstance3D? _снег_на_отливе;
     private float _отлив_низ;

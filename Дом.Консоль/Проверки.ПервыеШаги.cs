@@ -70,6 +70,11 @@ public static partial class Проверки
                 || !Дом.Экран.Мама.Словами(перв, true).Contains("слово в слово", StringComparison.Ordinal)
                 || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Мама.cs")).Contains("Мама.Словами(с, Помнит_метель)", StringComparison.Ordinal))
                 плохо.Add("мама: помнящий не узнаёт её слов или узнаёт впервые живущий");
+            // фото на стене: висит в квартире и говорит по памяти петли
+            if (Дом.Экран.Мама.Фото(true) == Дом.Экран.Мама.Фото(false)
+                || !File.Exists(Path.Combine(Пути.Корень, "Дом.Годот", "модели", "квартира", "фото.jpg"))
+                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Радио.cs")).Contains("фото.Подсказка = () => Мама.Фото(Помнит_метель);", StringComparison.Ordinal))
+                плохо.Add("фото на стене: нет картинки, не под прицелом или не помнит прошлых жизней");
             // звонок: до метели отвечает, в метель без сети не идёт, второй за день — занято
             string З(int д, double с, bool уже) => Дом.Экран.Мама.Звонок(д, с, уже);
             if (!З(-2, 1, false).StartsWith("Мама:", StringComparison.Ordinal) || !З(-1, 1, false).StartsWith("Мама:", StringComparison.Ordinal)
