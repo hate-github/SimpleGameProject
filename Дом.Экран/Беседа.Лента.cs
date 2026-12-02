@@ -124,6 +124,7 @@ public sealed partial class Беседы
     private readonly Dictionary<string, List<string>> _отклик = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _по_виду = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _привет_по_часу = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _пока_по_часу = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _чай = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _толкнул = new(StringComparer.Ordinal);
 
@@ -263,6 +264,9 @@ public sealed partial class Беседы
                     _чай[x.Name + "." + к_.Name] = Список(к_.Value);
             else
                 _чай[x.Name] = Список(x.Value);
+        foreach (var x in б.GetProperty("пока_по_часу").EnumerateObject())
+            foreach (var к_ in x.Value.EnumerateObject())
+                _пока_по_часу[x.Name + "." + к_.Name] = Список(к_.Value);
         foreach (var x in б.GetProperty("привет_по_часу").EnumerateObject())
             foreach (var к_ in x.Value.EnumerateObject())
                 _привет_по_часу[x.Name + "." + к_.Name] = Список(к_.Value);
@@ -419,9 +423,24 @@ public sealed partial class Беседы
     public string О_подарке(NPC я, NPC с, long зерно, int раз)
         => Слова(Одна(_подарок, зерно, "подарок", с.id, раз), с, я);
 
-    /// <summary>Сосед прощается с уходящим героем: свой — тепло, прочие — коротко.</summary>
-    public string Прощание_соседа(NPC я, NPC с, long зерно, int раз)
-        => Слова(Одна(_прощание_соседа[Отношение(я, с) == "свой" ? "свой" : "другой"], зерно, "прощание_соседа", с.id, раз), с, я);
+    /// <summary>
+    /// Сосед прощается с уходящим героем: свой — тепло, прочие — коротко.
+    /// По поре суток (вечер 02.12, `Пора`): утром — «хорошего дня», вечером —
+    /// «спокойной ночи», ночью — «иди спи»; ночью всегда, утром и вечером через
+    /// раз; днём — как было.
+    /// </summary>
+    public string Прощание_соседа(NPC я, NPC с, long зерно, int раз, double? час = null)
+    {
+        string кто = Отношение(я, с) == "свой" ? "свой" : "другой";
+        if (час is double ч && Пора(ч) is string пора && _пока_по_часу.TryGetValue(пора + "." + кто, out var из)
+            && (пора == "поздно" || Округа.Бросок(зерно, "пока_час", с.id, раз) < 0.5))
+            return Слова(Одна(из, зерно, "пока_" + пора, с.id, раз), с, я);
+        return Слова(Одна(_прощание_соседа[кто], зерно, "прощание_соседа", с.id, раз), с, я);
+    }
+
+    /// <summary>Прощания поры для «свой»/«другой» — для проверки.</summary>
+    public IReadOnlyList<string> Пока_поры(string пора, string кто)
+        => _пока_по_часу.TryGetValue(пора + "." + кто, out var с) ? с : Array.Empty<string>();
 
     /// <summary>
     /// Былое в дверях (вечер 02.12): что было между героем и соседом за два дня —
