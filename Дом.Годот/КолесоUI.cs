@@ -29,6 +29,7 @@ public partial class КолесоUI : Control
     private static readonly Color БУКВЫ = new("#e8e2d0");
     private static readonly Color БУКВЫ_НАВЕДЁН = new("#1c1814");
     private static readonly Color ТУСКЛО = new("#a8a294");
+    private static readonly Color ЦЕЛЬ = new("#e8c060");
 
     public bool открыт => Visible;
 
@@ -213,6 +214,14 @@ public partial class КолесоUI : Control
             bool под = i == _под;
             var цвет = под ? НАВЕДЁН : ФОН;
             DrawColoredPolygon(многоугольник, цвет with { A = цвет.A * _раскрыто });
+            // выбранная в телефоне мысль — золотой рамкой (вечер 02.12)
+            if (_дела[i].пункт.имя.Contains("← цель", System.StringComparison.Ordinal) && n > 1)
+            {
+                var рамка = new Vector2[многоугольник.Length + 1];
+                многоугольник.CopyTo(рамка, 0);
+                рамка[^1] = многоугольник[0];
+                DrawPolyline(рамка, ЦЕЛЬ with { A = _раскрыто }, 3f, true);
+            }
             if (n == 1)
             {
                 // одно дело — целое кольцо, без шва
