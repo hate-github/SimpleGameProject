@@ -276,6 +276,7 @@ public partial class ТелефонUI : PanelContainer
         _дневник = Страница("дневник");      // мысли героя этой жизни (вечер 02.12)
         Сообщения_страница();
         _камера = Страница("камера");
+        Звонок_страница();                  // входящий и разговор (03.12)
         _вкладки.SetTabHidden(_камера.GetParent().GetIndex(), true);
         foreach (var (вид, имя) in new[] { ("мысли", "мысли"), ("чат", "чат подъезда"), ("заметки", "заметки"),
                                          ("сервисы", "сервисы"), ("новости", "новости"), ("сообщения", "сообщения"),
@@ -347,7 +348,7 @@ public partial class ТелефонUI : PanelContainer
     {
         Сообщения_метка();                     // открыл сообщения — прочитано
         int i = _вкладки.CurrentTab;
-        _шапка.Visible = i != _главный.GetIndex();
+        _шапка.Visible = i != _главный.GetIndex() && i != _звонок_стр.GetIndex();
         _шапка_имя.Text = _имена_страниц.TryGetValue(i, out var имя) ? имя : "";
     }
 
@@ -742,9 +743,191 @@ public partial class ТелефонUI : PanelContainer
     /// <summary>Открыта ли вкладка мыслей.</summary>
     public bool на_мыслях => _вкладки.CurrentTab == _мысли_страница.GetIndex();
 
+    // ---- звонок (заметки автора 03.12.2026: «я хочу, чтобы телефон зазвонил,
+    // гг взял трубку и текст плавно появлялся; телефон доставался с анимацией,
+    // герой брал трубку, после чего прикладывал его к уху») ----
+    //
+    // Звонит — в кармане: трель, на экране ничего. Взять трубку — одно нажатие
+    // (`Ответить`): телефон выезжает в руку с входящим на экране, палец — на
+    // «ответить», и он уходит к уху: вверх и вправо, крупнее и темнее, почти
+    // за край экрана, — а на экране идут секунды разговора. Слова — окнами
+    // разговора (`ПоходUI`, голос в трубке). Отбой — гудки, телефон от уха
+    // в руку, «вызов завершён» — и в карман.
+
+    private Control _звонок_стр = null!;
+    private Label _звонок_буква = null!, _звонок_кто = null!, _звонок_что = null!;
+    private Label _ответить = null!;
+    private AudioStreamPlayer? _трель;
+    private double _связь;                  // секунд на связи
+
+    /// <summary>Звонит: трель, трубку ещё не взяли.</summary>
+    public bool Звонит { get; private set; }
+
+    /// <summary>На связи: телефон у уха.</summary>
+    public bool На_связи { get; private set; }
+
+    /// <summary>Берёт трубку: трубку взяли, телефон идёт к уху.</summary>
+    public bool Берёт { get; private set; }
+
+    private const float К_УХУ = 0.5f;       // секунд — от руки к уху
+
+    private void Звонок_страница()
+    {
+        var столбец = new VBoxContainer { Name = "звонок", Alignment = BoxContainer.AlignmentMode.Center };
+        столбец.AddThemeConstantOverride("separation", 10);
+        _вкладки.AddChild(столбец);
+        _звонок_стр = столбец;
+        столбец.AddChild(new Control { CustomMinimumSize = new Vector2(0, 50) });
+        _звонок_буква = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            CustomMinimumSize = new Vector2(96, 96),
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+        };
+        _звонок_буква.AddThemeStyleboxOverride("normal", new StyleBoxFlat
+        {
+            BgColor = new Color("#4a5a6e"),
+            CornerRadiusTopLeft = 48, CornerRadiusTopRight = 48,
+            CornerRadiusBottomLeft = 48, CornerRadiusBottomRight = 48,
+        });
+        _звонок_буква.AddThemeFontSizeOverride("font_size", 42);
+        _звонок_буква.AddThemeColorOverride("font_color", new Color("#e8e2d0"));
+        столбец.AddChild(_звонок_буква);
+        _звонок_кто = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        _звонок_кто.AddThemeFontSizeOverride("font_size", 24);
+        _звонок_кто.AddThemeColorOverride("font_color", new Color("#f0e8d8"));
+        столбец.AddChild(_звонок_кто);
+        _звонок_что = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        _звонок_что.AddThemeColorOverride("font_color", new Color("#a8a090"));
+        столбец.AddChild(_звонок_что);
+        столбец.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
+        // зелёный круг «ответить» — нажимает его палец героя (`Ответить`), не мышь
+        _ответить = new Label
+        {
+            Text = "✆",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            CustomMinimumSize = new Vector2(64, 64),
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+            PivotOffset = new Vector2(32, 32),
+        };
+        _ответить.AddThemeStyleboxOverride("normal", new StyleBoxFlat
+        {
+            BgColor = new Color("#3f8a4f"),
+            CornerRadiusTopLeft = 32, CornerRadiusTopRight = 32,
+            CornerRadiusBottomLeft = 32, CornerRadiusBottomRight = 32,
+        });
+        _ответить.AddThemeFontSizeOverride("font_size", 30);
+        столбец.AddChild(_ответить);
+        столбец.AddChild(new Control { CustomMinimumSize = new Vector2(0, 40) });
+    }
+
+    /// <summary>Звонит телефон: трель из кармана, ждём, пока возьмут трубку.</summary>
+    public void Входящий(string кто)
+    {
+        Звонит = true;
+        На_связи = false;
+        _связь = 0;
+        _звонок_кто.Text = кто;
+        _звонок_буква.Text = кто.Length > 0 ? кто[..1] : "?";
+        _звонок_что.Text = "входящий вызов";
+        _ответить.Visible = true;
+        _ответить.Scale = Vector2.One;
+        if (_трель is null)
+        {
+            _трель = new AudioStreamPlayer { Bus = Шины.ШАГИ, Name = "трель", VolumeDb = -9f };
+            AddChild(_трель);
+        }
+        if (Звуки.Взять("звонок_телефона", петля: true) is { } поток)
+        {
+            _трель.Stream = поток;
+            _трель.Play();
+        }
+    }
+
+    /// <summary>
+    /// Взять трубку: телефон в руку, входящий на экране, касание «ответить» —
+    /// и к уху. На связи — когда дошёл до уха; <paramref name="у_уха"/> — тогда же.
+    /// </summary>
+    public void Ответить(System.Action? у_уха = null)
+    {
+        if (!Звонит)
+            return;
+        Звонит = false;
+        Берёт = true;
+        _вкладки.CurrentTab = _звонок_стр.GetIndex();
+        Достать();
+        _ход!.TweenInterval(0.55);
+        _ход.TweenCallback(Callable.From(() =>
+        {
+            _трель?.Stop();
+            Звуки.Сыграть(this, "телефон_тап", -12f);
+            _ответить.Visible = false;
+            _звонок_что.Text = "00:00";
+            PivotOffset = РАЗМЕР / 2;
+        }));
+        var экран = GetViewportRect().Size;
+        var ухо = new Vector2(экран.X - РАЗМЕР.X * 0.5f, экран.Y * 0.02f);
+        _ход.TweenProperty(this, "position", ухо, К_УХУ).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        _ход.Parallel().TweenProperty(this, "rotation", 0.3f, К_УХУ);
+        _ход.Parallel().TweenProperty(this, "scale", new Vector2(1.3f, 1.3f), К_УХУ);
+        _ход.Parallel().TweenProperty(this, "modulate", new Color(0.62f, 0.6f, 0.58f), К_УХУ);
+        _ход.TweenCallback(Callable.From(() =>
+        {
+            Берёт = false;
+            На_связи = true;
+            у_уха?.Invoke();
+        }));
+    }
+
+    /// <summary>Отбой: гудки, телефон от уха в руку, «вызов завершён» — и в карман.</summary>
+    public void Отбой()
+    {
+        if (!На_связи)
+            return;
+        На_связи = false;
+        Звуки.Сыграть(this, "отбой", -18f);
+        int с = (int)_связь;
+        _звонок_что.Text = $"вызов завершён · {с / 60:00}:{с % 60:00}";
+        _ход?.Kill();
+        var экран = GetViewportRect().Size;
+        float x = экран.X - РАЗМЕР.X - Mathf.Max(24f, экран.X * 0.09f);
+        var в_руке = new Vector2(x, экран.Y - РАЗМЕР.Y - 14f);
+        _ход = CreateTween().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        _ход.TweenProperty(this, "position", в_руке, К_УХУ);
+        _ход.Parallel().TweenProperty(this, "rotation", 0f, К_УХУ);
+        _ход.Parallel().TweenProperty(this, "scale", Vector2.One, К_УХУ);
+        _ход.Parallel().TweenProperty(this, "modulate", Colors.White, К_УХУ);
+        _ход.TweenInterval(0.8);
+        _ход.TweenCallback(Callable.From(() =>
+        {
+            Домой();
+            Спрятать();
+        }));
+    }
+
+    /// <summary>Звонок оборван: новая жизнь, выход в меню — без гудков и дороги.</summary>
+    private void Звонок_сбросить()
+    {
+        Звонит = false;
+        Берёт = false;
+        На_связи = false;
+        _трель?.Stop();
+        Rotation = 0f;
+        Scale = Vector2.One;
+        Modulate = Colors.White;
+    }
+
     /// <summary>Достать телефон: выезжает снизу в правую руку.</summary>
     public void Достать()
     {
+        if (!Звонит && !На_связи)       // от уха — ровно в руку
+        {
+            Rotation = 0f;
+            Scale = Vector2.One;
+            Modulate = Colors.White;
+        }
         if (!открыт)
             Звуки.Сыграть(this, "телефон_достать", -14f);    // ночь 02.12, блок 33
         открыт = true;
@@ -767,6 +950,11 @@ public partial class ТелефонUI : PanelContainer
     /// без дороги (другой экран поверх).</summary>
     public void Спрятать(bool сразу = false)
     {
+        // звонит или у уха — убирает его только отбой; сразу — обрывает звонок
+        if (!сразу && (Звонит || Берёт || На_связи))
+            return;
+        if (сразу)
+            Звонок_сбросить();
         if (!открыт && !Visible)
             return;
         if (открыт && !сразу)
@@ -792,6 +980,18 @@ public partial class ТелефонUI : PanelContainer
 
     public override void _Process(double delta)
     {
+        if (На_связи)
+        {
+            _связь += delta;
+            int с = (int)_связь;
+            _звонок_что.Text = $"{с / 60:00}:{с % 60:00}";
+        }
+        // «ответить» пульсирует, пока телефон в руке и звонок не принят
+        if (_ответить.Visible && Visible)
+        {
+            float п = 1f + 0.08f * Mathf.Abs(Mathf.Sin((float)Time.GetTicksMsec() / 1000f * 6f));
+            _ответить.Scale = new Vector2(п, п);
+        }
         if (!Visible)
             return;
         Часы();

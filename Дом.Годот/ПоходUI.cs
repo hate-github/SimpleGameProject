@@ -13,6 +13,14 @@
 // цвета вести. Экран почти не темнеет — сосед в дверях остаётся виден.
 // Надписи и строки те же самые: они переставляются из столбца в полосу
 // и обратно. Лица нет — окно прежнее.
+//
+// **Голос и печать** (заметки автора 03.12.2026: «текст плавно появлялся»,
+// «добавь звук для разговоров»). Пока печатается строка собеседника, под неё
+// бубнит голос (`Дом.Экран.Голоса`: чей — по лицу или словом шага сценария;
+// ремарка и слова героя — молча). Ответы встают, когда реплика допечатана:
+// сперва слушают, потом отвечают; клавиша действия — допечатать сразу.
+// Полосой бывает и окно без лица (`разговором`): голос в трубке, продавец
+// без портрета — тот же разговор, только слева никого.
 
 using Godot;
 using Дом.Экран;
@@ -43,6 +51,7 @@ public partial class ПоходUI : PanelContainer
     private VBoxContainer _низ_столбец = null!;
     private ScrollContainer _низ_строки = null!;
     private ПортретUI _портрет = null!;
+    private VBoxContainer _левый = null!;       // лицо и подпись под ним; без лица — не видно
     private Label _под_портретом = null!;      // кто он герою и как смотрит (`ПортретUI.Подпись`)
     private ColorRect _черта = null!;          // тонкая черта под именем
     private string? _лицо;
@@ -59,6 +68,17 @@ public partial class ПоходUI : PanelContainer
     private float _видно = -1;
     private double _жизнь;                    // часы портрета: дыхание и речь (вечер 02.12)
     private const float ЗНАКОВ_В_СЕКУНДУ = 75f;
+    private float _знаков = ЗНАКОВ_В_СЕКУНДУ;  // у окна своя скорость: сценарий говорит медленнее
+
+    // голос собеседника — пока печатается его строка (`Дом.Экран.Голоса`)
+    private string _голос = "";               // запись голоса этого окна; пусто — молча
+    private float _высота = 1f;
+    private AudioStreamPlayer? _говорит;
+    private string _говорит_запись = "";
+    private const float ГРОМКОСТЬ_ГОЛОСА = -11f;
+
+    /// <summary>Лицо в окне → запись голоса (узел: жилец — по полу и возрасту).</summary>
+    public System.Func<string?, string>? Голос_дай { get; set; }
 
     /// <summary>
     /// Ленту беседы — в цвет: строка героя («ты: …», «ты (…)») — приглушённо-
@@ -177,6 +197,7 @@ public partial class ПоходUI : PanelContainer
         ряд.AddThemeConstantOverride("separation", 18);
         _низ.AddChild(ряд);
         var левый = new VBoxContainer();
+        _левый = левый;
         левый.AddThemeConstantOverride("separation", 8);
         ряд.AddChild(левый);
         _портрет = new ПортретUI();
@@ -217,11 +238,18 @@ public partial class ПоходUI : PanelContainer
     /// каждого нажатия — склад и кошелёк меняются) и текст над ними.
     /// <paramref name="лицо"/> — с кем разговор (id жильца или «продавщица»):
     /// есть у него лицо — окно встаёт разговором внизу. <paramref name="без_выхода"/> —
-    /// закрывает окно только ответ (сценарий пролога: отошёл — и окно встало бы снова).</summary>
+    /// закрывает окно только ответ (сценарий пролога: отошёл — и окно встало бы снова).
+    /// <paramref name="разговором"/> — полосой внизу и без лица; <paramref name="голос"/> —
+    /// запись голоса (пусто — молча; не задан — по лицу); <paramref name="знаков"/> —
+    /// скорость печати, знаков в секунду (ноль — обычная).</summary>
     public void Показать(string заголовок, System.Func<string> текст,
                          System.Func<IReadOnlyList<СтрокаОкна>> строки, string? лицо = null,
-                         bool без_выхода = false)
+                         bool без_выхода = false, bool разговором = false, string? голос = null,
+                         float знаков = 0f)
     {
+        _голос = голос ?? Голос_дай?.Invoke(лицо) ?? "";
+        _высота = Голоса.Высота(лицо ?? заголовок);
+        _знаков = знаков > 0f ? знаков : ЗНАКОВ_В_СЕКУНДУ;
         _без_выхода = без_выхода;
         _закрыть.Visible = !без_выхода;
         _заголовок.Text = заголовок;
@@ -229,7 +257,9 @@ public partial class ПоходUI : PanelContainer
         _строки_дай = строки;
         Весть("");
         _лицо = лицо;
-        Разговором(_портрет.Показать(лицо));
+        bool с_лицом = _портрет.Показать(лицо);
+        _левый.Visible = с_лицом;
+        Разговором(с_лицом || разговором);
         Visible = true;
         Разложить();
     }
@@ -339,6 +369,8 @@ public partial class ПоходUI : PanelContainer
         }
         else if (_видно < 0)
             _лента.VisibleCharacters = -1;
+        // ответы — когда реплика допечатана: сперва слушают, потом отвечают
+        _низ_строки.Visible = !_разговор || _видно < 0;
         _ответы.Clear();
         // под лицом — кто он герою и как смотрит; после ответа может перемениться
         _под_портретом.Text = _разговор && _лицо is not null ? ПортретUI.Подпись?.Invoke(_лицо) ?? "" : "";
@@ -381,33 +413,82 @@ public partial class ПоходUI : PanelContainer
     {
         if (_видно >= 0)
         {
-            _видно += (float)delta * ЗНАКОВ_В_СЕКУНДУ;
+            _видно += (float)delta * _знаков;
             if (!Visible || _видно >= _текст.Text.Length)
             {
                 _видно = -1;
                 _лента.VisibleCharacters = -1;
+                _низ_строки.Visible = true;
             }
             else
                 _лента.VisibleCharacters = (int)_видно;
         }
+        Голос_кадр(delta);
         if (!Visible || !_разговор)
             return;
         // портрет живой: еле заметно дышит, а пока печатается реплика — «говорит»
         _жизнь += delta;
         _портрет.PivotOffset = _портрет.Size / 2;
         float дыхание = 1f + 0.008f * Mathf.Sin((float)_жизнь * 1.6f);
-        float речь = _видно >= 0 ? 0.012f * Mathf.Abs(Mathf.Sin((float)_жизнь * 17f)) : 0f;
+        float речь = _говорит is { Playing: true } ? 0.012f * Mathf.Abs(Mathf.Sin((float)_жизнь * 17f)) : 0f;
         _портрет.Scale = new Vector2(дыхание, дыхание + речь);
         var экран = Size;
         float ширина = Mathf.Min(1000, экран.X * 0.8f);
         // ширина текста известна заранее: подпись с переносом при нулевой
         // ширине просит высоту в строку на слово (ловушка телефона)
-        _текст.CustomMinimumSize = new Vector2(ширина - ПортретUI.РАЗМЕР.X - 90, 0);
-        _лента.CustomMinimumSize = new Vector2(ширина - ПортретUI.РАЗМЕР.X - 90, 0);
+        float под_текст = ширина - (_левый.Visible ? ПортретUI.РАЗМЕР.X + 90 : 50);
+        _текст.CustomMinimumSize = new Vector2(под_текст, 0);
+        _лента.CustomMinimumSize = new Vector2(под_текст, 0);
         _низ_строки.CustomMinimumSize = new Vector2(0, Mathf.Min(экран.Y * 0.42f, _строки.GetCombinedMinimumSize().Y));
         float высота = Mathf.Min(экран.Y - 60, _низ.GetCombinedMinimumSize().Y);
         _низ.Size = new Vector2(ширина, высота);
         _низ.Position = new Vector2((экран.X - ширина) / 2, экран.Y - высота - 28);
+    }
+
+    /// <summary>Голос собеседника: звучит, пока печатается его строка; ремарка,
+    /// слова героя, конец печати, закрытое окно — гаснет за десятую долю секунды.</summary>
+    private void Голос_кадр(double delta)
+    {
+        bool говорит = Visible && _видно >= 0 && _голос.Length > 0
+                       && Голоса.Говорит(Голоса.Строка_у(_текст.Text, (int)_видно));
+        if (говорит)
+        {
+            if (_говорит is null)
+            {
+                _говорит = new AudioStreamPlayer { Bus = Шины.ШАГИ, Name = "голос" };
+                AddChild(_говорит);
+            }
+            if (!_говорит.Playing || _говорит_запись != _голос)
+            {
+                if (Звуки.Взять(_голос, петля: true) is not { } поток)
+                {
+                    _голос = "";        // нет записи — молча, без строки в лог на каждый кадр
+                    return;
+                }
+                _говорит.Stream = поток;
+                _говорит_запись = _голос;
+                _говорит.PitchScale = _высота;
+                // с разного места: одна реплика не начинается тем же слогом, что прошлая
+                _говорит.Play((float)GD.RandRange(0.0, System.Math.Max(0.0, поток.GetLength() - 0.6)));
+            }
+            _говорит.VolumeDb = ГРОМКОСТЬ_ГОЛОСА;
+        }
+        else if (_говорит is { Playing: true })
+        {
+            _говорит.VolumeDb -= (float)delta * 360f;
+            if (_говорит.VolumeDb < ГРОМКОСТЬ_ГОЛОСА - 34f)
+                _говорит.Stop();
+        }
+    }
+
+    /// <summary>Печатается ли ещё реплика.</summary>
+    public bool Печатает => Visible && _видно >= 0;
+
+    /// <summary>Допечатать сразу: клавиша действия, пока строка идёт.</summary>
+    public void Допечатать()
+    {
+        if (_видно >= 0)
+            _видно = _текст.Text.Length;
     }
 
     public void Убрать()
@@ -415,6 +496,8 @@ public partial class ПоходUI : PanelContainer
         if (!Visible)
             return;
         Visible = false;
+        _видно = -1;
+        _говорит?.Stop();
         Закрыт();
     }
 
@@ -422,6 +505,13 @@ public partial class ПоходUI : PanelContainer
     {
         if (!Visible)
             return;
+        // строка ещё печатается — клавиша действия допечатывает, а не закрывает
+        if (_видно >= 0 && Управление.Нажато(e, Клавиши.ДЕЙСТВИЕ))
+        {
+            Допечатать();
+            AcceptEvent();
+            return;
+        }
         if (!_без_выхода && (Управление.Нажато(e, Клавиши.ДЕЙСТВИЕ)
             || e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }))
         {
@@ -438,7 +528,7 @@ public partial class ПоходUI : PanelContainer
                 >= Key.Kp0 and <= Key.Kp9 => (int)(к.Keycode - Key.Kp0),
                 _ => -1,
             };
-            if (номер >= 0 && номер < _ответы.Count && !_ответы[номер].Disabled)
+            if (номер >= 0 && номер < _ответы.Count && !_ответы[номер].Disabled && _видно < 0)
             {
                 _ответы[номер].EmitSignal(BaseButton.SignalName.Pressed);
                 AcceptEvent();

@@ -100,6 +100,10 @@ public static partial class Проверки
             foreach (Match м in строка.Matches(слух[после..]))
                 if (Есть(м.Groups[1].Value))
                     играют.Add(м.Groups[1].Value);
+        // голоса разговоров играет окно (`ПоходUI.Голос_кадр`) по имени из `Голоса`;
+        // что окно и правда их играет — сторожит раздел «сценарий пролога», часть 7
+        foreach (string г in Голоса.ВСЕ)
+            играют.Add(г);
         var молчат = Слух.ЗАПИСИ.Concat(Слух.КОДОМ).Where(з => !играют.Contains(з)
                                             && !приставки.Any(п => з.StartsWith(п, StringComparison.Ordinal)))
                                  .ToList();
