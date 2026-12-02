@@ -565,6 +565,7 @@ public partial class Мир : Node3D
     private void Сугробы()
     {
         var снег = Материал(new Color("#b4bcc2"), 1.0f);
+        _сугробы.Clear();
         foreach (var (_, где) in Гнёзда("сугроб"))
         {
             var р = где.Basis.Scale;
@@ -573,8 +574,40 @@ public partial class Мир : Node3D
             var куча = Куча(снег, р, где.Origin with { Y = где.Origin.Y + р.Y / 2 },
                             Mathf.RadToDeg(где.Basis.GetEuler().Y));
             Поверхность.Пометить(куча, Поверхность.СНЕГ);
+            _сугробы.Add((куча, р, где.Origin.Y));
         }
     }
+
+    // Сугробы растут по дням (ночь 02.12, блок 61): гнездо задаёт полный рост,
+    // до метели — ноябрьский снежок, в метель поднимаются выше гнезда
+    // (`Фон.Сугробы`). Меняется размер коробки и формы, а не масштаб узла:
+    // неравный масштаб тела физика Godot не любит.
+    private readonly List<(StaticBody3D тело, Vector3 размер, float низ)> _сугробы = new();
+    private double _сугробы_было = -1;
+
+    public void Сугробы_по_дням(double рост)
+    {
+        if (Math.Abs(рост - _сугробы_было) < 1e-6)
+            return;
+        _сугробы_было = рост;
+        foreach (var (тело, размер, низ) in _сугробы)
+        {
+            if (!IsInstanceValid(тело))
+                continue;
+            var р = размер with { Y = Math.Max(0.05f, размер.Y * (float)рост) };
+            foreach (var н in тело.GetChildren())
+            {
+                if (н is MeshInstance3D { Mesh: BoxMesh м })
+                    м.Size = р;
+                else if (н is CollisionShape3D { Shape: BoxShape3D ф })
+                    ф.Size = р;
+            }
+            тело.Position = тело.Position with { Y = низ + р.Y / 2 };
+        }
+    }
+
+    /// <summary>Высота сугробов, доля гнезда (проба).</summary>
+    public double Сугробы_рост => _сугробы_было;
 
     /// <summary>Сугроб: коробка, повёрнутая вокруг своей оси. Поворот
     /// на узле, а не в размере, — форме он применяется вместе с узлом.</summary>
