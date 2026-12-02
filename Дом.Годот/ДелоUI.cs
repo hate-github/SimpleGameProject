@@ -57,7 +57,9 @@ namespace Дом.Годот;
 /// сколько в нём часов дня — для часов над телом, как оно выглядит
 /// (движение для аниматора, п. 21) и что при нём в руках (инструмент дела).
 /// Последний кусок — это <paramref name="готово"/>. Своя <paramref name="подсказка"/>
-/// мини-игры — вместо общей («режь в такт…» у готовки).</summary>
+/// мини-игры — вместо общей. <paramref name="ситуация"/> — мини-игра сценой
+/// (`Дом.Экран.Кухня`: почистить, нарезать, пожарить…): тогда над шкалой окно
+/// `СитуацияUI`, мышь — сцене, качество — у неё, а шкала идёт её временем.</summary>
 public sealed record Долгое(string слово, double секунд, System.Action готово,
                             System.Action? прервано = null,
                             System.Action<double>? идёт = null,
@@ -71,7 +73,8 @@ public sealed record Долгое(string слово, double секунд, System
                             double зона = 0.22,
                             bool смотреть = true,
                             System.Action? щелчок = null,
-                            string? подсказка = null);
+                            string? подсказка = null,
+                            Дом.Экран.Этап? ситуация = null);
 
 public partial class ДелоUI : Control
 {
@@ -98,6 +101,16 @@ public partial class ДелоUI : Control
     private const double ТАКТ = 0.7, ДО_ТАКТА = 0.6;
     private float _где_метка = 0.5f, _где_зона = 0.5f;
     private const float ДОРОЖКА = 14;
+
+    // мини-игра сценой: что идёт, что было последним (его качество читают
+    // после конца дела), окно, где она рисуется, и сколько она уже стоит
+    // кончившейся — полсекунды показать, чем вышло
+    private Дом.Экран.Этап? _ситуация;
+    private Дом.Экран.Этап? _последняя;
+    private СитуацияUI _вид = null!;
+    private double _после_конца;
+    private const double ПОСЛЕ_КОНЦА = 0.5;
+    private Vector2 _окно;
 
     private const double ТОЧКИ = 0.3;       // как часто прибавляется точка
     private const double ТЕРПЕНИЕ = 0.25;   // сколько можно не смотреть на вещь
@@ -143,10 +156,10 @@ public partial class ДелоUI : Control
     /// <summary>Шла ли в последнем (или идущем) деле мини-игра.</summary>
     public bool играл { get; private set; }
 
-    /// <summary>Как сыграно в последнем деле: доля времени в зоне;
-    /// половина — если не играли вовсе. Живёт и после конца дела — его
-    /// читает итог.</summary>
-    public double качество => _оценка ?? (_играно > 0 ? _в_зоне / _играно : 0.5);
+    /// <summary>Как сыграно в последнем деле: у сцены — её качество, у полосы —
+    /// доля времени в зоне; половина — если не играли вовсе. Живёт и после
+    /// конца дела — его читает итог.</summary>
+    public double качество => _последняя is { } сцена ? сцена.качество : _оценка ?? (_играно > 0 ? _в_зоне / _играно : 0.5);
 
     /// <summary>Мини-игры, которые ловят щелчок: тайминг и ритм.</summary>
     private bool Щелчковая => _дело?.мини is Дом.Ядро.МиниИгра.РЕМОНТ or Дом.Ядро.МиниИгра.РАБОТА;
@@ -205,13 +218,22 @@ public partial class ДелоUI : Control
         _как_бросить.AddThemeFontSizeOverride("font_size", 13);
         AddChild(_как_бросить);
 
+        _вид = new СитуацияUI { Visible = false };
+        AddChild(_вид);
+
         Разложить(GetParentControl()?.Size ?? GetViewportRect().Size);
     }
 
     /// <summary>Разложить по окну: посередине, сразу под прицелом.</summary>
     public void Разложить(Vector2 окно)
     {
-        Position = new Vector2(окно.X / 2 - ШИРИНА / 2, окно.Y / 2 + ОТ_ПРИЦЕЛА);
+        _окно = окно;
+        // со сценой — окно сцены посередине, шкала под ним
+        var сцена = СитуацияUI.РАЗМЕР;
+        float верх_сцены = System.Math.Max(8f, (окно.Y - сцена.Y) / 2 - 30);
+        Position = _ситуация is null
+            ? new Vector2(окно.X / 2 - ШИРИНА / 2, окно.Y / 2 + ОТ_ПРИЦЕЛА)
+            : new Vector2(окно.X / 2 - ШИРИНА / 2, верх_сцены + сцена.Y + 6);
         Size = new Vector2(ШИРИНА, ВЫСОТА + 24 + ДОРОЖКА + 4);
         if (_рамка is null)
             return;                 // ещё не готов: разложится в _Ready
@@ -219,6 +241,8 @@ public partial class ДелоUI : Control
         _рамка.Size = new Vector2(ШИРИНА, ВЫСОТА);
         _слово.Position = Vector2.Zero;
         _слово.Size = new Vector2(ШИРИНА, ВЫСОТА);
+        if (_вид is not null)
+            _вид.Position = new Vector2((окно.X - сцена.X) / 2, верх_сцены) - Position;
         Под_дорожку();
         Показать();
     }
@@ -241,6 +265,12 @@ public partial class ДелоUI : Control
         _фаза = System.Random.Shared.NextDouble() * System.Math.Tau;
         _центр = 0.3 + System.Random.Shared.NextDouble() * 0.4;
         _где_метка = 0.5f;
+        _ситуация = _последняя = дело.ситуация;
+        _после_конца = 0;
+        играл |= дело.ситуация is not null;
+        _вид.этап = дело.ситуация;
+        _вид.Visible = дело.ситуация is not null;
+        Разложить(_окно == Vector2.Zero ? GetParentControl()?.Size ?? GetViewportRect().Size : _окно);
         Visible = true;
         string как = дело.подсказка is string своя ? своя + " · " : дело.мини switch
         {
@@ -340,6 +370,13 @@ public partial class ДелоUI : Control
         _цель = null;
         _ждёт = false;
         Visible = false;
+        if (_ситуация is not null)
+        {
+            _ситуация = null;
+            _вид.этап = null;
+            _вид.Visible = false;
+            Разложить(_окно);            // шкала — обратно под прицел
+        }
     }
 
     /// <summary>Дорожка под полосой — только когда играют; строка «как
@@ -365,6 +402,17 @@ public partial class ДелоUI : Control
     /// </summary>
     private void Играть(double delta)
     {
+        if (_ситуация is not null)
+        {
+            // сцена: мышь — ей, шкала — её временем; кончилась — полсекунды
+            // показать, чем вышло, и дело кончено
+            _ситуация.Кадр(delta, _вид.Ввод());
+            if (_ситуация.кончен && (_после_конца += delta) >= ПОСЛЕ_КОНЦА)
+                _прошло = _дело!.секунд;
+            else
+                _прошло = System.Math.Min(_ситуация.прошло, _дело!.секунд - 0.01);
+            return;
+        }
         if (_дело?.мини is null)
             return;
         if (Щелчковая)
@@ -441,7 +489,19 @@ public partial class ДелоUI : Control
     /// здесь по-прежнему «бросить».</summary>
     public override void _Input(InputEvent e)
     {
-        if (!Visible || _дело is null || _ждёт || !Щелчковая)
+        if (!Visible || _дело is null || _ждёт)
+            return;
+        if (_ситуация is not null)
+        {
+            // щелчок — сцене (перевернуть, срезать, снять пену); миру его не отдавать
+            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+            {
+                _вид.Нажали();
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
+        if (!Щелчковая)
             return;
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
         {
