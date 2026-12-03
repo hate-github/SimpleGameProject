@@ -289,6 +289,16 @@ public static partial class Действия
             mark(h, npc, key, target);
             return Исход.СОРВАНО;
         }
+        // взаперти (только в игре, блок 7: заколочен героем или сам согласился
+        // сидеть дома, `Заражение.Взаперти`) — за порог не выходит и к соседу
+        // не идёт; без игрока округи нет, и здесь ничего не меняется
+        if (Округа.У(h)?.заражение.Взаперти(npc.id) == true
+            && (Каталог.ВЫХОД_НА_ПЛОЩАДКУ.Contains(key) || string.Equals(key, "уйти", StringComparison.Ordinal)
+                || (target is NPC сосед_ && !h.под_одной_крышей(npc, сосед_))))
+        {
+            mark(h, npc, key, target);
+            return Исход.СОРВАНО;
+        }
         var ждущий = засада_ждёт(h, npc, key, target);
         if (ждущий is not null)
         {

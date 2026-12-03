@@ -66,4 +66,36 @@ public partial class Мир
         у.доски.Visible = уровень >= 1 && !листы;
         у.лист.Visible = листы;
     }
+
+    private readonly Dictionary<int, Node3D> _заколочены = new();
+
+    /// <summary>Заколоченная снаружи дверь (блок 7а, `Карантин.Заколотить`):
+    /// две доски крест-накрест поверх створки со стороны площадки — поверх
+    /// поперечных досок укрепления и листа, на свою толщину дальше.</summary>
+    private void Заколочена(ДверьКвартиры д, bool да)
+    {
+        if (!GodotObject.IsInstanceValid(д.узел))
+            return;
+        if (!_заколочены.TryGetValue(д.квартира, out var крест) || !GodotObject.IsInstanceValid(крест))
+        {
+            if (!да)
+                return;                     // не строить, пока не заколотили
+            _доски_двери ??= Материал(new Color("#6e5638"), 0.9f);
+            float лицо = д.в_дом * д.лицо;
+            крест = new Node3D { Name = "крест" };
+            // створка 0.86 × 1.95: диагональ — 66° к полу, доска короче диагонали,
+            // чтобы концы легли на косяк, а не повисли в воздухе
+            foreach (float наклон in new[] { 64f, -64f })
+                крест.AddChild(new MeshInstance3D
+                {
+                    Mesh = new BoxMesh { Size = new Vector3(0.025f, 0.12f, 2.0f) },
+                    MaterialOverride = _доски_двери,
+                    Position = new Vector3(лицо + д.в_дом * (наклон > 0 ? 0.04f : 0.066f), -0.02f, 0),
+                    RotationDegrees = new Vector3(наклон, 0, 0),
+                });
+            д.узел.AddChild(крест);
+            _заколочены[д.квартира] = крест;
+        }
+        крест.Visible = да;
+    }
 }

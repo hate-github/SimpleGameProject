@@ -185,6 +185,14 @@ public sealed class Округа : IУлицы
             if (string.Equals(npc.id, герой, StringComparison.Ordinal) && цель is NPC знаток
                 && ДРУЖЕСКИЕ.Contains(ключ))
                 о.Пришёл_к(дом, npc, знаток);
+            // лицом к лицу с больным — герой видел, что тот болен (блок 7)
+            if (итог == Исход.СДЕЛАНО && цель is NPC б && Заражение.ЛИЦОМ_К_ЛИЦУ.Contains(ключ))
+            {
+                if (string.Equals(npc.id, герой, StringComparison.Ordinal))
+                    о.заражение.Герой_видел(б.id);
+                else if (string.Equals(б.id, герой, StringComparison.Ordinal))
+                    о.заражение.Герой_видел(npc.id);
+            }
             // лицом к лицу — познакомились (`Знакомство`): он к соседу или сосед к нему
             if (итог == Исход.СДЕЛАНО && цель is NPC т && Знакомство.ЛИЦОМ.Contains(ключ))
             {
