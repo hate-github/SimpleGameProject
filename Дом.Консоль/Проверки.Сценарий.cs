@@ -1183,7 +1183,7 @@ public static partial class Проверки
                     мысль >= 0 && в_колесо.IndexOf("if (с.Дело(ключ) is { } д)", StringComparison.Ordinal) > мысль),
                 ("заперта — пока сценарий идёт и велит",
                     сц.Contains("=> _сценарий is { кончен: false } с && с.Нельзя(\"своя_дверь\") is not null;", StringComparison.Ordinal)),
-                ("створка ходит каждый кадр", узел.Contains("_мир.Своя_дверь_кадр(delta, Своя_дверь_заперта(), где_он);", StringComparison.Ordinal)),
+                ("створка ходит каждый кадр", узел.Contains("_мир.Своя_дверь_кадр(delta, Своя_дверь_заперта() || Налёт_на_меня(), где_он);", StringComparison.Ordinal)),
                 ("глазок — одним именем", колесо.Contains("Дело(ГЛАЗОК, ", StringComparison.Ordinal)),
                 ("своя створка заведена на петле", мир.Contains("Своя_створка_завести(узел, в_дом);", StringComparison.Ordinal)),
                 ("номер своей двери — на створке, а не в проёме",

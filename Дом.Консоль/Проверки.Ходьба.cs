@@ -189,6 +189,15 @@ public static partial class Проверки
                               + "приход, переход и уход должны идти ногами");
                 if (соседи.Contains(".Position = где", StringComparison.Ordinal))
                     плохо.Add("расстановка ставит соседа на место (`Position = где`) — телепорт вместо ходьбы");
+                // одно исключение (ночь 04.12): налётчик на первом вопросе налёта
+                // уже у двери цели — скачком (`Мир.Налёт.cs`), и только там,
+                // где герой не видит ни места, ни фигуры
+                int скачков = System.Text.RegularExpressions.Regex.Matches(соседи, @"Скачком\(").Count;
+                if (скачков > 1
+                    || скачков == 1 && !соседи.Contains("if (_сразу.Contains(с.id) && ф.Position.DistanceTo(где) > 0.3f\n"
+                        + "                && Не_видно_герою(где, герой) && Не_видно_герою(ф.Position, герой))\n"
+                        + "            {\n                Скачком(", StringComparison.Ordinal))
+                    плохо.Add($"скачков в расстановке {скачков} — скачком только налётчик и только невидимо для героя");
             }
             string сосед = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Сосед3D.cs"));
             if (!сосед.Contains("_PhysicsProcess", StringComparison.Ordinal)
