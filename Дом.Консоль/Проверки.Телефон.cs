@@ -204,7 +204,7 @@ public static partial class Проверки
             if (!т_узел.Contains("Сделать_тут(с);", StringComparison.Ordinal)
                 || !т_узел.Contains("Можно_тут()", StringComparison.Ordinal))
                 плохо.Add("телефон: «провести время» мимо дел на месте — час не проживается или дом не спрашивают");
-            if (!ui.Contains("_вкладки.SetTabHidden(i, сел);", StringComparison.Ordinal))
+            if (!ui.Contains("_вкладки.SetTabHidden(i, сел || Закрыто(", StringComparison.Ordinal))
                 плохо.Add("телефон: сел — а приложения на месте");
             if (!ui.Contains("с.ДляГероя.Replace(\"  [чат] \"", StringComparison.Ordinal))
                 плохо.Add("телефон: чат — не глазами героя (имена незнакомых)");
@@ -214,7 +214,7 @@ public static partial class Проверки
             foreach (var вид in new[] { "мысли", "сообщения", "чат", "новости", "заметки", "сервисы", "камера", "время", "фонарик", "дневник" })
                 if (!ui.Contains($"Значок(\"{вид}\",", StringComparison.Ordinal))
                     плохо.Add($"телефон: на главном экране нет значка «{вид}»");
-            if (!ui.Contains("з.Можно = !сел || вид == \"мысли\";", StringComparison.Ordinal))
+            if (!ui.Contains("з.Можно = (!сел || вид == \"мысли\") && !Закрыто(вид);", StringComparison.Ordinal))
                 плохо.Add("телефон: сел — а значки приложений живые (или мысли погасли)");
             string живое_узел = Файл("ДомУзел.Живое.cs");
             if (!живое_узел.Contains("&& ДневникГероя.Мысль(что, ", StringComparison.Ordinal)
