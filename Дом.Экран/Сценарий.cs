@@ -17,8 +17,12 @@
 //   метка      — запомнить; «если»/«если_нет» + «то» — переход по метке
 //   перейти    — переход к шагу с этим id
 //   цель       — строка цели наверху экрана ("" — убрать)
-//   нельзя     — {"дверь": "…", "ворота": "…"}: что пока не делается и что
-//                об этом думает герой; {} — снять
+//   нельзя     — {"дверь": "…", "ворота": "…", "своя_дверь": […]}: что пока
+//                не делается и что об этом думает герой; {} — снять.
+//                «своя_дверь» — входная дверь квартиры: закрыта, пока герой
+//                дома (просьба автора 03.12: «закрой дверь, пока герой
+//                не дойдёт до неё по сюжету»). Мысль — строкой или списком
+//                строк: герой говорит их по очереди, без броска
 //   мысль      — строка героя внизу экрана, «секунд» — пауза после неё;
 //                «важно»: true — печатается по буквам, а герой стоит, пока
 //                не допечатана (заметки автора 03.12)
@@ -121,7 +125,31 @@ public sealed class Сценарий
     private readonly Dictionary<string, int> _где = new(StringComparer.Ordinal);
     private readonly HashSet<string> _метки = new(StringComparer.Ordinal);
     private readonly HashSet<string> _было = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _нельзя = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string[]> _нельзя = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _нельзя_сказано = new(StringComparer.Ordinal);
+
+    /// <summary>Что можно запретить шагом «нельзя»: чужие двери, ворота двора,
+    /// своя входная дверь изнутри.</summary>
+    public static readonly IReadOnlySet<string> НЕЛЬЗЯ = new HashSet<string>(StringComparer.Ordinal)
+        { "дверь", "ворота", "своя_дверь" };
+
+    /// <summary>Мысли «нельзя» из шага: строка — одна, список — по очереди;
+    /// не строка и не список непустых строк — null.</summary>
+    public static string[]? Мысли_нельзя(JsonNode? мысль)
+    {
+        if (мысль is JsonValue v && v.TryGetValue(out string? с))
+            return с.Length > 0 ? new[] { с } : null;
+        if (мысль is not JsonArray список || список.Count == 0)
+            return null;
+        var все = new string[список.Count];
+        for (int i = 0; i < список.Count; i++)
+        {
+            if (список[i] is not JsonValue э || !э.TryGetValue(out string? ст) || ст.Length == 0)
+                return null;
+            все[i] = ст;
+        }
+        return все;
+    }
     private readonly Dictionary<string, string> _по_пути = new(StringComparer.Ordinal);
     private readonly Queue<string> _мысли_по_пути = new();
 
@@ -321,8 +349,14 @@ public sealed class Сценарий
                         плохо.Add($"шаг {i}: «перейти» в пустоту");
                     break;
                 case "нельзя":
-                    if (ш["нельзя"] is not JsonObject)
+                    if (ш["нельзя"] is not JsonObject нельзя)
                         плохо.Add($"шаг {i}: «нельзя» — не объект");
+                    else
+                        foreach (var (что, мысль) in нельзя)
+                            if (!НЕЛЬЗЯ.Contains(что))
+                                плохо.Add($"шаг {i}: «нельзя» — «{что}»? можно {string.Join(", ", НЕЛЬЗЯ.Order(StringComparer.Ordinal))}");
+                            else if (Мысли_нельзя(мысль) is null)
+                                плохо.Add($"шаг {i}: «нельзя: {что}» — нужна мысль героя строкой или списком строк");
                     break;
                 case "по_пути":
                     if (ш["по_пути"] is not JsonObject пути)
@@ -451,8 +485,27 @@ public sealed class Сценарий
 
     public void Метка(string метка) => _метки.Add(метка);
 
-    /// <summary>Что пока нельзя («дверь», «ворота») — мысль героя об этом, или null.</summary>
-    public string? Нельзя(string что) => _нельзя.TryGetValue(что, out var т) ? т : null;
+    /// <summary>Что пока нельзя («дверь», «ворота», «своя_дверь») — первая мысль
+    /// героя об этом, или null.</summary>
+    public string? Нельзя(string что) => _нельзя.TryGetValue(что, out var т) ? т[0] : null;
+
+    /// <summary>Мысль героя о том, чего пока нельзя, — та, что на очереди
+    /// (список ходит по кругу, без броска); нельзя нет — null.</summary>
+    public string? Нельзя_мысль(string что)
+    {
+        if (!_нельзя.TryGetValue(что, out var т))
+            return null;
+        _нельзя_сказано.TryGetValue(что, out int раз);
+        return т[раз % т.Length];
+    }
+
+    /// <summary>Мысль о том, чего нельзя, сказана — в другой раз следующая
+    /// (колесо собирается и без нажатия, поэтому очередь двигает нажатие).</summary>
+    public void Нельзя_сказал(string что)
+    {
+        _нельзя_сказано.TryGetValue(что, out int раз);
+        _нельзя_сказано[что] = раз + 1;
+    }
 
     /// <summary>Мысль по пути, которую пора сказать (шаг «по_пути»), или null.</summary>
     public string? Мысль_по_пути() => _мысли_по_пути.TryDequeue(out var м) ? м : null;
@@ -483,8 +536,9 @@ public sealed class Сценарий
                     break;
                 case "нельзя":
                     _нельзя.Clear();
+                    _нельзя_сказано.Clear();          // новые слова — с первого
                     foreach (var (что, мысль) in (JsonObject)ш["нельзя"]!)
-                        _нельзя[что] = мысль?.GetValue<string>() ?? "";
+                        _нельзя[что] = Мысли_нельзя(мысль) ?? new[] { "" };
                     break;
                 case "по_пути":
                     _по_пути.Clear();
