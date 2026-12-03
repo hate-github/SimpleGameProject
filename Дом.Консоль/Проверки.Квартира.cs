@@ -143,7 +143,21 @@ public static partial class Проверки
             плохо.Add("ходики стоят: узел не говорит миру час героя (Час_квартиры)");
 
         string стены = File.ReadAllText(Path.Combine(годот, "Мир.Стены.cs"));
-        string ходики = File.ReadAllText(Path.Combine(годот, "Ходики.cs"));
+        // модели автора 03.12: ковёр на стене, ведро с пятью уровнями воды (раздел
+        // «кран»), батарея с тонкими секциями — файлы на месте, ковёр — его, развёрнутый
+        foreach (var файл in new[] { "rug.glb", "bucket.glb", "radiator.glb" })
+            if (!File.Exists(Path.Combine(годот, "модели", "мебель", файл)))
+                плохо.Add($"нет модели/мебель/{файл} (конвейер/мебель_текстуры.py, модели автора 03.12)");
+        foreach (var (нужно, беда) in new[]
+        {
+            ("        if (Ковёр_автора(ширина, out float в) is { } модель)", "на стене картинка, а не ковёр автора"),
+            ("        var держатель = new Node3D { Basis = new Basis(Vector3.Up * k, Vector3.Back * k, Vector3.Right * k) };",
+             "ковёр автора не развёрнут на стену — узор смотрит в потолок"),
+            ("        float k = ширина / Mathf.Max(р.Size.Z, 0.01f);", "ковёр автора не по ширине места на стене"),
+        })
+            if (!стены.Contains(нужно, StringComparison.Ordinal))
+                плохо.Add($"своя квартира: {беда}");
+        string ходики =File.ReadAllText(Path.Combine(годот, "Ходики.cs"));
         var от_стены = Regex.Match(ходики, @"ОТ_СТЕНЫ = ([0-9.]+)f");
         double ОТ = от_стены.Success ? double.Parse(от_стены.Groups[1].Value, CultureInfo.InvariantCulture) : double.NaN;
         double Число(string выражение) => выражение.Split('+').Sum(ч =>

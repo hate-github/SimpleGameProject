@@ -35,7 +35,7 @@ public partial class Мир
     public Предмет? Ходики_предмет { get; private set; }
 
     private Ходики? _ходики;
-    private MeshInstance3D? _ковёр;
+    private Node3D? _ковёр;
 
     /// <summary>Ковёр под прицелом — подсказку ставит узел.</summary>
     public Предмет? Ковёр_предмет { get; private set; }
@@ -53,22 +53,57 @@ public partial class Мир
     private Label3D? _лист_неделя;
     private int _лист_день = int.MinValue;
 
+    /// <summary>
+    /// Ковёр автора (`модели/мебель/rug.glb`), повешенный на стену: узел ковра
+    /// в тех же осях, что картинка, — X вдоль стены, Y вверх, лицо в +Z (в комнату),
+    /// изнанка у самого узла. Модель лежит: длинная сторона — её Z, короткая — X,
+    /// узор смотрит в +Y; длинная встаёт вдоль стены, короткая — вверх. Ширина —
+    /// длинной стороной, <paramref name="в"/> — сколько вышло в высоту. Нет файла — null.
+    /// </summary>
+    private Node3D? Ковёр_автора(float ширина, out float в)
+    {
+        в = 0;
+        const string путь = МЕБЕЛЬ + "rug.glb";
+        if (!ResourceLoader.Exists(путь) || GD.Load<PackedScene>(путь)?.Instantiate() is not Node3D модель)
+            return null;
+        var р = Рамка_сцены(модель);
+        float k = ширина / Mathf.Max(р.Size.Z, 0.01f);
+        в = р.Size.X * k;
+        var узел = new Node3D { Name = "ковёр" };
+        // столбцы — куда уходят оси модели: X — вверх, Y (узор) — в комнату, Z — вдоль стены
+        var держатель = new Node3D { Basis = new Basis(Vector3.Up * k, Vector3.Back * k, Vector3.Right * k) };
+        узел.AddChild(держатель);
+        держатель.AddChild(модель);
+        модель.Position = new Vector3(-(р.Position.X + р.Size.X / 2), -р.Position.Y, -(р.Position.Z + р.Size.Z / 2));
+        foreach (var н in модель.FindChildren("*", "MeshInstance3D", true, false))
+            ((MeshInstance3D)н).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        return узел;
+    }
+
     /// <summary>Повесить на стены своей квартиры ковёр, часы и календарь.</summary>
     private void Стены_квартиры(float с, float y, bool дальняя)
     {
         var (ковёр, часы, календарь) = дальняя ? ДАЛЬНЯЯ_СТЕНЫ : БЛИЖНЯЯ_СТЕНЫ;
         float Рыск(НаСтене н) => н.вдоль_lx ? с * 90 : 0;
+        _ковёр = null;
 
-        // ковёр: картинка 10 × 7, полтора метра шириной — до двух
-        if (ResourceLoader.Exists("res://модели/квартира/ковёр.jpg"))
+        // ковёр: модель автора (`rug.glb`, 03.12) — красный, с его узором;
+        // нет её — картинка 10 × 7. Полтора метра шириной — до двух
+        float ширина = дальняя ? 2.0f : 1.8f;
+        if (Ковёр_автора(ширина, out float в) is { } модель)
+        {
+            _ковёр = модель;
+            _ковёр.Position = Точка(с, ковёр.lx, y + ковёр.y, ковёр.z);
+            _ковёр.RotationDegrees = new Vector3(0, Рыск(ковёр), 0);
+        }
+        else if (ResourceLoader.Exists("res://модели/квартира/ковёр.jpg"))
         {
             var т = GD.Load<Texture2D>("res://модели/квартира/ковёр.jpg");
-            float ширина = дальняя ? 2.0f : 1.8f;
-            float в = ширина * т.GetHeight() / т.GetWidth();
+            в = ширина * т.GetHeight() / т.GetWidth();
             _ковёр = new MeshInstance3D
             {
                 Name = "ковёр",
-                Mesh = new QuadMesh { Size = new Vector2(ширина, ширина * т.GetHeight() / т.GetWidth()) },
+                Mesh = new QuadMesh { Size = new Vector2(ширина, в) },
                 Position = Точка(с, ковёр.lx, y + ковёр.y, ковёр.z),
                 RotationDegrees = new Vector3(0, Рыск(ковёр), 0),
                 MaterialOverride = new StandardMaterial3D
@@ -79,6 +114,9 @@ public partial class Мир
                 },
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             };
+        }
+        if (_ковёр is not null)
+        {
             AddChild(_ковёр);
             // под прицелом: в метель его снимают на утепление (блок 40, `Петля/Ковёр.cs`)
             Ковёр_предмет = Предмет.Вокруг(_ковёр, new Aabb(new Vector3(-ширина / 2, -в / 2, -0.02f), new Vector3(ширина, в, 0.06f)),

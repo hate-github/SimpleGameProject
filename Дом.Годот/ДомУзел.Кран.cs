@@ -139,6 +139,34 @@ public partial class ДомУзел
         return "нет такой вещи";
     }
 
+    /// <summary>Проба (только песочница): встать в <paramref name="метров"/> от ближайшего
+    /// к герою узла мира, в чьём имени есть <paramref name="имя"/> (одноимённых Godot
+    /// переименовывает в «@имя@N»), и посмотреть на него — ковёр, батарея, компьютер
+    /// (модели автора 03.12).</summary>
+    public string Проба_к_узлу(string имя, float метров)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        Node3D? лучше = null;
+        foreach (var н in _мир.FindChildren("*" + имя + "*", "Node3D", true, false))
+            if (н is Node3D н3 && (лучше is null || н3.GlobalPosition.DistanceTo(_герой.GlobalPosition)
+                                                   < лучше.GlobalPosition.DistanceTo(_герой.GlobalPosition)))
+                лучше = н3;
+        if (лучше is null)
+            return $"нет узла «{имя}»";
+        // смотреть на середину видимого: корень модели стоит не в ней (мебель
+        // ставится серединой рамки, а у батареи в файле две, видна одна)
+        Aabb? рамка = null;
+        foreach (var н in лучше.FindChildren("*", "MeshInstance3D", true, false))
+            if (н is MeshInstance3D mi && mi.IsVisibleInTree())
+            {
+                var а = mi.GlobalTransform * mi.GetAabb();
+                рамка = рамка is { } р ? р.Merge(а) : а;
+            }
+        var цель = рамка?.GetCenter() ?? лучше.GlobalPosition;
+        return Встать_перед(цель, метров) + $" ({лучше.Name})";
+    }
+
     /// <summary>Проба (только песочница): встать в метре от ведра и посмотреть на него.</summary>
     public string Проба_к_ведру()
     {
@@ -149,12 +177,12 @@ public partial class ДомУзел
         return Встать_перед(в.GlobalPosition);
     }
 
-    private string Встать_перед(Vector3 цель)
+    private string Встать_перед(Vector3 цель, float метров = 1.0f)
     {
         var от = _герой.GlobalPosition - цель;
         от.Y = 0;
         от = от.Length() < 0.01f ? new Vector3(1, 0, 0) : от.Normalized();
-        _герой.GlobalPosition = new Vector3(цель.X + от.X * 1.0f, _герой.GlobalPosition.Y, цель.Z + от.Z * 1.0f);
+        _герой.GlobalPosition = new Vector3(цель.X + от.X * метров, _герой.GlobalPosition.Y, цель.Z + от.Z * метров);
         var к = цель - _герой.GlobalPosition;
         _герой.Rotation = new Vector3(0, Mathf.Atan2(-к.X, -к.Z), 0);
         _герой.Прямо();

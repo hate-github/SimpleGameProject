@@ -424,14 +424,18 @@ public partial class Мир
     }
 
     // Ведро у печи (план ночи 30.11, блок 14): вода в шкафу была только числом.
-    // Эмалированное ведро (`bucket.glb`, `конвейер/подъезд_модели.py`) стоит
-    // рядом с печью; гладь (`water`) поднимается по запасу воды — полное
-    // от `ВЕДРО_ПОЛНОЕ` порций, — и в мороз ниже нуля в комнате становится льдом.
-    private const double ВЕДРО_ПОЛНОЕ = 8;
-    private const float ВЕДРО_ДНО = 0.006f, ВЕДРО_ВЕРХ = 0.29f;   // высота глади: пусто — полно
-    private const float ВЕДРО_R_НИЗ = 0.115f, ВЕДРО_R_ВЕРХ = 0.145f;
-    private Node3D? _гладь;
+    // С 03.12 ведро — модель автора (`bucket.glb`, `конвейер/мебель_текстуры.py`):
+    // оцинкованное, и в файле пять вёдер в одной точке — `bucket_0` пустое,
+    // `bucket_1` … `bucket_4` от четверти до полного; вода у автора своя,
+    // с текстурой (материал `water`). Видно одно — по запасу воды, тем же
+    // правилом, что ведро словами (`Дом.Экран.Фон.Ведро_уровень`); в мороз ниже
+    // нуля в комнате вода — лёд: тот же материал без ряби, светлый и матовый.
+    private static readonly Color ЛЁД = new("#b8c8d0");
+    private readonly List<MeshInstance3D> _вёдра = new();
     private StandardMaterial3D? _вода_мат;
+    private Texture2D? _вода_рябь;
+    private Color _вода_цвет = Colors.White;
+    private float _вода_шерох = 0.1f;
 
     /// <summary>Ведро под прицелом — «посмотреть» ставит узел (вечер 02.12).</summary>
     public Предмет? Ведро_предмет { get; private set; }
@@ -439,35 +443,52 @@ public partial class Мир
     /// <summary>Ведро с водой у печи.</summary>
     private void Ведро(Vector3 где)
     {
-        _гладь = null;
+        _вёдра.Clear();
+        _вода_мат = null;
         Ведро_предмет = null;
         if (Мебель_в_мир("bucket", null, где, 15, твёрдо: false) is null)
             return;
         var опора = _последняя_мебель!;
         Ведро_предмет = Предмет.Вокруг(this, new Aabb(где + new Vector3(-0.16f, 0, -0.16f), new Vector3(0.32f, 0.34f, 0.32f)),
                                        0.06f, "ведро");
-        _гладь = опора.FindChildren("water*", "MeshInstance3D", true, false).FirstOrDefault() as Node3D;
-        if (_гладь is null)
-            return;
-        _вода_мат = new StandardMaterial3D { AlbedoColor = new Color("#3a4a52"), Roughness = 0.05f, Metallic = 0.2f };
-        ((MeshInstance3D)_гладь).MaterialOverride = _вода_мат;
-        _гладь.Visible = false;
+        _вёдра.AddRange(опора.FindChildren("bucket_*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()
+                             .OrderBy(в => в.Name.ToString(), StringComparer.Ordinal));
+        foreach (var в in _вёдра)
+        {
+            в.Visible = в == _вёдра[0];
+            for (int i = 0; i < в.Mesh.GetSurfaceCount(); i++)
+                if (в.Mesh.SurfaceGetMaterial(i) is StandardMaterial3D м && м.ResourceName == "water")
+                {
+                    // одна вода на все пять вёдер: лёд красится в одном месте
+                    if (_вода_мат is null)
+                    {
+                        _вода_мат = (StandardMaterial3D)м.Duplicate();
+                        _вода_рябь = м.AlbedoTexture;
+                        _вода_цвет = м.AlbedoColor;
+                        _вода_шерох = м.Roughness;
+                    }
+                    в.SetSurfaceOverrideMaterial(i, _вода_мат);
+                }
+        }
+        if (_вёдра.Count == 0)
+            GD.PrintErr("ведро: в bucket.glb нет вёдер bucket_0…bucket_4");
     }
 
-    /// <summary>Гладь по запасу воды; в мороз — лёд.</summary>
+    /// <summary>Ведро по запасу воды; в мороз — лёд.</summary>
     private void Вода_в_ведре(Дом.Экран.Комната к)
     {
-        if (_гладь is null || !GodotObject.IsInstanceValid(_гладь) || _вода_мат is null)
+        if (_вёдра.Count == 0)
             return;
         double воды = к.шкаф.FirstOrDefault(з => з.ресурс == "вода")?.сколько ?? 0;
-        float доля = (float)Math.Clamp(воды / ВЕДРО_ПОЛНОЕ, 0, 1);
-        _гладь.Visible = доля > 0.01f;
-        // гладь — круг радиусом верха; ниже ведро уже — круг сужается
-        float r = Mathf.Lerp(ВЕДРО_R_НИЗ, ВЕДРО_R_ВЕРХ, доля);
-        _гладь.Position = _гладь.Position with { Y = Mathf.Lerp(ВЕДРО_ДНО, ВЕДРО_ВЕРХ, доля) };
-        _гладь.Scale = new Vector3(r / ВЕДРО_R_ВЕРХ, 1, r / ВЕДРО_R_ВЕРХ);
+        int какое = Math.Min(Дом.Экран.Фон.Ведро_уровень(воды), _вёдра.Count - 1);
+        for (int i = 0; i < _вёдра.Count; i++)
+            if (GodotObject.IsInstanceValid(_вёдра[i]))
+                _вёдра[i].Visible = i == какое;
+        if (_вода_мат is null)
+            return;
         bool лёд = к.градусов < 0;
-        _вода_мат.AlbedoColor = лёд ? new Color("#b8c8d0") : new Color("#3a4a52");
-        _вода_мат.Roughness = лёд ? 0.6f : 0.05f;
+        _вода_мат.AlbedoTexture = лёд ? null : _вода_рябь;
+        _вода_мат.AlbedoColor = лёд ? ЛЁД : _вода_цвет;
+        _вода_мат.Roughness = лёд ? 0.6f : _вода_шерох;
     }
 }

@@ -32,6 +32,12 @@ os.makedirs(куда, exist_ok=True)
     'handle_metal':     ('handle_metal.jpg', 0.2, 0.45, 0.8),
     'upholstery':       ('upholstery.jpg', 0.35, 0.95, 0.0),
     'stool_paint':      ('stool_paint.jpg', 0.5, 0.55, 0.0),
+    # компьютер автора (03.12): пластик и экран; экран в игре рисует работа
+    'plastic_dark':     ('plastic_dark.jpg', 0.3, 0.6, 0.0),
+    'plastic_light':    ('plastic_light.jpg', 0.3, 0.55, 0.0),
+    'screen_dark':      ('screen_dark.jpg', 1.0, 0.15, 0.0),
+    # ведро автора (03.12): оцинковка; вода у него своя, с текстурой
+    'zinc':             ('zinc.jpg', 0.35, 0.5, 0.5),
 }
 РЖАВЫЙ_КРУГ = os.path.join(os.path.dirname(текстуры_п.rstrip('/\\')), 'rust metal circle 1.jpg')
 
@@ -43,11 +49,19 @@ def по_материалу(таблица, иначе):
 
 # файл: (имя на выходе, по какой оси меряем ('max' — по большей), сколько метров,
 #        правило (деталь, материал автора) → наш, скобы — ось длины ручки или None)
+# Правило вернуло None — грань остаётся автора: его материал (с его текстурой)
+# и его развёртка. Так ковёр и вода в ведре: их автор уже покрасил сам.
+def по_началу(таблица, иначе):
+    """Правило по началу имени материала автора («water.003» — «water»)."""
+    return lambda o, мат: next((наш for нач, наш in таблица.items() if мат.startswith(нач)), иначе)
+
+
 МОДЕЛИ = [
     ('barrel (version 1).fbx', 'barrel', 'z', 0.88, lambda o, м: 'barrel', None),
     ('table (version 1).fbx', 'table', 'z', 0.75, lambda o, м: 'veneer', None),
     ('closet (version 1).fbx', 'closet', 'z', 1.9, lambda o, м: 'veneer', 'z'),
-    ('radiator (version 1).fbx', 'radiator', 'z', 0.58, lambda o, м: 'radiator_paint', None),
+    # батарея — правка автора 03.12 (тоньше секции): его FBX из «с текстурами»
+    (os.path.join('с текстурами', 'radiator.fbx'), 'radiator', 'z', 0.58, lambda o, м: 'radiator_paint', None),
     ('window (version 1).fbx', 'window', 'z', 1.5, lambda o, м: 'glass' if 'glass' in o.name else 'painted_wood', None),
     ('nightstand (version 1).fbx', 'nightstand', 'z', 0.6, lambda o, м: 'veneer', 'y'),
     ('bed (version 1).fbx', 'bed', 'y', 2.0, lambda o, м: {'mattress': 'mattress_ticking', 'blanket': 'blanket_wool',
@@ -60,7 +74,23 @@ def по_материалу(таблица, иначе):
     ('cutting board (version 1).fbx', 'cutting_board', 'max', 0.38, lambda o, м: 'board_wood', None),
     ('chair (version 1).fbx', 'chair', 'z', 0.9, по_материалу({'chair upholstery': 'upholstery'}, 'veneer'), None),
     ('stool (version 1).fbx', 'stool', 'z', 0.45, lambda o, м: 'stool_paint', None),
+    # компьютер автора (03.12): лицо блока и экран монитора смотрят в +X,
+    # нос мыши — в −X; блок — башня 0.42 м, монитор 0.44 м шириной, мышь 11.5 см
+    ('pc main (version 1).fbx', 'pc', 'z', 0.42, по_материалу({'extra_pc_color': 'plastic_light'}, 'plastic_dark'), None),
+    ('monitor (version 1).fbx', 'monitor', 'y', 0.44, по_материалу({'screen_color': 'screen_dark'}, 'plastic_light'), None),
+    ('mouse (version 1).fbx', 'mouse', 'max', 0.115, lambda o, м: 'plastic_dark', None),
+    # ведро автора (03.12): пять ведер в одной точке — пустое, 1/4 … полное;
+    # десятилитровое, 0.30 м высотой; вода — его, железо — оцинковка
+    ('bucket (version 1).fbx', 'bucket', 'z', 0.30, по_началу({'water': None}, 'zinc'), None),
+    # ковёр автора (03.12): красный, на стену вместо картинки; 2 м длинной стороной
+    ('rug (version 1).fbx', 'rug', 'max', 2.0, lambda o, м: None, None),
 ]
+
+# дыры закрываются только у этих: у ведра гладь воды — открытый круг
+ДЫРЫ = {'pc', 'monitor', 'mouse'}
+# имена деталей, по которым их ищет игра
+ИМЕНА = {'bucket (empty)': 'bucket_0', 'bucket (1/4)': 'bucket_1', 'bucket (2/4)': 'bucket_2',
+         'bucket (3/4)': 'bucket_3', 'bucket (full)': 'bucket_4'}
 
 
 def материал(имя):
@@ -110,17 +140,41 @@ def развернуть(o, правило, центр):
     бока — цилиндром, круглые торцы — ржавым кругом автора."""
     me = o.data
     было = [s.material.name if s.material else '' for s in o.material_slots]
-    for uv in list(me.uv_layers):
+    было_м = [s.material for s in o.material_slots]
+    # слой развёртки — один: у граней автора (правило None) он остаётся его
+    for uv in list(me.uv_layers)[1:]:
         me.uv_layers.remove(uv)
     bm = bmesh.new()
     bm.from_mesh(me)
     чьи = [было[f.material_index] if f.material_index < len(было) else '' for f in bm.faces]
+    чьи_м = [было_м[f.material_index] if f.material_index < len(было_м) else None for f in bm.faces]
     me.materials.clear()
-    uvl = bm.loops.layers.uv.new('UVMap')
+    uvl = bm.loops.layers.uv.active or bm.loops.layers.uv.new('UVMap')
     радиус = max((Vector((v.co.x - центр.x, v.co.y - центр.y)).length for v in bm.verts), default=1)
-    for f, мат_автора in zip(bm.faces, чьи):
+    # экран монитора (смотрит в +X): развёртка 0..1 на весь экран — картинку
+    # работы игра кладёт на него целиком; вправо (глядя на экран) — это +Y
+    экран = [l.vert.co for f, м in zip(bm.faces, чьи) if правило(o, м) == 'screen_dark' for l in f.loops]
+    if экран:
+        э_y = (min(c.y for c in экран), max(c.y for c in экран))
+        э_z = (min(c.z for c in экран), max(c.z for c in экран))
+    for f, мат_автора, м_автора in zip(bm.faces, чьи, чьи_м):
         n = f.normal
         имя = правило(o, мат_автора)
+        if имя is None:
+            # материал автора; копии «water.001»… — в один, по имени до точки
+            if м_автора is not None:
+                осн = м_автора.name.split('.')[0]
+                м_автора = bpy.data.materials.get(осн) or м_автора
+                if м_автора.name not in me.materials:
+                    me.materials.append(м_автора)
+                f.material_index = list(me.materials).index(м_автора)
+            continue
+        if имя == 'screen_dark':
+            for l in f.loops:
+                c = l.vert.co
+                l[uvl].uv = ((c.y - э_y[0]) / max(э_y[1] - э_y[0], 1e-6), (c.z - э_z[0]) / max(э_z[1] - э_z[0], 1e-6))
+            f.material_index = слот(o, имя)
+            continue
         if имя == 'barrel':
             if abs(n.z) > 0.9:
                 for l in f.loops:
@@ -239,6 +293,18 @@ for файл, выход, ось, метров, правило, ручки in М
         o.data.update()
         # отражённый масштаб в файле выворачивает деталь наизнанку
         bm = bmesh.new(); bm.from_mesh(o.data)
+        # дыры — закрыть: у системного блока гнездо кнопки было трубкой без дна,
+        # и сквозь него просвечивал бы корпус насквозь; дно — материалом соседа
+        края = [e for e in bm.edges if e.is_boundary] if выход in ДЫРЫ else []
+        if края:
+            новые = bmesh.ops.holes_fill(bm, edges=края, sides=0)['faces']
+            for f in новые:
+                сосед = [g for e in f.edges for g in e.link_faces if g is not f]
+                if сосед:
+                    f.material_index = сосед[0].material_index
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            bm.to_mesh(o.data)
+            print(f'[мебель] {o.name}: закрыто дыр {len(новые)} (рёбер {len(края)})')
         if bm.calc_volume(signed=True) < 0 and all(e.is_manifold for e in bm.edges):
             bmesh.ops.reverse_faces(bm, faces=bm.faces)
             bm.to_mesh(o.data)
@@ -253,10 +319,13 @@ for файл, выход, ось, метров, правило, ручки in М
         развернуть(o, правило, центр)
         if ручки and 'door' in o.name and скобы(o, ручки):
             скоб += 1
-        o.name = o.name.replace(' (version 1)', '').replace('(version 1)', '').replace('(', '').replace(')', '')
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(куда, выход + '.blend'))
+        имя = o.name.replace(' (version 1)', '').replace('(version 1)', '')
+        o.name = ИМЕНА.get(имя, имя).replace('(', '').replace(')', '')
+    # правка автора лежит в «куда» с его .blend — его не перезаписывать
+    if os.path.normcase(os.path.dirname(os.path.abspath(os.path.join(модели_п, файл)))) != os.path.normcase(os.path.abspath(куда)):
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(куда, выход + '.blend'))
     bpy.ops.export_scene.gltf(filepath=os.path.join(куда, выход + '.glb'), export_format='GLB',
                               export_image_format='AUTO', export_apply=True)
     print(f'[мебель] {выход}: {размер.x:.3f} × {размер.y:.3f} × {размер.z:.3f} м, частей {len(сетки)}, '
-          f'материалы {sorted({s.material.name for o in сетки for s in o.material_slots})}'
+          f'материалы {sorted({s.material.name for o in сетки for s in o.material_slots})}, детали {sorted(o.name for o in сетки)}'
           + (f', развёрнуто наружу: {вывернуто}' if вывернуто else '') + (f', скоб {скоб}' if ручки else ''))

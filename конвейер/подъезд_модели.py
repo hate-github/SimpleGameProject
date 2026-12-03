@@ -195,69 +195,6 @@ def модель_с_огнём(имя):
                               export_image_format='AUTO')
 
 
-def ведро(bm, uvl):
-    """Эмалированное ведро у печи: 0.3 высотой, дно 0.12, верх 0.15 радиусом;
-    стенка двойная (снаружи и внутри), ободок синий, дужка."""
-    import math
-    def конус(r1, r2, низ, верх, внутрь, слот, дно=True):
-        r_ = bmesh.ops.create_cone(bm, cap_ends=False, segments=14, radius1=r1, radius2=r2, depth=верх - низ)
-        for v in r_['verts']:
-            v.co.z += (низ + верх) / 2
-        грани = list({f for v in r_['verts'] for f in v.link_faces})
-        if дно:
-            низ_v = [v for v in r_['verts'] if abs(v.co.z - низ) < 1e-5]
-            грани.append(bm.faces.new(sorted(низ_v, key=lambda v: math.atan2(v.co.y, v.co.x))))
-        bmesh.ops.recalc_face_normals(bm, faces=грани)
-        if внутрь:
-            bmesh.ops.reverse_faces(bm, faces=грани)
-        for f in грани:
-            f.material_index = слот
-            for l in f.loops:
-                c = l.vert.co
-                l[uvl].uv = ((math.atan2(c.y, c.x) + math.pi) * 0.15 / 0.15, c.z / 0.15)
-    конус(0.12, 0.15, 0.0, 0.3, False, 0)
-    конус(0.115, 0.145, 0.006, 0.3, True, 0)
-    # ободок: узкий синий пояс по верху
-    конус(0.152, 0.153, 0.28, 0.305, False, 1, дно=False)
-    # дужка: две ушки и проволока поверху
-    for x in (-0.152, 0.152):
-        брус(bm, uvl, (x - 0.006, -0.012, 0.25), (x + 0.006, 0.012, 0.29), 2)
-    брус(bm, uvl, (-0.15, -0.004, 0.44), (0.15, 0.004, 0.448), 2)
-    for x in (-0.15, 0.142):
-        брус(bm, uvl, (x, -0.004, 0.28), (x + 0.008, 0.004, 0.448), 2)
-
-
-def вода(bm, uvl):
-    """Гладь воды — круг на высоте ноль радиусом верха ведра; игра поднимает
-    и сужает его по запасу."""
-    import math
-    r_ = bmesh.ops.create_circle(bm, cap_ends=True, segments=14, radius=0.145)
-    грани = list({f for v in r_['verts'] for f in v.link_faces})
-    for f in грани:
-        f.material_index = 0
-        for l in f.loops:
-            l[uvl].uv = (l.vert.co.x / 0.3, l.vert.co.y / 0.3)
-
-
-def модель_по_частям(имя, части):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    for часть, строить, мат in части:
-        me = bpy.data.meshes.new(часть)
-        o = bpy.data.objects.new(часть, me)
-        bpy.context.scene.collection.objects.link(o)
-        for м in мат():
-            o.data.materials.append(м)
-        bm = bmesh.new()
-        uvl = bm.loops.layers.uv.new('UVMap')
-        строить(bm, uvl)
-        bm.to_mesh(me)
-        bm.free()
-        print(f'[подъезд] {имя}/{часть}: граней {len(me.polygons)}')
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(куда, имя + '.blend'))
-    bpy.ops.export_scene.gltf(filepath=os.path.join(куда, имя + '.glb'), export_format='GLB',
-                              export_image_format='AUTO')
-
-
 модель('generator', генератор, lambda: [материал('generator_paint', 'generator_paint.jpg', 0.55, 0.3),
                                        материал('engine_dark', 'engine_dark.jpg', 0.6, 0.6),
                                        материал('dark', None, 0.5, 0.2, (0.03, 0.03, 0.03, 1))])
@@ -271,9 +208,5 @@ def модель_по_частям(имя, части):
                                 материал('dark', None, 0.2, 0.0, (0.05, 0.07, 0.08, 1)),
                                 материал('brass', None, 0.4, 0.8, (0.55, 0.45, 0.2, 1))])
 модель_с_огнём('stove')
-модель_по_частям('bucket', [
-    ('bucket', ведро, lambda: [материал('enamel_white', 'enamel_white.jpg', 0.3, 0.0),
-                               материал('enamel_blue', 'enamel_blue.jpg', 0.3, 0.0),
-                               материал('dark', None, 0.5, 0.6, (0.15, 0.15, 0.15, 1))]),
-    ('water', вода, lambda: [материал('water', None, 0.05, 0.0, (0.25, 0.32, 0.36, 1))]),
-])
+# ведро у печи с 03.12 — модель автора с пятью уровнями воды
+# (`мебель_текстуры.py`, «bucket»); своё, эмалированное, отсюда убрано
