@@ -84,6 +84,10 @@ public sealed class Округа : IУлицы
     /// <summary>Промзона «Вектор-3» — или null, если её нет в мире.</summary>
     public Вектор? вектор { get; }
 
+    /// <summary>Школа и больница (`Строение`) — по id похода; пусто, если
+    /// зданий в мире нет.</summary>
+    public IReadOnlyDictionary<string, Строение> строения { get; }
+
     /// <summary>Займы и доставка до метели — только если петля их дала.</summary>
     public Сервисы? сервисы { get; set; }
 
@@ -149,6 +153,10 @@ public sealed class Округа : IУлицы
         участок = летопись.участок is { } д ? new Участок(д, зерно) : null;
         бункер = летопись.убежище is { } б ? new Бункер(б, зерно) : null;
         вектор = летопись.вектор is { } в ? new Вектор(в, зерно) : null;
+        var строения_ = new SortedDictionary<string, Строение>(StringComparer.Ordinal);
+        foreach (var (id, здание) in летопись.здания)
+            строения_[id] = new Строение(здание, зерно);
+        строения = строения_;
     }
 
     /// <summary>
@@ -286,6 +294,10 @@ public sealed class Округа : IУлицы
             return "там дежурят — задержанным туда и так дорога";
         if (п.вид == "строительный" && h.day >= 1)
             return "закрыт с метели — ставни на замке";
+        // горит — не подойти, сгорело — одни стены, больница до своего дня работает
+        if (п.вид == "здание" && строения.TryGetValue(п.id, out var строение)
+            && строение.Нельзя(летопись, h.day, зерно) is string не_туда)
+            return не_туда;
         if (!летопись.Пройти(п.улица, h.day, зерно, Есть_у(h, я)))
             return "замело — без снегоступов не пройти";
         // к бункеру, вход в который знаешь, идут и с ночёвкой: под землёй
@@ -573,6 +585,7 @@ public sealed class Округа : IУлицы
             ["участок"] = участок?.Сложить(),
             ["бункер"] = бункер?.Сложить(),
             ["вектор"] = вектор?.Сложить(),
+            ["здания"] = Здания_сложить(),
             ["сервисы"] = сервисы?.Сложить(),
             ["телефон"] = телефон.Сложить(),
             ["камера"] = камера?.Сложить(),
@@ -585,6 +598,14 @@ public sealed class Округа : IУлицы
             ["нет_с_дня"] = _нет_с_дня,
             ["вынесли"] = Карман.Числа_в(_вынесли.Ключи.Select(к => new KeyValuePair<string, double>(к, _вынесли[к]))),
         };
+    }
+
+    private System.Text.Json.Nodes.JsonObject Здания_сложить()
+    {
+        var @out = new System.Text.Json.Nodes.JsonObject();
+        foreach (var (id, с) in строения)
+            @out[id] = с.Сложить();
+        return @out;
     }
 
     public void Разложить(System.Text.Json.Nodes.JsonObject о, NPC я)
@@ -614,6 +635,9 @@ public sealed class Округа : IУлицы
             бункер.Разложить(б, я);
         if (вектор is not null && о["вектор"] is System.Text.Json.Nodes.JsonObject в)
             вектор.Разложить(в);
+        // сейв до зданий — здания нетронуты
+        foreach (var (id, с) in строения)
+            с.Разложить(о["здания"]?[id] as System.Text.Json.Nodes.JsonObject ?? new System.Text.Json.Nodes.JsonObject());
         сервисы?.Разложить(о["сервисы"] as System.Text.Json.Nodes.JsonObject);
         телефон.Разложить(о["телефон"] as System.Text.Json.Nodes.JsonObject);
         // в старом сейве её нет — не вешал

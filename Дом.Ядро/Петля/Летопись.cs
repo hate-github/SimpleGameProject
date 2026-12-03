@@ -165,6 +165,12 @@ public sealed class Летопись
     /// <summary>Промзона «Вектор-3» (`Вектор`) — или null: её нет в мире.</summary>
     public ДанныеВектора? вектор { get; private set; }
 
+    /// <summary>Здания за дорогой — школа и больница (`Строение`): ключ — id
+    /// похода с видом «здание»; у каждого такого похода здание есть, у каждого
+    /// здания — поход.</summary>
+    public IReadOnlyDictionary<string, ДанныеСтроения> здания => _здания;
+    private readonly SortedDictionary<string, ДанныеСтроения> _здания = new(StringComparer.Ordinal);
+
     /// <summary>Заражение с «Вектора-3»: стадии, урон, передача, промзона.</summary>
     public ДанныеЗаражения заражение { get; private set; } = ДанныеЗаражения.НИКАКОГО;
 
@@ -383,8 +389,8 @@ public sealed class Летопись
                                   x.GetProperty("улица").GetString()!, x.GetProperty("часы").GetDouble(),
                                   x.GetProperty("вид").GetString()!,
                                   x.TryGetProperty("знать", out var з) ? з.GetString() : null);
-                if (п.часы <= 0 || п.вид is not ("магазин" or "строительный" or "промзона" or "бункер" or "участок"))
-                    throw new InvalidDataException($"мир.json: поход «{п.id}» — часы больше нуля, вид — магазин, строительный, промзона, бункер или участок");
+                if (п.часы <= 0 || п.вид is not ("магазин" or "строительный" or "промзона" or "бункер" or "участок" or "здание"))
+                    throw new InvalidDataException($"мир.json: поход «{п.id}» — часы больше нуля, вид — магазин, строительный, промзона, бункер, участок или здание");
                 л._походы.Add(п);
             }
         if (корень.TryGetProperty("участок", out var уч))
@@ -419,6 +425,20 @@ public sealed class Летопись
         }
         if (корень.TryGetProperty("вектор", out var вк))
             л.вектор = ДанныеВектора.Прочитать(вк);
+        if (корень.TryGetProperty("здания", out var зд))
+            foreach (var x in зд.EnumerateObject())
+            {
+                var д = ДанныеСтроения.Прочитать(x.Name, x.Value);
+                if (д.место is string м && !л._места.ContainsKey(м))
+                    throw new InvalidDataException($"мир.json: здание «{x.Name}» — место «{м}», которого нет в «места»");
+                л._здания[x.Name] = д;
+            }
+        foreach (var п in л._походы.Where(п => п.вид == "здание"))
+            if (!л._здания.ContainsKey(п.id))
+                throw new InvalidDataException($"мир.json: поход «{п.id}» — здание, а в «здания» его нет");
+        foreach (var id in л._здания.Keys)
+            if (!л._походы.Any(п => п.вид == "здание" && п.id == id))
+                throw new InvalidDataException($"мир.json: к зданию «{id}» нет похода с видом «здание»");
         if (корень.TryGetProperty("заражение", out var зр))
             л.заражение = ДанныеЗаражения.Прочитать(зр);
         if (корень.TryGetProperty("снегоступы", out var сн))
