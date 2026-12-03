@@ -852,6 +852,58 @@ public partial class ТелефонUI : PanelContainer
     }
 
     /// <summary>
+    /// Звонит сам герой (сценарий: «звонок» с «сам»; заметки автора 04.12 —
+    /// «позвонить маме и спросить»): телефон в руку, на экране — кому
+    /// и «вызов…», к уху, длинные гудки, ответили — на связи.
+    /// </summary>
+    public void Исходящий(string кто, double гудков_секунд = 2.6)
+    {
+        if (Звонит || Берёт || На_связи)
+            return;
+        Берёт = true;
+        _связь = 0;
+        _звонок_кто.Text = кто;
+        _звонок_буква.Text = кто.Length > 0 ? кто[..1] : "?";
+        _звонок_что.Text = "вызов…";
+        _ответить.Visible = false;
+        _вкладки.CurrentTab = _звонок_стр.GetIndex();
+        Достать();
+        _ход!.TweenInterval(0.35);
+        _ход.TweenCallback(Callable.From(() =>
+        {
+            Звуки.Сыграть(this, "телефон_тап", -12f);
+            PivotOffset = РАЗМЕР / 2;
+        }));
+        var экран = GetViewportRect().Size;
+        var ухо = new Vector2(экран.X - РАЗМЕР.X * 0.5f, экран.Y * 0.02f);
+        _ход.TweenProperty(this, "position", ухо, К_УХУ).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        _ход.Parallel().TweenProperty(this, "rotation", 0.3f, К_УХУ);
+        _ход.Parallel().TweenProperty(this, "scale", new Vector2(1.3f, 1.3f), К_УХУ);
+        _ход.Parallel().TweenProperty(this, "modulate", new Color(0.62f, 0.6f, 0.58f), К_УХУ);
+        _ход.TweenCallback(Callable.From(() =>
+        {
+            if (_трель is null)
+            {
+                _трель = new AudioStreamPlayer { Bus = Шины.ШАГИ, Name = "трель", VolumeDb = -9f };
+                AddChild(_трель);
+            }
+            if (Звуки.Взять("гудки", петля: true) is { } гудки)
+            {
+                _трель.Stream = гудки;
+                _трель.Play();
+            }
+        }));
+        _ход.TweenInterval(гудков_секунд);
+        _ход.TweenCallback(Callable.From(() =>
+        {
+            _трель?.Stop();
+            _звонок_что.Text = "00:00";
+            Берёт = false;
+            На_связи = true;
+        }));
+    }
+
+    /// <summary>
     /// Взять трубку: телефон в руку, входящий на экране, касание «ответить» —
     /// и к уху. На связи — когда дошёл до уха; <paramref name="у_уха"/> — тогда же.
     /// </summary>

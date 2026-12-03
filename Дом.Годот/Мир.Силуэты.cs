@@ -22,18 +22,43 @@ public partial class Мир
         _силуэты_след = _силуэты_t + 0.5;
         foreach (var (кв, стекло) in _стёкла_квартир)
         {
-            bool стоит = кв != _своя && _горят.Contains(кв) && _ночь_окон > 0.35f
+            bool держит = кв == Держит_у_окна;
+            bool стоит = держит || кв != _своя && _горят.Contains(кв) && _ночь_окон > 0.35f
                          && _сквозь.GetValueOrDefault(кв, 1f) >= 0.6f
                          && (Проба_все_силуэты || Дом.Экран.Силуэт.Стоит(кв, _силуэты_t));
-            if (!_силуэты.TryGetValue(кв, out var ф) || !GodotObject.IsInstanceValid(ф))
+            // кого сценарий держит у окна, тот смотрит во двор: фигура — на стекле
+            // со стороны двора (прочие — в первом окне фасада, как были)
+            var словарь = держит ? _силуэты_во_двор : _силуэты;
+            if (!словарь.TryGetValue(кв, out var ф) || !GodotObject.IsInstanceValid(ф))
             {
-                if (!стоит || !GodotObject.IsInstanceValid(стекло) || Силуэт_в(стекло) is not { } новый)
+                if (!стоит || !GodotObject.IsInstanceValid(стекло) || Силуэт_в(стекло, во_двор: держит) is not { } новый)
                     continue;
-                _силуэты[кв] = ф = новый;
+                словарь[кв] = ф = новый;
             }
             ф.Visible = стоит;
+            if (держит && _силуэты.TryGetValue(кв, out var прежний) && GodotObject.IsInstanceValid(прежний))
+                прежний.Visible = false;
         }
+        foreach (var (кв, ф) in _силуэты_во_двор)
+            if (кв != Держит_у_окна && GodotObject.IsInstanceValid(ф))
+                ф.Visible = false;
     }
+
+    private readonly Dictionary<int, MeshInstance3D> _силуэты_во_двор = new();
+
+    /// <summary>
+    /// Сценарий держит соседа у окна своей квартиры (заметки автора 04.12: «гг
+    /// выходит во двор и видит, как сумасшедший сосед смотрит на него из своего
+    /// окна»): фигура стоит в окне этой квартиры со стороны двора, днём и ночью,
+    /// пока не сказано иначе (null — отошёл).
+    /// </summary>
+    public int? Держит_у_окна { get; set; }
+
+    /// <summary>Где фигура соседа, которого сценарий держит у окна, — середина
+    /// её на стекле; не стоит (нет окна во двор) — null.</summary>
+    public Vector3? Фигура_у_окна
+        => Держит_у_окна is int кв && _силуэты_во_двор.TryGetValue(кв, out var ф)
+           && GodotObject.IsInstanceValid(ф) && ф.Visible && ф.IsInsideTree() ? ф.GlobalPosition : null;
 
     /// <summary>Проба (ставит только песочница): у всех горящих окон разом.</summary>
     public bool Проба_все_силуэты { get; set; }
@@ -53,9 +78,30 @@ public partial class Мир
     /// <summary>Сколько фигур сейчас стоит в окнах (проба).</summary>
     public int Силуэтов_видно() => _силуэты.Values.Count(ф => GodotObject.IsInstanceValid(ф) && ф.Visible);
 
-    private MeshInstance3D? Силуэт_в(MeshInstance3D стекло)
+    /// <summary>Рамка стёкол квартиры на фасаде во двор (двор — за домом,
+    /// по −Z, `Во_дворе`): окон во двор нет — null.</summary>
+    private static Aabb? Стёкла_во_двор(MeshInstance3D стекло)
     {
-        if (Стёкла_фасада(стекло) is not Aabb р || р.Size.Y < 0.5f)
+        if (стекло.Mesh is not { } меш || меш.GetSurfaceCount() == 0)
+            return null;
+        var вершины = меш.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var т = стекло.GlobalTransform;
+        var во_двор = вершины.Select(v => т * v).Where(v => v.Z < 0).ToList();
+        if (во_двор.Count < 4)
+            return null;
+        float край = во_двор.Min(v => v.Z);
+        var на_фасаде = во_двор.Where(v => v.Z < край + 0.15f).ToList();
+        if (на_фасаде.Count < 4)
+            return null;
+        var р = new Aabb(на_фасаде[0], Vector3.Zero);
+        foreach (var v in на_фасаде)
+            р = р.Expand(v);
+        return р;
+    }
+
+    private MeshInstance3D? Силуэт_в(MeshInstance3D стекло, bool во_двор = false)
+    {
+        if ((во_двор ? Стёкла_во_двор(стекло) : Стёкла_фасада(стекло)) is not Aabb р || р.Size.Y < 0.5f)
             return null;
         if (!ResourceLoader.Exists("res://модели/квартира/силуэт.png"))
             return null;
