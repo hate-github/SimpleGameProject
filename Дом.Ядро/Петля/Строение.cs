@@ -45,7 +45,13 @@ public sealed record Помещение(
     string? узнаёшь,
     Распил? разбор,
     string? после,
-    string обстановка);
+    string обстановка)
+{
+    /// <summary>Что написано над дверью: нет — имя комнаты (кабинет химии).
+    /// У квартир сгоревшего подъезда — номер: имя «квартира, где начался
+    /// пожар» — слова героя, на двери его никто не писал.</summary>
+    public string? табличка { get; init; }
+}
 
 /// <summary>Числа здания из `data/мир.json`, «здания»: id (он же id похода),
 /// имя, вывеска над входом, что видно, когда пришёл, место летописи (горит
@@ -55,6 +61,11 @@ public sealed record ДанныеСтроения(string id, string имя, stri
                                     string? место, string горит, string сгорело,
                                     int с_дня, string рано, double задеть, IReadOnlyList<Помещение> комнаты)
 {
+    /// <summary>Пепелище («пепелище»: true) открывается, когда сгорело: до
+    /// пожара там живут («рано»), пока горит — не подойти, выгорело —
+    /// обыскивай (соседний подъезд). Обычное здание сгоревшим закрыто.</summary>
+    public bool пепелище { get; init; }
+
     private static IReadOnlyDictionary<string, (int, int)> Таблица(JsonElement т, string id, string что)
     {
         var таблица = new Dictionary<string, (int, int)>(StringComparer.Ordinal);
@@ -96,7 +107,8 @@ public sealed record ДанныеСтроения(string id, string имя, stri
                 к.TryGetProperty("узнаёшь", out var у) ? у.GetString() : null,
                 разбор,
                 к.TryGetProperty("после", out var пс) ? пс.GetString() : null,
-                к.TryGetProperty("обстановка", out var об) ? об.GetString()! : ""));
+                к.TryGetProperty("обстановка", out var об) ? об.GetString()! : "")
+            { табличка = к.TryGetProperty("табличка", out var тб) ? тб.GetString() : null });
         }
         if (комнаты.Count == 0 || комнаты.Select(к => к.номер).Distinct().Count() != комнаты.Count)
             throw new InvalidDataException($"мир.json: у здания «{id}» нужны комнаты с разными номерами");
@@ -116,11 +128,15 @@ public sealed record ДанныеСтроения(string id, string имя, stri
         string? сгорело = з.TryGetProperty("сгорело", out var сг) ? сг.GetString() : null;
         if ((место is not null) != (горит is not null) || (место is not null) != (сгорело is not null))
             throw new InvalidDataException($"мир.json: здание «{id}» — «место» летописи вместе с тем, что сказано, пока горит и когда сгорело");
+        bool пепелище = з.TryGetProperty("пепелище", out var пп) && пп.GetBoolean();
+        if (пепелище && (место is null || рано is null))
+            throw new InvalidDataException($"мир.json: здание «{id}» — пепелище без места летописи (сгореть негде) или без того, что сказано до пожара («рано»)");
         string имя = з.GetProperty("имя").GetString()!;
         return new ДанныеСтроения(id, имя,
                                   з.TryGetProperty("вывеска", out var в) ? в.GetString()! : имя.ToUpperInvariant(),
                                   з.TryGetProperty("приход", out var пр) ? пр.GetString()! : имя,
-                                  место, горит ?? "", сгорело ?? "", с_дня, рано ?? "", задеть, комнаты);
+                                  место, горит ?? "", сгорело ?? "", с_дня, рано ?? "", задеть, комнаты)
+        { пепелище = пепелище };
     }
 }
 
@@ -196,6 +212,9 @@ public sealed class Строение
         var с = Состояние(л, день, зерно);
         if (с == Здание.ГОРИТ)
             return данные.горит;
+        if (данные.пепелище)                // только сгоревшее: до пожара там живут
+            return с == Здание.СГОРЕЛО ? (день < данные.с_дня ? данные.рано : null)
+                 : с == Здание.РАЗРУШЕНО ? данные.сгорело : данные.рано;
         if (с is Здание.СГОРЕЛО or Здание.РАЗРУШЕНО)
             return данные.сгорело;
         if (день < данные.с_дня)

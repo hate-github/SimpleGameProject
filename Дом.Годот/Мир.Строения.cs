@@ -90,6 +90,7 @@ public partial class Мир
     {
         string здание = д.id;
         bool больница = здание == "больница";
+        bool пепелище = д.пепелище;          // соседний подъезд — дом как наш, только выгорел
         int n = д.комнаты.Count;
         float L = n * СТР_КОМНАТА;
         float ш = L / 2;
@@ -99,7 +100,7 @@ public partial class Мир
 
         var снег = Триплан("res://модели/двор/car_snow_snow.jpg", 1.5f, 1.0f);
         var бетон = Триплан("res://модели/двор/lamp_post_concrete.jpg", 1.5f);
-        var фасад = больница ? Триплан("res://модели/дом/дом_facade.jpg", 3.0f)
+        var фасад = больница || пепелище ? Триплан("res://модели/дом/дом_facade.jpg", 3.0f)
                              : Триплан("res://модели/дом/отделка/brick.jpg", 0.65f);
         var побелка = Триплан("res://модели/дом/дом_ceiling.jpg", 1.5f);
         var низ = больница ? Триплан("res://модели/дом/дом_tile.jpg", 0.6f, 0.6f)
@@ -118,6 +119,9 @@ public partial class Мир
             EmissionEnergyMultiplier = 0.55f,
         };
         var косяк = Материал(new Color("#4a3a2c"), 0.85f);
+        if (пепелище)                       // выгорело: стены, пол и окна в саже
+            foreach (var м in new[] { фасад, побелка, низ, пол, косяк, светлое })
+                Закоптить(м);
 
         // ---- двор: снег, забор из плит, калитка ----
         float дз = зад - 3.0f, дп = перёд + СТР_ДВОР, дш = ш + 4.0f;
@@ -253,10 +257,13 @@ public partial class Мир
             // кегль — по ширине самого длинного слова, мерянной тем же шрифтом,
             // каким рисует Label3D (темы у проекта нет — запасной): «ИНФЕКЦИОННОЕ»
             // рвалось посреди слова и в 36, и в 25 по счёту букв (пробы 04.12)
-            string надпись = к.имя.ToUpperInvariant();
+            // и по высоте: строк не больше, чем влезает в табличку (0.22 м — 73 точки
+            // при 0.003) — «квартира, где начался пожар» вылезала за неё (проба 04.12)
+            string надпись = (к.табличка ?? к.имя).ToUpperInvariant();
             string длинное = надпись.Split(' ').OrderByDescending(x => x.Length).First();
             int кегль = 36;
-            while (кегль > 12 && ThemeDB.FallbackFont.GetStringSize(длинное, HorizontalAlignment.Left, -1, кегль).X > 176)
+            while (кегль > 12 && (ThemeDB.FallbackFont.GetStringSize(длинное, HorizontalAlignment.Left, -1, кегль).X > 176
+                   || ThemeDB.FallbackFont.GetMultilineStringSize(надпись, HorizontalAlignment.Left, 176, кегль).Y > 70))
                 кегль--;
             AddChild(new Label3D
             {
@@ -592,13 +599,62 @@ public partial class Мир
                 Стоит(бельё, new Vector3(0.55f, 0.22f, 1.75f), new Vector3(-1.0f, 0.96f, 0.4f));
                 break;
             }
+            case "пепел":
+            {
+                // выгорело: железная кровать без матраса, чёрный холодильник у окна,
+                // балки с потолка поперёк пола и вывернутые доски — их и разбирают
+                var уголь = Материал(new Color("#161514"), 1.0f);
+                var зола = Материал(new Color("#55514b"), 1.0f);
+                var ржавое = new StandardMaterial3D { AlbedoColor = new Color("#3b2b23"), Metallic = 0.35f, Roughness = 0.85f };
+                Стоит(ржавое, new Vector3(0.9f, 0.04f, 1.9f), new Vector3(-2.1f, 0.42f, -1.7f));      // сетка кровати
+                Стоит(ржавое, new Vector3(0.9f, 0.55f, 0.04f), new Vector3(-2.1f, 0.67f, -2.65f));     // спинка
+                foreach (float x in new[] { -2.52f, -1.68f })
+                    foreach (float z in new[] { -2.62f, -0.78f })
+                        Стоит(ржавое, new Vector3(0.04f, 0.42f, 0.04f), new Vector3(x, 0.21f, z));
+                Стоит(уголь, new Vector3(0.6f, 1.45f, 0.6f), new Vector3(2.35f, 0.725f, -2.5f));      // холодильник
+                for (int i = 0; i < 3; i++)
+                {
+                    var балка = Часть(-0.8f + i * 1.0f, 0.4f - i * 0.4f, 0.35f - i * 0.5f);
+                    В(балка, уголь, new Vector3(0.18f, 0.16f, 3.0f), new Vector3(0, 0.08f + i * 0.03f, 0), i == 1 ? 0.12f : 0.0f);
+                }
+                var доски = Часть(1.1f, 1.7f, 0.2f);
+                В(доски, уголь, new Vector3(1.6f, 0.04f, 0.8f), new Vector3(0, 0.22f, 0), 0.4f);
+                for (int i = 0; i < 4; i++)                                                            // зола кучками
+                    Стоит(зола, new Vector3(0.7f - i * 0.1f, 0.06f, 0.45f), new Vector3(-1.5f + i * 1.0f, 0.03f, 1.1f - (i % 2) * 1.7f));
+                break;
+            }
+            case "копоть":
+            {
+                // огонь не дошёл, дошёл дым: всё на месте и всё серое — диван, шкаф, стол
+                var серое = Материал(new Color("#3c3a37"), 0.95f);
+                var ткань = Материал(new Color("#4a4440"), 1.0f);
+                Стоит(ткань, new Vector3(2.0f, 0.45f, 0.85f), new Vector3(-1.4f, 0.225f, -2.4f));      // диван у окна
+                Стоит(ткань, new Vector3(2.0f, 0.5f, 0.2f), new Vector3(-1.4f, 0.7f, -2.75f));
+                var шкаф = Часть(2.5f, -1.2f);
+                Т(шкаф, серое, new Vector3(0.6f, 2.0f, 1.2f), new Vector3(0, 1.0f, 0));
+                var стол = Часть(0.4f, 0.6f);
+                Т(стол, серое, new Vector3(1.2f, 0.06f, 0.8f), new Vector3(0, 0.74f, 0));
+                foreach (float x in new[] { -0.55f, 0.55f })
+                    foreach (float z in new[] { -0.35f, 0.35f })
+                        В(стол, серое, new Vector3(0.05f, 0.72f, 0.05f), new Vector3(x, 0.36f, z));
+                Стоит(Материал(new Color("#2a2826"), 1.0f), new Vector3(2.4f, 0.01f, 1.8f), new Vector3(0.2f, 0.005f, 0.4f));   // ковёр в саже
+                break;
+            }
         }
+    }
+
+    /// <summary>Сажа: цвет материала и свечение окна темнее (пепелище).</summary>
+    private static void Закоптить(StandardMaterial3D м, float сажа = 0.72f)
+    {
+        м.AlbedoColor = м.AlbedoColor.Darkened(сажа);
+        if (м.EmissionEnabled)
+            м.Emission = м.Emission.Darkened(сажа);
     }
 
     /// <summary>Виды обстановки, которые мир умеет ставить (раздел сверяет
     /// данные с этим списком; новый вид — новый `case` выше).</summary>
     public static readonly IReadOnlyList<string> ОБСТАНОВКИ = new[]
     {
-        "парты", "верстаки", "спортзал", "столы", "стеллажи", "каталки", "аптека", "койки", "операционная", "морг",
+        "парты", "верстаки", "спортзал", "столы", "стеллажи", "каталки", "аптека", "койки", "операционная", "морг", "пепел", "копоть",
     };
 }
