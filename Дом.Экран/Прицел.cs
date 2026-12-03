@@ -23,8 +23,9 @@ public static class Прицел
     public readonly record struct Что(string? сосед, int? дверь, bool выход);
 
     /// <summary>Имена фигур соседа вне двери: «сосед_id…» в подъезде, «двор_id»
-    /// во дворе, «покупатель_id» в магазине до метели.</summary>
-    public static readonly IReadOnlyList<string> ФИГУРЫ = new[] { "сосед_", "двор_", "покупатель_" };
+    /// во дворе, «покупатель_id» в магазине до метели, «подоконник_id» — банда
+    /// у окна промежуточной площадки до метели (`Подоконник`, ночь 04.12).</summary>
+    public static readonly IReadOnlyList<string> ФИГУРЫ = new[] { "сосед_", "двор_", "покупатель_", "подоконник_" };
 
     public static Что Разобрать(string имя)
     {

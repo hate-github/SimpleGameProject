@@ -103,6 +103,10 @@ public sealed class Округа : IУлицы
     /// <summary>Попался в магазине в метель — больше не продают.</summary>
     public bool выгнан_из_магазина { get; set; }
 
+    /// <summary>Что было у героя с бандой (`Банда`): когда цепляли, когда
+    /// приходили за поборами и чем кончилось. С новой жизнью — заново.</summary>
+    public СБандой банда { get; private set; } = new();
+
     private readonly ДанныеСнегоступов _снегоступы;
     private readonly HashSet<string> _у_соседей = new(StringComparer.Ordinal);
     private readonly HashSet<string> _лишились = new(StringComparer.Ordinal);
@@ -574,6 +578,7 @@ public sealed class Округа : IУлицы
             ["камера"] = камера?.Сложить(),
             ["ловушка"] = ловушка?.Сложить(),
             ["укрепления"] = укрепления?.Сложить(),
+            ["банда"] = банда.Сложить(),
             ["видели_чудо"] = Строки_(_видели_чудо),
             ["сказали_о_чуде"] = Строки_(_сказали_о_чуде),
             ["разобрано"] = Строки_(_разобрано),
@@ -615,6 +620,7 @@ public sealed class Округа : IУлицы
         камера = о["камера"] is System.Text.Json.Nodes.JsonObject кам ? Камера.Разложить(кам) : null;
         ловушка = о["ловушка"] is System.Text.Json.Nodes.JsonObject лов ? Ловушка.Разложить(лов) : null;
         укрепления = о["укрепления"] is System.Text.Json.Nodes.JsonObject укр ? Укрепления.Разложить(укр) : null;
+        банда = СБандой.Разложить(о["банда"] as System.Text.Json.Nodes.JsonObject);
         // в старом сейве их нет — никто ничего не видел
         _видели_чудо.Clear();
         _сказали_о_чуде.Clear();
