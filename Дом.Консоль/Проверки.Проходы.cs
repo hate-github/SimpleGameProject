@@ -124,10 +124,17 @@ public static partial class Проверки
         }
 
         // ---- 3. не та дверь ----
+        // door.glb автора — входная дверь квартиры с глазком: ей место только
+        // в своей двери (`Мир.СвояДверь.cs`, вечер 03.12: «модель двери я тебе
+        // уже дал»), не в межкомнатных проёмах и не в подъезде
         foreach (var ф in Directory.GetFiles(папка, "Мир*.cs"))
-            if (File.ReadAllText(ф).Contains("\"door.glb\"", StringComparison.Ordinal)
-                || File.ReadAllText(ф).Contains("+ \"door.glb", StringComparison.Ordinal))
-                плохо.Add($"{Path.GetFileName(ф)}: ставит в мир door.glb — входную дверь с глазком");
+        {
+            string т = File.ReadAllText(ф);
+            bool ставит = т.Contains("\"door.glb\"", StringComparison.Ordinal) || т.Contains("+ \"door.glb", StringComparison.Ordinal);
+            if (ставит && (Path.GetFileName(ф) != "Мир.СвояДверь.cs"
+                           || !т.Contains("СВОЯ_МОДЕЛЬ = МЕБЕЛЬ + \"door.glb\";", StringComparison.Ordinal)))
+                плохо.Add($"{Path.GetFileName(ф)}: ставит в мир door.glb — входную дверь с глазком — не своей двери");
+        }
         if (!File.Exists(Path.Combine(папка, "Мир.Двери.cs")))
             плохо.Add("нет Мир.Двери.cs — межкомнатных дверей и двери подъезда");
         return плохо;
