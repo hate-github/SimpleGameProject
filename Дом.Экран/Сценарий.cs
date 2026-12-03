@@ -165,6 +165,25 @@ public sealed class Сценарий
     private readonly Dictionary<string, string> _по_пути = new(StringComparer.Ordinal);
     private readonly Queue<string> _мысли_по_пути = new();
 
+    /// <summary>
+    /// Купленное сегодня, но не нужное шагу, который тогда шёл (`КУПИЛ…`). У прилавка
+    /// берут всё разом, пока мысль ещё на экране: проба вечера 03.12 купила тушёнку
+    /// под мысль «Все берут тушёнку…» — событие уходило мимо, и цель «взять тушёнку»
+    /// ждала его вечно. Шаг, который ждёт покупки, сперва берёт отсюда; взятое
+    /// уходит (одна покупка — одному шагу). Новый день — с пустого.
+    /// </summary>
+    private readonly List<string> _куплено = new();
+
+    /// <summary>Покупка — событие с этим началом («купил:батон»).</summary>
+    public const string КУПИЛ = "купил:";
+
+    /// <summary>Сколько купленного помнится для шагов впереди.</summary>
+    public int куплено_раньше => _куплено.Count;
+
+    /// <summary>Что шаг взял из купленного раньше — узел печатает в журнал
+    /// и забирает (`Вспомнено`).</summary>
+    private readonly Queue<string> _вспомнено = new();
+
     /// <summary>Номер текущего шага.</summary>
     public int номер { get; private set; }
 
@@ -543,7 +562,12 @@ public sealed class Сценарий
             var ш = _шаги[номер];
             string вид = Вид(ш);
             if (!САМ.Contains(вид))
-                return ш;
+            {
+                if (!Куплено_раньше(ш))
+                    return ш;
+                Дальше();               // ждал покупки, а она уже была
+                continue;
+            }
             switch (вид)
             {
                 case "метка":
@@ -620,21 +644,70 @@ public sealed class Сценарий
                     ? что == "дело:" + Строка(ш, "дело")
                     : Подходит(ждём, что);
                 if (!да)
-                    return false;
+                    break;
                 Дальше();
                 return true;
             case "все":
                 var надо = ((JsonArray)ш["все"]!).Select(н => н!.GetValue<string>()).ToList();
+                bool своё = false;
                 foreach (string н in надо)
                     if (Подходит(н, что))
+                    {
                         _было.Add(н);
+                        своё = true;
+                    }
+                if (!своё)
+                    break;
                 if (!надо.All(_было.Contains))
                     return false;
                 Дальше();
                 return true;
         }
+        // не нужное этому шагу — покупка помнится для шагов впереди
+        if (что.StartsWith(КУПИЛ, StringComparison.Ordinal))
+            _куплено.Add(что);
         return false;
     }
+
+    /// <summary>
+    /// Шаг ждёт покупки, которая уже была (`_куплено`): «ждать» — пройден;
+    /// «все» — купленное засчитано, пройден, когда засчитано всё. Взятое
+    /// из памяти уходит и ложится в `Вспомнено`.
+    /// </summary>
+    private bool Куплено_раньше(JsonObject ш)
+    {
+        if (_куплено.Count == 0)
+            return false;
+        switch (Вид(ш))
+        {
+            case "ждать":
+                string ждём = Строка(ш, "ждать");
+                int i = ждём == "дело" ? -1 : _куплено.FindIndex(к => Подходит(ждём, к));
+                if (i < 0)
+                    return false;
+                _вспомнено.Enqueue(_куплено[i]);
+                _куплено.RemoveAt(i);
+                return true;
+            case "все":
+                var надо = ((JsonArray)ш["все"]!).Select(н => н!.GetValue<string>()).ToList();
+                foreach (string н in надо)
+                {
+                    if (_было.Contains(н))
+                        continue;
+                    int j = _куплено.FindIndex(к => Подходит(н, к));
+                    if (j < 0)
+                        continue;
+                    _было.Add(н);
+                    _вспомнено.Enqueue(_куплено[j]);
+                    _куплено.RemoveAt(j);
+                }
+                return надо.All(_было.Contains);
+        }
+        return false;
+    }
+
+    /// <summary>Покупка, которую шаг взял из купленного раньше, — по одной, или null.</summary>
+    public string? Вспомнено() => _вспомнено.TryDequeue(out var в) ? в : null;
 
     /// <summary>Сколько из нужных событий шага «все» уже было.</summary>
     public (int было, int надо) Сделано_из()
@@ -655,6 +728,7 @@ public sealed class Сценарий
                 _было.Clear();
                 _по_пути.Clear();       // мысли по пути — того дня
                 _мысли_по_пути.Clear();
+                _куплено.Clear();       // купленное вчера — не сегодняшняя покупка
                 return;
             }
     }

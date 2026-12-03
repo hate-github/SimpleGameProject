@@ -124,8 +124,19 @@ public static partial class Проверки
         if (утро_з != "1 ДЕКАБРЯ" || утро1.Any(с => с.Contains("Тридцать", StringComparison.Ordinal) || с.Contains("Опять", StringComparison.Ordinal))
             || !утро2.Any(с => с.Contains("Тридцать", StringComparison.Ordinal)) || !утро2.Any(с => с.Contains("Света нет", StringComparison.Ordinal)))
             плохо.Add($"утро метели: «{утро_з}» — {string.Join(" / ", утро1)} | {string.Join(" / ", утро2)}");
-        if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs")).Contains("Календарь.Утро_метели(Помнит_метель, h.power_on)", StringComparison.Ordinal))
-            плохо.Add("утро метели: узел не показывает его экраном");
+        // под сценарием о батареях говорит мысль автора — экран молчит о них
+        var (_, утро3) = Дом.Экран.Календарь.Утро_метели(помнит_метель: false, свет: true, про_батареи: false);
+        var (_, утро4) = Дом.Экран.Календарь.Утро_метели(помнит_метель: false, свет: false, про_батареи: false);
+        if (утро3.Concat(утро4).Any(с => с.Contains("Батаре", StringComparison.Ordinal))
+            || !утро3.Contains("Свет пока есть.") || !утро4.Contains("Света нет.")
+            || !утро1.Any(с => с.Contains("Батаре", StringComparison.Ordinal)))
+            плохо.Add($"утро метели под сценарием: {string.Join(" / ", утро3)} | {string.Join(" / ", утро4)}");
+        // пробелы и переносы схлопнуты: вызов стоит в две строки
+        string узел_утро = string.Join(" ", File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs"))
+                                               .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (!узел_утро.Contains("Календарь.Утро_метели(Помнит_метель, h.power_on, про_батареи: _сценарий is null)",
+                                StringComparison.Ordinal))
+            плохо.Add("утро метели: узел не показывает его экраном (или говорит о батареях и под сценарием)");
         w($"  под прицелом: «{Дом.Экран.Календарь.Подсказка(-2, true)}», «{Дом.Экран.Календарь.Ходики(13.34)}»");
 
         // ---- 2. вещи на стенах ----
