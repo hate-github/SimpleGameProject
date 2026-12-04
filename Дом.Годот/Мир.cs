@@ -1087,7 +1087,7 @@ public partial class Мир : Node3D
     private bool Сосед_у_порога(Vector3 порог)
     {
         foreach (var ф in Сосед3D.Все)
-            if (GodotObject.IsInstanceValid(ф) && ф.идёт && Mathf.Abs(ф._где.Y - порог.Y) < 1.0f
+            if (GodotObject.IsInstanceValid(ф) && ф.Visible && ф.идёт && Mathf.Abs(ф._где.Y - порог.Y) < 1.0f
                 && new Vector2(ф._где.X - порог.X, ф._где.Z - порог.Z).Length() < 1.6f)
                 return true;
         return false;
@@ -1225,8 +1225,9 @@ public partial class Мир : Node3D
         AddChild(тело);
     }
 
-    /// <summary>Путь ведомого мимо перил (`Дом.Экран.Перила.Мимо`): первая
-    /// и последняя точки — как были.</summary>
+    /// <summary>Путь сетки мимо перил (`Дом.Экран.Перила.Мимо`): первая
+    /// и последняя точки — как были. Путь ведомого по лестнице строит
+    /// `Путь_ведомого`, а этим гнутся куски сетки в нём — до лестницы и после.</summary>
     public static Vector3[] Мимо_перил(Vector3[] путь)
     {
         if (_перила.Count == 0)
@@ -1234,6 +1235,36 @@ public partial class Мир : Node3D
         var мимо = Дом.Экран.Перила.Мимо(_перила, путь.Select(т => (т.X, т.Y, т.Z)).ToList());
         return мимо.Select(т => new Vector3(т.x, т.y, т.z)).ToArray();
     }
+
+    /// <summary>
+    /// Путь ведомого (шаг сценария «вести») из пути сетки: по середине маршей,
+    /// разворот на площадке дугой вокруг конца перил, до лестницы и после —
+    /// сеткой ещё раз (`Дом.Экран.ПутьВедомого`; автор 04.12: «он идёт
+    /// не посередине лестницы, а у самого края»). Готовый путь — точки через
+    /// 0.1 м; первая и последняя — как были.
+    /// </summary>
+    public Vector3[] Путь_ведомого(Vector3[] путь)
+    {
+        if (путь.Length < 2)
+            return путь;
+        var марши = _марши.Select(м => new Дом.Экран.ПутьВедомого.Марш(
+                м.x, м.ширина, м.низ, м.откуда, м.куда, м.подъём,
+                Площадка_за(м, м.откуда, м.куда), Площадка_за(м, м.куда, м.откуда), в_клетке: м.щель != 0))
+            .ToList();
+        var готово = Дом.Экран.ПутьВедомого.Построить(марши, путь.Select(Тройка).ToList(),
+            (а, б) => навигация?.Путь(Точкой(а), Точкой(б)) is { } п ? Мимо_перил(п).Select(Тройка).ToList() : null);
+        return готово.Select(Точкой).ToArray();
+    }
+
+    /// <summary>Сколько ровной площадки за концом марша <paramref name="конец"/>
+    /// по его оси (другой конец — <paramref name="другой"/>): к передней стене
+    /// шахты за промежуточной площадкой, к задней — за площадкой этажа.
+    /// У приямка площадок клетки нет — ноль (путь его и не правит).</summary>
+    private static float Площадка_за(Марш_ м, float конец, float другой)
+        => м.щель == 0 ? 0f : конец > другой ? ПЕРЁД - конец : конец - ЗАД;
+
+    private static (float x, float y, float z) Тройка(Vector3 т) => (т.X, т.Y, т.Z);
+    private static Vector3 Точкой((float x, float y, float z) т) => new(т.x, т.y, т.z);
 
     /// <summary>Откуда и докуда идёт марш: из гнезда, а нет гнезда —
     /// из запасных чисел.</summary>
@@ -2764,7 +2795,8 @@ public partial class Мир : Node3D
         float ближе = радиус;
         foreach (var ф in _люди.Values.Concat(_во_дворе.Values))
         {
-            if (!GodotObject.IsInstanceValid(ф) || !ф.IsInsideTree())
+            // спрятанный на время «вести» (`Сосед3D.Спрятать_кадр`) — его нет
+            if (!GodotObject.IsInstanceValid(ф) || !ф.IsInsideTree() || !ф.Visible)
                 continue;
             var п = ф.GlobalPosition;
             if (!любой_этаж && Mathf.Abs(п.Y - где.Y) > 1.2f)
@@ -2886,10 +2918,11 @@ public partial class Мир : Node3D
         Звуки.Пустить(п, поток, -9f, 0f);
     }
 
-    /// <summary>Все фигуры соседей в мире — в подъезде, во дворе, в магазине.</summary>
+    /// <summary>Все фигуры соседей в мире — в подъезде, во дворе, в магазине;
+    /// спрятанных на время «вести» (`Сосед3D.Спрятать_кадр`) — нет.</summary>
     public IEnumerable<Сосед3D> Все_фигуры
-        => _люди.Values.Concat(_во_дворе.Values).Where(ф => GodotObject.IsInstanceValid(ф) && ф.IsInsideTree())
-                 .Concat(Фигура_на_пороге is { } п ? new[] { п } : System.Array.Empty<Сосед3D>());
+        => _люди.Values.Concat(_во_дворе.Values).Where(ф => GodotObject.IsInstanceValid(ф) && ф.IsInsideTree() && ф.Visible)
+                 .Concat(Фигура_на_пороге is { Visible: true } п ? new[] { п } : System.Array.Empty<Сосед3D>());
 
     /// <summary>Фигура соседа по id — в подъезде, во дворе, на пороге (вечер 02.12: толкнул — обернулся).</summary>
     public Сосед3D? Сосед_по_id(string id)
