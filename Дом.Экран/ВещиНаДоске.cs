@@ -309,12 +309,13 @@ public static class ВещиНаДоске
                  -Vector3.UnitX, в_стену ? Vector3.UnitZ : Vector3.UnitY, МОЛОТОК_ДЛИНА);
 
     /// <summary>Монтировка: плоский конец (низ модели) — в точке
-    /// <paramref name="ост_x"/>, <paramref name="ост_y"/> (в щели или у руки),
-    /// лом — к хвосту, загиб — к зрителю.</summary>
-    public static Место? Монтировка(Рамка р, float ост_x, float ост_y, float хв_x, float хв_y)
+    /// <paramref name="ост_x"/>, <paramref name="ост_y"/> (в щели, на спице
+    /// штурвала или у руки) на высоте <paramref name="h_от"/>, лом — к хвосту
+    /// на высоте <paramref name="h_до"/>, загиб — к зрителю.</summary>
+    public static Место? Монтировка(Рамка р, float ост_x, float ост_y, float хв_x, float хв_y, float h_от = 0.08f, float h_до = 0.12f)
     {
-        var от = П(ост_x, ост_y, 0.08f);
-        var до = П(хв_x, хв_y, 0.12f);
+        var от = П(ост_x, ост_y, h_от);
+        var до = П(хв_x, хв_y, h_до);
         float длина = MathF.Max(МОНТИРОВКА_НЕ_КОРОЧЕ, new Vector2(хв_x - ост_x, хв_y - ост_y).Length() + 0.06f);
         return Вещью(р, new Vector3(0, р.мин.Y, 0), от, до - от, Vector3.UnitZ, длина, МОНТИРОВКА_ТОЛЩЕ);
     }
