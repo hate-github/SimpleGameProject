@@ -165,6 +165,24 @@ public static partial class Проверки
             if (!узел.Contains(текст, StringComparison.Ordinal))
                 плохо.Add($"узел: {беда}");
 
+        // свет лавки — ниже потолка (ночь 05.12): в 0.3 м под плитой он выжигал белое пятно
+        string походы = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.Походы.cs"));
+        var под = System.Text.RegularExpressions.Regex.Match(походы, @"СВЕТ_ПОД_ПОТОЛКОМ = ([0-9.]+)f;");
+        var в = System.Text.RegularExpressions.Regex.Match(походы, @"МАГАЗИН_В = ([0-9.]+)f;");
+        if (!под.Success || !в.Success)
+            плохо.Add("узел: не нашлось, на сколько свет лавки ниже потолка");
+        else
+        {
+            double ниже = double.Parse(под.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            double высота = double.Parse(в.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            if (ниже < 0.4 || высота - ниже < 1.8)
+                плохо.Add($"узел: свет лавки в {ниже} м под потолком {высота} м — ближе 0.4 м выжигает пятно, ниже 1.8 м от пола слепит");
+        }
+        int светов = System.Text.RegularExpressions.Regex.Matches(походы, @"Position = О\(0, МАГАЗИН_В - СВЕТ_ПОД_ПОТОЛКОМ, 0\)").Count;
+        int светильников = System.Text.RegularExpressions.Regex.Matches(походы, @"        Светильник\(О\(0, МАГАЗИН_В, 0\), ").Count;
+        if (светов != 2 || светильников != 2 || походы.Contains("МАГАЗИН_В - 0.3f", StringComparison.Ordinal))
+            плохо.Add($"узел: свет лавок не из-под светильника (светов ниже потолка {светов}, светильников {светильников} из двух)");
+
         w("  " + итог);
         return плохо;
     }

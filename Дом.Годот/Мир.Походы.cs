@@ -27,6 +27,10 @@ public partial class Мир
     /// до него не доставали.</summary>
     private static readonly Vector3 МАГАЗИН = new(300, 0, 0);
     private const float МАГАЗИН_Ш = 10f, МАГАЗИН_Г = 8f, МАГАЗИН_В = 3.2f;
+    /// <summary>Свет комнаты лавки — на столько ниже потолка (ночь 05.12): в 0.3 м
+    /// точечный свет выжигал на потолке белое пятно, как в зале магазина
+    /// (`ЛАМПА_НИЖЕ`); светит он из-под светильника, а не из пятна.</summary>
+    public const float СВЕТ_ПОД_ПОТОЛКОМ = 0.75f;
 
     /// <summary>Ворота в город — то, что под прицелом у проезда.</summary>
     public Предмет? Ворота { get; private set; }
@@ -159,9 +163,10 @@ public partial class Мир
         // лицом к прилавку, в +Z (фигура смотрит в −Z своих осей: «лицом» 0 ставил её
         // спиной к покупателям — нашла проба зала из файла, 04.12)
         продавщица.Встать(О(0.4f, 0, -2.1f), 180, "продавщица", твёрдый: true);
+        Светильник(О(0, МАГАЗИН_В, 0), new Color("#f2e6c8"));
         var л = new OmniLight3D
         {
-            Position = О(0, МАГАЗИН_В - 0.3f, 0),
+            Position = О(0, МАГАЗИН_В - СВЕТ_ПОД_ПОТОЛКОМ, 0),
             LightColor = new Color("#f2e6c8"),
             LightEnergy = 1.3f,
             OmniRange = 11f,
@@ -215,13 +220,37 @@ public partial class Мир
         var продавец = Сосед3D.Собрать("продавец", "продавец", new Color("#3a4a3a"), new Color("#8a6f56"));
         AddChild(продавец);
         продавец.Встать(О(-0.6f, 0, -2.1f), 180, "продавец", твёрдый: true);   // лицом к прилавку, как продавщица
+        Светильник(О(0, МАГАЗИН_В, 0), new Color("#e8e4d6"));
         AddChild(new OmniLight3D
         {
-            Position = О(0, МАГАЗИН_В - 0.3f, 0),
+            Position = О(0, МАГАЗИН_В - СВЕТ_ПОД_ПОТОЛКОМ, 0),
             LightColor = new Color("#e8e4d6"),
             LightEnergy = 1.2f,
             OmniRange = 11f,
         });
+    }
+
+    /// <summary>Светильник под потолком лавки: короб и две трубки дневного
+    /// света, что светятся сами (`потолок` — низ плиты потолка над серединой).</summary>
+    private void Светильник(Vector3 потолок, Color цвет)
+    {
+        Коробка(Материал(new Color("#d8d6cf"), 0.6f), new Vector3(1.3f, 0.06f, 0.26f), потолок + new Vector3(0, -0.03f, 0));
+        var трубка = new StandardMaterial3D
+        {
+            AlbedoColor = цвет,
+            EmissionEnabled = true,
+            Emission = цвет,
+            EmissionEnergyMultiplier = 1.6f,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        };
+        foreach (float z in new[] { -0.06f, 0.06f })
+            AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(1.2f, 0.035f, 0.035f) },
+                MaterialOverride = трубка,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Position = потолок + new Vector3(0, -0.08f, z),
+            });
     }
 
     /// <summary>Касса на прилавке: корпус, лоток, табло.</summary>
