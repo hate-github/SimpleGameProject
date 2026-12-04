@@ -188,6 +188,25 @@ public static partial class Проверки
                     плохо.Add($"точки сцен: «{т.имя}» в ({т.x:0.0}, {т.y:0.0}, {т.z:0.0}) — вне локации");
         }
 
+        // ---- 2а. id встроенных ресурсов сцен — латиницей ----
+        // (у `ext_resource` кириллица в id терпится: «1_дом» грузится молча.)
+        // Godot ругается «The scene unique ID must contain only letters, numbers,
+        // and underscores» на каждый `id="точка"` и грузит сцену дальше: ошибку
+        // видно только в журнале. Нашла проба показа (ночь 05.12) в точки.tscn.
+        int сцен = 0;
+        foreach (var ф in Directory.Exists(годот) ? Directory.GetFiles(годот, "*.tscn", SearchOption.AllDirectories) : [])
+        {
+            if (ф.Contains(Path.DirectorySeparatorChar + ".godot" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                || ф.Contains(Path.DirectorySeparatorChar + ".mcp" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                continue;
+            сцен++;
+            foreach (Match м in Regex.Matches(File.ReadAllText(ф), "\\[sub_resource [^\\]]*\\bid=\"([^\"]*)\""))
+                if (!Regex.IsMatch(м.Groups[1].Value, "^[A-Za-z0-9_]+$"))
+                    плохо.Add($"точки сцен: `{Path.GetRelativePath(годот, ф)}` — id ресурса «{м.Groups[1].Value}» не латиницей: Godot пишет ошибку в журнал на каждой загрузке");
+        }
+        if (сцен == 0)
+            плохо.Add("точки сцен: ни одной .tscn не прочитано — сторож id ресурсов идёт вхолостую");
+
         // ---- 3. сторожа мира и узла ----
         string мир_т = Код("Мир.Точки.cs"), мир = Код("Мир.cs"), сц = Код("ДомУзел.Сценарий.cs"), банда = Код("ДомУзел.Банда.cs");
         string прочитать = Тело(мир_т, "private void Точки_прочитать(");
@@ -230,7 +249,7 @@ public static partial class Проверки
                 плохо.Add("точки сцен: " + что);
 
         w($"  точки сцен: правило — четыре вида имён и двенадцать ошибок случаями, «годится», «крюк», рыск; файл — "
-          + $"{прочтено} узлов-точек, {человечков} человечков: {набор}");
+          + $"{прочтено} узлов-точек, {человечков} человечков: {набор}; id ресурсов латиницей в {сцен} сценах");
         return плохо;
     }
 
