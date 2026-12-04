@@ -17,7 +17,8 @@ public partial class Мир
     private Shader? _комната_шейдер;
     private readonly Dictionary<int, List<(MeshInstance3D плоскость, ShaderMaterial мат)>> _комнаты = new();
     private readonly Dictionary<int, Дом.Экран.Прихожая> _прихожие_окон = new();
-    private readonly Dictionary<int, (float видно, Color свет, float пелена)> _комнаты_было = new();
+    private readonly Dictionary<int, (float видно, Color свет, float пелена, float шторы)> _комнаты_было = new();
+    private readonly Dictionary<int, float> _шторы = new();
 
     /// <summary>Какая прихожая у квартиры — по виду двери (тот же снимок, что окна):
     /// комната за окном берёт её отделку и уклад.</summary>
@@ -38,7 +39,7 @@ public partial class Мир
         }
     }
 
-    private void Комнаты_кадр()
+    private void Комнаты_кадр(double delta)
     {
         foreach (var (кв, стекло) in _стёкла_квартир)
         {
@@ -55,10 +56,16 @@ public partial class Мир
             }
             var свет = м.Emission;
             float пелена = Дом.Экран.Комнаты.Пелена(_сквозь.GetValueOrDefault(кв, 1f));
+            // шторы съезжают за две секунды; комнату не видно — встают сразу
+            float шторы_цель = Дом.Экран.Комнаты.Задёрнуто(кв, _час_мира) ? 1f : 0f;
+            float шторы = видно <= 0.01f || !_шторы.TryGetValue(кв, out var ш) ? шторы_цель
+                        : Mathf.MoveToward(ш, шторы_цель, (float)delta * 0.5f);
+            _шторы[кв] = шторы;
             if (_комнаты_было.TryGetValue(кв, out var было) && Mathf.Abs(было.видно - видно) < 0.01f && было.пелена == пелена
+                && было.шторы == шторы
                 && Mathf.Abs(было.свет.R - свет.R) + Mathf.Abs(было.свет.G - свет.G) + Mathf.Abs(было.свет.B - свет.B) < 0.01f)
                 continue;
-            _комнаты_было[кв] = (видно, свет, пелена);
+            _комнаты_было[кв] = (видно, свет, пелена, шторы);
             foreach (var (пл, мат) in плоскости)
             {
                 if (!GodotObject.IsInstanceValid(пл))
@@ -67,6 +74,7 @@ public partial class Мир
                 мат.SetShaderParameter("shown", видно);
                 мат.SetShaderParameter("light_col", свет);
                 мат.SetShaderParameter("veil", пелена);
+                мат.SetShaderParameter("drawn", шторы);
             }
         }
     }
@@ -142,7 +150,8 @@ public partial class Мир
         {
             var п = _прихожие_окон.GetValueOrDefault(кв);
             int видно = плоскости.Count(к => GodotObject.IsInstanceValid(к.плоскость) && к.плоскость.Visible);
-            строки.Add($"кв{кв} {п?.уклад} окон {плоскости.Count} видно {видно} сила {_комнаты_было.GetValueOrDefault(кв).видно:0.00}");
+            строки.Add($"кв{кв} {п?.уклад} окон {плоскости.Count} видно {видно} сила {_комнаты_было.GetValueOrDefault(кв).видно:0.00}"
+                       + $" шторы {_шторы.GetValueOrDefault(кв):0.00}");
         }
         return строки.Count == 0 ? "комнат нет" : string.Join("; ", строки);
     }

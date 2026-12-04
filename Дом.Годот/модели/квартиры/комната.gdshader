@@ -23,6 +23,7 @@ uniform float soot = 0.0;
 uniform vec3 light_col : source_color = vec3(1.0, 0.79, 0.54);
 uniform float shown = 0.0;                    // 0..1 how bright the room is (glass glow)
 uniform float veil = 0.0;                     // 0..1 milky film or frost on the glass
+uniform float drawn = 0.0;                    // 0..1 curtains drawn for the night
 uniform float seed = 0.0;
 
 varying vec3 lp;
@@ -209,14 +210,16 @@ void fragment() {
 	} else {
 		col *= mix(vec3(1.0), light_col, 0.4) * 1.4;
 	}
-	// curtains at the glass edges and a tulle line on top
+	// curtains at the glass edges and a tulle line on top; drawn for the night
+	// they meet in the middle and the fabric glows from the lamp behind it
 	float u = (o.x + pane.x * 0.5) / pane.x;
 	float v = (o.y + pane.y * 0.5) / pane.y;
 	float cw = kitchen == 1 ? 0.1 : 0.16;
-	if (u < cw || u > 1.0 - cw) {
+	float reach = mix(cw, 0.505, clamp(drawn, 0.0, 1.0));
+	if (u < reach || u > 1.0 - reach) {
 		float fold = 0.75 + 0.25 * sin(u * 120.0 + seed);
 		vec3 cur = (kitchen == 1 ? vec3(0.85, 0.82, 0.7) : vec3(0.62, 0.42, 0.3)) * fold;
-		col = mix(col, cur * light_col * 0.85, 0.9);
+		col = mix(col, cur * light_col * mix(0.85, 1.15, drawn), 0.9);
 	} else if (v > 0.9) {
 		col = mix(col, vec3(0.9, 0.88, 0.82) * light_col * 0.8, 0.5);
 	}
