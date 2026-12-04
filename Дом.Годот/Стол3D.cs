@@ -50,8 +50,30 @@ public partial class Стол3D : SubViewportContainer
     private readonly int[] _занято = new int[4];
     private readonly Dictionary<long, StandardMaterial3D> _краски = new();
 
+    /// <summary>Модели вещей (нож, доска, молоток…) — пул копий по пути файла
+    /// и рамка модели в её осях; файла нет — `есть` ложно, и сценка рисует
+    /// вещь фигурами, как прежде.</summary>
+    private sealed class Модели
+    {
+        public PackedScene? сцена;
+        public Aabb рамка;
+        public readonly List<Node3D> пул = new();
+        public int занято;
+    }
+    private readonly Dictionary<string, Модели> _модели = new(System.StringComparer.Ordinal);
+
     /// <summary>Фигур в кадре — сколько поставлено (проба).</summary>
     public int Фигур => _занято[0] + _занято[1] + _занято[2] + _занято[3];
+
+    /// <summary>Моделей в кадре — по файлу (проба).</summary>
+    public string Моделей()
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var (путь, м) in _модели)
+            if (м.занято > 0)
+                sb.Append(sb.Length > 0 ? ", " : "").Append(путь[(путь.LastIndexOf('/') + 1)..]).Append(м.занято > 1 ? $"×{м.занято}" : "");
+        return sb.Length == 0 ? "моделей нет" : sb.ToString();
+    }
     public Вид Как => _как;
 
     public override void _Ready()
@@ -127,6 +149,8 @@ public partial class Стол3D : SubViewportContainer
         if (как != _как)
             Поставить(как);
         System.Array.Clear(_занято);
+        foreach (var м in _модели.Values)
+            м.занято = 0;
     }
 
     /// <summary>Кончить кадр: что не поставлено в этом кадре — спрятать.</summary>
@@ -135,6 +159,98 @@ public partial class Стол3D : SubViewportContainer
         for (int ф = 0; ф < _пул.Length; ф++)
             for (int i = _занято[ф]; i < _пул[ф].Count; i++)
                 _пул[ф][i].Visible = false;
+        foreach (var м in _модели.Values)
+            for (int i = м.занято; i < м.пул.Count; i++)
+                м.пул[i].Visible = false;
+    }
+
+    // ---- модели ----
+
+    private Модели Файл(string путь)
+    {
+        if (_модели.TryGetValue(путь, out var м))
+            return м;
+        м = new Модели();
+        if (ResourceLoader.Exists(путь) && GD.Load<PackedScene>(путь) is { } сцена)
+        {
+            м.сцена = сцена;
+            var корень = сцена.Instantiate<Node3D>();
+            bool первая = true;
+            var меши = new List<(MeshInstance3D, Transform3D)>();
+            if (корень is MeshInstance3D сам && сам.Mesh is not null)
+                меши.Add((сам, Transform3D.Identity));
+            меши.AddRange(Меши(корень, Transform3D.Identity));
+            foreach (var (меш, т) in меши)
+            {
+                var р = т * меш.GetAabb();
+                м.рамка = первая ? р : м.рамка.Merge(р);
+                первая = false;
+            }
+            корень.Free();
+            if (первая)
+                м.сцена = null;     // в файле нет ни одного меша — рисовать фигурами
+        }
+        _модели[путь] = м;
+        return м;
+    }
+
+    private static IEnumerable<(MeshInstance3D, Transform3D)> Меши(Node узел, Transform3D выше)
+    {
+        foreach (var ребёнок in узел.GetChildren())
+        {
+            var т = ребёнок is Node3D н ? выше * н.Transform : выше;
+            if (ребёнок is MeshInstance3D меш && меш.Mesh is not null)
+                yield return (меш, т);
+            foreach (var x in Меши(ребёнок, т))
+                yield return x;
+        }
+    }
+
+    /// <summary>Рамка модели в её осях (null — файла нет).</summary>
+    public Aabb? Рамка(string путь)
+        => _готов && Файл(путь) is { сцена: not null } м ? м.рамка : null;
+
+    /// <summary>Поставить модель в осях доски; false — файла нет (рисуй фигурами).</summary>
+    public bool Модель(string путь, Transform3D т, Color? налёт = null)
+    {
+        if (!_готов || Файл(путь) is not { сцена: { } сцена } м)
+            return false;
+        if (м.занято == м.пул.Count)
+        {
+            var н = сцена.Instantiate<Node3D>();
+            _доска.AddChild(н);
+            м.пул.Add(н);
+        }
+        var копия = м.пул[м.занято++];
+        копия.Visible = true;
+        копия.Transform = т;
+        // налёт — краска поверх своей (лом красным: чёрный на тёмной двери пропадал)
+        var поверх = налёт is { } ц ? Налёт(ц) : null;
+        if (копия.GetMeta("nalyot", "").AsString() != (поверх is null ? "" : ц_ключ(налёт!.Value)))
+        {
+            копия.SetMeta("nalyot", поверх is null ? "" : ц_ключ(налёт!.Value));
+            foreach (var (меш, _) in Меши(копия, Transform3D.Identity))
+                меш.MaterialOverlay = поверх;
+        }
+        return true;
+    }
+
+    private static string ц_ключ(Color ц) => ц.ToHtml();
+
+    private readonly Dictionary<string, StandardMaterial3D> _налёты = new(System.StringComparer.Ordinal);
+
+    private StandardMaterial3D Налёт(Color ц)
+    {
+        string к = ц_ключ(ц);
+        if (!_налёты.TryGetValue(к, out var м))
+            _налёты[к] = м = new StandardMaterial3D
+            {
+                AlbedoColor = ц,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                Roughness = 0.55f,
+                Metallic = 0.2f,
+            };
+        return м;
     }
 
     /// <summary>Точка поля на высоте h — в оси доски.</summary>
