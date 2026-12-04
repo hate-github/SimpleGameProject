@@ -1576,7 +1576,10 @@ public static partial class Проверки
                 ("сначала — ведение, подошедший и пропуск соседей",
                     Тело13(сц, "private void Сценарий_сначала()").Contains("Не_вести();\n        _подошёл = null;", StringComparison.Ordinal)
                     && Тело13(сц, "private void Сценарий_сначала()").Contains("Сосед3D.Героя_ведут = false;", StringComparison.Ordinal)),
-                ("ведёт по сетке ходьбы", сц.Contains("if (_мир.навигация?.Путь(где, цель) is not { } путь)", StringComparison.Ordinal)),
+                // с ночи 05.12 — через точки автора «вести_<куда>_через_<n>» (`Путь_через`):
+                // между ними и после — та же сетка, хвоста нет — пути нет
+                ("ведёт по сетке ходьбы", сц.Contains("if (Путь_через(куда, где, цель) is not { } путь)", StringComparison.Ordinal)
+                    && Тело13(сц, "private Vector3[]? Путь_через(").Contains("if (нав.Путь(от, цель) is not { Length: > 0 } хвост)\n            return null;", StringComparison.Ordinal)),
                 ("нет пути — на место, а не стоять", сц.Contains("_герой.GlobalPosition = цель;\n            путь = new[] { цель };", StringComparison.Ordinal)),
                 ("довели к воротам — сразу в магазин", сц.Contains("Пойти(магазин, ведут: true);", StringComparison.Ordinal)),
                 ("ушёл сценарий — не ведут", сц.Contains("if (_ведут_шаг is not null && !ReferenceEquals(с.Шаг(), _ведут_шаг))\n            Не_вести();", StringComparison.Ordinal)),
