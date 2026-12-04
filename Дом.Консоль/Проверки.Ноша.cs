@@ -502,10 +502,14 @@ public static partial class Проверки
             int н = узел.IndexOf("private void Ноша_в_кадре(", StringComparison.Ordinal);
             int к = н < 0 ? -1 : узел.IndexOf("\n    }\n", н, StringComparison.Ordinal);
             string кадр = к < 0 ? "" : узел[н..к];
-            if (!кадр.Contains("_герой.Ноша(Тара_в_руке(ноша));", StringComparison.Ordinal))
+            // корзинка магазина (ночь 05.12) — поверх тары: `В_руке_ноша` отдаёт
+            // «КОРЗИНКА:n», а без корзинки — то же правило `Тара_в_руке`
+            string корзина_ = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Корзина.cs"));
+            if (!кадр.Contains("_герой.Ноша(В_руке_ноша(ноша));", StringComparison.Ordinal)
+                || !корзина_.Contains("? $\"КОРЗИНКА:{Math.Min(к.Count, КОРЗИНКА_МЕСТ)}\" : Тара_в_руке(ноша);", StringComparison.Ordinal))
                 плохо.Add("ноша: рука не сверяется с ношей каждым кадром — до метели тара в руке "
                           + "не видна вовсе, в метель опаздывает до вопроса дома");
-            if (!кадр.Contains("_герой.Ноша(null);", StringComparison.Ordinal))
+            if (!кадр.Contains("_герой.Ноша(В_руке_ноша(null));", StringComparison.Ordinal))
                 плохо.Add("ноша: у героя без ноши (`я.ноша` — null) рука не пустеет");
             if (!узел.Contains("=> ноша is { пусто: false, тара: Тара т } ? т.ToString() : null;", StringComparison.Ordinal))
                 плохо.Add("ноша: правило руки (`Тара_в_руке`) сменилось — пустая тара в руке не видна, полная видна");
