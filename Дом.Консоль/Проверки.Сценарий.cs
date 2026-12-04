@@ -540,6 +540,7 @@ public static partial class Проверки
             // вещи, у которых сценарий ставит сектор, — мир их ставит
             string мир_мебель = Узел("Мир.Мебель.cs"), мир_вещи = Узел("Мир.cs"), холодильник = Узел("Мир.Холодильник.cs"),
                    походы = Узел("Мир.Походы.cs"), ячейка_мир = Узел("Мир.Ячейка.cs"), ячейка_узел = Узел("ДомУзел.Ячейка.cs"),
+                   плита_мир = Узел("Мир.Плита.cs"),
                    сцена = Узел("локация.tscn"), телефон = Узел("ТелефонUI.cs"), первые = Узел("ДомУзел.ПервыеШаги.cs"),
                    телефон_узел = Узел("ДомУзел.Телефон.cs"), мама = Узел("ДомУзел.Мама.cs"),
                    места_мыслей = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Экран", "Места.cs")).Replace("\r\n", "\n");
@@ -552,6 +553,8 @@ public static partial class Проверки
                         места_мыслей.Contains($"=> \"{в}\",", StringComparison.Ordinal)
                         && мир_вещи.Contains($"Для_мыслей(Дом.Экран.Вещь.{в.ToUpperInvariant()}", StringComparison.Ordinal),
                     "холодильник" => холодильник.Contains("\"холодильник_дверца\")", StringComparison.Ordinal),
+                    "плита" => плита_мир.Contains("0.08f, \"плита\");", StringComparison.Ordinal)
+                               && мир_вещи.Contains("        Газовая_плита(с, y, дальняя);", StringComparison.Ordinal),
                     "прилавок" => походы.Contains("0.1f, \"прилавок\");", StringComparison.Ordinal),
                     "своя_дверь" => сценарий.Contains("? \"своя_дверь\" :", StringComparison.Ordinal),
                     "выход" => сценарий.Contains("return \"выход\";", StringComparison.Ordinal),

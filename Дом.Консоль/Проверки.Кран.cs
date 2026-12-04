@@ -143,7 +143,9 @@ public static partial class Проверки
             if (Чай.Заварить(я, true, ручки).да)
                 плохо.Add("чай: заварился без воды");
             string колесо = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Колесо.cs"));
-            if (!колесо.Contains("if (Чаю_можно())", StringComparison.Ordinal))
+            // у печи — при её огне (`Огонь_у_печи`), у газовой плиты — при газе (ночь 05.12)
+            if (!колесо.Contains("if (Огонь_у_печи() && Чаю_можно())", StringComparison.Ordinal)
+                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Плита.cs")).Contains("if (Газ_есть() && Чаю_можно())", StringComparison.Ordinal))
                 плохо.Add("чай: в колесе печи чая нет (или он там и без огня и воды)");
             w($"  чай: «{ч.весть}», тепла +{ручки["чай_тепла"]}, настроения +{ручки["чай_настроения"]}");
         }
@@ -162,9 +164,9 @@ public static partial class Проверки
             if (я.warmth > 100)
                 плохо.Add("руки: согрелись выше ста");
             if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Колесо.cs")).Contains(
-                    "if (Огонь_дома())\n                        дела.Add(Дело(\"погреть руки\",".Replace("\n", Environment.NewLine), StringComparison.Ordinal)
+                    "if (Огонь_у_печи())\n                        дела.Add(Дело(\"погреть руки\",".Replace("\n", Environment.NewLine), StringComparison.Ordinal)
                 && !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Колесо.cs")).Replace("\r\n", "\n").Contains(
-                    "if (Огонь_дома())\n                        дела.Add(Дело(\"погреть руки\",", StringComparison.Ordinal))
+                    "if (Огонь_у_печи())\n                        дела.Add(Дело(\"погреть руки\",", StringComparison.Ordinal))
                 плохо.Add("руки: у горящей печи в колесе нет «погреть руки»");
             w($"  кран: погреть руки — «{р.весть}»");
         }

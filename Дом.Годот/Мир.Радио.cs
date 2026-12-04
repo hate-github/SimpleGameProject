@@ -16,7 +16,7 @@ public partial class Мир
 
     // где висит: точка в местной системе заготовки и куда смотрит (рыск
     // в её осях: 180 — в −z, −90 — в −lx); у дальней — на кухне у двери
-    private static readonly (float lx, float y, float z, float рыск) БЛИЖНЯЯ_РАДИО = (2.75f, 1.55f, -3.763f - 0.05f, 180f);
+    private static readonly (float lx, float y, float z, float рыск) БЛИЖНЯЯ_РАДИО = (4.17f, 1.55f, -3.763f - 0.05f, 180f);
     private static readonly (float lx, float y, float z, float рыск) ДАЛЬНЯЯ_РАДИО = (2.237f - 0.05f, 1.55f, 5.17f, -90f);
 
     private Node3D? _радио;

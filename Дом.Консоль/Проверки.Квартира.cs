@@ -264,6 +264,8 @@ public static partial class Проверки
             if (!File.ReadAllText(Path.Combine(годот, "Мир.cs")).Contains("Холодильник_ток(что.свет);", StringComparison.Ordinal))
                 плохо.Add("холодильник гудит и без тока");
         }
+        // ---- 6. газовая плита на кухне (ночь 05.12, `Проверки.Плита.cs`) ----
+        Плита_(плохо, w);
         if (!File.ReadAllText(Path.Combine(годот, "Мир.cs")).Contains("Радио_на_кухне(с, y, дальняя);", StringComparison.Ordinal))
             плохо.Add("радио нет на кухне: Радио_на_кухне не зовётся");
         string узел = File.ReadAllText(Path.Combine(годот, "ДомУзел.cs"));
