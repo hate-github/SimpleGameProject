@@ -108,6 +108,14 @@ public static partial class Проверки
         // что играет — сторожит «сценарий пролога», часть 7а
         foreach (string г in Голоса.МЫСЛИ)
             играют.Add(г);
+        // звуки шагов сценария пролога («звук»; полем — у «затемнения» и «смотреть»)
+        // играет узел сценария (`ДомУзел.Сценарий_кадр`); что они есть среди
+        // записей — раздел «сценарий пролога», часть 1
+        foreach (var ш in ((System.Text.Json.Nodes.JsonArray)System.Text.Json.Nodes.JsonNode.Parse(
+                     File.ReadAllText(Path.Combine(Пути.Корень, "data", Сценарий.ФАЙЛ)))!["шаги"]!)
+                 .OfType<System.Text.Json.Nodes.JsonObject>())
+            if (Сценарий.Строка(ш, "звук") is { Length: > 0 } в_сценарии)
+                играют.Add(в_сценарии);
         var молчат = Слух.ЗАПИСИ.Concat(Слух.КОДОМ).Where(з => !играют.Contains(з)
                                             && !приставки.Any(п => з.StartsWith(п, StringComparison.Ordinal)))
                                  .ToList();

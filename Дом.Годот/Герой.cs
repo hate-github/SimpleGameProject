@@ -61,6 +61,12 @@ public partial class Герой : CharacterBody3D
 	/// Встал — снято.</summary>
 	public Vector3? Глядеть_на { get; set; }
 
+	/// <summary>Предел скорости поворота к `Глядеть_на`, рад/с; 0 — без предела
+	/// (плавно за долю пути, как за ноутбуком). Сценарий («смотреть», автор 04.12:
+	/// «на него поворачивалась камера») ставит его, чтобы полукруг к стоящему
+	/// за спиной шёл около секунды, а не рывком за пару кадров.</summary>
+	public float Глядеть_предел { get; set; }
+
 	// ── Ведут ────────────────────────────────────────────────────────────
 	// Пролог по сценарию (заметки автора 03.12: «гг скорее выходил в прологе
 	// через анимации… по концу анимации он должен уже быть в магазине; если
@@ -746,10 +752,31 @@ public partial class Герой : CharacterBody3D
 		float гор = new Vector2(к.X, к.Z).Length();
 		if (гор < 0.05f)
 			return;
-		float доля = Mathf.Min(1f, delta * 4f);
-		Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, Mathf.Atan2(-к.X, -к.Z), доля), 0);
+		// доля — та же, по которой сцена считает, сколько ждать поворота (`Поворот.Секунд`)
+		float доля = Mathf.Min(1f, delta * Поворот.ДОЛЯ);
+		// шаг поворота — доля оставшегося угла; с пределом — не быстрее предела
+		float рыск = Mathf.Wrap(Mathf.Atan2(-к.X, -к.Z) - Rotation.Y, -Mathf.Pi, Mathf.Pi) * доля;
+		if (Глядеть_предел > 0f)
+			рыск = Mathf.Clamp(рыск, -Глядеть_предел * delta, Глядеть_предел * delta);
+		Rotation = new Vector3(0, Rotation.Y + рыск, 0);
 		float наклон = Mathf.Clamp(Mathf.Atan2(к.Y, гор), -1.4f, 1.4f);
-		_глаза.Rotation = new Vector3(Mathf.Lerp(_глаза.Rotation.X, наклон, доля), 0, 0);
+		float кивок = (наклон - _глаза.Rotation.X) * доля;
+		if (Глядеть_предел > 0f)
+			кивок = Mathf.Clamp(кивок, -Глядеть_предел * delta, Глядеть_предел * delta);
+		_глаза.Rotation = new Vector3(_глаза.Rotation.X + кивок, 0, 0);
+	}
+
+	/// <summary>Сколько осталось повернуться к точке (рад): больший из рыска
+	/// и наклона, как их считает `Навести`, — оба идут одним пределом разом.</summary>
+	public float Угол_до(Vector3 цель)
+	{
+		var к = цель - _глаза.GlobalPosition;
+		float гор = new Vector2(к.X, к.Z).Length();
+		if (гор < 0.05f)
+			return 0f;
+		float рыск = Mathf.Wrap(Mathf.Atan2(-к.X, -к.Z) - Rotation.Y, -Mathf.Pi, Mathf.Pi);
+		float наклон = Mathf.Clamp(Mathf.Atan2(к.Y, гор), -1.4f, 1.4f) - _глаза.Rotation.X;
+		return Mathf.Max(Mathf.Abs(рыск), Mathf.Abs(наклон));
 	}
 
 	/// <summary>
