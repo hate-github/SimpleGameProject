@@ -427,12 +427,108 @@ public static partial class Проверки
                          + $"без ноши — из шкафа «{Конфликт._fmt(из_шкафа)}»; за своей дверью не ловят";
         }
 
+        // ---- 8. ноша в руке — моделями (04.12.2026; автор: «создай в Blender пару
+        // моделей для игры») ----
+        // Сумка и рюкзак — `Satchel` и `Backpack` из `конвейер/ноша_кодом.py`
+        // в `модели/в_руках/код/`; `Герой.Ноша` ставит их через `Руки3D.Модель`
+        // (сперва модель автора под тем же именем), бруски — только когда файла
+        // нет. Уговор висящего — хват в начале координат, вещь вниз (glTF: Y
+        // вверх), лицом к +Z, к камере: карман выпирает вперёд сильнее, чем лямки
+        // назад. Пакеты — брусками, как были
+        string модели_итог;
+        {
+            string папка = Path.Combine(Пути.Корень, "Дом.Годот", "модели", "в_руках", "код");
+            var размеры = new List<string>();
+            foreach (string ассет in new[] { "Satchel", "Backpack" })
+            {
+                string путь = Path.Combine(папка, ассет + ".glb");
+                if (!File.Exists(путь))
+                {
+                    плохо.Add($"ноша: нет модели {ассет}.glb в в_руках/код (конвейер/ноша_кодом.py)");
+                    continue;
+                }
+                if (Границы_glb(путь) is not { } рамка)
+                {
+                    плохо.Add($"ноша: {ассет}.glb — не GLB или без сетки");
+                    continue;
+                }
+                var (мин, макс) = рамка;
+                if (макс[1] > 0.03 || мин[1] > -0.3 || мин[1] < -0.7)
+                    плохо.Add($"ноша: {ассет} не висит от хвата — по высоте {Текст.G(Math.Round(мин[1], 3))}…"
+                              + $"{Текст.G(Math.Round(макс[1], 3))} м, а надо от нуля вниз на 0.3–0.7");
+                if (Math.Abs(мин[0] + макс[0]) > 0.03)
+                    плохо.Add($"ноша: у {ассет} хват не посередине ширины");
+                if (макс[2] <= -мин[2])
+                    плохо.Add($"ноша: {ассет} смотрит не к камере (+Z) — карман сзади");
+                размеры.Add($"{ассет} {Текст.G(Math.Round(макс[0] - мин[0], 2))}×{Текст.G(Math.Round(-мин[1], 2))} м");
+            }
+            if (!File.Exists(Path.Combine(Пути.Корень, "конвейер", "ноша_кодом.py")))
+                плохо.Add("ноша: нет конвейер/ноша_кодом.py — модели тары не пересобрать");
+            string герой = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Герой.cs"));
+            foreach (var (тара, ассет) in new[] { ("СУМКА", "Satchel"), ("РЮКЗАК", "Backpack") })
+            {
+                int i = герой.IndexOf($"case \"{тара}\":", StringComparison.Ordinal);
+                int конец = i < 0 ? -1 : герой.IndexOf("break;", i, StringComparison.Ordinal);
+                string ветка = конец < 0 ? "" : герой[i..конец];
+                if (!ветка.Contains($"if (!Модель_ноши(\"{ассет}\"", StringComparison.Ordinal))
+                    плохо.Add($"ноша: {тара} в руке героя — не модель {ассет}");
+                else if (!ветка.Contains("Брус(", StringComparison.Ordinal))
+                    плохо.Add($"ноша: у {тара} нет брусков на случай, когда файла нет");
+            }
+            if (!герой.Contains("if (Руки3D.Модель(ассет) is not { } м)", StringComparison.Ordinal))
+                плохо.Add("ноша: модель тары берётся мимо `Руки3D.Модель` — модель автора её бы не сменила");
+            // рука сверяется с ношей каждым кадром (`ДомУзел.Ноша_в_кадре`), а не только
+            // на вопросе дома: до метели вопросов нет — тара в руке не появлялась
+            // вовсе, в метель приходила и уходила с опозданием (нашла проба)
+            string узел = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs")).Replace("\r\n", "\n");
+            int н = узел.IndexOf("private void Ноша_в_кадре(", StringComparison.Ordinal);
+            int к = н < 0 ? -1 : узел.IndexOf("\n    }\n", н, StringComparison.Ordinal);
+            string кадр = к < 0 ? "" : узел[н..к];
+            if (!кадр.Contains("_герой.Ноша(Тара_в_руке(ноша));", StringComparison.Ordinal))
+                плохо.Add("ноша: рука не сверяется с ношей каждым кадром — до метели тара в руке "
+                          + "не видна вовсе, в метель опаздывает до вопроса дома");
+            if (!кадр.Contains("_герой.Ноша(null);", StringComparison.Ordinal))
+                плохо.Add("ноша: у героя без ноши (`я.ноша` — null) рука не пустеет");
+            if (!узел.Contains("=> ноша is { пусто: false, тара: Тара т } ? т.ToString() : null;", StringComparison.Ordinal))
+                плохо.Add("ноша: правило руки (`Тара_в_руке`) сменилось — пустая тара в руке не видна, полная видна");
+            модели_итог = $"{string.Join(", ", размеры)} (в_руках/код), без файла — бруски; пакеты — бруски; "
+                          + "рука — каждым кадром";
+        }
+
         w($"  ход «сам»: {сам_итог}");
         w($"  обыск: {часы_итог}");
         w($"  тара: {тара_итог}; найденное дома — только после разгрузки");
         w($"  шум: {шум_итог}");
         w($"  ночь: {ночь_итог}; в движке разгружает только порог");
         w($"  отъём: {отъём_итог}");
+        w($"  в руке: {модели_итог}");
         return плохо;
+    }
+
+    /// <summary>Границы сетки GLB по POSITION всех примитивов (min/max по трём осям,
+    /// glTF: Y вверх; `Рамка_glb` раздела «проходы» даёт только ширину и глубину);
+    /// не GLB или без сетки — null.</summary>
+    private static (double[] мин, double[] макс)? Границы_glb(string путь)
+    {
+        var б = File.ReadAllBytes(путь);
+        if (б.Length < 20 || BitConverter.ToUInt32(б, 0) != 0x46546C67)   // «glTF»
+            return null;
+        int n = (int)BitConverter.ToUInt32(б, 12);
+        var j = System.Text.Json.Nodes.JsonNode.Parse(System.Text.Encoding.UTF8.GetString(б, 20, n))!;
+        double[] мин = { double.MaxValue, double.MaxValue, double.MaxValue };
+        double[] макс = { double.MinValue, double.MinValue, double.MinValue };
+        bool есть = false;
+        foreach (var м in j["meshes"]?.AsArray() ?? new System.Text.Json.Nodes.JsonArray())
+            foreach (var п in м!["primitives"]!.AsArray())
+            {
+                var а = j["accessors"]![п!["attributes"]!["POSITION"]!.GetValue<int>()]!;
+                for (int k = 0; k < 3; k++)
+                {
+                    мин[k] = Math.Min(мин[k], а["min"]![k]!.GetValue<double>());
+                    макс[k] = Math.Max(макс[k], а["max"]![k]!.GetValue<double>());
+                }
+                есть = true;
+            }
+        return есть ? (мин, макс) : null;
     }
 }
