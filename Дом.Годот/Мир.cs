@@ -2572,6 +2572,31 @@ public partial class Мир : Node3D
         return $"стоять {id}";
     }
 
+    /// <summary>Проба (только песочница, `ДомУзел.Проба_держит`): пробному соседу
+    /// вещь в руки и стоять или бить — как в игре, через `Держать`.</summary>
+    public string Проба_держит(string id, string ассет, bool бьёт)
+    {
+        var ф = _соседи?.GetChildren().OfType<Сосед3D>()
+                    .FirstOrDefault(х => х.Name == $"сосед_{id}" && GodotObject.IsInstanceValid(х));
+        if (ф is null)
+            return $"держит {id}: нет фигуры";
+        // пустой ассет — только сказать, как держит сейчас (после кадров позы)
+        if (ассет.Length > 0)
+            ф.Держать(new Дом.Экран.Руки(ассет, ассет, false),
+                      new Дом.Экран.Движение(бьёт ? Дом.Экран.Анимация.Attack : Дом.Экран.Анимация.Idle, ассет));
+        var в = ф.руки.GetChildren().OfType<Node3D>().FirstOrDefault();
+        if (в is null)
+            return $"держит {id}: пусто";
+        var ось = -в.GlobalBasis.Z;
+        if (в.Name.ToString().Contains("Knife", StringComparison.Ordinal))
+            ось = в.GlobalBasis.Y;
+        var лицо = (-ф.GlobalBasis.Z with { Y = 0 }).Normalized();
+        var по_полу = ось with { Y = 0 };
+        float вниз = Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(-ось.Normalized().Y, -1f, 1f)));
+        float вбок = по_полу.LengthSquared() < 1e-6f ? 0f : Mathf.RadToDeg(лицо.AngleTo(по_полу.Normalized()));
+        return FormattableString.Invariant($"держит {id}: {в.Name}, ось вниз {вниз:0}°, от лица {вбок:0}°, у кисти {в.GlobalPosition.DistanceTo(ф.руки.GlobalPosition):0.00} м");
+    }
+
     /// <summary>Где у двери <paramref name="кв"/> встаёт гость — для проб
     /// (`Место_у_двери`): x y z и лицом.</summary>
     public string Проба_у_двери(int кв)

@@ -1377,6 +1377,24 @@ public partial class ДомУзел
     public string Проба_стоять(string id, float x, float y, float z, float лицом, float секунд)
         => !Пути.Песочница ? "не песочница" : _мир.Проба_стоять(id, new Vector3(x, y, z), лицом, секунд);
 
+    /// <summary>Проба (только песочница): пробный сосед <paramref name="id"/> встаёт
+    /// в <paramref name="метров"/> перед героем (и <paramref name="вбок"/> вправо)
+    /// лицом к нему на минуту; <paramref name="поворот"/> — ещё столько градусов.</summary>
+    public string Проба_перед_героем(string id, float метров, float вбок, float поворот)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        var вперёд = -_герой.GlobalTransform.Basis.Z with { Y = 0 };
+        var вправо = _герой.GlobalTransform.Basis.X with { Y = 0 };
+        var где = _герой.GlobalPosition + вперёд.Normalized() * метров + вправо.Normalized() * вбок;
+        return _мир.Проба_стоять(id, где, Mathf.RadToDeg(_герой.GlobalRotation.Y) + 180f + поворот, 60f);
+    }
+
+    /// <summary>Проба (только песочница): пробному соседу <paramref name="id"/> в руки
+    /// вещь по ассету (`Мир.Проба_держит`); <paramref name="бьёт"/> — клип удара.</summary>
+    public string Проба_держит(string id, string ассет, bool бьёт)
+        => !Пути.Песочница ? "не песочница" : _мир.Проба_держит(id, ассет, бьёт);
+
     /// <summary>Проба: пробный гость идёт к двери и стоит у косяка (`Мир.Проба_в_гости`).</summary>
     public string Проба_в_гости(string id, float ax, float ay, float az, int кв, float стоять)
         => !Пути.Песочница ? "не песочница" : _мир.Проба_в_гости(id, new Vector3(ax, ay, az), кв, стоять);
@@ -1854,6 +1872,20 @@ public partial class ДомУзел
             с.Достать(id, я, _инструменты);
         return с.в_руках ?? "руки пусты";
     }
+
+    /// <summary>Проба (только песочница): поза вещи <paramref name="ассет"/> у камеры
+    /// вместо `Хват.ГЕРОЯ` и взять заново — подбор хвата по снимкам.</summary>
+    public string Проба_хват(string ассет, float x, float y, float z, float тангаж, float рыск, float крен)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        Руки3D.ПРОБА_ПОЗЫ[ассет] = new Дом.Экран.Поза(x, y, z, тангаж, рыск, крен);
+        _герой.руки.Взять_заново();
+        return _герой.руки.Проба();
+    }
+
+    /// <summary>Проба: что в руке героя и как держит (`Руки3D.Проба`).</summary>
+    public string Проба_рука_героя() => !Пути.Песочница ? "не песочница" : _герой.руки.Проба();
 
     /// <summary>Проба: герою голод (только песочница) и мысль о себе — сейчас же.</summary>
     public string Проба_о_себе()
