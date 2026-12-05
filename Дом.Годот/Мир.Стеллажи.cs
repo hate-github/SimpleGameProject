@@ -9,6 +9,9 @@
 // по рамке секции, как прежние полосы. Нет файла — полосы на тех же высотах.
 // Раздел «строительный», часть 8 (`Проверки.Стеллажи.cs`) сверяет полки
 // с вершинами модели, место — со стенами лавки, товар — с полками и стойками.
+// Те же секции — в кладовой участка (`Мир.Участок.cs`, две у задней стены):
+// там был дощатый брус, а коробки второго и третьего ряда висели перед ним
+// в воздухе.
 
 using Godot;
 
@@ -49,26 +52,37 @@ public partial class Мир
             return;
         }
         for (int i = 0; i < СТЕЛЛАЖИ_X.Length; i++)
-        {
-            if (сцена.Instantiate() is not Node3D стеллаж)
-                continue;
-            var где = середина + new Vector3(СТЕЛЛАЖИ_X[i], 0, 0);
-            стеллаж.Name = $"стеллаж_строительного_{i}";
-            стеллаж.Position = где;
-            AddChild(стеллаж);
-            var тело = new StaticBody3D { Position = где + new Vector3(0, СТЕЛЛАЖ_ТВЁРДО.Y / 2, 0) };
-            тело.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = СТЕЛЛАЖ_ТВЁРДО } });
-            AddChild(тело);
-        }
+            Секция_стеллажа(сцена, середина + new Vector3(СТЕЛЛАЖИ_X[i], 0, 0), $"стеллаж_строительного_{i}");
+    }
+
+    /// <summary>Есть ли файл секции (участок без него ставит прежний брус).</summary>
+    private static bool Стеллаж_есть()
+        => ResourceLoader.Exists(СТРОЙМАГ_МОДЕЛИ + "SteelRack.glb");
+
+    /// <summary>Одна секция нулём в точку <paramref name="где"/> (пол под её
+    /// серединой, лицо — +Z) и твёрдость по рамке.</summary>
+    private void Секция_стеллажа(PackedScene? сцена, Vector3 где, string имя)
+    {
+        сцена ??= GD.Load<PackedScene>(СТРОЙМАГ_МОДЕЛИ + "SteelRack.glb");
+        if (сцена?.Instantiate() is not Node3D стеллаж)
+            return;
+        стеллаж.Name = имя;
+        стеллаж.Position = где;
+        AddChild(стеллаж);
+        var тело = new StaticBody3D { Position = где + new Vector3(0, СТЕЛЛАЖ_ТВЁРДО.Y / 2, 0) };
+        тело.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = СТЕЛЛАЖ_ТВЁРДО } });
+        AddChild(тело);
     }
 
     /// <summary>Сколько секций стоит (проба).</summary>
     public string Стеллажи_вид()
     {
-        int n = 0;
+        int n = 0, у = 0;
         foreach (var н in GetChildren())
             if (н.Name.ToString().StartsWith("стеллаж_строительного_", StringComparison.Ordinal))
                 n++;
-        return $"стеллажи: секций {n}";
+            else if (н.Name.ToString().StartsWith("стеллаж_участка_", StringComparison.Ordinal))
+                у++;
+        return $"стеллажи: секций {n}, в участке {у}";
     }
 }
