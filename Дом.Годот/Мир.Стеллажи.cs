@@ -74,15 +74,33 @@ public partial class Мир
         AddChild(тело);
     }
 
+    /// <summary>Мешок угля моделью (`CoalSack`, тот же конвейер) нулём в точку —
+    /// низ на листе полки; нечётные развёрнуты задом наперёд, чтобы бугры
+    /// не повторялись. Нет файла — false, и лавка ставит прежний брусок
+    /// (модель — внутри него, сверяет раздел).</summary>
+    private bool Мешок_угля(Vector3 где, int i)
+    {
+        string путь = СТРОЙМАГ_МОДЕЛИ + "CoalSack.glb";
+        if (!ResourceLoader.Exists(путь) || GD.Load<PackedScene>(путь)?.Instantiate() is not Node3D мешок)
+            return false;
+        мешок.Name = $"мешок_угля_{i}";
+        мешок.Position = где;
+        мешок.Rotation = new Vector3(0, i % 2 == 1 ? Mathf.Pi : 0f, 0);
+        AddChild(мешок);
+        return true;
+    }
+
     /// <summary>Сколько секций стоит (проба).</summary>
     public string Стеллажи_вид()
     {
-        int n = 0, у = 0;
+        int n = 0, у = 0, м = 0;
         foreach (var н in GetChildren())
             if (н.Name.ToString().StartsWith("стеллаж_строительного_", StringComparison.Ordinal))
                 n++;
             else if (н.Name.ToString().StartsWith("стеллаж_участка_", StringComparison.Ordinal))
                 у++;
-        return $"стеллажи: секций {n}, в участке {у}";
+            else if (н.Name.ToString().StartsWith("мешок_угля_", StringComparison.Ordinal))
+                м++;
+        return $"стеллажи: секций {n}, в участке {у}, мешков угля {м}";
     }
 }
