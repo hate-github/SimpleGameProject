@@ -27,6 +27,13 @@ public partial class Мир
     /// <summary>Середина секции от задней стены лавки (z).</summary>
     public const float СТЕЛЛАЖ_ОТ_СТЕНЫ = 0.4f;
 
+    /// <summary>Коробки с инструментом на верхней полке — картон в разный тон:
+    /// цветами товара продуктовой лавки они выходили детскими кубиками (снимок пробы).</summary>
+    private static readonly Color[] КАРТОН_СТРОЙКИ =
+    {
+        new("#8b6c45"), new("#76593a"), new("#9a7c55"), new("#6d5539"),
+    };
+
     /// <summary>Твёрдость секции — по её рамке.</summary>
     public static readonly Vector3 СТЕЛЛАЖ_ТВЁРДО = new(1.99f, 2.4f, 0.61f);
 
