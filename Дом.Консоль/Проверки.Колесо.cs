@@ -99,14 +99,35 @@ public static partial class Проверки
         int мышь_до = мышь < 0 ? -1 : дом.IndexOf("_герой.Свободен = !занят;", мышь, StringComparison.Ordinal);
         if (мышь < 0 || мышь_до < 0 || !дом[мышь..мышь_до].Contains("_колесо.открыт", StringComparison.Ordinal))
             плохо.Add("колесо: открытое колесо не держит мышь — герой ходит, пока выбирает");
-        if (!дом.Contains("Колесо.Под_прицелом(под, Жми, Есть_дела_прицела(под))", StringComparison.Ordinal)
-            || !дом.Contains("string под = _герой.Свободен ? Под_прицелом() : \"\";", StringComparison.Ordinal))
+        if (!дом.Contains("Колесо_под_прицелом(под, Жми, Есть_дела_прицела(под))", StringComparison.Ordinal)
+            || !дом.Contains("string текст = Колесо.Под_прицелом(под, жми, дела);", StringComparison.Ordinal)
+            || !дом.Contains("string под = Под_прицелом_кадр();", StringComparison.Ordinal))
             плохо.Add("колесо: подсказка прицела не через колесо — дела висят строками");
+        // подсказка прицела (ночь 09.12, Б8): на смене цели и после экрана — сразу,
+        // цель та же — раз в 0.1 с; колесо — строкой от тех же трёх строк
+        string дом_н = дом.Replace("\r\n", "\n");
+        if (!дом_н.Contains("        if (!_герой.Свободен)\n        {\n            _подсказка_цель = null;\n            return \"\";\n        }", StringComparison.Ordinal)
+            || !дом_н.Contains("        var цель = new ЦельПодсказки(_герой.Перед_предметом, _герой.Перед_выходом, _герой.Перед_соседом,\n"
+                               + "                                     _герой.Перед_дверью, _герой.Окликнуть, _окликнут, _на_экране, _цель,\n"
+                               + "                                     Дом_спит, _партия);", StringComparison.Ordinal)
+            || !дом_н.Contains("        if (_подсказка_цель is { } была && ЦельПодсказки.Та_же(была, цель) && сейчас - _подсказка_в < ПОДСКАЗКА_МС)\n            return _подсказка_под;", StringComparison.Ordinal)
+            || !дом_н.Contains("            => ReferenceEquals(а.предмет, б.предмет) && а.выход == б.выход\n"
+                               + "               && string.Equals(а.сосед, б.сосед, System.StringComparison.Ordinal) && а.дверь == б.дверь\n"
+                               + "               && string.Equals(а.даль, б.даль, System.StringComparison.Ordinal)\n"
+                               + "               && string.Equals(а.окликнут, б.окликнут, System.StringComparison.Ordinal)\n"
+                               + "               && ReferenceEquals(а.экран, б.экран) && а.цель == б.цель && а.спит == б.спит\n"
+                               + "               && ReferenceEquals(а.партия, б.партия);", StringComparison.Ordinal)
+            || !дом_н.Contains("    private const ulong ПОДСКАЗКА_МС = 100;", StringComparison.Ordinal)
+            || !дом_н.Contains("        _подсказка_свежая = true;\n        _подсказка_под = Под_прицелом();", StringComparison.Ordinal)
+            || !дом_н.Contains("        if (_колесо_под is { } было && было.дела == дела\n"
+                               + "            && string.Equals(было.под, под, System.StringComparison.Ordinal)\n"
+                               + "            && string.Equals(было.жми, жми, System.StringComparison.Ordinal))\n            return было.текст;", StringComparison.Ordinal))
+            плохо.Add("колесо: подсказка прицела запаздывает на смене цели или после экрана — или снова собирается каждый кадр");
         // замечание автора 02.12: «сначала [E], потом надпись, и она выезжает снизу»
         string кол_узел = Узел("ДомУзел.Колесо.cs").Replace("\r\n", "\n");
         string плашка = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "СтрокаНаФоне.cs")).Replace("\r\n", "\n");
         if (Дом.Экран.Колесо.Под_прицелом("", "[E]", true).Length != 0
-            || !кол_узел.Contains("if (!сменилось && ++_дела_прицела_кадр % 5 != 0)\n            return _есть_дела_прицела;\n        _дела_прицела_под = под;", StringComparison.Ordinal)
+            || !кол_узел.Contains("if (!сменилось && !_подсказка_свежая)\n            return _есть_дела_прицела;\n        _дела_прицела_под = под;", StringComparison.Ordinal)
             || !плашка.Contains("\n        л.Size = new Vector2(ш, л.Size.Y);\n        л.UpdateMinimumSize();\n        л.Size = new Vector2(ш, в);", StringComparison.Ordinal))
             плохо.Add("колесо: под прицелом мигает — метка без цели, признак дел от прошлой цели или плашка по старой ширине");
         if (!дом.Contains("Колесо_вещи(где, эта);", StringComparison.Ordinal))
