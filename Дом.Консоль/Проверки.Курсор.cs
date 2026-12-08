@@ -62,7 +62,9 @@ public static partial class Проверки
                 Беда("мышь в `Мышь` ставится не одним местом — второе обходит правило");
         }
         string герой = Файл("Герой.cs");
-        if (!герой.Contains("public Vector2 Взгляд => new(Rotation.Y, _глаза?.Rotation.X ?? 0);", StringComparison.Ordinal))
+        // связанный в логове психа (08.12) смотрит головой — рыск и наклон головы
+        if (!герой.Contains("public Vector2 Взгляд => Связан ? new(Rotation.Y + _голова_рыск, _голова_наклон)", StringComparison.Ordinal)
+            || !герой.Contains(": new(Rotation.Y, _глаза?.Rotation.X ?? 0);", StringComparison.Ordinal))
             Беда("герой не отдаёт взгляд — рыск тела и наклон глаз");
 
         if (плохо.Count == 0)

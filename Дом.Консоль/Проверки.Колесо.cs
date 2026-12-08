@@ -331,7 +331,7 @@ public static partial class Проверки
             string тиш = Узел("ДомУзел.Тишина.cs");
             if (!тиш.Contains("|| !Мир.Во_дворе(_герой.GlobalPosition) || _герой.глаза.Rotation.X < ВВЕРХ_РАД)", StringComparison.Ordinal)
                 || !тиш.Contains("Тишина.Небо(_пролог is not null ? null : _партия!.сеанс.дом.режим, Тишина.Ночь(_час_радио), Помнит_метель)", StringComparison.Ordinal)
-                || !Узел("ДомУзел.cs").Replace("\r\n", "\n").Contains("\n        Небо_кадр(delta);", StringComparison.Ordinal))
+                || !Узел("ДомУзел.cs").Replace("\r\n", "\n").Contains("\n            Небо_кадр(delta);", StringComparison.Ordinal))   // под «не в логове психа»
                 плохо.Add("колесо: небо — думается не во дворе, не глядя вверх или не по погоде дома");
             w($"  колесо: небо — «{небо[0]}» / «{небо[4]}»");
         }
@@ -437,7 +437,7 @@ public static partial class Проверки
                 плохо.Add($"колесо: своё окно — слова не по свету, метели или памяти: {string.Join(" / ", слова)}");
             string ветки = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.СВеток.cs"));
             string тиш = Узел("ДомУзел.Тишина.cs").Replace("\r\n", "\n");
-            if (!Узел("ДомУзел.cs").Replace("\r\n", "\n").Contains("\n        Своё_окно_кадр(delta);", StringComparison.Ordinal)
+            if (!Узел("ДомУзел.cs").Replace("\r\n", "\n").Contains("\n            Своё_окно_кадр(delta);", StringComparison.Ordinal)   // под «не в логове психа»
                 || !тиш.Contains("if ((о - глаз).Length() > 40f || от_взгляда > НА_ОКНО_РАД)", StringComparison.Ordinal)
                 || !Узел("Мир.cs").Contains("_свои_окна.Add(Точка(с, lx, y + (ПОДОКОННИК + ПЕРЕМЫЧКА) / 2, z));", StringComparison.Ordinal)
                 || !Узел("Мир.cs").Replace("\r\n", "\n").Contains("\n        _свои_окна.Clear();\n", StringComparison.Ordinal)

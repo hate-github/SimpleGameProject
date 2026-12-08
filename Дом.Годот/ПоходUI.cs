@@ -556,4 +556,19 @@ public partial class ПоходUI : PanelContainer
             }
         }
     }
+
+    /// <summary>Проба (только песочница): виден ли ответ <paramref name="i"/>
+    /// (реплика допечатана, не серый) — и нажать его, если <paramref name="нажать"/>.</summary>
+    public string Проба_ответ(int i, bool нажать)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        if (!Visible || i < 0 || i >= _ответы.Count)
+            return $"нет ответа {i}: ответов {_ответы.Count}, окно {(Visible ? "открыто" : "закрыто")}";
+        if (_видно >= 0 || _ответы[i].Disabled)
+            return $"ответ {i} не виден: {(_видно >= 0 ? "печатается" : "серый")}";
+        if (нажать)
+            _ответы[i].EmitSignal(BaseButton.SignalName.Pressed);
+        return $"{(нажать ? "ответил" : "видно")} {i}: {_ответы[i].Text}";
+    }
 }

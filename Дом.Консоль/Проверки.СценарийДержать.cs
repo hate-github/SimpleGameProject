@@ -123,8 +123,11 @@ public static partial class Проверки
                            + "узел отпустит его посреди сцены (нет «держать: false» перед ним)");
                 switch (вид)
                 {
-                    case "конец":
+                    case "конец" or "выстрел":
                         return (true, развилки);
+                    case "раскачать":
+                        с.Перейти(Сценарий.Строка(ш, "удача"));
+                        break;
                     case "окно":
                         int вариантов = Math.Max(1, с.Ответы_видны(ш).Count);
                         if (подходит is string кто && Сценарий.Строка(ш, "лицо") == кто)
@@ -327,7 +330,7 @@ public static partial class Проверки
         foreach (var (что, есть) in new (string, bool)[]
         {
             ("держит — герой скован: ни шага, ни поворота мышью",
-                Тело20(узел, "    private void Мышь()").Contains("|| Сценарий_держит;", StringComparison.Ordinal)
+                Тело20(узел, "    private void Мышь()").Contains("|| Сценарий_держит && !_герой.Связан", StringComparison.Ordinal)
                 && сц.Contains("    private bool Сценарий_держит => _сценарий is { кончен: false, держит: true } && _партия is not null;", StringComparison.Ordinal)),
             ("шаг ждёт игрока, а героя держат — узел отпускает",
                 кадр.Contains("if (с.держит && с.Шаг() is { } ждёт_игрока && Сценарий.Ждёт_игрока(ждёт_игрока))\n        {\n            с.Не_держать();", StringComparison.Ordinal)),
@@ -357,7 +360,7 @@ public static partial class Проверки
                 навести.Contains("float доля = Mathf.Min(1f, delta * Поворот.ДОЛЯ);", StringComparison.Ordinal)
                 && навести.Contains("рыск = Mathf.Clamp(рыск, -Глядеть_предел * delta, Глядеть_предел * delta);", StringComparison.Ordinal)
                 && навести.Contains("кивок = Mathf.Clamp(кивок, -Глядеть_предел * delta, Глядеть_предел * delta);", StringComparison.Ordinal)
-                && герой.Contains("\t\tif (Глядеть_на is { } цель && Скован)\n\t\t\tНавести(цель, (float)delta);", StringComparison.Ordinal)
+                && герой.Contains("\t\telse if (Глядеть_на is { } цель && Скован)\n\t\t\tНавести(цель, (float)delta);", StringComparison.Ordinal)
                 && Тело20(герой, "\tpublic float Угол_до(").Contains("return Mathf.Max(Mathf.Abs(рыск), Mathf.Abs(наклон));", StringComparison.Ordinal)),
             ("мир знает, кто дошёл со спины",
                 мир.Contains("    public bool Дошёл_со_спины(string id) => _дошли.Contains(id);", StringComparison.Ordinal)),
