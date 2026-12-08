@@ -189,6 +189,8 @@ public partial class Сосед3D : StaticBody3D
     public override void _EnterTree()
     {
         _все.Add(this);
+        if (Подпись_для is { } подпись)
+            Подписать(подпись(id));      // знакомый — с именем с первого кадра, чужой — без
         _где = Position;                 // поставили снаружи (мир, проба) — запомнить
         _рыск = Rotation.Y;
         // пришёл в мир посреди «вести» — спрятать сразу: кадр узла
@@ -688,9 +690,14 @@ public partial class Сосед3D : StaticBody3D
             Position = new Vector3(0, 0.88f, 0),
         };
         с.AddChild(с._форма);
-        с.AddChild(new Label3D
+        // подпись — только знакомому (автор, 08.12.2026: «надпись оставь только
+        // о тех, с которым игрок лично знаком»): текст ставит правило узла
+        // (`Подпись_для` → `Дом.Экран.НадГоловой`) — при входе в мир и потом
+        // каждую четверть секунды; `имя` — только где правила нет (стенд без узла)
+        с._подпись = new Label3D
         {
-            Text = имя,
+            Text = Подпись_для is null ? имя : "",
+            Visible = Подпись_для is null && имя.Length > 0,
             FontSize = 96,
             // подпись ростом с ладонь: площадка тесная, и с полуметра
             // имя в четверть метра закрывало собой человека
@@ -709,9 +716,28 @@ public partial class Сосед3D : StaticBody3D
             VisibilityRangeBegin = 2.0f,
             VisibilityRangeBeginMargin = 0.6f,
             VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self,
-        });
+        };
+        с.AddChild(с._подпись);
         return с;
     }
+
+    private Label3D? _подпись;
+
+    /// <summary>Подпись над головой по id — ставит узел (`ДомУзел.Подписи_кадр`):
+    /// имя знакомого или пусто. Нет правила — подпись та, что дали при сборке.</summary>
+    public static System.Func<string, string>? Подпись_для { get; set; }
+
+    /// <summary>Подпись над головой: пусто — подписи нет вовсе.</summary>
+    public void Подписать(string текст)
+    {
+        if (_подпись is null || (_подпись.Text == текст && _подпись.Visible == текст.Length > 0))
+            return;
+        _подпись.Text = текст;
+        _подпись.Visible = текст.Length > 0;
+    }
+
+    /// <summary>Что написано над головой (проба и проверка).</summary>
+    public string Подпись => _подпись is { Visible: true } п ? п.Text : "";
 
     /// <summary>Что в руках и что делает, когда стоит на месте.</summary>
     public void Держать(Руки руки, Движение на_месте)
