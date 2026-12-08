@@ -63,8 +63,9 @@ public sealed class Магазин
     /// <summary>На сколько пустеет полка за штуку из шкафа.</summary>
     public double истощение { get; private set; }
 
-    /// <summary>Сколько часов очереди до прилавка.</summary>
-    public double очередь_часы { get; private set; }
+    /// <summary>Сколько часов очереди на каждого, кто стоит впереди
+    /// (08.12: никого — к прилавку сразу, `Дом.Экран.Касса.Очередь_часов`).</summary>
+    public double очередь_на_человека { get; private set; }
 
     /// <summary>Кто за прилавком: «продавщица», «продавец».</summary>
     public string продавец { get; private set; } = "продавщица";
@@ -266,7 +267,7 @@ public sealed class Магазин
         var корень = док.RootElement;
         м.место = корень.GetProperty("место").GetString()!;
         м.истощение = корень.TryGetProperty("истощение_за_штуку", out var ист) ? ист.GetDouble() : 0.0;
-        м.очередь_часы = корень.GetProperty("очередь_часы").GetDouble();
+        м.очередь_на_человека = корень.GetProperty("очередь_на_человека").GetDouble();
         if (корень.TryGetProperty("продавец", out var пв))
             м.продавец = пв.GetString()!;
         м.до_метели = корень.TryGetProperty("до_метели", out var дм) && дм.GetBoolean();

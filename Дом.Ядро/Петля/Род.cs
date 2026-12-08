@@ -15,6 +15,7 @@ public static class Род
     private static readonly Dictionary<string, string> ЕЩЁ = new(StringComparer.Ordinal)
     {
         ["лёг"] = "легла", ["отпер"] = "отперла", ["запер"] = "заперла",
+        ["отошёл"] = "отошла",
     };
 
     /// <summary>«взял» у героини — «взяла»; «лёг» — «легла».</summary>

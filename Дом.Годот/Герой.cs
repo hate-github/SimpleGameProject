@@ -575,8 +575,9 @@ public partial class Герой : CharacterBody3D
 					Брус(new Color("#3a4a36"), new Vector3(0.03f, 0.3f, 0.012f), new Vector3(-0.2f, 0.1f, 0.1f), 0.9f);
 				break;
 			case string к when к.StartsWith("КОРЗИНКА", System.StringComparison.Ordinal):
-				// магазинная корзинка (`ДомУзел.Корзина.cs`): «КОРЗИНКА:n» — n свёртков в ней
-				int штук = int.TryParse(к.AsSpan(к.IndexOf(':') + 1), out var n) ? n : 0;
+				// магазинная корзинка (`ДомУзел.Корзина.cs`): «КОРЗИНКА:батон,говядина,…» —
+				// в ней лежат сами товары (08.12, автор: «продукты не видно в корзине»)
+				var товары = Дом.Экран.Касса.Из_руки(к);
 				if (!Модель_ноши("Basket", КОРЗИНКА_ХВАТ, КОРЗИНКА_ПОВОРОТ))
 				{
 					Брус(new Color("#b8241a"), new Vector3(0.4f, 0.2f, 0.26f), new Vector3(0, -0.27f, 0), 0.45f);
@@ -585,19 +586,15 @@ public partial class Герой : CharacterBody3D
 				// последним добавлена она: прежняя «Basket» ещё в дереве до конца кадра (QueueFree),
 				// и новая получила другое имя — по имени не искать
 				var корзинка = _ноша.GetChild<Node3D>(_ноша.GetChildCount() - 1);
-				for (int i = 0; i < штук; i++)
+				for (int i = 0; i < товары.Count; i++)
 				{
-					// по дну рядами 4 × 3, второй слой — со сдвигом; цвета — банки, хлеб, овощи
-					int слой = i / 12, м = i % 12;
-					var где = new Vector3(-0.135f + (м % 4) * 0.09f + слой * 0.03f, -0.33f + слой * 0.075f,
-					                      -0.075f + (м / 4) * 0.075f);
-					корзинка.AddChild(new MeshInstance3D
-					{
-						Mesh = new BoxMesh { Size = new Vector3(0.075f, 0.07f, 0.06f) },
-						Position = где,
-						RotationDegrees = new Vector3(0, (i * 37) % 30 - 15, 0),
-						MaterialOverride = new StandardMaterial3D { AlbedoColor = СВЁРТКИ[i % СВЁРТКИ.Length], Roughness = 0.7f },
-					});
+					// по дну рядами 4 × 3, второй слой — со сдвигом (`Касса.В_корзинке`);
+					// вещь — та же, что на ленте кассы (`Мир.Модель_товара`)
+					var (x, y, z) = Дом.Экран.Касса.В_корзинке(i);
+					var вещь = Мир.Модель_товара(товары[i]);
+					вещь.Position = new Vector3(x, y, z);
+					вещь.RotationDegrees = new Vector3(0, (i * 37) % 30 - 15, 0);
+					корзинка.AddChild(вещь);
 				}
 				break;
 		}
@@ -609,9 +606,6 @@ public partial class Герой : CharacterBody3D
 	/// наклона) закрывала треть кадра стенкой, а свёртков не было видно (проба).</summary>
 	private static readonly Vector3 КОРЗИНКА_ХВАТ = new(0.08f, 0.08f, -0.08f);
 	private static readonly Vector3 КОРЗИНКА_ПОВОРОТ = new(28, 18, 0);
-	/// <summary>Свёртки в корзинке — цветом, не моделями: банка, батон, пакет.</summary>
-	private static readonly Color[] СВЁРТКИ =
-		{ new("#9aa3a8"), new("#c89a5a"), new("#6a4a2a"), new("#d8d2b0"), new("#a83a2a"), new("#7a8a3a") };
 
 	/// <summary>Где хват сумки относительно узла ноши и как она повёрнута
 	/// (к камере — лицом с карманом): над нижним краем кадра видны ручки и верх
