@@ -2159,6 +2159,7 @@ public partial class Мир : Node3D
         _соседи ??= Узел("соседи");
         _бегут.Add(id);
         _дошли.Remove(id);
+        _со_спины.Remove(id);
         var назад = new Vector3(-вперёд.X, 0, -вперёд.Z);
         назад = назад.LengthSquared() > 1e-4f ? назад.Normalized() : Vector3.Back;
         var где = _навигация?.На_сетке(герой + назад * 0.6f) ?? герой + назад * 0.6f;
@@ -2172,6 +2173,7 @@ public partial class Мир : Node3D
         else if (стать is null)
             GD.Print($"[точки] подходит {id}: " + Дом.Экран.Точки.Без_точки("подходит_" + id, где.X, где.Y, где.Z));
         float лицом = Mathf.RadToDeg(Mathf.Atan2(-(герой.X - где.X), -(герой.Z - где.Z)));
+        _со_спины[id] = где;
         // тот же человек — уходил домой или стоял во дворе — а не второй
         if (!_люди.ContainsKey(id) && _уходят.Remove(id, out var уходил) && GodotObject.IsInstanceValid(уходил))
             _люди[id] = уходил;
@@ -2215,10 +2217,31 @@ public partial class Мир : Node3D
             Дошёл();
     }
 
-    /// <summary>Подошедший со спины (`Подойти_со_спины`) дошёл и стоит.</summary>
-    public bool Дошёл_со_спины(string id) => _дошли.Contains(id);
+    /// <summary>Подошедший со спины (`Подойти_со_спины`) дошёл и стоит — или
+    /// рядом с героем и почти на месте или уже за плечом (`Поворот.Подошёл`):
+    /// оборачиваться пора, пока он делает последний шаг (автор 08.12: «момент
+    /// поворота… затянут» — место в 0.6 м за спиной, а ближе 0.62 к герою сосед
+    /// не ступает: обходил по кругу и вставал сбоку-сзади, «дошёл» — через
+    /// 0.6 с после того, как встал).</summary>
+    public bool Дошёл_со_спины(string id)
+        => _дошли.Contains(id)
+           || _со_спины.TryGetValue(id, out var место) && _люди.TryGetValue(id, out var ф) && IsInstanceValid(ф)
+              && Сосед3D.Герой_где is { } г && Mathf.Abs(ф.Position.Y - г.Y) < 1f
+              && Дом.Экран.Поворот.Подошёл((ф.Position - место).Slide(Vector3.Up).Length(),
+                                          (ф.Position - г).Slide(Vector3.Up).Length(),
+                                          Дом.Экран.Поворот.К_спине(ф.Position.X - г.X, ф.Position.Z - г.Z, место.X - г.X, место.Z - г.Z));
 
     private readonly HashSet<string> _дошли = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Vector3> _со_спины = new(StringComparer.Ordinal);
+
+    /// <summary>Проба: подошедший со спины — числа `Дошёл_со_спины`.</summary>
+    public string Проба_со_спины(string id)
+    {
+        string ф = _люди.TryGetValue(id, out var фи) && IsInstanceValid(фи) ? $"{фи.Position.X:0.00} {фи.Position.Z:0.00}" : "нет";
+        string м = _со_спины.TryGetValue(id, out var ме) ? $"{ме.X:0.00} {ме.Z:0.00}" : "нет";
+        string г = Сосед3D.Герой_где is { } ге ? $"{ге.X:0.00} {ге.Z:0.00}" : "нет";
+        return FormattableString.Invariant($"со спины: фигура {ф}, место {м}, герой {г}, дошёл {_дошли.Contains(id)}, итог {Дошёл_со_спины(id)}");
+    }
 
     /// <summary>
     /// Где встать у этой двери: у косяка, в полуметре от створки и сбоку
