@@ -45,14 +45,23 @@ public static class Подложка
     /// </summary>
     public static void По_тексту(Label л, float макс, float центр_x, float у, bool от_низа = false)
     {
-        л.Visible = л.Text.Length > 0;
+        string текст_строки = л.Text;
+        л.Visible = текст_строки.Length > 0;
         if (!л.Visible)
             return;
-        var шрифт = л.GetThemeFont("font");
-        int размер = л.GetThemeFontSize("font_size");
-        var поля = л.GetThemeStylebox("normal").GetMinimumSize();
+        var шрифт = л.GetThemeFont(ШРИФТ);
+        int размер = л.GetThemeFontSize(РАЗМЕР);
+        var поля = л.GetThemeStylebox(ФОН).GetMinimumSize();
+        // то же, что в прошлый кадр, и плашку никто не двигал — мерить незачем:
+        // мерка строки шрифтом и четыре установки размера стоили каждый кадр
+        // у каждой строки (ночь 09.12, замер кусков кадра)
+        ulong id = л.GetInstanceId();
+        var ключ = new Мерка(текст_строки, макс, центр_x, у, от_низа, шрифт.GetInstanceId(), размер, поля);
+        if (_мерки.TryGetValue(id, out var была) && была.ключ == ключ
+            && л.Size == была.размер_итог && л.Position == была.где)
+            return;
         float в_строку = макс - поля.X;
-        var текст = шрифт.GetMultilineStringSize(л.Text, HorizontalAlignment.Center, в_строку, размер);
+        var текст = шрифт.GetMultilineStringSize(текст_строки, HorizontalAlignment.Center, в_строку, размер);
         float ш = Mathf.Min(макс, текст.X + поля.X + 2);
         float в = текст.Y + поля.Y;
         // Label сам растёт по высоте, но не сжимается: размер задаём каждый раз.
@@ -65,5 +74,17 @@ public static class Подложка
         л.UpdateMinimumSize();
         л.Size = new Vector2(ш, в);
         л.Position = new Vector2(центр_x - ш / 2, от_низа ? у - в : у);
+        _мерки[id] = (ключ, л.Size, л.Position);
     }
+
+    // Имена темы — один раз. Строка, отданная движку там, где он ждёт StringName,
+    // каждый вызов становится новым объектом с финализатором: такой переживает
+    // сборку и уходит в старшее поколение (ночь 09.12, мусор кадра).
+    private static readonly StringName ШРИФТ = "font", РАЗМЕР = "font_size", ФОН = "normal";
+
+    /// <summary>Из чего плашка мерилась в прошлый раз: совпало всё — мерка та же.</summary>
+    private readonly record struct Мерка(string текст, float макс, float центр_x, float у, bool от_низа,
+                                         ulong шрифт, int размер, Vector2 поля);
+
+    private static readonly System.Collections.Generic.Dictionary<ulong, (Мерка ключ, Vector2 размер_итог, Vector2 где)> _мерки = new();
 }

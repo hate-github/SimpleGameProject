@@ -40,6 +40,12 @@ internal static class Куски
     private static long _всего_от;
     private static int _сборок0_от, _сборок1_от, _сборок2_от;
     private static System.TimeSpan _пауз_от;
+    // худшая пауза одной сборки: смотрится, когда сменился счёт сборок
+    // (две сборки в одном кадре — видна последняя)
+    private static int _сборок_было;
+    private static double _пауза_худшая;
+    private static int _пауза_поколение;
+    private static int _пауз_дольше_4;
 
     /// <summary>Начать замер — всё с нуля.</summary>
     internal static void Начать_замер()
@@ -55,6 +61,10 @@ internal static class Куски
         _сборок1_от = System.GC.CollectionCount(1);
         _сборок2_от = System.GC.CollectionCount(2);
         _пауз_от = System.GC.GetTotalPauseDuration();
+        _сборок_было = System.GC.CollectionCount(0);
+        _пауза_худшая = 0;
+        _пауза_поколение = 0;
+        _пауз_дольше_4 = 0;
         Мерить = true;
     }
 
@@ -105,6 +115,22 @@ internal static class Куски
             _кадров++;
         }
         _мусор_прошлый = сейчас;
+        int сборок = System.GC.CollectionCount(0);
+        if (сборок != _сборок_было)
+        {
+            _сборок_было = сборок;
+            var и = System.GC.GetGCMemoryInfo(System.GCKind.Any);
+            double пауза = 0;
+            foreach (var п in и.PauseDurations)
+                пауза += п.TotalMilliseconds;
+            if (пауза > 4)
+                _пауз_дольше_4++;
+            if (пауза > _пауза_худшая)
+            {
+                _пауза_худшая = пауза;
+                _пауза_поколение = и.Generation;
+            }
+        }
     }
 
     /// <summary>Итог и конец замера.</summary>
@@ -125,7 +151,9 @@ internal static class Куски
             System.FormattableString.Invariant(
             $"всех потоков {всего / 1048576.0:0.0} МБ; сборок {System.GC.CollectionCount(0) - _сборок0_от}/") +
             System.FormattableString.Invariant(
-            $"{System.GC.CollectionCount(1) - _сборок1_от}/{System.GC.CollectionCount(2) - _сборок2_от}, пауз {пауз:0.0} мс");
+            $"{System.GC.CollectionCount(1) - _сборок1_от}/{System.GC.CollectionCount(2) - _сборок2_от}, пауз {пауз:0.0} мс, ") +
+            System.FormattableString.Invariant(
+            $"худшая {_пауза_худшая:0.0} мс (поколение {_пауза_поколение}), дольше 4 мс — {_пауз_дольше_4}");
         return память + " | " + string.Join(" | ", строки);
     }
 }
