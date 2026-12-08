@@ -39,6 +39,10 @@ public partial class Герой : CharacterBody3D
 	/// <summary>Бежит ли сейчас: держит «бег» и идёт.</summary>
 	public bool Бежит { get; private set; }
 
+	/// <summary>Куда герой жмёт (по горизонтали, м/с) — до стен и людей: упёршийся
+	/// в соседа стоит, а пройти хочет (соседям — `Сосед3D.Герой_жмёт`, вечер 08.12).</summary>
+	public Vector3 Хочет { get; private set; }
+
 	/// <summary>Присел (вечер 02.12): глаза ниже, ни шагу — первый шаг поднимает.</summary>
 	public bool Сидит { get; private set; }
 	private float _сидя;                       // 0 — стоит, 1 — сидит: глаза опускаются плавно
@@ -1048,6 +1052,7 @@ public partial class Герой : CharacterBody3D
 		_глаза.Fov = Mathf.Lerp(_глаза.Fov, Бежит ? 77f : 72f, 1f - Mathf.Exp(-6f * (float)delta));
 		Люди_снова();
 
+		Хочет = new Vector3(v.X, 0, v.Z);
 		Velocity = v;
 		UpDirection = Vector3.Up;
 		FloorMaxAngle = Mathf.DegToRad(60);            // по ступеням лезем сами
