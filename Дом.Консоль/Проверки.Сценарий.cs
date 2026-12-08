@@ -3140,8 +3140,9 @@ public static partial class Проверки
                     && Тело19(сосед19, "internal static void Показать_всех()").Contains("_ведут_сейчас = false;", StringComparison.Ordinal)),
                 ("спрятанного не видят: ближний, все фигуры, на пороге, у порога, кто рядом",
                     мир19.Contains("if (!GodotObject.IsInstanceValid(ф) || !ф.IsInsideTree() || !ф.Visible)", StringComparison.Ordinal)
-                    && мир19.Contains(".Where(ф => GodotObject.IsInstanceValid(ф) && ф.IsInsideTree() && ф.Visible)", StringComparison.Ordinal)
-                    && мир19.Contains(".Concat(Фигура_на_пороге is { Visible: true } п ? new[] { п } : System.Array.Empty<Сосед3D>());", StringComparison.Ordinal)
+                    // все фигуры — списком `Фигуры_в` (ночь 09.12, Б12): подъезд и двор — видимые, порог — видимый
+                    && Regex.Matches(мир19, Regex.Escape("            if (GodotObject.IsInstanceValid(ф) && ф.IsInsideTree() && ф.Visible)\n                куда.Add(ф);")).Count == 2
+                    && мир19.Contains("        if (Фигура_на_пороге is { Visible: true } п)\n            куда.Add(п);", StringComparison.Ordinal)
                     && мир19.Contains("if (GodotObject.IsInstanceValid(ф) && ф.Visible && ф.идёт && Mathf.Abs(ф._где.Y - порог.Y) < 1.0f", StringComparison.Ordinal)
                     && Тело19(сосед19, "internal static bool Кто_ближе(").Contains("ф.IsInsideTree() && ф.Visible", StringComparison.Ordinal)),
                 ("банда с подоконника ведомого не цепляет и со спрятанным не говорит",

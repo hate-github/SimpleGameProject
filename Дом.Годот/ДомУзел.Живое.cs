@@ -884,7 +884,7 @@ public partial class ДомУзел
             // (проба соседей подряд, ночь 03.12: «Я к Лиде — по делу» на совете о метели)
             if (_окно.открыт)
                 Подложка.По_тексту(_на_ходу, _панели.Size.X * 0.7f, _панели.Size.X / 2,
-                                   _совет is { Visible: true } совет && совет.Text.Length > 0
+                                   _совет is { Visible: true } совет && совет.GetTotalCharacterCount() > 0
                                        ? Mathf.Max(104, совет.Position.Y + совет.Size.Y + 6) : 104);
             else
                 Подложка.По_тексту(_на_ходу, _панели.Size.X * 0.7f, _панели.Size.X / 2, _панели.Size.Y - 64, от_низа: true);
@@ -1192,6 +1192,7 @@ public partial class ДомУзел
     private double _следом_секунд;
     private Vector3 _следом_откуда;
     private readonly Dictionary<string, double> _следом_след = new(System.StringComparer.Ordinal);
+    private readonly List<Сосед3D> _фигуры_кадра = new();   // обход «следом» без итераторов (Б12)
 
     /// <summary>
     /// Герой идёт за соседом по пятам: ближайший идущий ближе `Беседы.СЛЕДОМ_БЛИЖЕ`
@@ -1207,7 +1208,10 @@ public partial class ДомУзел
     {
         Сосед3D? кто = null;
         float ближе = Беседы.СЛЕДОМ_БЛИЖЕ;
-        foreach (var ф in _мир.Все_фигуры)
+        // каждый кадр — в готовый список, а не цепочкой `Все_фигуры`: та оставляла
+        // по итератору на звено (ночь 09.12, Б12); фигуры и порядок те же
+        _мир.Фигуры_в(_фигуры_кадра);
+        foreach (var ф in _фигуры_кадра)
         {
             if (!ф.идёт || Mathf.Abs(ф.GlobalPosition.Y - где_он.Y) > 1.6f)
                 continue;

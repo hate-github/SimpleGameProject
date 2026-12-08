@@ -3140,8 +3140,33 @@ public partial class Мир : Node3D
     /// <summary>Все фигуры соседей в мире — в подъезде, во дворе, в магазине;
     /// спрятанных на время «вести» (`Сосед3D.Спрятать_кадр`) — нет.</summary>
     public IEnumerable<Сосед3D> Все_фигуры
-        => _люди.Values.Concat(_во_дворе.Values).Where(ф => GodotObject.IsInstanceValid(ф) && ф.IsInsideTree() && ф.Visible)
-                 .Concat(Фигура_на_пороге is { Visible: true } п ? new[] { п } : System.Array.Empty<Сосед3D>());
+    {
+        get
+        {
+            var все = new List<Сосед3D>();
+            Фигуры_в(все);
+            return все;
+        }
+    }
+
+    /// <summary>
+    /// Те же фигуры, что `Все_фигуры`, и в том же порядке (подъезд, двор, порог) —
+    /// в готовый список, без итераторов: «следом» спрашивает их каждый кадр,
+    /// и цепочка `Concat`/`Where` оставляла по итератору и упакованному
+    /// перечислителю на звено (ночь 09.12, Б12). Правило отбора — одно, здесь.
+    /// </summary>
+    public void Фигуры_в(List<Сосед3D> куда)
+    {
+        куда.Clear();
+        foreach (var ф in _люди.Values)
+            if (GodotObject.IsInstanceValid(ф) && ф.IsInsideTree() && ф.Visible)
+                куда.Add(ф);
+        foreach (var ф in _во_дворе.Values)
+            if (GodotObject.IsInstanceValid(ф) && ф.IsInsideTree() && ф.Visible)
+                куда.Add(ф);
+        if (Фигура_на_пороге is { Visible: true } п)
+            куда.Add(п);
+    }
 
     /// <summary>Фигура соседа по id — в подъезде, во дворе, на пороге (вечер 02.12: толкнул — обернулся).</summary>
     public Сосед3D? Сосед_по_id(string id)

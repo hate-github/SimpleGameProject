@@ -515,6 +515,16 @@ public static partial class Проверки
                 плохо.Add("сторож: пока стучат, дверь подъезда сама открывается герою — открыть им было бы ответом");
             if (!п.Contains("if (!Пути.Песочница", StringComparison.Ordinal))
                 плохо.Add("сторож: проба погорельцев — не только в песочнице");
+            // «стучат ли» спрашивают каждый кадр — первое событие циклом, без замыкания (ночь 09.12, Б12)
+            string ядро_п = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Ядро", "Петля", "Погорельцы.cs")).Replace("\r\n", "\n");
+            int дс = ядро_п.IndexOf("    public static int? День_стука(", StringComparison.Ordinal);
+            string день_стука = дс < 0 ? "" : string.Join("\n", ядро_п[дс..ядро_п.IndexOf("\n    }\n", дс, StringComparison.Ordinal)]
+                .Split('\n').Select(с => с.Contains("//", StringComparison.Ordinal) ? с[..с.IndexOf("//", StringComparison.Ordinal)] : с));
+            if (!день_стука.Contains("        for (int i = 0; i < события.Count; i++)\n"
+                                     + "            if (string.Equals(события[i].id, д.событие, StringComparison.Ordinal))\n"
+                                     + "                return л.Случится(события[i], зерно) ? события[i].день : null;\n        return null;", StringComparison.Ordinal)
+                || день_стука.Contains("FirstOrDefault", StringComparison.Ordinal) || день_стука.Contains("=>", StringComparison.Ordinal))
+                плохо.Add("сторож: день стука ищется замыканием на каждый кадр (или не первое событие с этим id)");
             // распорядок встаёт, когда они стучат, — раз за день: он пропускает
             // полчаса за кадр, и их часы пролетали за долю секунды (сквозная
             // проба 04.12: «ушли сами», и никто не слышал стука)

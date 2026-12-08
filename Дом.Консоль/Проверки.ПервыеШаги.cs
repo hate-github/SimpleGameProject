@@ -40,6 +40,10 @@ public static partial class Проверки
                 плохо.Add($"совет {с}: в узле у него нет повода");
         if (!шаги.Contains("ПервыеШаги.Советовать(_наследие.жизней)", StringComparison.Ordinal))
             плохо.Add("советы: узел советует, не спросив, первая ли жизнь");
+        // поводы советов считаются каждый кадр — на стеке, а не массивом (ночь 09.12, Б12)
+        if (!шаги.Contains("System.Span<(Совет, bool)> к_месту = stackalloc (Совет, bool)[]", StringComparison.Ordinal)
+            || шаги.Contains("new (Совет, bool)[]", StringComparison.Ordinal))
+            плохо.Add("советы: поводы — новым массивом на каждый кадр");
         // показанные помнятся в игре (`Пути.Советы`), привязаны к её зерну
         if (!шаги.Contains("Советы_запомнить();", StringComparison.Ordinal)
             || !шаги.Contains("о[\"зерно\"]?.GetValue<long>() == игра.зерно", StringComparison.Ordinal))

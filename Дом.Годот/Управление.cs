@@ -130,8 +130,22 @@ public static class Управление
         => Клавиши.Подпись(_настройки?.Клавиша(действие)
                            ?? Клавиши.Какая(действие)?.клавиша ?? "");
 
-    /// <summary>«[E]» — клавиша действия в скобках, как её пишут подсказки.</summary>
-    public static string В_скобках(string действие) => $"[{Имя(действие)}]";
+    /// <summary>«[E]» — клавиша действия в скобках, как её пишут подсказки.
+    /// Подсказка прицела спрашивает её каждый кадр: строка собирается заново,
+    /// только когда сменилось имя клавиши (переназначили), — иначе та же
+    /// (ночь 09.12, Б12).</summary>
+    public static string В_скобках(string действие)
+    {
+        string имя = Имя(действие);
+        if (_в_скобках.TryGetValue(действие, out var было) && string.Equals(было.имя, имя, System.StringComparison.Ordinal))
+            return было.текст;
+        string текст = $"[{имя}]";
+        _в_скобках[действие] = (имя, текст);
+        return текст;
+    }
+
+    private static readonly System.Collections.Generic.Dictionary<string, (string имя, string текст)> _в_скобках
+        = new(System.StringComparer.Ordinal);
 
     private static int Индекс_мыши(string клавиша)
     {

@@ -138,6 +138,13 @@ public static partial class Проверки
         if (!пл_кадр.Contains("        bool видно = GetTotalCharacterCount() > 0;", StringComparison.Ordinal)
             || System.Text.RegularExpressions.Regex.IsMatch(пл_кадр, @"\bText\b"))
             плохо.Add("колесо: строка с плашкой каждый кадр читает свой `Text` — новая строка из движка на кадр у каждой");
+        // весть под подсказкой и реплика на ходу — тоже по числу знаков (ночь 09.12, Б12)
+        string живое_н = Узел("ДомУзел.Живое.cs").Replace("\r\n", "\n");
+        if (!дом.Replace("\r\n", "\n").Contains("_подсказка.GetTotalCharacterCount() > 0 ? _подсказка.Position.Y + _подсказка.Size.Y + 6 : 0", StringComparison.Ordinal)
+            || дом.Contains("_подсказка.Text.Length", StringComparison.Ordinal)
+            || !живое_н.Contains("_совет is { Visible: true } совет && совет.GetTotalCharacterCount() > 0", StringComparison.Ordinal)
+            || живое_н.Contains("совет.Text.Length", StringComparison.Ordinal))
+            плохо.Add("колесо: весть и реплика на ходу каждый кадр читают `Text` подсказки и совета — новая строка из движка на кадр");
         if (!дом.Contains("Колесо_вещи(где, эта);", StringComparison.Ordinal))
             плохо.Add("колесо: у вещей квартиры нет своего колеса — мысли печи и окна не в нём");
         // подсказка печи «…; готовить» и цель сценария «приготовить поесть — у плиты,

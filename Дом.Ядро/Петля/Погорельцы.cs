@@ -110,8 +110,15 @@ public sealed class Погорельцы
     /// <summary>В какой день стучат: день события летописи, если в этом мире
     /// оно случается; иначе — никогда.</summary>
     public static int? День_стука(Летопись л, ДанныеПогорельцев д, long зерно)
-        => л.события.FirstOrDefault(с => string.Equals(с.id, д.событие, StringComparison.Ordinal)) is { } с
-           && л.Случится(с, зерно) ? с.день : null;
+    {
+        // первое событие с этим id — циклом по индексу, а не `FirstOrDefault`
+        // с замыканием: узел спрашивает «стучат ли» каждый кадр (ночь 09.12, Б12)
+        var события = л.события;
+        for (int i = 0; i < события.Count; i++)
+            if (string.Equals(события[i].id, д.событие, StringComparison.Ordinal))
+                return л.Случится(события[i], зерно) ? события[i].день : null;
+        return null;
+    }
 
     /// <summary>Стучат ли сейчас: их день, их часы, ответа ещё не было.</summary>
     public bool Стучат(House h, Летопись л, long зерно, double час)
