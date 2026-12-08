@@ -32,6 +32,8 @@ public partial class ПодачаUI : Control
 {
     private ColorRect _края = null!;
     private ColorRect _иней = null!;            // морозный узор у краёв (вечер 02.12)
+    private SubViewport? _узор;                 // узор инея — раз на размер окна (ночь 09.12, А4б)
+    private ColorRect? _узор_краска;
     private float _иней_цель, _иней_сейчас;
     private bool _тает_быстро;                  // снег в лицо тает быстрее инея (`Залепило`)
     private const float ТАЕТ_ИНЕЙ = 0.08f, ТАЕТ_СНЕГ = 0.3f;     // доля в секунду
@@ -60,6 +62,25 @@ public partial class ПодачаUI : Control
         _края = Слой(КРАЯ_ШЕЙДЕР);
         // ---- иней: герою холодно — края затягивает узором ----
         _иней = Слой(ИНЕЙ_ШЕЙДЕР);
+        _узор = new SubViewport
+        {
+            Disable3D = true,
+            TransparentBg = false,
+            Size = new Vector2I(1, 1),
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
+        };
+        _узор_краска = new ColorRect
+        {
+            Material = new ShaderMaterial { Shader = new Shader { Code = УЗОР_ШЕЙДЕР } },
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _узор.AddChild(_узор_краска);
+        AddChild(_узор);
+        ((ShaderMaterial)_иней.Material).SetShaderParameter("pattern", _узор.GetTexture());
+        Узор_по_окну();
+        // при нуле оба слоя прозрачны целиком — не рисуются вовсе (ночь 09.12, А4)
+        _иней.Visible = false;
+        _края.Visible = Края_видны(_что);
     }
 
     private void По_окну()
@@ -72,6 +93,31 @@ public partial class ПодачаUI : Control
                 к.Position = Vector2.Zero;
                 к.Size = Size;
             }
+        Узор_по_окну();
+    }
+
+    /// <summary>
+    /// Узор инея — шум неровной границы, зерно и прожилки — зависит только
+    /// от места на экране, а не от того, сколько инея (ночь 09.12, А4б):
+    /// три шума по пять октав на каждую точку экрана стоили кадру метели
+    /// 1.1–1.8 мс видеокарты, пока герою холодно. Теперь узор считается раз
+    /// на размер окна в своё окошко (`УЗОР_ШЕЙДЕР`, точка в точку с кадром:
+    /// размер — в точках окна, выборка — ближайшая), а каждый кадр слой
+    /// инея читает его и считает только границу по `frost`. Картинка та же
+    /// с точностью до восьми бит канала.
+    /// </summary>
+    private void Узор_по_окну()
+    {
+        if (_узор is null || _узор_краска is null)
+            return;
+        var окно = GetWindow().Size;
+        var размер = new Vector2I(System.Math.Max(окно.X, 1), System.Math.Max(окно.Y, 1));
+        if (_узор.Size == размер && _узор_краска.Size == (Vector2)размер)
+            return;
+        _узор.Size = размер;
+        _узор_краска.Position = Vector2.Zero;
+        _узор_краска.Size = размер;
+        _узор.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
     }
 
     private ColorRect Слой(string код)
@@ -96,6 +142,23 @@ public partial class ПодачаUI : Control
         Ставить(_края, "red", что.краснота);
         Ставить(_края, "dark", что.темнота);
         Ставить(_края, "light", что.свет);
+        _края.Visible = Края_видны(что);
+    }
+
+    /// <summary>
+    /// Слои поверх мира — проход через весь экран каждым кадром, даже когда
+    /// они прозрачны (ночь 09.12, А4). Края прозрачны целиком, когда нет
+    /// ни красноты, ни темноты и свет полный: прозрачность в шейдере —
+    /// `r + d`, и оба слагаемых тогда ноль при любом дыхании.
+    /// </summary>
+    public static bool Края_видны(Обстановка что) => что.краснота > 0 || что.темнота > 0 || что.свет < 1;
+
+    /// <summary>Иней: при нуле шейдер отдаёт прозрачное (`frost <= 0.001`) —
+    /// слой не рисуется вовсе.</summary>
+    private void Иней_ставить(float сколько)
+    {
+        Ставить(_иней, "frost", сколько);
+        _иней.Visible = сколько > 0.001f;
     }
 
     /// <summary>Сколько инея у глаз — 0..1 (`Фон.Иней_у_глаз`); наползает
@@ -108,7 +171,7 @@ public partial class ПодачаUI : Control
     {
         _иней_сейчас = Mathf.Max(_иней_сейчас, Mathf.Clamp(сколько, 0f, 1f));
         _тает_быстро = true;
-        Ставить(_иней, "frost", _иней_сейчас);
+        Иней_ставить(_иней_сейчас);
     }
 
     /// <summary>Сколько инея у краёв сейчас (проба).</summary>
@@ -124,7 +187,7 @@ public partial class ПодачаUI : Control
         {
             float скорость = _тает_быстро && _иней_сейчас > _иней_цель ? ТАЕТ_СНЕГ : ТАЕТ_ИНЕЙ;
             _иней_сейчас = Mathf.MoveToward(_иней_сейчас, _иней_цель, (float)delta * скорость);
-            Ставить(_иней, "frost", _иней_сейчас);
+            Иней_ставить(_иней_сейчас);
             if (_иней_сейчас <= _иней_цель)
                 _тает_быстро = false;
         }
@@ -159,6 +222,43 @@ public partial class ПодачаUI : Control
     private const string ИНЕЙ_ШЕЙДЕР = """
         shader_type canvas_item;
         uniform float frost = 0.0;
+        // узор — раз на размер окна (`УЗОР_ШЕЙДЕР`): r — шум границы, g — зерно
+        // и прожилки, (detail − 0.35) / 0.85
+        uniform sampler2D pattern : filter_nearest;
+
+        void fragment() {
+            if (frost <= 0.001) { COLOR = vec4(0.0); }
+            else {
+                vec2 uv = SCREEN_UV;
+                vec2 p = uv - vec2(0.5);
+                p.x *= SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
+                float r = length(p * vec2(1.0, 1.35));
+                // граница узора неровная: шум по краю; середина чиста всегда.
+                // Ближе границы узор прозрачен (m = 0) — там шум не считается:
+                // fbm меньше единицы, и граница не ближе, чем без шума на 0.1
+                float base = mix(0.95, 0.52, frost);
+                if (r <= base - 0.10) { COLOR = vec4(0.0); }
+                else {
+                    vec4 pat = texture(pattern, uv);
+                    float n = pat.r;
+                    float reach = base - n * 0.10;
+                    if (r <= reach) { COLOR = vec4(0.0); }
+                    else {
+                        float m = smoothstep(reach, reach + 0.25, r);
+                        // мелкое зерно и тонкие ледяные прожилки — из узора
+                        float a = m * (0.35 + 0.85 * pat.g);
+                        COLOR = vec4(vec3(0.88, 0.93, 0.98), clamp(a, 0.0, 1.0) * 0.7 * clamp(frost * 1.3, 0.0, 1.0));
+                    }
+                }
+            }
+        }
+        """;
+
+    /// <summary>Узор инея: то, что не зависит от `frost`, — шум неровной границы
+    /// (r) и зерно с прожилками (g). Те же числа, что считал слой инея
+    /// каждым кадром.</summary>
+    private const string УЗОР_ШЕЙДЕР = """
+        shader_type canvas_item;
 
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) {
@@ -173,22 +273,12 @@ public partial class ПодачаUI : Control
         }
 
         void fragment() {
-            if (frost <= 0.001) { COLOR = vec4(0.0); }
-            else {
-                vec2 uv = SCREEN_UV;
-                vec2 p = uv - vec2(0.5);
-                p.x *= SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
-                float r = length(p * vec2(1.0, 1.35));
-                // граница узора неровная: шум по краю; середина чиста всегда
-                float n = fbm(uv * 7.0);
-                float reach = mix(0.95, 0.52, frost) - n * 0.10;
-                float m = smoothstep(reach, reach + 0.25, r);
-                // мелкое зерно и тонкие ледяные прожилки — гребни шума
-                float grain = fbm(uv * 48.0);
-                float ridge = 1.0 - smoothstep(0.0, 0.035, abs(fbm(uv * 14.0 + n * 2.0) - 0.5));
-                float a = m * (0.35 + 0.35 * grain + 0.5 * ridge);
-                COLOR = vec4(vec3(0.88, 0.93, 0.98), clamp(a, 0.0, 1.0) * 0.7 * clamp(frost * 1.3, 0.0, 1.0));
-            }
+            vec2 uv = SCREEN_UV;
+            float n = fbm(uv * 7.0);
+            float grain = fbm(uv * 48.0);
+            float ridge = 1.0 - smoothstep(0.0, 0.035, abs(fbm(uv * 14.0 + n * 2.0) - 0.5));
+            float detail = 0.35 * grain + 0.5 * ridge;      // 0.35 + detail — как было
+            COLOR = vec4(n, detail / 0.85, 0.0, 1.0);
         }
         """;
 

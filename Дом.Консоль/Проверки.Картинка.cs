@@ -17,6 +17,13 @@
 //     не рисуется (`ПиксельUI.Заслонить`) — верно, пока они непрозрачны целиком
 //     и не затухают; фон меню считает шейдер окошком ровно в его сетку
 //     и растягивает без сглаживания (было 4.7 мс видеокарты на 1080).
+//  4. **Слои поверх мира** (`ПодачаUI`, А4 и А4б): края и иней прозрачные
+//     целиком не рисуются — видимость края держит то же условие, при котором
+//     шейдер даёт ноль, иней ставит одно место; узор инея, не зависящий
+//     от того, сколько инея, считается раз на размер окна в своё окошко,
+//     а слой инея его только читает (было +2.2–3.3 мс видеокарты, пока
+//     герою холодно); в коде шейдеров нет кириллицы — компилятор шейдеров
+//     её не берёт, а сборка C# этого не видит.
 
 using System.Text.RegularExpressions;
 using Дом.Экран;
@@ -139,6 +146,64 @@ public static partial class Проверки
             Беда("окошко фона меню не равно сетке шейдера — клетка экрана берёт не ту краску");
         if (!фон.Contains("            _окно.RenderTargetUpdateMode = IsVisibleInTree() ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;", StringComparison.Ordinal))
             Беда("окошко фона меню рисует и тогда, когда меню не видно");
+
+        // ---- 4. слои поверх мира ----
+        string подача = Файл("ПодачаUI.cs");
+        int Сколько(string где, string что) => Regex.Matches(где, Regex.Escape(что)).Count;
+        string Шейдер(string где, string имя)
+        {
+            int н = где.IndexOf($"private const string {имя} = \"\"\"", StringComparison.Ordinal);
+            int к = н < 0 ? -1 : где.IndexOf("\"\"\";", н + имя.Length + 25, StringComparison.Ordinal);
+            return н < 0 || к < 0 ? "" : где[н..к];
+        }
+        string края = Шейдер(подача, "КРАЯ_ШЕЙДЕР"), иней = Шейдер(подача, "ИНЕЙ_ШЕЙДЕР"), узор = Шейдер(подача, "УЗОР_ШЕЙДЕР");
+        // края прозрачны целиком ровно тогда, когда нет красноты и темноты и свет полный
+        if (!подача.Contains("    public static bool Края_видны(Обстановка что) => что.краснота > 0 || что.темнота > 0 || что.свет < 1;", StringComparison.Ordinal)
+            || !края.Contains("            float r = edge * red * (0.55 + 0.45 * breath);\n            float d = edge * dark * 0.9 + (1.0 - light) * 0.35;", StringComparison.Ordinal)
+            || !края.Contains("            COLOR = vec4(c, clamp(r + d, 0.0, 0.92));", StringComparison.Ordinal)
+            || Сколько(края, "uniform float") != 4)
+            Беда("видимость краёв считается не по тому, от чего шейдер краёв непрозрачен: условие и шейдер разошлись");
+        if (!подача.Contains("        _иней.Visible = false;\n        _края.Visible = Края_видны(_что);\n    }", StringComparison.Ordinal)
+            || !подача.Contains("        Ставить(_края, \"light\", что.свет);\n        _края.Visible = Края_видны(что);\n    }", StringComparison.Ordinal))
+            Беда("края или иней при нуле не прячутся — прозрачный слой рисуется на весь экран");
+        if (!подача.Contains("        Ставить(_иней, \"frost\", сколько);\n        _иней.Visible = сколько > 0.001f;", StringComparison.Ordinal)
+            || Сколько(подача, "Ставить(_иней, \"frost\"") != 1 || Сколько(подача, "Иней_ставить(_иней_сейчас);") != 2
+            || !иней.Contains("if (frost <= 0.001) { COLOR = vec4(0.0); }", StringComparison.Ordinal))
+            Беда("иней ставят мимо `Иней_ставить` или прячут не там, где шейдер прозрачен");
+        // ближе границы без шума на 0.1 узор прозрачен: шум границы — от 0 до 1
+        if (!иней.Contains("                float base = mix(0.95, 0.52, frost);\n                if (r <= base - 0.10) { COLOR = vec4(0.0); }", StringComparison.Ordinal)
+            || !иней.Contains("                    float reach = base - n * 0.10;\n                    if (r <= reach) { COLOR = vec4(0.0); }", StringComparison.Ordinal))
+            Беда("иней: середина экрана, где узор прозрачен, считается целиком — или граница сдвинута");
+        // узор — те же числа, что слой инея считал каждым кадром, раз на окно
+        if (Сколько(иней, "fbm(") != 0 || Сколько(иней, "noise(") != 0
+            || !иней.Contains("uniform sampler2D pattern : filter_nearest;", StringComparison.Ordinal)
+            || !иней.Contains("                    vec4 pat = texture(pattern, uv);\n                    float n = pat.r;", StringComparison.Ordinal)
+            || !иней.Contains("                        float a = m * (0.35 + 0.85 * pat.g);", StringComparison.Ordinal))
+            Беда("слой инея считает шум сам каждым кадром или читает узор не так, как тот записан");
+        if (!узор.Contains("            vec2 uv = SCREEN_UV;\n            float n = fbm(uv * 7.0);\n            float grain = fbm(uv * 48.0);\n            float ridge = 1.0 - smoothstep(0.0, 0.035, abs(fbm(uv * 14.0 + n * 2.0) - 0.5));\n            float detail = 0.35 * grain + 0.5 * ridge;", StringComparison.Ordinal)
+            || !узор.Contains("            COLOR = vec4(n, detail / 0.85, 0.0, 1.0);", StringComparison.Ordinal)
+            || !узор.Contains("for (int k = 0; k < 5; k++) { v += a * noise(p); p *= 2.07; a *= 0.5; }", StringComparison.Ordinal))
+            Беда("узор инея считает не те шумы, что прежде слой инея, — картинка инея другая");
+        if (!подача.Contains("        ((ShaderMaterial)_иней.Material).SetShaderParameter(\"pattern\", _узор.GetTexture());\n        Узор_по_окну();", StringComparison.Ordinal)
+            || !подача.Contains("        var окно = GetWindow().Size;", StringComparison.Ordinal)
+            || !подача.Contains("        _узор.Size = размер;\n        _узор_краска.Position = Vector2.Zero;\n        _узор_краска.Size = размер;\n        _узор.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;", StringComparison.Ordinal)
+            || !подача.Contains("                к.Size = Size;\n            }\n        Узор_по_окну();\n    }", StringComparison.Ordinal)
+            || Сколько(подача, "UpdateMode.Always") != 0)
+            Беда("окошко узора инея не по размеру окна, не пересчитывается с окном или рисует каждый кадр");
+        // в коде шейдеров (без примечаний) — ни буквы кириллицы
+        int шейдеров = 0;
+        foreach (string ф in Directory.GetFiles(Path.Combine(Пути.Корень, "Дом.Годот"), "*.cs"))
+            foreach (Match м in Regex.Matches(File.ReadAllText(ф), "\"\"\"(.*?)\"\"\"", RegexOptions.Singleline))
+            {
+                if (!м.Groups[1].Value.Contains("shader_type", StringComparison.Ordinal))
+                    continue;
+                шейдеров++;
+                string код = Regex.Replace(Regex.Replace(м.Groups[1].Value, "/\\*.*?\\*/", "", RegexOptions.Singleline), "//[^\n]*", "");
+                if (Regex.Match(код, "[а-яА-ЯёЁ]+") is { Success: true } буквы)
+                    Беда($"{Path.GetFileName(ф)}: в коде шейдера кириллица («{буквы.Value}») — шейдер не соберётся, а сборка C# промолчит");
+            }
+        if (шейдеров < 7)
+            Беда($"шейдеров в коде нашлось {шейдеров} — меньше семи: проверка кириллицы смотрит не туда");
 
         if (плохо.Count == 0)
             w($"картинка: 1920×1080 при 320 строках — мир в доле {д:0.#####} ({(int)(1920 * (float)д)}×{(int)(1080 * (float)д)}), мипы {Картинка.Смещение_мипов(д, 1):0.###}; {случаев} сочетаний окна и строк — точка на зерно");

@@ -89,8 +89,8 @@ public static class Перила
     public static float До_видимых(IReadOnlyList<Щель> перила, (float x, float y, float z) т)
     {
         float лучше = float.PositiveInfinity;
-        foreach (var щ in перила)
-            лучше = MathF.Min(лучше, До(Видимые(щ), т.x, т.y, т.z).d);
+        for (int i = 0; i < перила.Count; i++)     // по индексу — без мусора (ниже, `До_всех`)
+            лучше = MathF.Min(лучше, До(Видимые(перила[i]), т.x, т.y, т.z).d);
         return лучше;
     }
 
@@ -125,11 +125,15 @@ public static class Перила
     }
 
     /// <summary>Ближе всего к каким-нибудь перилам — сколько.</summary>
+    /// <remarks>Обход по индексу, а не <c>foreach</c>: перебор списка через
+    /// <c>IReadOnlyList</c> упаковывает перечислитель на каждый вызов, а `Ближе`
+    /// зовёт это на каждые 5 см отрезка — новый путь соседа у лестницы оставлял
+    /// 24 КБ мусора (ночь 09.12, Б7). Порядок и числа те же.</remarks>
     public static float До_всех(IReadOnlyList<Щель> перила, (float x, float y, float z) т)
     {
         float лучше = float.PositiveInfinity;
-        foreach (var щ in перила)
-            лучше = MathF.Min(лучше, До(щ, т.x, т.y, т.z).d);
+        for (int i = 0; i < перила.Count; i++)
+            лучше = MathF.Min(лучше, До(перила[i], т.x, т.y, т.z).d);
         return лучше;
     }
 
@@ -138,8 +142,9 @@ public static class Перила
     public static (float x, float y, float z) Отодвинуть(IReadOnlyList<Щель> перила,
         (float x, float y, float z) т, float от = ОТ)
     {
-        foreach (var щ in перила)
+        for (int i = 0; i < перила.Count; i++)     // по индексу — без мусора (`До_всех`)
         {
+            var щ = перила[i];
             var (d, бx, бz) = До(щ, т.x, т.y, т.z);
             if (d >= от)
                 continue;
