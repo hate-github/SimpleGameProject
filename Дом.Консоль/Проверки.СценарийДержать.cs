@@ -435,7 +435,8 @@ public static partial class Проверки
                 && открыть.Contains("Звук_квартиры(\"дверь_открыть\", р.проём);", StringComparison.Ordinal)
                 && открыть.Contains("угол = -д.в_дом * сторона * Mathf.DegToRad(ПОРОГ_УГОЛ),", StringComparison.Ordinal)),
             ("закрывается со звуком, когда вышедший отошёл, — и не по герою, и не по вышедшему или входящему",
-                Тело20(створки, "    private void Распах_закрыть(").Contains("Звук_квартиры(\"дверь_закрыть\", р.проём);", StringComparison.Ordinal)
+                // третий аргумент — вышедший: на свою дверь он не оборачивается (слух, ночь 09.12)
+                Тело20(створки, "    private void Распах_закрыть(").Contains("Звук_квартиры(\"дверь_закрыть\", р.проём, р.кто);", StringComparison.Ordinal)
                 && створки_кадр.Contains("> СТВОРКА_ОТОШЁЛ;", StringComparison.Ordinal)
                 && створки_кадр.Contains("Полотно_заденет(р.дверь, р.петля, р.проём.Y, г) && р.сек < СТВОРКА_СРОК * 3", StringComparison.Ordinal)
                 && створки_кадр.Contains("if (р.кто is { } к && GodotObject.IsInstanceValid(к) && к.IsInsideTree()\n                && Полотно_заденет(р.дверь, р.петля, р.проём.Y, к.Position, СТВОРКА_ОТОШЁЛ))\n                continue;", StringComparison.Ordinal)
