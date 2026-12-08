@@ -61,6 +61,7 @@ public partial class Мир
     /// </summary>
     private Node3D Прихожая_за(ДверьКвартиры д, Vector3 место, string имя)
     {
+        long т = Куски.Начать();
         float пол = место.Y - 1.05f;
         var корень = new Node3D
         {
@@ -106,6 +107,7 @@ public partial class Мир
         };
         держит.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = ПОРОГ_ДЕРЖИТ } });
         корень.AddChild(держит);
+        Куски.Отметить(т, "прихожая: построить");
         return корень;
     }
 
@@ -113,18 +115,9 @@ public partial class Мир
     /// лампа — светится, если свет есть; копоть — поверх. false — файла нет.</summary>
     private bool Прихожая_моделью(Node3D корень, Дом.Экран.Прихожая какая)
     {
-        if (_прихожей_файла_нет)
+        if (!Прихожая_файл())
             return false;
-        if (_прихожая_файл is null)
-        {
-            if (!ResourceLoader.Exists(ПРИХОЖАЯ_ФАЙЛ) || GD.Load<PackedScene>(ПРИХОЖАЯ_ФАЙЛ) is not { } файл)
-            {
-                _прихожей_файла_нет = true;
-                return false;
-            }
-            _прихожая_файл = файл;
-        }
-        var модель = _прихожая_файл.Instantiate<Node3D>();
+        var модель = _прихожая_файл!.Instantiate<Node3D>();
         модель.Name = "модель";
         корень.AddChild(модель);
         // у дальних квартир за проёмом в 1.2 м — стена ближней: прихожая короче
@@ -163,6 +156,27 @@ public partial class Мир
                 LightCullMask = СЛОЙ_ВИДА_ПРИХОЖЕЙ,
                 ShadowEnabled = false,
             });
+        return true;
+    }
+
+    /// <summary>
+    /// Файл прихожей — прочитан ли (и прочитать, если нет). Зовёт и постройка
+    /// мира (`Построить`): прежде файл читался, когда первый сосед открывал
+    /// свою дверь, — 37 мс посреди кадра (замер 09.12, `Куски`), рывок
+    /// на глазах у героя. Нет файла — тёмный короб, как было.
+    /// </summary>
+    private bool Прихожая_файл()
+    {
+        if (_прихожей_файла_нет)
+            return false;
+        if (_прихожая_файл is not null)
+            return true;
+        if (!ResourceLoader.Exists(ПРИХОЖАЯ_ФАЙЛ) || GD.Load<PackedScene>(ПРИХОЖАЯ_ФАЙЛ) is not { } файл)
+        {
+            _прихожей_файла_нет = true;
+            return false;
+        }
+        _прихожая_файл = файл;
         return true;
     }
 

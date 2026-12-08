@@ -100,7 +100,9 @@ public partial class Навигация : NavigationRegion3D
         if (!готова)
             return null;
         var карта = GetWorld3D().NavigationMap;
+        long т = Куски.Начать();
         var путь = NavigationServer3D.MapGetPath(карта, откуда, куда, optimize: true);
+        Куски.Отметить(т, "навигация: путь");
         точек = путь.Length;
         if (путь.Length < 2)
             return null;
