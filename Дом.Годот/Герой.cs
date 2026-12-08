@@ -761,6 +761,11 @@ public partial class Герой : CharacterBody3D
 	/// <summary>По чему он идёт — поверхность тела под ногами.</summary>
 	public string Под_ногами { get; private set; } = Поверхность.БЕТОН;
 
+	// тело, по которому он шёл в прошлый раз: его поверхность уже в `Под_ногами`.
+	// Пометку ставят телу, когда его строят, и больше не меняют, а `Чья` читает
+	// метаданные движка — 288 Б мусора на вопрос каждый тик (ночь 09.12, Б10)
+	private ulong _пол_тело;
+
 	private Шаги _шаги = null!;
 
 	/// <summary>Снегоступы на ногах — шаги по снегу звучат иначе (`Шаги`).</summary>
@@ -1067,7 +1072,12 @@ public partial class Герой : CharacterBody3D
 			var с = GetSlideCollision(i);
 			if (Mathf.Abs(с.GetNormal().Y) > 0.7f)
 			{
-				Под_ногами = Поверхность.Чья(с.GetCollider());
+				ulong пол = с.GetColliderId();
+				if (пол != _пол_тело)
+				{
+					_пол_тело = пол;
+					Под_ногами = Поверхность.Чья(с.GetCollider());
+				}
 				continue;
 			}
 			if (с.GetCollider() is Node кто)

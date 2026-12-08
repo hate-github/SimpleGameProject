@@ -236,6 +236,10 @@ public static class Поверхность
     // Ключ метаданных — латиницей: другие Godot не принимает
     // («Invalid metadata identifier»), и пометка молча не ставится.
     private const string КЛЮЧ = "surface";
+    // тот же ключ движку — один на всю игру: строка приводится к `StringName`
+    // молча, новым объектом с финализатором на каждый вызов, а `Чья` зовут
+    // каждый тик физики героя (ночь 09.12, Б10: 480 Б на вопрос)
+    private static readonly StringName КЛЮЧ_ИМЯ = КЛЮЧ;
 
     /// <summary>Поверхность коробки сцены — по началу её имени.</summary>
     public static string ПоИмени(string имя)
@@ -249,14 +253,14 @@ public static class Поверхность
         return БЕТОН;
     }
 
-    public static void Пометить(Node тело, string что) => тело.SetMeta(КЛЮЧ, что);
+    public static void Пометить(Node тело, string что) => тело.SetMeta(КЛЮЧ_ИМЯ, что);
 
     /// <summary>По чему стоит тот, кто стоит на этом теле.</summary>
     public static string Чья(GodotObject? тело)
     {
         if (тело is not Node узел)
             return БЕТОН;
-        return узел.HasMeta(КЛЮЧ) ? узел.GetMeta(КЛЮЧ).AsString()
+        return узел.HasMeta(КЛЮЧ_ИМЯ) ? узел.GetMeta(КЛЮЧ_ИМЯ).AsString()
                                   : ПоИмени(узел.Name.ToString());
     }
 }

@@ -1740,6 +1740,42 @@ public partial class ДомУзел
         return _мир.Проба_полка();
     }
 
+    /// <summary>Проба (только песочница): мусор главного потока на один вопрос
+    /// к движку — держат ли ход (`Управление.Зажато`, пять на тик физики героя),
+    /// нажато ли действие движением мыши (`Управление.Нажато`, дом проводит
+    /// движение мимо десятка клавиш) и по чему стоит герой (`Поверхность.Чья`,
+    /// каждый тик) — байт и микросекунд на вызов, по <paramref name="n"/> вызовов.</summary>
+    public string Проба_ввод(int n)
+    {
+        if (!Пути.Песочница || n <= 0)
+            return "не песочница";
+        var движение = new InputEventMouseMotion { Relative = new Vector2(3, 0) };
+        var пол = new Node();
+        Поверхность.Пометить(пол, Поверхность.СНЕГ);
+        bool держат = false, нажато = false;
+        string под = "";
+        string Замер(string имя, System.Action вызов)
+        {
+            вызов();                                    // первый — мимо замера (JIT)
+            long б = System.GC.GetAllocatedBytesForCurrentThread();
+            long т = System.Diagnostics.Stopwatch.GetTimestamp();
+            for (int i = 0; i < n; i++)
+                вызов();
+            double мкс = (System.Diagnostics.Stopwatch.GetTimestamp() - т) * 1e6
+                         / System.Diagnostics.Stopwatch.Frequency / n;
+            double байт = (System.GC.GetAllocatedBytesForCurrentThread() - б) / (double)n;
+            return FormattableString.Invariant($"{имя} {байт:0} Б, {мкс:0.00} мкс");
+        }
+        int сборок = System.GC.CollectionCount(1);
+        var итог = string.Join("; ",
+            Замер("зажато", () => держат |= Управление.Зажато(Клавиши.ВПЕРЁД)),
+            Замер("нажато движением", () => нажато |= Управление.Нажато(движение, Клавиши.ЖУРНАЛ)),
+            Замер("чья поверхность", () => под = Поверхность.Чья(пол)));
+        пол.Free();
+        return $"ввод ×{n}: {итог}; под ногами «{под}», держат {держат}, нажато {нажато}, "
+               + $"сборок поколения 1 за замер {System.GC.CollectionCount(1) - сборок}";
+    }
+
     /// <summary>Проба: в таре героя немного материалов (только песочница) — ноша слева внизу.</summary>
     public string Проба_ноша(string тара)
     {

@@ -103,11 +103,27 @@ public static class Управление
     {
         if (e is InputEventMouseButton && !Захвачена)
             return false;
-        return e.IsActionPressed(действие, allowEcho: false);
+        return e.IsActionPressed(Действие(действие), allowEcho: false);
     }
 
     /// <summary>Держат ли действие сейчас — для ходьбы.</summary>
-    public static bool Зажато(string действие) => Input.IsActionPressed(действие);
+    public static bool Зажато(string действие) => Input.IsActionPressed(Действие(действие));
+
+    // Имя действия для движка. Движок ждёт `StringName`, а строка приводится
+    // к нему молча — новым объектом с финализатором на каждый вызов. Спрашивают
+    // же часто: ходьба героя — пять действий каждый тик физики, а каждое
+    // движение мыши дом проводит мимо десятка клавиш (`ДомУзел._UnhandledInput`).
+    // Действий два десятка (`Клавиши`), имена не меняются — переназначение
+    // меняет клавишу за действием, а не его имя (ночь 09.12, Б10).
+    private static readonly System.Collections.Generic.Dictionary<string, StringName> _действия
+        = new(System.StringComparer.Ordinal);
+
+    private static StringName Действие(string действие)
+    {
+        if (!_действия.TryGetValue(действие, out var имя))
+            _действия[действие] = имя = new StringName(действие);
+        return имя;
+    }
 
     /// <summary>Как сейчас зовётся клавиша действия — для подсказок.</summary>
     public static string Имя(string действие)
