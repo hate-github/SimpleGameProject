@@ -268,7 +268,9 @@ public static partial class Проверки
         var места = ((JsonArray)Данные("мир.json")["походы"]!).Select(п => п!["id"]!.GetValue<string>())
             .ToHashSet(StringComparer.Ordinal);
         // страницы телефона — как их зовёт `ТелефонUI` (узел вкладки)
-        string телефон_код = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ТелефонUI.cs"));
+        // страницы телефона — и в его частях (сообщения — `ТелефонUI.Переписка.cs`, 08.12)
+        string телефон_код = string.Concat(Directory.EnumerateFiles(Path.Combine(Пути.Корень, "Дом.Годот"), "ТелефонUI*.cs")
+            .OrderBy(ф => ф, StringComparer.Ordinal).Select(File.ReadAllText));
         var страницы = System.Text.RegularExpressions.Regex.Matches(телефон_код, "Страница\\(\"([^\"]+)\"\\)|Name = \"([^\"]+)\"")
             .Select(м => м.Groups[1].Success ? м.Groups[1].Value : м.Groups[2].Value).ToHashSet(StringComparer.Ordinal);
         int событий_с_хвостом = 0;

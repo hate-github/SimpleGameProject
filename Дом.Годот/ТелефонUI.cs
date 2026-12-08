@@ -80,9 +80,7 @@ public partial class ТелефонUI : PanelContainer
     private RichTextLabel _заметки = null!;
     private RichTextLabel _новости = null!;
     private int _новостей = -1;             // сколько новостей нарисовано
-    private RichTextLabel _сообщения = null!;
-    private int _сообщений = -1;            // сколько сообщений нарисовано
-    private int _сообщений_прочитано;       // сколько видели на открытой вкладке (блок 64)
+    // сообщения — чатами (08.12): поля в `ТелефонUI.Переписка.cs`
     private VBoxContainer? _сервисы;
     private Label _сервисы_шапка = null!;
 
@@ -169,8 +167,8 @@ public partial class ТелефонUI : PanelContainer
     /// дня, пока ловит сеть. Ставится корневым узлом (`Дом.Экран.Новости`).</summary>
     public System.Func<IReadOnlyList<Новость>>? Новости_дай { get; set; }
 
-    /// <summary>Сообщения от своих (`Дом.Экран.Мама`) — строками, по порядку.</summary>
-    public System.Func<IReadOnlyList<string>>? Сообщения_дай { get; set; }
+    /// <summary>Письма переписки (`Дом.Экран.Переписка`): мамины, свои, от сценария — по времени.</summary>
+    public System.Func<IReadOnlyList<Письмо>>? Сообщения_дай { get; set; }
 
     /// <summary>Сел ли телефон: тогда остаются только мысли — это голова
     /// героя, а не приложение.</summary>
@@ -257,7 +255,7 @@ public partial class ТелефонUI : PanelContainer
         _шапка = new HBoxContainer { Visible = false };
         var назад = new Button { Text = "←", FocusMode = Control.FocusModeEnum.None, Flat = true };
         назад.AddThemeFontSizeOverride("font_size", 18);
-        назад.Pressed += Домой;
+        назад.Pressed += Назад;                // из чата — к списку чатов (08.12)
         _шапка.AddChild(назад);
         _шапка_имя = new Label { VerticalAlignment = VerticalAlignment.Center };
         _шапка_имя.AddThemeColorOverride("font_color", new Color("#e8d8a8"));
@@ -355,71 +353,6 @@ public partial class ТелефонUI : PanelContainer
         int i = _вкладки.CurrentTab;
         _шапка.Visible = i != _главный.GetIndex() && i != _звонок_стр.GetIndex();
         _шапка_имя.Text = _имена_страниц.TryGetValue(i, out var имя) ? имя : "";
-    }
-
-    /// <summary>«Сообщения»: пришедшее от своих и кнопка «позвонить маме» (блок 55).</summary>
-    private void Сообщения_страница()
-    {
-        var столбец = new VBoxContainer { Name = "сообщения" };
-        столбец.AddThemeConstantOverride("separation", 4);
-        _вкладки.AddChild(столбец);
-        var прокрутка = new ScrollContainer
-        {
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-        };
-        столбец.AddChild(прокрутка);
-        _сообщения = new RichTextLabel
-        {
-            BbcodeEnabled = true,
-            FitContent = true,
-            ScrollActive = false,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-        };
-        прокрутка.AddChild(_сообщения);
-        var позвонить = new Button
-        {
-            Text = "позвонить маме",
-            FocusMode = Control.FocusModeEnum.None,
-        };
-        позвонить.Pressed += () => Позвонить?.Invoke();
-        // ответить маме (вечер 02.12): три слова — до метели дойдут, в метель — нет
-        var ответы = new HFlowContainer();
-        ответы.AddThemeConstantOverride("h_separation", 4);
-        ответы.AddThemeConstantOverride("v_separation", 4);
-        foreach (var (ключ, слова) in Мама.ОТВЕТЫ)
-        {
-            string к_ = ключ;
-            var к = new Button
-            {
-                Text = "«" + слова.Split('.')[0] + "»",
-                FocusMode = Control.FocusModeEnum.None,
-                TooltipText = "ответить маме",
-            };
-            к.AddThemeFontSizeOverride("font_size", 12);
-            к.Pressed += () => Ответить_маме?.Invoke(к_);
-            ответы.AddChild(к);
-        }
-        столбец.AddChild(ответы);
-        столбец.AddChild(позвонить);
-        // непрочитанное — точкой в названии вкладки; открыл — прочитано
-        _вкладки.TabChanged += _ => Сообщения_метка();
-    }
-
-    /// <summary>Название вкладки: «сообщения •N», пока есть непрочитанные.</summary>
-    private void Сообщения_метка()
-    {
-        int i = _сообщения.GetParent().GetParent().GetIndex();
-        int всего = System.Math.Max(0, _сообщений);
-        if (_вкладки.CurrentTab == i && Visible)
-            _сообщений_прочитано = всего;
-        if (_сообщений_прочитано > всего)
-            _сообщений_прочитано = 0;          // новая жизнь — с пустого
-        int новых = всего - _сообщений_прочитано;
-        // непрочитанное — красным кружком на конверте и точкой в шапке приложения
-        _имена_страниц[i] = новых > 0 ? $"сообщения •{новых}" : "сообщения";
-        if (_значки.TryGetValue("сообщения", out var конверт))
-            конверт.Метка = новых;
     }
 
     /// <summary>Дневник — мысли героя этой жизни строками (вечер 02.12). Ставится корневым узлом.</summary>
@@ -1250,17 +1183,8 @@ public partial class ТелефонUI : PanelContainer
                                     + $"{Экранировать(н.текст)}\n");
             _новостей = новости.Count;
         }
-        // сообщения — тоже целиком: новая жизнь начинает их с пустого
-        if (Сообщения_дай?.Invoke() is { } сообщения && сообщения.Count != _сообщений)
-        {
-            _сообщения.Clear();
-            if (сообщения.Count == 0)
-                _сообщения.AppendText("[color=#6f6a5e]сообщений нет[/color]");
-            foreach (var с in сообщения)
-                _сообщения.AppendText(Экранировать(с) + "\n");
-            _сообщений = сообщения.Count;
-            Сообщения_метка();
-        }
+        // сообщения — чатами, тоже целиком: новая жизнь начинает их с пустого
+        Сообщения_обновить();
 
         // Заметки перерисовываются целиком, а не дописываются. Дописывать
         // их нельзя: список обрезается с начала (`записей_помнить`), и после
