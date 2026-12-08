@@ -16,12 +16,21 @@
 // видно; меню спряталось — смолкли.
 //
 // Шейдер написан латиницей: кириллицу шейдеры Godot не принимают.
+//
+// Рисуется он не на весь экран, а в окошке размером с его сетку (ночь 09.12,
+// замер: 4.7 мс видеокарты на 1080 — дороже всего мира в игре). Шейдер и так
+// считает одну краску на клетку сетки (`rows` строк), а точек экрана на клетку
+// при 1080 — около двадцати четырёх: двадцать три считались впустую. Теперь
+// клетка — точка окошка (`SubViewport` ровно `grid` точек), а на экран оно
+// ложится растянутым без сглаживания: точка экрана берёт ту клетку, которую
+// взял бы шейдер, — floor(UV · grid) с обеих сторон, и `size` у шейдера
+// прежний, размер узла. Окошко рисует, только пока фон виден.
 
 using Godot;
 
 namespace Дом.Годот;
 
-public partial class ФонМенюUI : ColorRect
+public partial class ФонМенюUI : TextureRect
 {
     /// <summary>Сколько метели (0..1): в меню и в метель — вся, на экране
     /// первой жизни до неё — редкий снег (ещё обычный ноябрь).</summary>
@@ -31,7 +40,7 @@ public partial class ФонМенюUI : ColorRect
         set
         {
             _метель = value;
-            if (Material is ShaderMaterial м)
+            if (_краска?.Material is ShaderMaterial м)
                 м.SetShaderParameter("storm", value);
         }
     }
@@ -44,11 +53,28 @@ public partial class ФонМенюUI : ColorRect
     /// <summary>Строк кадра по вертикали — зерно пикселя.</summary>
     public int Строк { get; set; } = 220;
 
+    /// <summary>Окошко в клетку сетки и краска в нём — шейдер.</summary>
+    private SubViewport? _окно;
+    private ColorRect? _краска;
+
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        Material = new ShaderMaterial { Shader = new Shader { Code = КОД } };
+        ExpandMode = ExpandModeEnum.IgnoreSize;
+        StretchMode = StretchModeEnum.Scale;
+        TextureFilter = TextureFilterEnum.Nearest;
+        _окно = new SubViewport
+        {
+            Disable3D = true,
+            TransparentBg = false,
+            Size = new Vector2I(1, 1),
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
+        };
+        _краска = new ColorRect { Material = new ShaderMaterial { Shader = new Shader { Code = КОД } } };
+        _окно.AddChild(_краска);
+        AddChild(_окно);
+        Texture = _окно.GetTexture();
         Обновить();
         Resized += Обновить;
         // вьюга — на шину ветра, ходики — фон: громкость двигают те же ползунки
@@ -67,9 +93,12 @@ public partial class ФонМенюUI : ColorRect
             Звучать();
     }
 
-    /// <summary>Меню видно — звучит, нет — тихо.</summary>
+    /// <summary>Меню видно — звучит, нет — тихо. И окошко рисует, только пока
+    /// фон виден.</summary>
     private void Звучать()
     {
+        if (_окно is not null && IsInstanceValid(_окно))
+            _окно.RenderTargetUpdateMode = IsVisibleInTree() ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
         bool видно = IsVisibleInTree() && !Тихо;
         foreach (var п in new[] { _вьюга, _ходики })
             if (п is not null && IsInstanceValid(п) && п.Playing != видно)
@@ -83,11 +112,25 @@ public partial class ФонМенюUI : ColorRect
 
     private void Обновить()
     {
-        if (Material is not ShaderMaterial м)
+        if (_краска?.Material is not ShaderMaterial м || _окно is null)
             return;
-        м.SetShaderParameter("size", new Vector2(System.Math.Max(Size.X, 1), System.Math.Max(Size.Y, 1)));
+        var размер = new Vector2(System.Math.Max(Size.X, 1), System.Math.Max(Size.Y, 1));
+        м.SetShaderParameter("size", размер);
         м.SetShaderParameter("rows", (float)Строк);
         м.SetShaderParameter("storm", _метель);
+        var сетка = Сетка(размер, Строк);
+        _окно.Size = сетка;
+        _краска.Position = Vector2.Zero;
+        _краска.Size = сетка;
+    }
+
+    /// <summary>Сетка шейдера (`grid`) — тем же счётом во float, что в шейдере:
+    /// floor(rows · size.x / size.y) × rows.</summary>
+    public static Vector2I Сетка(Vector2 размер, int строк)
+    {
+        float aspect = размер.X / размер.Y;
+        float rows = System.Math.Max(1, строк);
+        return new Vector2I(System.Math.Max(1, (int)System.MathF.Floor(rows * aspect)), (int)rows);
     }
 
     private const string КОД = """

@@ -104,7 +104,10 @@ public static class Настроить
         DisplayServer.WindowSetVsyncMode(н.синхронизация ? DisplayServer.VSyncMode.Enabled
                                                          : DisplayServer.VSyncMode.Disabled);
         bool встроено = Встроено;
-        корень.Scaling3DScale = н.полный && !встроено ? (float)н.чёткость : 1f;
+        // своя доля игрока; мир под пиксельным фильтром рисуется ещё мельче —
+        // в разрешении зерна (`ПиксельUI.Доля_мира`, `Дом.Экран.Картинка`)
+        ПиксельUI.Чёткость = н.полный && !встроено ? н.чёткость : 1;
+        ПиксельUI.Доля_мира(корень);
         if (встроено || В_фоне)
             return;
 

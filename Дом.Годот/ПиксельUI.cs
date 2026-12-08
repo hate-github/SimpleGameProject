@@ -19,8 +19,19 @@
 // сетка, как было, ноль — голые ступени цвета.
 //
 // Шейдер написан латиницей: кириллицу шейдеры Godot не принимают.
+//
+// Мир под фильтром рисуется в разрешении зерна (ночь 09.12, `Дом.Экран.Картинка`):
+// шейдер берёт из квадрата зерна одну точку, и полный кадр под ним считался
+// впустую — на встроенной видеокарте автора это была половина кадра. Долю мира
+// и смещение мипов ставит фильтр мира (`Мира`), когда встаёт, когда меняется
+// окно и когда меняется своя доля игрока (`Чёткость`, `Настроить.Окно`).
+//
+// Под непрозрачным экраном (главное меню, экран перехода) мир не рисуется
+// вовсе и фильтр спрятан (`Заслонить`): замер — меню стояло 3.5 мс видеокарты,
+// из них мир и фильтр под ним — всё, чего не видно.
 
 using Godot;
+using Дом.Экран;
 
 namespace Дом.Годот;
 
@@ -35,6 +46,17 @@ public partial class ПиксельUI : ColorRect
     /// <summary>Сила сетки дизеринга: 1 — полная, 0 — без неё.</summary>
     public float Дизеринг { get; set; } = 0.35f;
 
+    /// <summary>Этот фильтр — над миром игры, и по нему мир рисуется в разрешении
+    /// зерна. У стендов (`Мебель`) — нет: там доля мира своя.</summary>
+    public bool Мира { get; init; }
+
+    /// <summary>Своя доля игрока для мира («чёткость» на весь экран; в окне —
+    /// единица). Ставит `Настроить.Окно`.</summary>
+    public static double Чёткость { get; set; } = 1;
+
+    /// <summary>Фильтр мира, который стоит сейчас.</summary>
+    private static ПиксельUI? _мира;
+
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
@@ -42,8 +64,24 @@ public partial class ПиксельUI : ColorRect
         // а он нулевой — и фильтр оставался размером с точку
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Material = new ShaderMaterial { Shader = new Shader { Code = КОД } };
+        if (Мира)
+        {
+            _мира = this;
+            GetViewport().SizeChanged += Окно_изменилось;
+        }
         Обновить();
     }
+
+    public override void _ExitTree()
+    {
+        if (!Мира)
+            return;
+        GetViewport().SizeChanged -= Окно_изменилось;
+        if (ReferenceEquals(_мира, this))
+            _мира = null;
+    }
+
+    private void Окно_изменилось() => Доля_мира(GetViewport());
 
     /// <summary>Применить строки и оттенки. Фильтр, который ничего
     /// не меняет, не рисуется вовсе.</summary>
@@ -54,13 +92,47 @@ public partial class ПиксельUI : ColorRect
         м.SetShaderParameter("lines", (float)System.Math.Max(0, Строк));
         м.SetShaderParameter("levels", (float)System.Math.Max(0, Оттенков));
         м.SetShaderParameter("dither", System.Math.Clamp(Дизеринг, 0f, 1f));
-        Visible = Строк > 0 || Оттенков > 0;
+        Visible = !_заслонён && (Строк > 0 || Оттенков > 0);
+        if (Мира && IsInsideTree())
+            Доля_мира(GetViewport());
+    }
+
+    /// <summary>Мир закрыт непрозрачным экраном.</summary>
+    private bool _заслонён;
+
+    /// <summary>
+    /// Мир закрыт непрозрачным экраном во весь кадр — или открыт снова.
+    /// Закрыт: корень не рисует трёхмерное (`Disable3D` — рисование, а не ход:
+    /// физика, звук и камера живут), фильтр мира спрятан. Открыт — как было,
+    /// и доля мира считается заново.
+    /// </summary>
+    public static void Заслонить(Viewport корень, bool заслон)
+    {
+        корень.Disable3D = заслон;
+        if (_мира is { } ф && IsInstanceValid(ф))
+        {
+            ф._заслонён = заслон;
+            ф.Обновить();
+        }
     }
 
     /// <summary>Сторона зерна в точках при такой высоте кадра — та же,
     /// что считает шейдер. Для лога.</summary>
-    public int Зерно(float высота)
-        => Строк <= 0 ? 1 : System.Math.Max(1, (int)System.Math.Floor(высота / Строк + 0.5));
+    public int Зерно(float высота) => Картинка.Зерно((int)высота, Строк);
+
+    /// <summary>
+    /// Доля мира (`Scaling3DScale`) и смещение мипов — по зерну фильтра мира,
+    /// если он стоит и виден, и по своей доле игрока. Высота — окна, как
+    /// у шейдера: он считает зерно от размера кадра, а не от холста.
+    /// </summary>
+    public static void Доля_мира(Viewport корень)
+    {
+        int строк = _мира is { } ф && IsInstanceValid(ф) && ф.Visible ? ф.Строк : 0;
+        var размер = корень is Window окно ? окно.Size : DisplayServer.WindowGetSize();
+        double доля = Картинка.Доля(размер.X, размер.Y, строк, Чёткость);
+        корень.Scaling3DScale = (float)доля;
+        корень.TextureMipmapBias = (float)Картинка.Смещение_мипов(доля, Чёткость);
+    }
 
     private const string КОД = """
         shader_type canvas_item;
