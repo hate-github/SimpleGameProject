@@ -177,8 +177,18 @@ public partial class ПодачаUI : Control
     /// <summary>Сколько инея у краёв сейчас (проба).</summary>
     public float Иней_сейчас => _иней_сейчас;
 
+    // Имя параметра движку — из кэша: строка приводится к `StringName` молча,
+    // новым объектом с финализатором на каждый вызов, а дыхание краёв ставится
+    // каждый кадр (ночь 09.12, Б11: 96 Б на кадр). Имён пять, и они не меняются.
+    private static readonly System.Collections.Generic.Dictionary<string, StringName> _имена
+        = new(System.StringComparer.Ordinal);
+
     private static void Ставить(ColorRect где, string имя, double v)
-        => ((ShaderMaterial)где.Material).SetShaderParameter(имя, (float)v);
+    {
+        if (!_имена.TryGetValue(имя, out var параметр))
+            _имена[имя] = параметр = new StringName(имя);
+        ((ShaderMaterial)где.Material).SetShaderParameter(параметр, (float)v);
+    }
 
     public override void _Process(double delta)
     {

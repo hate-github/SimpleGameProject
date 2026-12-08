@@ -130,6 +130,14 @@ public static partial class Проверки
             || !кол_узел.Contains("if (!сменилось && !_подсказка_свежая)\n            return _есть_дела_прицела;\n        _дела_прицела_под = под;", StringComparison.Ordinal)
             || !плашка.Contains("\n        л.Size = new Vector2(ш, л.Size.Y);\n        л.UpdateMinimumSize();\n        л.Size = new Vector2(ш, в);", StringComparison.Ordinal))
             плохо.Add("колесо: под прицелом мигает — метка без цели, признак дел от прошлой цели или плашка по старой ширине");
+        // строка с плашкой видна по числу знаков движка, а не по `Text` (ночь 09.12, Б11):
+        // `Text` отдаёт каждый раз новую строку, а смотрят пять строк каждый кадр
+        int пл = плашка.IndexOf("    public override void _Process(double delta)", StringComparison.Ordinal);
+        string пл_кадр = пл < 0 ? "" : string.Join("\n", плашка[пл..плашка.IndexOf("\n    }\n", пл, StringComparison.Ordinal)]
+            .Split('\n').Select(с => с.Contains("//", StringComparison.Ordinal) ? с[..с.IndexOf("//", StringComparison.Ordinal)] : с));
+        if (!пл_кадр.Contains("        bool видно = GetTotalCharacterCount() > 0;", StringComparison.Ordinal)
+            || System.Text.RegularExpressions.Regex.IsMatch(пл_кадр, @"\bText\b"))
+            плохо.Add("колесо: строка с плашкой каждый кадр читает свой `Text` — новая строка из движка на кадр у каждой");
         if (!дом.Contains("Колесо_вещи(где, эта);", StringComparison.Ordinal))
             плохо.Add("колесо: у вещей квартиры нет своего колеса — мысли печи и окна не в нём");
         // подсказка печи «…; готовить» и цель сценария «приготовить поесть — у плиты,

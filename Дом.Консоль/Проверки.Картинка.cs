@@ -170,6 +170,12 @@ public static partial class Проверки
             || Сколько(подача, "Ставить(_иней, \"frost\"") != 1 || Сколько(подача, "Иней_ставить(_иней_сейчас);") != 2
             || !иней.Contains("if (frost <= 0.001) { COLOR = vec4(0.0); }", StringComparison.Ordinal))
             Беда("иней ставят мимо `Иней_ставить` или прячут не там, где шейдер прозрачен");
+        // имя параметра шейдера — из кэша (ночь 09.12, Б11): дыхание краёв ставится каждый
+        // кадр, а строка там, где движок ждёт StringName, — новый объект с финализатором
+        if (!подача.Contains("        if (!_имена.TryGetValue(имя, out var параметр))\n            _имена[имя] = параметр = new StringName(имя);\n"
+                             + "        ((ShaderMaterial)где.Material).SetShaderParameter(параметр, (float)v);", StringComparison.Ordinal)
+            || !подача.Contains("Dictionary<string, StringName> _имена\n        = new(System.StringComparer.Ordinal);", StringComparison.Ordinal))
+            Беда("края и иней ставят параметр шейдера строкой — новый StringName каждый кадр");
         // ближе границы без шума на 0.1 узор прозрачен: шум границы — от 0 до 1
         if (!иней.Contains("                float base = mix(0.95, 0.52, frost);\n                if (r <= base - 0.10) { COLOR = vec4(0.0); }", StringComparison.Ordinal)
             || !иней.Contains("                    float reach = base - n * 0.10;\n                    if (r <= reach) { COLOR = vec4(0.0); }", StringComparison.Ordinal))
