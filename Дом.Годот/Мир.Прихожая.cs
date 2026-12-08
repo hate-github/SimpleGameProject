@@ -49,10 +49,36 @@ public partial class Мир
     private PackedScene? _прихожая_файл;
     private bool _прихожей_файла_нет;
 
+    /// <summary>
+    /// Части файла прихожей: имя → сетка и место в осях модели. Читаются один
+    /// раз (`Прихожая_файл`), и прихожая ставит только части своего уклада
+    /// (ночь 09.12, замер `Куски`: файл в двадцать две части входил в дерево
+    /// целиком, а видно из них шесть — прочие прятались; постройка 2.0 мс
+    /// в среднем, до 5.9). Те же сетки, те же места — та же прихожая.
+    /// </summary>
+    private readonly Dictionary<string, (Mesh сетка, Transform3D где)> _части_прихожей = new(StringComparer.Ordinal);
+
+    /// <summary>Светящиеся материалы ламп — по сетке и поверхности, один на все прихожие.</summary>
+    private readonly Dictionary<(Mesh, int), Material> _свет_ламп = new();
+
     /// <summary>Какая прихожая за какой дверью — из `Обновить` (правило — `Прихожие`).</summary>
     private readonly Dictionary<int, Дом.Экран.Прихожая> _прихожие = new();
 
     private StandardMaterial3D? _копоть_прихожей;
+
+    /// <summary>
+    /// Готовые прихожие (ночь 09.12, замер `Куски`): постройка — 1.6–3 мс
+    /// (файл в тридцать частей, три луча вглубь), и строилась она заново
+    /// всякий раз, как сосед выходил из своей двери или входил в неё, а дверь
+    /// закрылась — выбрасывалась. Теперь закрывшаяся прячется и ждёт здесь
+    /// (`Прихожая_вернуть`), и та же дверь при том же укладе берёт её готовой.
+    /// Уклад сменился (погас свет, горело, умер прописанный) — строится
+    /// заново, как прежде: что за дверью, решает правило, а не запас.
+    /// </summary>
+    private readonly Dictionary<int, Node3D> _прихожие_готовы = new();
+
+    /// <summary>По какому укладу построена прихожая — сверять, годится ли готовая.</summary>
+    private readonly Dictionary<Node3D, Дом.Экран.Прихожая> _прихожая_по = new();
 
     /// <summary>
     /// Прихожая за дверью <paramref name="д"/>, гнездо которой —
@@ -63,6 +89,22 @@ public partial class Мир
     {
         long т = Куски.Начать();
         float пол = место.Y - 1.05f;
+        var какая = _прихожие.TryGetValue(д.квартира, out var п)
+            ? п
+            : Дом.Экран.Прихожие.Какая(Дом.Экран.Прихожие.ПУСТО, д.квартира, свет: false, горело: false);
+        // готовая с прошлого раза — та же дверь, тот же уклад, на том же месте
+        if (_прихожие_готовы.Remove(д.квартира, out var готова))
+        {
+            var где_быть = new Vector3(место.X - д.в_дом * ПРИХОЖАЯ_ОТ, пол + ПРИХОЖАЯ_НАД, место.Z);
+            if (GodotObject.IsInstanceValid(готова) && готова.IsInsideTree() && готова.GetParent() == this
+                && _прихожая_по.TryGetValue(готова, out var была)
+                && была == какая && готова.Position.DistanceTo(где_быть) < 0.01f)
+            {
+                Куски.Отметить(т, "прихожая: готовая");
+                return готова;
+            }
+            Прихожая_выбросить(готова);
+        }
         var корень = new Node3D
         {
             Name = имя,
@@ -72,9 +114,7 @@ public partial class Мир
             RotationDegrees = new Vector3(0, 90f * д.в_дом, 0),
         };
         AddChild(корень);
-        var какая = _прихожие.TryGetValue(д.квартира, out var п)
-            ? п
-            : Дом.Экран.Прихожие.Какая(Дом.Экран.Прихожие.ПУСТО, д.квартира, свет: false, горело: false);
+        _прихожая_по[корень] = какая;
         корень.SetMeta("uklad", какая.уклад);
         if (!Прихожая_моделью(корень, какая))
         {
@@ -117,23 +157,16 @@ public partial class Мир
     {
         if (!Прихожая_файл())
             return false;
-        var модель = _прихожая_файл!.Instantiate<Node3D>();
-        модель.Name = "модель";
-        корень.AddChild(модель);
-        // у дальних квартир за проёмом в 1.2 м — стена ближней: прихожая короче
-        float вглубь = Дом.Экран.Прихожие.Вглубь(Прихожей_свободно(корень));
-        модель.Scale = new Vector3(1f, 1f, вглубь);
-        корень.SetMeta("vglub", вглубь);
-        var части = new HashSet<string>(какая.Части, StringComparer.Ordinal);
-        foreach (var узел in модель.FindChildren("*", "MeshInstance3D", true, false))
+        // только части уклада — прочих в дереве нет вовсе (прежде входили и прятались)
+        var модель = new Node3D { Name = "модель" };
+        foreach (var имя in какая.Части)
         {
-            var м = (MeshInstance3D)узел;
-            string имя = м.Name.ToString();
-            м.Visible = части.Contains(имя);
+            if (!_части_прихожей.TryGetValue(имя, out var часть) || модель.HasNode(имя))
+                continue;
+            var м = new MeshInstance3D { Name = имя, Mesh = часть.сетка, Transform = часть.где };
+            модель.AddChild(м);
             м.Layers = СЛОЙ_ВИДА_ПРИХОЖЕЙ;
             м.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            if (!м.Visible)
-                continue;
             if (какая.копоть)
                 м.MaterialOverlay = _копоть_прихожей ??= new StandardMaterial3D
                 {
@@ -144,6 +177,11 @@ public partial class Мир
             if (какая.свет && имя.StartsWith("лампа_", StringComparison.Ordinal))
                 Лампа_светится(м);
         }
+        корень.AddChild(модель);
+        // у дальних квартир за проёмом в 1.2 м — стена ближней: прихожая короче
+        float вглубь = Дом.Экран.Прихожие.Вглубь(Прихожей_свободно(корень));
+        модель.Scale = new Vector3(1f, 1f, вглубь);
+        корень.SetMeta("vglub", вглубь);
         if (какая.свет)
             модель.AddChild(new OmniLight3D
             {
@@ -177,6 +215,18 @@ public partial class Мир
             return false;
         }
         _прихожая_файл = файл;
+        // части — один раз; место части — в осях корня файла (вложенные — через родителей)
+        var весь = файл.Instantiate<Node3D>();
+        foreach (var узел in весь.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (узел is not MeshInstance3D { Mesh: { } сетка } м)
+                continue;
+            var где = м.Transform;
+            for (var р = м.GetParent() as Node3D; р is not null && р != весь; р = р.GetParent() as Node3D)
+                где = р.Transform * где;
+            _части_прихожей[м.Name.ToString()] = (сетка, где);
+        }
+        весь.Free();
         return true;
     }
 
@@ -199,8 +249,9 @@ public partial class Мир
         return меньше;
     }
 
-    /// <summary>Лампочка, плафон и абажур светятся сами (свет — у узла лампы).</summary>
-    private static void Лампа_светится(MeshInstance3D м)
+    /// <summary>Лампочка, плафон и абажур светятся сами (свет — у узла лампы).
+    /// Светящийся материал — один на все прихожие (`_свет_ламп`).</summary>
+    private void Лампа_светится(MeshInstance3D м)
     {
         if (м.Mesh is not { } сетка)
             return;
@@ -210,13 +261,41 @@ public partial class Мир
             float сила = мат.Contains("лампочка") ? 4f : мат.Contains("плафон") ? 1.6f : мат.Contains("абажур") ? 0.5f : 0f;
             if (сила <= 0f)
                 continue;
-            var свой = (сетка.SurfaceGetMaterial(i) as BaseMaterial3D)?.Duplicate() as BaseMaterial3D
-                       ?? new StandardMaterial3D();
-            свой.EmissionEnabled = true;
-            свой.Emission = new Color(1f, 0.86f, 0.62f);
-            свой.EmissionEnergyMultiplier = сила;
-            м.SetSurfaceOverrideMaterial(i, свой);
+            if (!_свет_ламп.TryGetValue((сетка, i), out var свет))
+            {
+                var свой = (сетка.SurfaceGetMaterial(i) as BaseMaterial3D)?.Duplicate() as BaseMaterial3D
+                           ?? new StandardMaterial3D();
+                свой.EmissionEnabled = true;
+                свой.Emission = new Color(1f, 0.86f, 0.62f);
+                свой.EmissionEnergyMultiplier = сила;
+                _свет_ламп[(сетка, i)] = свет = свой;
+            }
+            м.SetSurfaceOverrideMaterial(i, свет);
         }
+    }
+
+    /// <summary>Дверь закрылась: прихожую спрятать и оставить готовой для той же
+    /// двери (`_прихожие_готовы`); прежняя готовая у этой двери — выбросить.</summary>
+    private void Прихожая_вернуть(int кв, Node3D прихожая)
+    {
+        if (!GodotObject.IsInstanceValid(прихожая))
+            return;
+        Прихожая_видна(прихожая, false);
+        if (_прихожие_готовы.Remove(кв, out var прежняя) && прежняя != прихожая)
+            Прихожая_выбросить(прежняя);
+        _прихожие_готовы[кв] = прихожая;
+    }
+
+    /// <summary>Выбросить прихожую сразу из дерева: новая той же двери встанет
+    /// под тем же именем (одноимённый узел Godot переименовал бы).</summary>
+    private void Прихожая_выбросить(Node3D прихожая)
+    {
+        _прихожая_по.Remove(прихожая);
+        if (!GodotObject.IsInstanceValid(прихожая))
+            return;
+        if (прихожая.GetParent() is { } р)
+            р.RemoveChild(прихожая);
+        прихожая.QueueFree();
     }
 
     /// <summary>Показать или спрятать прихожую; порог держит, пока видна.</summary>
@@ -256,6 +335,8 @@ public partial class Мир
         foreach (var узел in FindChildren("прихожая*", "Node3D", false, false))
         {
             var п = (Node3D)узел;
+            if (_прихожие_готовы.ContainsValue(п))
+                continue;
             var видно = п.GetNodeOrNull<Node3D>("модель") is { } м
                 ? string.Join(",", м.FindChildren("*", "MeshInstance3D", true, false)
                     .Cast<MeshInstance3D>().Where(x => x.Visible).Select(x => x.Name.ToString()))
