@@ -827,6 +827,10 @@ public partial class Герой : CharacterBody3D
 	/// </summary>
 	private double _с_захвата;
 
+	/// <summary>Куда смотрит герой: рыск тела и наклон глаз (радианы) —
+	/// узел сверяет, поворачивали ли взгляд, пока мышь была захвачена.</summary>
+	public Vector2 Взгляд => new(Rotation.Y, _глаза?.Rotation.X ?? 0);
+
 	private void Следить_за_захватом(double delta)
 	{
 		bool взята = Управление.Захвачена;
