@@ -51,7 +51,7 @@ public static class Хват
 
     /// <summary>Что держат по отвесу, а не в кулаке: пакет, баклажка
     /// (`Руки3D.ВИСЯТ`) — без перчатки и позы.</summary>
-    public static readonly IReadOnlySet<string> ВИСЯТ = new HashSet<string>(StringComparer.Ordinal) { "Bag", "Water" };
+    public static readonly IReadOnlySet<string> ВИСЯТ = new HashSet<string>(StringComparer.Ordinal) { "Bag", "Water", "Basket" };
 
     /// <summary>Стволы — то, что держат двумя руками или наводят: у соседа
     /// они смотрят вперёд-вниз, а не за костью кисти вверх.</summary>

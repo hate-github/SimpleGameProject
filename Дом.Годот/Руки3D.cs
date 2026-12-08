@@ -211,7 +211,7 @@ public partial class Руки3D : Node3D
 
     /// <summary>Что висит в руке по отвесу, а не лежит в кисти: пакет (ночь 02.12,
     /// блок 14). Хват — в кисти, сама вещь — вниз, развёрнута лицом, как тело.</summary>
-    public static readonly IReadOnlySet<string> ВИСЯТ = new HashSet<string>(System.StringComparer.Ordinal) { "Bag", "Water" };
+    public static readonly IReadOnlySet<string> ВИСЯТ = new HashSet<string>(System.StringComparer.Ordinal) { "Bag", "Water", "Basket" };
 
     public override void _Process(double delta)
     {
