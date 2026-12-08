@@ -59,6 +59,7 @@ public partial class НастройкиUI : PanelContainer
     private Label _мышь_число = null!;
     private CheckBox _инверсия = null!;
     private CheckBox _колесо = null!;
+    private CheckBox _пропуск = null!;
     private OptionButton _режим = null!;
     private OptionButton _разрешение = null!;
     private Label _разрешение_что = null!;
@@ -322,6 +323,16 @@ public partial class НастройкиUI : PanelContainer
             Применено();
         };
         столбец.AddChild(_колесо);
+
+        // пропуск мини-игр (08.12): дело идёт шкалой, выходит «как обычно»
+        _пропуск = Галочка("пропускать мини-игры — дело идёт шкалой и выходит как обычно");
+        _пропуск.Toggled += да =>
+        {
+            Настройки.пропуск_сценок = да;
+            Записать();
+            Применено();
+        };
+        столбец.AddChild(_пропуск);
         return прокрутка;
     }
 
@@ -420,6 +431,7 @@ public partial class НастройкиUI : PanelContainer
         _мышь_число.Text = "×" + Текст.Ф(Настройки.чувствительность, 2);
         _инверсия.SetPressedNoSignal(Настройки.инверсия);
         _колесо.SetPressedNoSignal(Настройки.колесо_всегда);
+        _пропуск.SetPressedNoSignal(Настройки.пропуск_сценок);
         foreach (var к in Громкость.ВСЕ)
         {
             var (полоса, число) = _громкость[к.ключ];
