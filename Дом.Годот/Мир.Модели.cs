@@ -161,6 +161,25 @@ public partial class Мир
 
     private readonly List<Vector3> _места_еды = new();
     private readonly List<Node3D> _еда_по_вещам = new();
+    private List<(string модель, IReadOnlyList<string> меши)>? _еда_лежит;   // что на них лежит (копия)
+
+    /// <summary>Проба (только песочница, `ДомУзел.Проба_полка`): сколько узлов еды
+    /// на полке, живы ли и какие (номера экземпляров).</summary>
+    public string Проба_полка()
+        => $"полка: узлов {_еда_по_вещам.Count}, живых {_еда_по_вещам.Count(у => IsInstanceValid(у) && !у.IsQueuedForDeletion())}, "
+           + $"ид {string.Join(",", _еда_по_вещам.Select(у => IsInstanceValid(у) ? у.GetInstanceId().ToString() : "-"))}";
+
+    private static bool Та_же_еда(List<(string модель, IReadOnlyList<string> меши)> была,
+                                  IReadOnlyList<(string модель, IReadOnlyList<string> меши)> есть)
+    {
+        if (была.Count != есть.Count)
+            return false;
+        for (int i = 0; i < была.Count; i++)
+            if (!string.Equals(была[i].модель, есть[i].модель, StringComparison.Ordinal)
+                || !была[i].меши.SequenceEqual(есть[i].меши, StringComparer.Ordinal))
+                return false;
+        return true;
+    }
 
     /// <summary>
     /// Еда героя на своей полке — **его вещи**, а не чередование по числу
@@ -169,17 +188,32 @@ public partial class Мир
     /// больше — лежат первые. <paramref name="вещи"/> null — полка как
     /// раньше, коробочками по числу (у героя нет вещей).
     /// </summary>
+    /// <remarks>Зовёт это каждый вопрос дома (`ДомУзел.Показать_дома`), а еда
+    /// на полке меняется редко: взял, положил, испортилась. Та же еда (тот же
+    /// список моделей и вариантов) и узлы живы — узлы те же, без новых моделей:
+    /// прежде полку пересобирали на каждом вопросе, 0.48 мс кадра вопроса
+    /// (ночь 09.12, Б9). Коробочки «по числу» прячутся и тогда: `Дома` перед
+    /// этим их показывает.</remarks>
     public void Еда_на_полке(IReadOnlyList<(string модель, IReadOnlyList<string> меши)>? вещи)
     {
-        foreach (var у in _еда_по_вещам)
-            if (IsInstanceValid(у))
-                у.QueueFree();
-        _еда_по_вещам.Clear();
+        bool та_же = вещи is not null && _еда_лежит is { } была && Та_же_еда(была, вещи)
+                     && _еда_по_вещам.TrueForAll(у => IsInstanceValid(у));
+        if (!та_же)
+        {
+            foreach (var у in _еда_по_вещам)
+                if (IsInstanceValid(у))
+                    у.QueueFree();
+            _еда_по_вещам.Clear();
+            _еда_лежит = null;
+        }
         int ряд = Array.IndexOf(РЕСУРСЫ, "еда");
         if (вещи is null || ряд < 0 || ряд >= _полки.Count)
             return;
         foreach (var у in _полки[ряд])
             у.Visible = false;
+        if (та_же)
+            return;
+        _еда_лежит = вещи.Select(в => (в.модель, (IReadOnlyList<string>)в.меши.ToArray())).ToList();
         for (int i = 0; i < Math.Min(вещи.Count, _места_еды.Count); i++)
         {
             var (модель, меши) = вещи[i];

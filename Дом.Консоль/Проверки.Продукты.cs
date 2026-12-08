@@ -453,7 +453,47 @@ public static partial class Проверки
                          + $"; находка: «{словами}»";
         }
 
+        // полка мира (ночь 09.12, Б9): вопрос дома зовёт `Мир.Еда_на_полке` каждый
+        // раз, а модели пересобираются, только когда еда на полке другая
+        string полка_итог;
+        {
+            string Код(string имя)
+            {
+                string путь = Path.Combine(Пути.Корень, "Дом.Годот", имя);
+                return File.Exists(путь) ? File.ReadAllText(путь).Replace("\r\n", "\n") : "";
+            }
+            string модели = Код("Мир.Модели.cs"), мир = Код("Мир.cs");
+            int н = модели.IndexOf("    public void Еда_на_полке(", StringComparison.Ordinal);
+            int к = н < 0 ? -1 : модели.IndexOf("\n    }\n", н, StringComparison.Ordinal);
+            string полка = н < 0 || к < 0 ? "" : модели[н..к];
+            int сравн = модели.IndexOf("    private static bool Та_же_еда(", StringComparison.Ordinal);
+            string та_же = сравн < 0 ? "" : модели[сравн..модели.IndexOf("\n    }\n", сравн, StringComparison.Ordinal)];
+            var нет = new List<string>();
+            if (!полка.Contains("        bool та_же = вещи is not null && _еда_лежит is { } была && Та_же_еда(была, вещи)\n"
+                                + "                     && _еда_по_вещам.TrueForAll(у => IsInstanceValid(у));", StringComparison.Ordinal))
+                нет.Add("та же еда узнаётся не по списку целиком или без проверки, что узлы живы");
+            if (!полка.Contains("        if (!та_же)\n        {\n            foreach (var у in _еда_по_вещам)\n                if (IsInstanceValid(у))\n"
+                                + "                    у.QueueFree();\n            _еда_по_вещам.Clear();\n            _еда_лежит = null;\n        }", StringComparison.Ordinal))
+                нет.Add("другая еда — прежние узлы не убраны или память о них осталась (пустая полка сочла бы себя той же)");
+            int прячет = полка.IndexOf("            у.Visible = false;\n", StringComparison.Ordinal);
+            int выход = полка.IndexOf("        if (та_же)\n            return;\n", StringComparison.Ordinal);
+            if (прячет < 0 || выход < 0 || прячет > выход)
+                нет.Add("та же еда — коробочки «по числу» остаются видны поверх вещей (`Дома` их показывает)");
+            if (!полка.Contains("        _еда_лежит = вещи.Select(в => (в.модель, (IReadOnlyList<string>)в.меши.ToArray())).ToList();", StringComparison.Ordinal))
+                нет.Add("память полки — не копия списка: зовущий поменяет его, и полка не заметит");
+            if (!та_же.Contains("if (была.Count != есть.Count)", StringComparison.Ordinal)
+                || !та_же.Contains("!string.Equals(была[i].модель, есть[i].модель, StringComparison.Ordinal)", StringComparison.Ordinal)
+                || !та_же.Contains("!была[i].меши.SequenceEqual(есть[i].меши, StringComparer.Ordinal)", StringComparison.Ordinal))
+                нет.Add("«та же еда» сравнивает не всё: число вещей, модель и вариант каждой (плесень, початая банка)");
+            if (!мир.Contains("        _еда_по_вещам.Clear();          // узлы ушли вместе с прежним миром\n        _еда_лежит = null;", StringComparison.Ordinal))
+                нет.Add("новый мир помнит еду прежнего — полка новой жизни осталась бы пустой");
+            foreach (var б in нет)
+                плохо.Add($"полка мира: {б}");
+            полка_итог = нет.Count == 0 ? "та же еда — те же узлы, сторожей все на месте" : $"красных {нет.Count}";
+        }
+
         w($"  жизнь: {жизнь_итог}");
+        w($"  полка мира: {полка_итог}");
         w($"  ящик: {ящик_итог}");
         w($"  порча: {порча_итог}");
         w($"  съесть: {съесть_итог}");
