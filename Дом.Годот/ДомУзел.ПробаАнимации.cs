@@ -719,6 +719,9 @@ public partial class ДомУзел
         var скольжения = new Dictionary<string, List<float>>(System.StringComparer.Ordinal);
         var доли_стоп = new List<float>();
         var стоп_остаток = new List<string>();
+        var быстрые_тройки = new Dictionary<string, int>(System.StringComparer.Ordinal);
+        Сосед3D.Замеры = (0, 0);
+        var уехали = new List<string>();
         var повороты = new Dictionary<string, List<(float поворот, float тело)>>(System.StringComparer.Ordinal);
         double t0 = Time.GetTicksMsec() / 1000.0, t_было = 0;
         int кадров = 0, быстрых = 0;
@@ -823,6 +826,9 @@ public partial class ДомУзел
                         if (!повороты.TryGetValue(с.стоп_пара, out var пв))
                             повороты[с.стоп_пара] = пв = new List<(float, float)>();
                         пв.Add((с.поворот, с.сдвиг_тела));
+                        if (с.сдвиг_тела > 0.3f)
+                            уехали.Add(FormattableString.Invariant(
+                                $"{ф.Name} {t:0.00}с {с.стоп_пара}: тело {с.сдвиг_тела:0.00} м, клип {с.клип}, шагает {ф.идёт}, где {ф.GlobalPosition.X:0.0} {ф.GlobalPosition.Y:0.0} {ф.GlobalPosition.Z:0.0}"));
                         с.стоп_до = -9;
                     }
                 }
@@ -867,7 +873,13 @@ public partial class ДомУзел
                             $"{ф.Name} {t:0.00}с {пара} +{t - с.сменился:0.00}: {рывок:0} °/с {кость}, бёдра {б_рывок:0.00} м/с; скорость {скорость:0.00}; смены [{было}]")));
                     }
                     if (t - с.сменился < dt * 1.5f && с.смены.Count >= 2 && с.смены[^1].t - с.смены[^2].t < 0.5)
+                    {
                         быстрых++;
+                        string тройка = с.смены.Count >= 3
+                            ? $"{с.смены[^3].клип} → {с.смены[^2].клип} → {с.смены[^1].клип}"
+                            : $"? → {с.смены[^2].клип} → {с.смены[^1].клип}";
+                        быстрые_тройки[тройка] = быстрые_тройки.GetValueOrDefault(тройка) + 1;
+                    }
                 }
                 else
                 {
@@ -889,6 +901,9 @@ public partial class ДомУзел
             foreach (var (клип, в) in внутри.OrderByDescending(x => x.Value.рывок))
                 _рывки_итог.Add(FormattableString.Invariant($"  {клип}: {в.рывок:0} °/с {в.кость}; {в.бёдра:0.00} м/с"));
             _рывки_итог.Add($"смен клипа через меньше 0.5 с после прежней: {быстрых}");
+            _рывки_итог.Add($"замер посреди пути: пошёл дальше — {Сосед3D.Замеры.пошёл}, встал в стойку — {Сосед3D.Замеры.встал}");
+            foreach (var (тройка, n) in быстрые_тройки.OrderByDescending(x => x.Value).Take(8))
+                _рывки_итог.Add($"  {тройка}: {n}");
             if (доли_стоп.Count > 0)
                 _рывки_итог.Add(FormattableString.Invariant(
                     $"встали от «ноги рядом» (доля круга): в среднем {доли_стоп.Average():0.00}, ближе 0.05 — {доли_стоп.Count(x => x < 0.05f)} из {доли_стоп.Count}"));
@@ -897,6 +912,8 @@ public partial class ДомУзел
             foreach (var (пара, сп) in скольжения.OrderByDescending(x => x.Value.Count))
                 _рывки_итог.Add(FormattableString.Invariant(
                     $"  {пара}: {сп.Average():0.00} м, {сп.Max():0.00} м; {сп.Count} (больше 0.15 м — {сп.Count(x => x > 0.15f)}); тело повернулось {повороты[пара].Average(x => x.поворот):0}° (до {повороты[пара].Max(x => x.поворот):0}°), сдвинулось {повороты[пара].Average(x => x.тело):0.00} м"));
+            _рывки_итог.Add($"тело уехало в стойке больше 0.3 м за 0.6 с ({уехали.Count}):");
+            _рывки_итог.AddRange(уехали.Take(10).Select(x => "  " + x));
             _рывки_итог.Add($"скачки фигур ({скачки.Count}):");
             _рывки_итог.AddRange(скачки.Take(15).Select(s => "  " + s));
             var встать = Сосед3D.Скачки_встать ?? new List<string>();
