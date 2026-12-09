@@ -248,4 +248,117 @@ public partial class ДомУзел
         корень.QueueFree();
         return итог;
     }
+
+    /// <summary>Проба (только песочница): что играет каждая фигура мира — клип,
+    /// поза, идёт ли; ближние к герою первыми.</summary>
+    public string Проба_клипы()
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        var все = _мир.Все_фигуры.Where(ф => ф.Visible)
+            .OrderBy(ф => ф.GlobalPosition.DistanceTo(_герой.GlobalPosition)).Take(6);
+        return string.Join("; ", все.Select(ф =>
+            $"{ф.id} {ф.GlobalPosition.DistanceTo(_герой.GlobalPosition):0.0}м {ф.аниматор?.Клип_имя ?? "—"}"
+            + $"{(ф.идёт ? " идёт" : "")}{(Сосед3D.Старые.Contains(ф.id) ? " старый" : "")}"));
+    }
+
+    /// <summary>Проба (только песочница): кивнуть соседу под рукой колесом
+    /// («поздороваться» — `Поздороваться_на_ходу`).</summary>
+    public string Проба_поздороваться()
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        if (_герой.Перед_соседом is not string id)
+            return "никого под рукой";
+        Поздороваться_на_ходу(id);
+        return $"кивнул {id}; на ходу: {_на_ходу?.Text ?? ""}";
+    }
+
+    /// <summary>Проба (только песочница): небо — на первый час от
+    /// <paramref name="с_часа"/>, когда у скамейки двора кто-то есть
+    /// (`ПрологБыт.СКАМЕЙКА`).</summary>
+    public string Проба_пролог_скамейка(double с_часа)
+    {
+        if (!Пути.Песочница || _пролог is null || _партия is null)
+            return "не песочница или не пролог";
+        for (double час = с_часа; час < 21.0; час += 0.02)
+        {
+            var у = ПрологБыт.Кто_где(_партия.прогон.h, _партия.сеанс.я, _пролог.день, час, Зерно, _магазин?.место)
+                .Where(с => с.место == ПрологБыт.СКАМЕЙКА).Select(с => с.id).ToList();
+            if (у.Count == 0)
+                continue;
+            _час_неба = час;
+            return $"час {час:0.00}, у скамейки: {string.Join(", ", у)}";
+        }
+        return "до 21 ч у скамейки никого";
+    }
+
+    /// <summary>Проба (только песочница): встать в <paramref name="метров"/>
+    /// перед первой скамейкой, лицом к ней, чуть сбоку.</summary>
+    public string Проба_к_скамейке(float метров, float сбоку)
+    {
+        if (!Пути.Песочница || _мир.Скамейки_предметы.Count == 0)
+            return "не песочница или нет скамейки";
+        var где = _мир.Скамейки_предметы[0].где;
+        var вперёд = (-где.Basis.Z with { Y = 0 }).Normalized();
+        var вдоль = new Vector3(вперёд.Z, 0, -вперёд.X);
+        var к = где.Origin + вперёд * метров + вдоль * сбоку;
+        var на = (где.Origin - к) with { Y = 0 };
+        float рыск = Mathf.RadToDeg(Mathf.Atan2(-на.X, -на.Z));
+        return Проба_встать(к.X, к.Y + 0.1f, к.Z, рыск, -10f);
+    }
+
+    /// <summary>Проба (только песочница): кто сидит и как — клип, поза, где бёдра
+    /// против сиденья: у скамейки — от её точки вперёд (сиденье — 0.06),
+    /// у кассирши — от табурета; высота бёдер над полом фигуры.</summary>
+    public string Проба_сидят()
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        var итог = new List<string>();
+        Transform3D? скамейка = _мир.Скамейки_предметы.Count > 0 ? _мир.Скамейки_предметы[0].где : null;
+        foreach (var ф in _мир.Все_фигуры.Where(ф => ф.Visible && ф.Name.ToString().StartsWith("двор_", System.StringComparison.Ordinal)))
+        {
+            if (Бёдра_фигуры(ф) is not Vector3 б || скамейка is not Transform3D т)
+                continue;
+            var вперёд = (-т.Basis.Z with { Y = 0 }).Normalized();
+            итог.Add($"{ф.id} {ф.аниматор?.Клип_имя ?? "—"} {ф.аниматор?.поза}{(ф.Сидит ? " сидит" : "")}{(ф.идёт ? " идёт" : "")}: "
+                     + $"бёдра {б.Y - ф.GlobalPosition.Y:0.00} над полом, {(б - т.Origin).Dot(вперёд):0.00} вперёд от скамейки");
+        }
+        if (_мир.FindChild("продавщица", true, false) is Сосед3D к && Бёдра_фигуры(к) is Vector3 бк)
+        {
+            var табурет = _мир.FindChildren("*stool*", "Node3D", true, false).OfType<Node3D>()
+                .OrderBy(н => н.GlobalPosition.DistanceTo(к.GlobalPosition)).FirstOrDefault();
+            string до = табурет is null ? "табурета нет"
+                : $"от табурета {((бк - табурет.GlobalPosition) with { Y = 0 }).Length():0.00} м, табурет в {к.GlobalPosition.DistanceTo(табурет.GlobalPosition):0.00} м от фигуры";
+            итог.Add($"кассирша {к.аниматор?.Клип_имя ?? "—"} {к.аниматор?.поза}{(к.Сидит ? " сидит" : "")}: бёдра {бк.Y - к.GlobalPosition.Y:0.00} над полом, {до}");
+        }
+        return итог.Count == 0 ? "никого" : string.Join("; ", итог);
+    }
+
+    /// <summary>Проба (только песочница): встать в <paramref name="метров"/> от фигуры
+    /// с именем узла <paramref name="имя"/>, под углом <paramref name="угол"/>° от её
+    /// «вперёд», и смотреть ей на бёдра.</summary>
+    public string Проба_к_фигуре(string имя, float метров, float угол)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        if (_мир.FindChild(имя, true, false) is not Сосед3D ф)
+            return $"нет фигуры {имя}";
+        var вперёд = (-ф.GlobalBasis.Z with { Y = 0 }).Normalized().Rotated(Vector3.Up, Mathf.DegToRad(угол));
+        var к = ф.GlobalPosition + вперёд * метров;
+        var цель = Бёдра_фигуры(ф) ?? ф.GlobalPosition + Vector3.Up;
+        var на = цель - (к + Vector3.Up * 1.6f);
+        float рыск = Mathf.RadToDeg(Mathf.Atan2(-на.X, -на.Z));
+        float тангаж = Mathf.RadToDeg(Mathf.Atan2(на.Y, new Vector2(на.X, на.Z).Length()));
+        return Проба_встать(к.X, к.Y + 0.1f, к.Z, рыск, тангаж);
+    }
+
+    private static Vector3? Бёдра_фигуры(Сосед3D ф)
+    {
+        if (ф.FindChildren("*", "Skeleton3D", true, false).OfType<Skeleton3D>().FirstOrDefault() is not { } ск)
+            return null;
+        int i = ск.FindBone("mixamorig_Hips");
+        return i < 0 ? null : ск.GlobalTransform * ск.GetBoneGlobalPose(i).Origin;
+    }
 }
