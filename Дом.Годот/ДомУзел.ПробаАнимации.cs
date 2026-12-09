@@ -848,6 +848,32 @@ public partial class ДомУзел
         return $"пишу {секунд} с";
     }
 
+    /// <summary>Проба (только песочница): шаги соседей по клипу — начать
+    /// или кончить со сводкой: сколько шагов каждой ноги и впереди ли
+    /// вставшая стопа (у левой «левая впереди» больше нуля, у правой — меньше).</summary>
+    public string Проба_шаги(bool начать)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        if (начать)
+        {
+            Сосед3D.Шаги_проба = new List<(int, float)>();
+            return "шаги: пишу";
+        }
+        var ш = Сосед3D.Шаги_проба ?? new List<(int нога, float левая_впереди)>();
+        Сосед3D.Шаги_проба = null;
+        string Нога(int н)
+        {
+            var эти = ш.Where(x => x.нога == н).Select(x => x.левая_впереди).ToList();
+            if (эти.Count == 0)
+                return $"{(н == 0 ? "левая" : "правая")}: 0";
+            int впереди = эти.Count(x => н == 0 ? x > 0 : x < 0);
+            return FormattableString.Invariant(
+                $"{(н == 0 ? "левая" : "правая")}: {эти.Count}, впереди {впереди}, левая впереди на {эти.Average():0.00} м (от {эти.Min():0.00} до {эти.Max():0.00})");
+        }
+        return $"шагов {ш.Count}; {Нога(0)}; {Нога(1)}";
+    }
+
     private static Vector3? Бёдра_фигуры(Сосед3D ф)
     {
         if (ф.FindChildren("*", "Skeleton3D", true, false).OfType<Skeleton3D>().FirstOrDefault() is not { } ск)
