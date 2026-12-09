@@ -122,6 +122,20 @@ public sealed class Округа : IУлицы
     private readonly HashSet<string> _сказали_о_чуде = new(StringComparer.Ordinal); // кто уже сказал об этом герою
     private readonly HashSet<string> _разобрано = new(StringComparer.Ordinal);      // мебель своей квартиры на дрова
 
+    private readonly HashSet<string> _затворники = new(StringComparer.Ordinal);    // заперлись с начала жизни (`Затворник`)
+
+    /// <summary>Затворник этой жизни (`Затворник`): заперся у себя с её начала —
+    /// не выходит, никого не впускает. Ставится до хода дома и дальше только
+    /// читается (поток дома и экран).</summary>
+    public bool Затворник(string кто) => _затворники.Contains(кто);
+
+    /// <summary>Запереть затворника — только в начале жизни (`Затворник.Запереть`).</summary>
+    internal void Запереться(string кто) => _затворники.Add(кто);
+
+    /// <summary>За порог не выходит и к соседу не идёт: сидит на карантине
+    /// (`Заражение.Взаперти`) или заперся затворником.</summary>
+    public bool Взаперти(string кто) => заражение.Взаперти(кто) || _затворники.Contains(кто);
+
     /// <summary>Эта вещь своей квартиры разобрана на дрова (`Дрова`).</summary>
     public bool Разобрано(string id) => _разобрано.Contains(id);
 

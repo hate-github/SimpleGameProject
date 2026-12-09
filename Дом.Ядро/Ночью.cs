@@ -26,6 +26,13 @@ public static partial class Ночью
             var (mode, target) = решение(h, p);
             p.tonight = Слова.Ночь(mode);
             targets[p.id] = target;
+            // затворник (только в игре, `Затворник`: заперся после прошлой
+            // жизни) ночью за порог не выходит — ни красть, ни в налёт
+            if (p.tonight is Ночь.КРАЖА or Ночь.НАЛЁТ && Округа.У(h)?.Затворник(p.id) == true)
+            {
+                p.tonight = Ночь.СПАТЬ;
+                targets[p.id] = null;
+            }
         }
 
         // налёт — максимум один за ночь и не каждую ночь: после осады дом
@@ -40,6 +47,8 @@ public static partial class Ночью
             // кого нет в доме (только игрок), тот и налёт не поведёт
             if (raid_done || !p.здесь() || p.нет_в_доме())
                 continue;
+            if (Округа.У(h)?.Затворник(p.id) == true)
+                continue;            // затворник налёт не ведёт (только в игре)
             var t = consider_raid(h, p);
             if (t is not null)
             {
