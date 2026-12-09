@@ -174,8 +174,9 @@ public static partial class Проверки
         {
             var по_заданию = new[] { "Idle", "Walk", "Run", "Interact", "Loot", "Attack", "BreakLock",
                                      "UseTool", "Equip", "Unequip", "Injured", "Restrained" };
+            // задание — первыми и по порядку; дальше — движения клипов автора (10.12)
             var есть = Enum.GetNames<Анимация>();
-            if (!есть.SequenceEqual(по_заданию))
+            if (!есть.Take(по_заданию.Length).SequenceEqual(по_заданию))
                 плохо.Add($"анимации — [{string.Join(", ", есть)}], а в задании — [{string.Join(", ", по_заданию)}]");
             var клипы = Анимации.Клипы(new Движение(Анимация.BreakLock, "Crowbar"));
             if (!клипы.SequenceEqual(new[] { "BreakLock_Crowbar", "BreakLock" }))
@@ -262,9 +263,14 @@ public static partial class Проверки
             if (у < 0 || у_до < 0
                 || !узел[у..у_до].Contains("_герой.руки.Держать(Ношение.Героя(п.сеанс.я, _инструменты, _дело.в_руках));", StringComparison.Ordinal))
                 плохо.Add("руки: по концу «убрать» рука не берёт то, что при себе сейчас");
-            int д = ан.IndexOf("                дело?.Invoke();", StringComparison.Ordinal);
+            // с 10.12 конец разового — `Разово_кончилось` (дело по концу), его зовёт
+            // кадр до того, как ставит руку
+            int к = ан.IndexOf("    private void Разово_кончилось()\n", StringComparison.Ordinal);
+            int к_до = к < 0 ? -1 : ан.IndexOf("\n    }\n", к, StringComparison.Ordinal);
+            int д = ан.IndexOf("                    Разово_кончилось();\n                Следующий();", StringComparison.Ordinal);
             int р = ан.IndexOf("            Рука.Transform = new Transform3D(", StringComparison.Ordinal);
-            if (д < 0 || р < 0 || д > р)
+            if (к < 0 || к_до < 0 || !ан[к..к_до].Contains("        дело?.Invoke();", StringComparison.Ordinal)
+                || д < 0 || р < 0 || д > р)
                 плохо.Add("руки: аниматор ставит руку в покой раньше, чем зовёт дело по концу разового");
         }
 

@@ -1,4 +1,5 @@
-// Люди — тело автора со скелетом Mixamo (`модели/люди`), вещи на нём и клипы,
+// Люди — тело автора со скелетом Mixamo (`модели/люди`), вещи на нём и клипы
+// (`модели/анимации` — с 10.12 отдельно от тела, как у автора),
 // переложенные в имена игры (`Дом.Экран.Анимации.ЛЮДИ`).
 //
 // Тело одно на всех: сетка тела, вещи и скелет — из файла тела
@@ -15,7 +16,10 @@
 //     вбок остаются, на лестнице уходит и подъём;
 //   · у шага запоминается, сколько метров в секунду он проходит сам —
 //     аниматор подгоняет под это скорость ног (`Аниматор.Скорость`);
-//   · все клипы — петлёй: состояние длится, пока длится дело;
+//   · петлёй — состояния (стоит, идёт, говорит, сидит); жест и переход позы —
+//     раз и замереть на последнем кадре (`Дом.Экран.РежимКлипа`); у строки таблицы
+//     бывает отрезок файла и «туда-обратно»; стык петли сводится к первому
+//     кадру; клипы позы выровнены по концу клипа входа в неё (ночь 10.12);
 //   · рост — 1.75 м по скелету в покое;
 //   · лицом в −Z, как ходит фигура соседа; Mixamo ставит лицом в +Z;
 //   · покой скелета бывает развёрнут: в файле с курткой (30.09) он стоял лицом
@@ -39,6 +43,8 @@ namespace Дом.Годот;
 public static class Люди
 {
     private const string ПАПКА = "res://модели/люди";
+    /// <summary>Клипы — отдельно от тела (ночь 10.12): автор хранит их так же.</summary>
+    public const string КЛИПЫ = "res://модели/анимации";
     private const string БЁДРА = "mixamorig_Hips";
     public const string КИСТЬ = "mixamorig_RightHand";
     public const float РОСТ = 1.75f;
@@ -271,17 +277,19 @@ public static class Люди
         // кэширует дважды и на каждом соседе пишет ошибку движка
         // `animation_track_num_to_track_cache.has(p_animation)` — 18 имён из 10
         // файлов давали восемь таких строк на постройку мира, в журналах
-        // партий автора их набралось 1024 (обзор 27.10.2026)
-        var взятые = new Dictionary<string, (Animation клип, float шаг)>(System.StringComparer.Ordinal);
+        // партий автора их набралось 1024 (обзор 27.10.2026). С 10.12 каждая
+        // строка таблицы собирает свою копию сама (`Клип_строки`): отрезок,
+        // режим и стык у строк одного файла бывают разные
+        var сырые = new Dictionary<string, (Animation клип, double контакт)>(System.StringComparer.Ordinal);
         var негодные = new HashSet<string>(System.StringComparer.Ordinal);
+        var готовые = new Dictionary<string, Animation>(System.StringComparer.Ordinal);
         foreach (var к in Анимации.ЛЮДИ)
         {
             if (негодные.Contains(к.файл))
                 continue;
-            bool впервые = !взятые.TryGetValue(к.файл, out var взят);
-            if (впервые)
+            if (!сырые.TryGetValue(к.файл, out var сырой))
             {
-                string путь = $"{ПАПКА}/{к.файл}.fbx";
+                string путь = $"{КЛИПЫ}/{к.файл}.fbx";
                 if (!ResourceLoader.Exists(путь) || GD.Load<PackedScene>(путь) is not { } сцена)
                 {
                     GD.PrintErr($"нет клипа {путь} — «{к.клип}» будет заглушкой");
@@ -301,17 +309,270 @@ public static class Люди
                 }
                 var (бёдра, рост) = Покой(свой);
                 var клип = (Animation)игрок.GetAnimation(игрок.GetAnimationList()[0]).Duplicate(true);
+                // миг левой ноги впереди — по своему скелету клипа, до перевода на тело
+                double контакт = Анимации.ЛЮДИ.Any(р => р.файл == к.файл && р.шаг) ? Найти_контакт(клип, свой) : 0;
                 узел.Free();
-                клип.LoopMode = Animation.LoopModeEnum.Linear;
                 На_тело(клип, бёдра, _рост_скелета / Mathf.Max(0.01f, рост));
-                взят = (клип, к.шаг ? Без_хода(клип) * _масштаб : 0f);
-                взятые[к.файл] = взят;
+                сырой = (клип, контакт);
+                сырые[к.файл] = сырой;
             }
+            var готовый = Клип_строки(сырой.клип, к);
             if (к.шаг)
-                _шаг[к.клип] = взят.шаг;
-            _клипы.AddAnimation(к.клип, впервые ? взят.клип : (Animation)взят.клип.Duplicate());
+            {
+                _шаг[к.клип] = Без_хода(готовый) * _масштаб;
+                _контакт[к.клип] = (float)сырой.контакт;
+            }
+            if (к.режим == РежимКлипа.Петля)
+                _стык[к.клип] = Свести_стык(готовый, 0.005f * _рост_скелета);
+            готовые[к.клип] = готовый;
         }
+        Выровнять_позы(готовые);
+        foreach (var к in Анимации.ЛЮДИ)
+            if (готовые.TryGetValue(к.клип, out var клип))
+                _клипы.AddAnimation(к.клип, клип);
         return true;
+    }
+
+    // ===================== клип строки таблицы (ночь 10.12) =====================
+
+    private static readonly Dictionary<string, float> _контакт = new(System.StringComparer.Ordinal);
+    private static readonly Dictionary<string, float> _стык = new(System.StringComparer.Ordinal);
+    private static readonly Dictionary<string, Vector3> _поза_сдвиг = new(System.StringComparer.Ordinal);
+
+    /// <summary>Миг (с), когда в клипе шага левая нога дальше всего впереди по ходу:
+    /// от него аниматор меряет долю круга (`Анимации.Доля_круга`).</summary>
+    public static IReadOnlyDictionary<string, float> Контакт => _контакт;
+
+    /// <summary>На сколько градусов расходились последний и первый кадр петли
+    /// до сведения стыка (`Свести_стык`) — для пробы и журнала.</summary>
+    public static IReadOnlyDictionary<string, float> Стык => _стык;
+
+    /// <summary>На сколько сдвинуты бёдра клипов позы к концу её входа (в метрах тела)
+    /// и сколько осталось от конца выхода до покоя стоя (`Выровнять_позы`).</summary>
+    public static IReadOnlyDictionary<string, Vector3> Поза_сдвиг => _поза_сдвиг;
+
+    /// <summary>Где бёдра сидящего от бёдер стоящего (м, в осях фигуры: −Z — лицом):
+    /// сиденье ставят туда, фигуру — перед ним. Нет клипа «сесть» — ноль.</summary>
+    public static Vector3 Сидя_бёдра { get; private set; }
+
+    /// <summary>
+    /// Копия клипа файла под строку таблицы: отрезок (`с`…`до`, и обратно, если
+    /// `туда_обратно`), режим петли. Разовое и «держать» — без петли: доиграло —
+    /// стоит на последнем кадре, пока аниматор не сменит его смешением.
+    /// </summary>
+    private static Animation Клип_строки(Animation сырой, КлипЧеловека к)
+    {
+        var клип = к.с > 0f || к.до > 0f || к.туда_обратно
+            ? Отрезок(сырой, к.с, к.до, к.туда_обратно)
+            : (Animation)сырой.Duplicate(true);
+        клип.LoopMode = к.режим == РежимКлипа.Петля ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None;
+        return клип;
+    }
+
+    /// <summary>Отрезок клипа [с, до] с ключами на обоих концах; туда-обратно —
+    /// и он же задом наперёд следом.</summary>
+    private static Animation Отрезок(Animation исх, float с, float до, bool туда_обратно)
+    {
+        double конец = до > 0f ? System.Math.Min(до, исх.Length) : исх.Length;
+        double начало = System.Math.Clamp(с, 0, конец);
+        double длина = System.Math.Max(конец - начало, 1.0 / 30);
+        var клип = new Animation();
+        for (int т = 0; т < исх.GetTrackCount(); т++)
+        {
+            var вид = исх.TrackGetType(т);
+            if (вид is not (Animation.TrackType.Rotation3D or Animation.TrackType.Position3D or Animation.TrackType.Scale3D))
+                continue;
+            int н = клип.AddTrack(вид);
+            клип.TrackSetPath(н, исх.TrackGetPath(т));
+            клип.TrackSetInterpolationType(н, исх.TrackGetInterpolationType(т));
+            var ключи = new List<(double t, Variant v)> { (0, Значение(исх, т, начало)) };
+            for (int k = 0; k < исх.TrackGetKeyCount(т); k++)
+            {
+                double t = исх.TrackGetKeyTime(т, k);
+                if (t > начало + 1e-4 && t < начало + длина - 1e-4)
+                    ключи.Add((t - начало, исх.TrackGetKeyValue(т, k)));
+            }
+            ключи.Add((длина, Значение(исх, т, начало + длина)));
+            if (туда_обратно)
+                for (int i = ключи.Count - 2; i >= 0; i--)
+                    ключи.Add((2 * длина - ключи[i].t, ключи[i].v));
+            foreach (var (t, v) in ключи)
+                клип.TrackInsertKey(н, t, v);
+        }
+        клип.Length = (float)(туда_обратно ? 2 * длина : длина);
+        return клип;
+    }
+
+    private static Variant Значение(Animation клип, int т, double t) => клип.TrackGetType(т) switch
+    {
+        Animation.TrackType.Rotation3D => клип.RotationTrackInterpolate(т, t),
+        Animation.TrackType.Position3D => клип.PositionTrackInterpolate(т, t),
+        _ => клип.ScaleTrackInterpolate(т, t),
+    };
+
+    /// <summary>
+    /// Свести стык петли: если последний кадр расходится с первым больше чем
+    /// на 2° (поворот кости) или <paramref name="сдвиг_допуск"/> (бёдра),
+    /// последние 0.3 с (не больше четверти круга) плавно сводятся к первому
+    /// кадру — петля не дёргается на круге. Возвращает, на сколько градусов
+    /// расходились повороты до сведения.
+    /// </summary>
+    private static float Свести_стык(Animation клип, float сдвиг_допуск)
+    {
+        double L = клип.Length;
+        double W = System.Math.Min(0.3, L / 4);
+        float худший = 0f;
+        for (int т = 0; т < клип.GetTrackCount(); т++)
+        {
+            var вид = клип.TrackGetType(т);
+            int n = клип.TrackGetKeyCount(т);
+            if (n < 2 || вид is not (Animation.TrackType.Rotation3D or Animation.TrackType.Position3D))
+                continue;
+            bool вращение = вид == Animation.TrackType.Rotation3D;
+            var первый = Значение(клип, т, 0);
+            var последний = Значение(клип, т, L);
+            float расхождение = вращение
+                ? Mathf.RadToDeg(((Quaternion)первый).Normalized().AngleTo(((Quaternion)последний).Normalized()))
+                : ((Vector3)первый).DistanceTo((Vector3)последний);
+            if (вращение)
+                худший = Mathf.Max(худший, расхождение);
+            if (вращение ? расхождение <= 2f : расхождение <= сдвиг_допуск)
+                continue;
+            for (int k = 0; k < n; k++)
+            {
+                double t = клип.TrackGetKeyTime(т, k);
+                if (t <= L - W)
+                    continue;
+                float w = (float)System.Math.Clamp((t - (L - W)) / W, 0, 1);
+                w = w * w * (3 - 2 * w);
+                var v = клип.TrackGetKeyValue(т, k);
+                клип.TrackSetKeyValue(т, k, вращение
+                    ? ((Quaternion)v).Normalized().Slerp(((Quaternion)первый).Normalized(), w)
+                    : ((Vector3)v).Lerp((Vector3)первый, w));
+            }
+            if (клип.TrackGetKeyTime(т, n - 1) < L - 1e-4)
+                клип.TrackInsertKey(т, L, первый);
+        }
+        return худший;
+    }
+
+    /// <summary>Где бёдра клипа в миг <paramref name="t"/> (единицы скелета тела).</summary>
+    private static Vector3? Бёдра_в(Animation клип, double t)
+    {
+        for (int т = 0; т < клип.GetTrackCount(); т++)
+            if (клип.TrackGetType(т) == Animation.TrackType.Position3D
+                && клип.TrackGetPath(т).ToString().EndsWith(":" + БЁДРА, System.StringComparison.Ordinal))
+                return клип.PositionTrackInterpolate(т, t);
+        return null;
+    }
+
+    private static void Сдвинуть_бёдра(Animation клип, Vector3 сдвиг)
+    {
+        for (int т = 0; т < клип.GetTrackCount(); т++)
+            if (клип.TrackGetType(т) == Animation.TrackType.Position3D
+                && клип.TrackGetPath(т).ToString().EndsWith(":" + БЁДРА, System.StringComparison.Ordinal))
+                for (int k = 0; k < клип.TrackGetKeyCount(т); k++)
+                    клип.TrackSetKeyValue(т, k, (Vector3)клип.TrackGetKeyValue(т, k) + сдвиг);
+    }
+
+    /// <summary>
+    /// Корни поз в одно место. Вход в позу («сесть») держит свой ход: бёдра
+    /// уходят назад и вниз на сиденье. Начало входа ставится на бёдра покоя
+    /// (`Idle`), петли позы («сидит», «говорит сидя») — на конец входа, выход
+    /// («встать») — началом туда же; где выход кончается против покоя —
+    /// в `Поза_сдвиг` (смешение в покой его скроет, проба его меряет). Без этого
+    /// на стыке «сел → сидит» тело прыгало бы на те 0.45 м, что ушло назад.
+    /// </summary>
+    private static void Выровнять_позы(Dictionary<string, Animation> готовые)
+    {
+        if (!готовые.TryGetValue(nameof(Анимация.Idle), out var покой) || Бёдра_в(покой, 0) is not { } стоя)
+            return;
+        foreach (var поза in System.Enum.GetValues<ПозаТела>())
+        {
+            if (поза == ПозаТела.Стоя)
+                continue;
+            string вход = Анимации.Клипы(Анимации.Вход(поза))[0];
+            string выход = Анимации.Клипы(Анимации.Выход(поза))[0];
+            if (!готовые.TryGetValue(вход, out var в) || Бёдра_в(в, 0) is not { } начало)
+                continue;
+            var к_покою = (стоя - начало) with { Y = 0 };
+            Сдвинуть_бёдра(в, к_покою);
+            var якорь = Бёдра_в(в, в.Length)!.Value;
+            _поза_сдвиг[вход] = к_покою * _масштаб;
+            foreach (var (имя, клип) in готовые)
+            {
+                if (имя == вход || имя == выход || Анимации.Движение_клипа(имя) is not { } д
+                    || Анимации.Поза_движения(д) != поза || Бёдра_в(клип, 0) is not { } своё)
+                    continue;
+                var к_якорю = (якорь - своё) with { Y = 0 };
+                Сдвинуть_бёдра(клип, к_якорю);
+                _поза_сдвиг[имя] = к_якорю * _масштаб;
+            }
+            if (готовые.TryGetValue(выход, out var из) && Бёдра_в(из, 0) is { } встаёт)
+            {
+                Сдвинуть_бёдра(из, (якорь - встаёт) with { Y = 0 });
+                // остаток: где выход кончается против покоя (смешение в покой его скроет)
+                _поза_сдвиг[выход] = ((Бёдра_в(из, из.Length)!.Value - стоя) with { Y = 0 }) * _масштаб;
+            }
+            if (поза == ПозаТела.Сидя)
+                Сидя_бёдра = (якорь - стоя) * _масштаб;
+        }
+    }
+
+    /// <summary>
+    /// Миг, когда левая нога дальше всего впереди по ходу клипа (с): стопы —
+    /// прямой цепочкой костей своего скелета клипа (покой каждой кости
+    /// и поворот из клипа), ход — по бёдрам за круг; хода нет — вперёд +Z
+    /// (Mixamo смотрит в +Z). Нет стоп в скелете — ноль.
+    /// </summary>
+    private static double Найти_контакт(Animation клип, Skeleton3D скелет)
+    {
+        int л = скелет.FindBone("mixamorig_LeftFoot"), п = скелет.FindBone("mixamorig_RightFoot");
+        if (л < 0 || п < 0 || клип.Length <= 0)
+            return 0;
+        var вращ = new Dictionary<string, int>(System.StringComparer.Ordinal);
+        var сдвиг = new Dictionary<string, int>(System.StringComparer.Ordinal);
+        for (int т = 0; т < клип.GetTrackCount(); т++)
+        {
+            string путь = клип.TrackGetPath(т).ToString();
+            string кость = путь[(путь.LastIndexOf(':') + 1)..];
+            if (клип.TrackGetType(т) == Animation.TrackType.Rotation3D)
+                вращ[кость] = т;
+            else if (клип.TrackGetType(т) == Animation.TrackType.Position3D)
+                сдвиг[кость] = т;
+        }
+        Transform3D Где(int b, double t)
+        {
+            var покой = скелет.GetBoneRest(b);
+            string имя = скелет.GetBoneName(b);
+            var базис = вращ.TryGetValue(имя, out int тр) ? new Basis(клип.RotationTrackInterpolate(тр, t)) : покой.Basis;
+            var место = сдвиг.TryGetValue(имя, out int тс) ? клип.PositionTrackInterpolate(тс, t) : покой.Origin;
+            var своё = new Transform3D(базис, место);
+            int р = скелет.GetBoneParent(b);
+            return р < 0 ? своё : Где(р, t) * своё;
+        }
+        var вперёд = Vector3.Back;      // +Z
+        int бёдра = скелет.FindBone(БЁДРА);
+        if (бёдра >= 0)
+        {
+            var ход = (Где(бёдра, клип.Length).Origin - Где(бёдра, 0).Origin) with { Y = 0 };
+            if (ход.Length() > 1e-3f)
+                вперёд = ход.Normalized();
+        }
+        const int N = 64;
+        double лучший = 0;
+        float больше = float.MinValue;
+        for (int k = 0; k < N; k++)
+        {
+            double t = клип.Length * k / N;
+            float d = (Где(л, t).Origin - Где(п, t).Origin).Dot(вперёд);
+            if (d > больше)
+            {
+                больше = d;
+                лучший = t;
+            }
+        }
+        return лучший;
     }
 
     /// <summary>Покой скелета: где бёдра и сколько от носков до макушки.</summary>
