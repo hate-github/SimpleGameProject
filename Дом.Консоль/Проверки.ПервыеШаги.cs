@@ -149,6 +149,11 @@ public static partial class Проверки
                 || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs")).Contains("Сон_кадр();", StringComparison.Ordinal)
                 || !шаги.Contains("_сон_день = int.MinValue;", StringComparison.Ordinal))
                 плохо.Add("сны: снятся не по дню, не «опять» прожившему, каждое утро или ни разу, или узел их не показывает");
+            // первое утро первой жизни — без сна, и школы не снится (вечер 09.12, автор:
+            // «слишком много текста на экране», «убери „снилась школа“»)
+            if (Дом.Экран.Сны.Утро(-2, 0) is not null
+                || все.Any(с => с is not null && (с.Contains("школ", StringComparison.Ordinal) || с.Contains("контрольн", StringComparison.Ordinal))))
+                плохо.Add("сны: первое утро — со сном, или снится школа с контрольной");
             // род героя в снах не нужен: ни одного глагола на «-л» о себе
             foreach (var с in все.Where(с => с is not null))
                 if (System.Text.RegularExpressions.Regex.IsMatch(с!, @"(?<![А-Яа-яЁё])(проснул|видел|был|спал)[а-я]*(?![А-Яа-яЁё])"))
