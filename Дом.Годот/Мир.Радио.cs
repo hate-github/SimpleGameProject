@@ -15,9 +15,10 @@ public partial class Мир
     public enum ЗвукРадио { ТИХО, ГОЛОС, МУЗЫКА, ТРЕСК }
 
     // где висит: точка в местной системе заготовки и куда смотрит (рыск
-    // в её осях: 180 — в −z, −90 — в −lx); у дальней — на кухне у двери
+    // в её осях: 180 — в −z, −90 — в −lx); у дальней — на кухне, на стене
+    // к комнате (лицо 2.837), между плитой и генератором
     private static readonly (float lx, float y, float z, float рыск) БЛИЖНЯЯ_РАДИО = (4.17f, 1.55f, -3.763f - 0.05f, 180f);
-    private static readonly (float lx, float y, float z, float рыск) ДАЛЬНЯЯ_РАДИО = (2.237f - 0.05f, 1.55f, 5.17f, -90f);
+    private static readonly (float lx, float y, float z, float рыск) ДАЛЬНЯЯ_РАДИО = (2.837f - 0.05f, 1.55f, 4.3f, -90f);
 
     private Node3D? _радио;
     private AudioStreamPlayer3D? _радио_шорох, _радио_голос, _радио_музыка;

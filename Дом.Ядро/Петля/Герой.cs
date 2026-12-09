@@ -92,7 +92,7 @@ public static class Герой
         var ш = JsonNode.Parse(поток)!.AsObject();
         int кв = ш["квартира"]!.GetValue<int>();
         using var дом = File.OpenRead(Path.Combine(каталог, "npcs.json"));
-        int этаж = 0;
+        int этаж = Этаж_квартиры(кв);
         foreach (var к in JsonNode.Parse(дом)!["пустые_квартиры"]!.AsArray())
             if (к!["кв"]!.GetValue<int>() == кв)
                 этаж = к["этаж"]!.GetValue<int>();
@@ -138,6 +138,12 @@ public static class Герой
         }
     }
 
+    /// <summary>Квартир в доме по геометрии: пять этажей по четыре.</summary>
+    public const int КВАРТИР = 20;
+
+    /// <summary>Этаж квартиры по номеру — четыре на этаж, снизу вверх.</summary>
+    public static int Этаж_квартиры(int кв) => (кв - 1) / 4 + 1;
+
     /// <summary>
     /// Жильцы с героем: запись из `data/герой.json` с именем и падежами —
     /// к жильцам, его квартира — из пустых. Возвращает новые данные дома;
@@ -154,10 +160,20 @@ public static class Герой
         foreach (var к in пустые)
             if (к!["кв"]!.GetValue<int>() == кв)
                 квартира = к;
-        if (квартира is null)
+        // квартира — из пустых данных дома или из тех, которых в данных нет
+        // вовсе (двадцать по геометрии, семнадцать в `npcs.json`): с 09.12 герой
+        // живёт в двушке кв.12, а `npcs.json` сверен с прототипом и не трогается
+        int этаж;
+        if (квартира is not null)
+        {
+            этаж = квартира["этаж"]!.GetValue<int>();
+            пустые.Remove(квартира);
+        }
+        else if (кв is < 1 or > КВАРТИР
+                 || дом["жильцы"]!.AsArray().Any(ж => ж!["кв"]!.GetValue<int>() == кв))
             throw new InvalidDataException($"герой.json: квартира {кв} не пустая — поселить некуда");
-        int этаж = квартира["этаж"]!.GetValue<int>();
-        пустые.Remove(квартира);
+        else
+            этаж = Этаж_квартиры(кв);
 
         var ж = шаблон["жилец"]!.DeepClone().AsObject();
         string имя = п.имя.Trim();

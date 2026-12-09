@@ -171,10 +171,11 @@ public static partial class Проверки
         string ходики =File.ReadAllText(Path.Combine(годот, "Ходики.cs"));
         var от_стены = Regex.Match(ходики, @"ОТ_СТЕНЫ = ([0-9.]+)f");
         double ОТ = от_стены.Success ? double.Parse(от_стены.Groups[1].Value, CultureInfo.InvariantCulture) : double.NaN;
-        double Число(string выражение) => выражение.Split('+').Sum(ч =>
+        // «3.037f - Ходики.ОТ_СТЕНЫ», «-1.84f + 0.015f» — слагаемые со знаком
+        double Число(string выражение) => Regex.Matches(выражение, @"([+-]?)\s*(Ходики\.ОТ_СТЕНЫ|[0-9.]+f?)").Sum(ч =>
         {
-            ч = ч.Trim();
-            return ч == "Ходики.ОТ_СТЕНЫ" ? ОТ : double.Parse(ч.TrimEnd('f'), CultureInfo.InvariantCulture);
+            double v = ч.Groups[2].Value == "Ходики.ОТ_СТЕНЫ" ? ОТ : double.Parse(ч.Groups[2].Value.TrimEnd('f'), CultureInfo.InvariantCulture);
+            return ч.Groups[1].Value == "-" ? -v : v;
         });
         foreach (var (таблица, сцена) in new[] { ("БЛИЖНЯЯ_СТЕНЫ", "квартира_ближняя.tscn"), ("ДАЛЬНЯЯ_СТЕНЫ", "квартира_дальняя.tscn") })
         {
@@ -185,7 +186,7 @@ public static partial class Проверки
                 плохо.Add($"Мир.Стены.cs: таблица {таблица} не найдена");
                 continue;
             }
-            var места = Regex.Matches(стены[от..(до + 2)], @"new НаСтене\(([^,]+),([^,]+),([^,]+),\s*(true|false)\)").ToList();
+            var места = Regex.Matches(стены[от..(до + 2)], @"new НаСтене\(([^,]+),([^,]+),([^,]+),\s*(-?[0-9.]+)f\)").ToList();
             var коробки = Коробки_заготовки(Path.Combine(годот, сцена));
             string[] что = { "ковёр", "часы", "календарь" };
             if (места.Count != 3 || коробки.Count < 10)
@@ -197,16 +198,29 @@ public static partial class Проверки
             {
                 var м = места[i].Groups;
                 double lx = Число(м[1].Value), y = Число(м[2].Value), z = Число(м[3].Value);
-                bool вдоль_lx = м[4].Value == "true";
-                // полуширина и полувысота вещи: ковёр шире в дальней
-                double пш = i == 0 ? (таблица.StartsWith("ДАЛЬ", StringComparison.Ordinal) ? 1.0 : 0.9) : i == 1 ? 0.15 : 0.13;
+                double рыск_н = double.Parse(м[4].Value, CultureInfo.InvariantCulture);
+                // полуширина и полувысота вещи: ковёр в двушке — 1.6 м (между
+                // углом спальни и стеной кладовки), в однушке — 1.8
+                double пш = i == 0 ? (таблица.StartsWith("ДАЛЬ", StringComparison.Ordinal) ? 0.8 : 0.9) : i == 1 ? 0.15 : 0.13;
                 double пв = i == 0 ? 0.65 : 0.2;
                 double глубже = i == 1 ? ОТ + 0.02 : 0.03;      // насколько вещь может отстоять от стены
+                // лицо вещи — её +Z: рыск 0 — лицом в +z (стена позади в −z),
+                // 180 — в −z, −90 — в −lx (стена по +lx), 90 — в +lx
+                bool поперёк_z = рыск_н is 0 or 180;
+                if (рыск_н is not (0 or 180 or 90 or -90))
+                    плохо.Add($"{таблица}: {что[i]} — рыск_н {рыск_н}, а вешают на стену только 0, 180, ±90");
                 bool висит = коробки.Any(к =>
                 {
-                    double за = вдоль_lx ? lx - к.max.X : z - к.max.Z;      // стена позади, лицом в комнату
-                    double вдоль = вдоль_lx ? z : lx;
-                    double вдоль_от = вдоль_lx ? к.min.Z : к.min.X, вдоль_до = вдоль_lx ? к.max.Z : к.max.X;
+                    double за = рыск_н switch
+                    {
+                        0 => z - к.max.Z,
+                        180 => к.min.Z - z,
+                        -90 => к.min.X - lx,
+                        90 => lx - к.max.X,
+                        _ => double.NaN,
+                    };
+                    double вдоль = поперёк_z ? lx : z;
+                    double вдоль_от = поперёк_z ? к.min.X : к.min.Z, вдоль_до = поперёк_z ? к.max.X : к.max.Z;
                     return за >= -0.004 && за <= глубже
                            && вдоль - пш >= вдоль_от - 0.01 && вдоль + пш <= вдоль_до + 0.01
                            && y - пв >= к.min.Y - 0.01 && y + пв <= к.max.Y + 0.01;
@@ -245,21 +259,25 @@ public static partial class Проверки
             if (!у_стены)
                 плохо.Add($"{сцена}: радио ({rx:0.###}, {ry:0.##}, {rz:0.###}, рыск {рыск}) не у стены");
         }
-        // холодильник ближней кухни: ни в одну коробку заготовки не вдавлен, ниже подоконника
+        // холодильник кухни — в обеих заготовках (двушка с 09.12.2026 — своя
+        // квартира героя): ни в одну коробку заготовки не вдавлен, ниже подоконника
         {
             var хол = File.ReadAllText(Path.Combine(годот, "Мир.Холодильник.cs"));
-            var мх = Regex.Match(хол, @"ХОЛОДИЛЬНИК_LX = ([0-9.]+)f, ХОЛОДИЛЬНИК_Z = -([0-9.]+)f \+ ([0-9.]+)f");
-            if (!мх.Success)
-                плохо.Add("холодильник: место не прочитано");
-            else
+            foreach (var (имя, сцена) in new[] { ("ХОЛОДИЛЬНИК", "квартира_ближняя.tscn"), ("ХОЛОДИЛЬНИК_ДАЛЬНЯЯ", "квартира_дальняя.tscn") })
             {
+                var мх = Regex.Match(хол, имя + @"_LX = ([0-9.]+)f, " + имя + @"_Z = (-?[0-9.]+)f \+ ([0-9.]+)f");
+                if (!мх.Success)
+                {
+                    плохо.Add($"холодильник ({сцена}): место не прочитано");
+                    continue;
+                }
                 double hx = double.Parse(мх.Groups[1].Value, CultureInfo.InvariantCulture);
-                double hz = -double.Parse(мх.Groups[2].Value, CultureInfo.InvariantCulture) + double.Parse(мх.Groups[3].Value, CultureInfo.InvariantCulture);
-                var вдавлен = Коробки_заготовки(Path.Combine(годот, "квартира_ближняя.tscn"))
+                double hz = double.Parse(мх.Groups[2].Value, CultureInfo.InvariantCulture) + double.Parse(мх.Groups[3].Value, CultureInfo.InvariantCulture);
+                var вдавлен = Коробки_заготовки(Path.Combine(годот, сцена))
                     .Where(к => hx + 0.26 > к.min.X && hx - 0.26 < к.max.X && hz + 0.28 > к.min.Z && hz - 0.28 < к.max.Z
                                 && 0.82 > к.min.Y && 0.01 < к.max.Y).Select(к => к.имя).ToList();
                 if (вдавлен.Count > 0)
-                    плохо.Add($"холодильник ({hx}, {hz}) вдавлен в «{string.Join(", ", вдавлен)}»");
+                    плохо.Add($"холодильник {сцена} ({hx}, {hz}) вдавлен в «{string.Join(", ", вдавлен)}»");
             }
             if (!File.ReadAllText(Path.Combine(годот, "Мир.cs")).Contains("Холодильник_ток(что.свет);", StringComparison.Ordinal))
                 плохо.Add("холодильник гудит и без тока");

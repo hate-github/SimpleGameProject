@@ -186,6 +186,30 @@ public static partial class Проверки
             foreach (var т in точки.Where(т => !т.имя.StartsWith('_')))
                 if (т.y < -3f || т.y > 15f || MathF.Abs(т.x) > 60f || т.z < -60f || т.z > 40f)
                     плохо.Add($"точки сцен: «{т.имя}» в ({т.x:0.0}, {т.y:0.0}, {т.z:0.0}) — вне локации");
+            // у своей двери — у двери той квартиры, где герой живёт (`data/герой.json`):
+            // 09.12.2026 герой переехал из кв.11 в кв.12, а точки автора у кв.11
+            // мир брал бы и дальше — «годится» пускает на 5 м, а между дверями 1.6.
+            // Мерка — не расстояние (стучащий сбоку от двери бывает ближе к чужой
+            // двери, чем к своей на метр), а ближайшая дверь того же этажа
+            var двери = Двери_шахты();
+            if (Квартира_героя() is int кв && двери.TryGetValue(кв, out var д))
+            {
+                static float До(Точки.Точка т, (float x, float y, float z) п)
+                    => MathF.Sqrt((т.x - п.x) * (т.x - п.x) + (т.z - п.z) * (т.z - п.z));
+                foreach (var т in точки.Where(т => т.имя == "вести_своя_дверь" || т.имя.StartsWith("за_дверью_", StringComparison.Ordinal)
+                                                 || т.имя.StartsWith("_вести_своя_дверь", StringComparison.Ordinal)))
+                {
+                    var ближе = двери.Where(п => MathF.Abs(т.y - п.Value.y) <= Точки.ГОДИТСЯ_ВВЕРХ)
+                                     .OrderBy(п => До(т, п.Value)).ThenBy(п => п.Key).Select(п => п.Key).FirstOrDefault();
+                    if (ближе != кв || До(т, д) > 1.5f)
+                        плохо.Add($"точки сцен: «{т.имя}» в ({т.x:0.00}, {т.y:0.00}, {т.z:0.00}) — не у двери героя кв.{кв} "
+                                  + $"({д.x}, {д.y}, {д.z}): ближе всего к {(ближе == 0 ? "ничьей двери" : $"двери кв.{ближе}")}");
+                }
+            }
+            else
+                плохо.Add("точки сцен: дверь квартиры героя (`герой.json` → `локация.tscn`) не прочитана");
+            if (двери.Count != Дом.Ядро.Герой.КВАРТИР)
+                плохо.Add($"точки сцен: дверей в шахте `локация.tscn` прочитано {двери.Count}, а квартир {Дом.Ядро.Герой.КВАРТИР} — сторож своей двери идёт вслепую");
         }
 
         // ---- 2а. id встроенных ресурсов сцен — латиницей ----
@@ -251,6 +275,30 @@ public static partial class Проверки
         w($"  точки сцен: правило — четыре вида имён и двенадцать ошибок случаями, «годится», «крюк», рыск; файл — "
           + $"{прочтено} узлов-точек, {человечков} человечков: {набор}; id ресурсов латиницей в {сцен} сценах");
         return плохо;
+    }
+
+    /// <summary>Квартира героя — из `data/герой.json`.</summary>
+    private static int? Квартира_героя()
+    {
+        string герой = Path.Combine(Пути.Данные, "герой.json");
+        return File.Exists(герой) ? JsonNode.Parse(File.ReadAllText(герой))?["квартира"]?.GetValue<int>() : null;
+    }
+
+    /// <summary>Гнёзда дверей квартир в шахте `локация.tscn` (`дверь{кв}`):
+    /// номер → место (мир — без поворота шахты, как и точки).</summary>
+    private static Dictionary<int, (float x, float y, float z)> Двери_шахты()
+    {
+        var двери = new Dictionary<int, (float x, float y, float z)>();
+        string локация = Path.Combine(Пути.Корень, "Дом.Годот", "локация.tscn");
+        if (!File.Exists(локация))
+            return двери;
+        foreach (Match м in Regex.Matches(File.ReadAllText(локация),
+            "\\[node name=\"дверь(\\d+)\" type=\"Marker3D\" parent=\"шахта\"\\]\\s*transform = Transform3D\\(([^)]*)\\)"))
+        {
+            var ч = м.Groups[2].Value.Split(',').Select(х => float.Parse(х, CultureInfo.InvariantCulture)).ToArray();
+            двери[int.Parse(м.Groups[1].Value, CultureInfo.InvariantCulture)] = (ч[9], ч[10], ч[11]);
+        }
+        return двери;
     }
 
     /// <summary>Двенадцать чисел записи `Transform3D(...)` для поворота вокруг Y
