@@ -47,7 +47,7 @@ public partial class Мир
     // сколько стоит у двери (меньше нуля — не открыли, ждёт)
     private readonly Dictionary<string, double> _стучит = new(StringComparer.Ordinal);
     // вышли и идут домой или на улицу (цикл ухода): проём и место у двери хозяев
-    private readonly Dictionary<string, (Vector3 проём, Vector3 у_двери, bool сквозь)> _из_гостей = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (Vector3[] из, Vector3 у_двери, bool сквозь)> _из_гостей = new(StringComparer.Ordinal);
 
     /// <summary>Сидит ли сосед в гостях — фигуры нет (подсказка у двери, проба).</summary>
     public bool В_гостях(string id) => _в_гостях.ContainsKey(id);
@@ -129,9 +129,9 @@ public partial class Мир
         if (_навигация?.Путь(у_двери, где) is not { } путь)
             return false;
         bool сквозь = false;
-        if (Выйти_из_квартиры(г.кв, ф, герой) is Vector3 проём)
+        if (Выйти_из_квартиры(г.кв, ф, герой) is { } из)
         {
-            путь = [проём, .. путь];
+            путь = [.. из, .. путь];
             сквозь = true;
         }
         else
@@ -164,11 +164,11 @@ public partial class Мир
             _люди[id] = ф;
             ф.Держать(Дом.Экран.Руки.ПУСТЫ, new Дом.Экран.Движение(Дом.Экран.Анимация.Idle));
             var у_двери = Стоит_у_двери(г.кв, г.этаж);
-            var проём = Выйти_из_квартиры(г.кв, ф, герой);
-            if (проём is null)
+            var из = Выйти_из_квартиры(г.кв, ф, герой);
+            if (из is null)
                 Звук_квартиры("дверь_открыть", у_двери);
-            ф.Position = проём ?? у_двери;
-            _из_гостей[id] = (проём ?? у_двери, у_двери, проём is not null);
+            ф.Position = из?[0] ?? у_двери;
+            _из_гостей[id] = (из ?? [у_двери], у_двери, из is not null);
         }
     }
 

@@ -599,6 +599,233 @@ public partial class ДомУзел
         return $"длина {клип.Length:0.00}; {с}–{до} как есть: {как_есть:0.0}°; лучшие: " + string.Join("; ", топ);
     }
 
+    private readonly List<string> _выход_след = new();
+
+    /// <summary>Проба (только песочница, Э7): сосед <paramref name="id"/> выходит
+    /// из своей квартиры <paramref name="кв"/> к герою со спины (как шаг «подходит»),
+    /// и 4 с покадрово пишется: насколько открыта створка, клип, сколько он прошёл
+    /// от точки старта и насколько кисти впереди неё по взгляду — дальше
+    /// 0.65 + 0.047 при закрытой створке рука прошла бы полотно. Пустой id — итог.</summary>
+    public string Проба_выход(int кв, string id, string имя, int этаж)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        if (id.Length == 0)
+            return string.Join(" | ", _выход_след);
+        _выход_след.Clear();
+        _мир.Подойти_со_спины(id, имя, кв, этаж, _герой.GlobalPosition, _герой.GlobalBasis.Z);
+        if (_мир.Все_фигуры.FirstOrDefault(ф => ф.id == id) is not { } ф)
+            return "нет фигуры";
+        var ск = ф.FindChildren("*", "Skeleton3D", true, false).OfType<Skeleton3D>().FirstOrDefault();
+        int пр = ск?.FindBone("mixamorig_RightHand") ?? -1, лв = ск?.FindBone("mixamorig_LeftHand") ?? -1;
+        var старт = ф.GlobalPosition;
+        var взгляд = (-ф.GlobalBasis.Z with { Y = 0 }).Normalized();
+        double t0 = Time.GetTicksMsec() / 1000.0, был = -1;
+        float рука_закрыта = -9f;
+        double створка_пошла = -1, пошёл = -1, толкает = -1;
+        float створка_при_шаге = -1f;
+        string клип_был = "";
+        void Кадр()
+        {
+            if (!GodotObject.IsInstanceValid(ф))
+            {
+                GetTree().ProcessFrame -= Кадр;
+                return;
+            }
+            double t = Time.GetTicksMsec() / 1000.0 - t0;
+            float створка = _мир.Створка_открыта(кв);
+            float рука = -9f;
+            if (ск is not null && пр >= 0 && лв >= 0)
+                foreach (int к in new[] { пр, лв })
+                    рука = Mathf.Max(рука, ((ск.GlobalTransform * ск.GetBoneGlobalPose(к).Origin) - старт).Dot(взгляд));
+            float прошёл = (ф.GlobalPosition - старт).Dot(взгляд);
+            string клип = ф.аниматор?.Клип_имя ?? "—";
+            if (створка < 0.001f)
+                рука_закрыта = Mathf.Max(рука_закрыта, рука);
+            if (створка_пошла < 0 && створка >= 0.001f)
+                створка_пошла = t;
+            if (толкает < 0 && клип.StartsWith("Push", System.StringComparison.Ordinal))
+                толкает = t;
+            if (пошёл < 0 && прошёл > 0.05f)
+                (пошёл, створка_при_шаге) = (t, створка);
+            if (клип != клип_был || t - был >= 0.15)
+            {
+                _выход_след.Add(FormattableString.Invariant($"{t:0.00}: {клип} створка {створка:0.00} рука {рука:0.00} прошёл {прошёл:0.00}"));
+                (клип_был, был) = (клип, t);
+            }
+            if (t > 4.0)
+            {
+                GetTree().ProcessFrame -= Кадр;
+                _выход_след.Insert(0, FormattableString.Invariant(
+                    $"толкает с {толкает:0.00} с, створка пошла {створка_пошла:0.00} с, шагнул {пошёл:0.00} с (створка {створка_при_шаге:0.00}), рука при закрытой — {рука_закрыта:0.00} м от старта"));
+            }
+        }
+        GetTree().ProcessFrame += Кадр;
+        return FormattableString.Invariant($"вышел {id} из кв.{кв}: старт ({старт.X:0.00} {старт.Y:0.00} {старт.Z:0.00}), взгляд ({взгляд.X:0.00} {взгляд.Z:0.00})");
+    }
+
+    // ===== рывки в живой игре (ночь 10.12, после Э7) =====
+
+    private sealed class СледФигуры
+    {
+        public Skeleton3D? ск;
+        public int[] кости = System.Array.Empty<int>();
+        public int бёдра = -1;
+        public Quaternion[] повороты = System.Array.Empty<Quaternion>();
+        public float[] ω_было = System.Array.Empty<float>(), ω_ещё = System.Array.Empty<float>();
+        public Vector3 б_было, б_ещё, где_было;
+        public float vб_было;
+        public int кадр;
+        public string клип = "", клип_до = "";
+        public double сменился = -9;
+        public bool виден;
+    }
+
+    private readonly List<string> _рывки_итог = new();
+
+    /// <summary>
+    /// Проба (только песочница): <paramref name="секунд"/> секунд живой игры
+    /// у всех фигур мира (`Мир.Все_фигуры`) покадрово — рывок основной кости
+    /// и бёдер в осях скелета (тот же счёт, что `Проба_анимации`: скорость
+    /// кадра против средней у соседних), клип и смена клипа; скачок фигуры
+    /// в мире больше 0.6 м за кадр, пока она видна. Итог: по парам «было →
+    /// стало» — сколько смен и худший рывок в 0.6 с после смены; по клипам —
+    /// худший рывок внутри (дальше 0.6 с от смены); скачки; десять худших
+    /// рывков на переходах. Ноль секунд — итог.
+    /// </summary>
+    public string Проба_рывки_мира(double секунд)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        if (секунд <= 0)
+            return string.Join(" | ", _рывки_итог);
+        _рывки_итог.Clear();
+        var следы = new Dictionary<Сосед3D, СледФигуры>();
+        var пары = new Dictionary<string, (int смен, float рывок, string кость, float бёдра)>(System.StringComparer.Ordinal);
+        var внутри = new Dictionary<string, (float рывок, string кость, float бёдра)>(System.StringComparer.Ordinal);
+        var худшие = new List<(float рывок, string что)>();
+        var скачки = new List<string>();
+        double t0 = Time.GetTicksMsec() / 1000.0, t_было = 0;
+        int кадров = 0;
+        var виденные = new HashSet<string>(System.StringComparer.Ordinal);
+        void Кадр()
+        {
+            double t = Time.GetTicksMsec() / 1000.0 - t0;
+            float dt = (float)(t - t_было);
+            t_было = t;
+            кадров++;
+            if (dt <= 1e-4f)
+                return;
+            foreach (var ф in _мир.Все_фигуры)
+            {
+                if (!GodotObject.IsInstanceValid(ф) || ф.аниматор is null)
+                    continue;
+                if (!следы.TryGetValue(ф, out var с))
+                {
+                    с = new СледФигуры();
+                    с.ск = ф.FindChildren("*", "Skeleton3D", true, false).OfType<Skeleton3D>().FirstOrDefault();
+                    if (с.ск is not null)
+                    {
+                        var к = new List<int>();
+                        for (int i = 0; i < с.ск.GetBoneCount(); i++)
+                            if (Основная(с.ск.GetBoneName(i)))
+                                к.Add(i);
+                        с.кости = к.ToArray();
+                        с.бёдра = с.ск.FindBone("mixamorig_Hips");
+                        с.повороты = new Quaternion[к.Count];
+                        с.ω_было = new float[к.Count];
+                        с.ω_ещё = new float[к.Count];
+                    }
+                    следы[ф] = с;
+                }
+                if (с.ск is null || с.бёдра < 0)
+                    continue;
+                виденные.Add(ф.Name);
+                bool виден = ф.IsVisibleInTree();
+                string клип = ф.аниматор.Клип_имя ?? "—";
+                if (клип != с.клип)
+                {
+                    if (с.кадр > 0)
+                        (с.клип_до, с.сменился) = (с.клип, t);
+                    с.клип = клип;
+                }
+                // скачок фигуры в мире, пока видна
+                var где = ф.GlobalPosition;
+                if (с.кадр > 0 && виден && с.виден && где.DistanceTo(с.где_было) > 0.6f)
+                {
+                    // в кадре ли (стены не считаются): за кадром мир ставит скачком нарочно
+                    var кам = GetViewport().GetCamera3D();
+                    bool в_кадре = кам is not null && (кам.IsPositionInFrustum(где) || кам.IsPositionInFrustum(с.где_было));
+                    скачки.Add(FormattableString.Invariant(
+                        $"{ф.Name} {t:0.00}с {где.DistanceTo(с.где_было):0.00} м ({клип}){(в_кадре ? $" В КАДРЕ, до героя {где.DistanceTo(_герой.GlobalPosition):0.0} м" : "")}"));
+                }
+                с.где_было = где;
+                с.виден = виден;
+                float рывок = 0;
+                string кость = "";
+                for (int i = 0; i < с.кости.Length; i++)
+                {
+                    var q = с.ск.GetBoneGlobalPose(с.кости[i]).Basis.GetRotationQuaternion().Normalized();
+                    float ω = с.кадр == 0 ? 0 : Mathf.RadToDeg(с.повороты[i].AngleTo(q)) / dt;
+                    if (с.кадр >= 2)
+                    {
+                        float р = с.ω_было[i] - 0.5f * (с.ω_ещё[i] + ω);
+                        if (р > рывок)
+                            (рывок, кость) = (р, с.ск.GetBoneName(с.кости[i]).Replace("mixamorig_", ""));
+                    }
+                    с.ω_ещё[i] = с.ω_было[i];
+                    с.ω_было[i] = ω;
+                    с.повороты[i] = q;
+                }
+                var б = с.ск.GetBoneGlobalPose(с.бёдра).Origin;
+                float vб = с.кадр == 0 ? 0 : б.DistanceTo(с.б_было) / dt;
+                float б_рывок = с.кадр >= 2 ? с.vб_было - 0.5f * (с.б_ещё.DistanceTo(с.б_было) / dt + vб) : 0;
+                (с.б_ещё, с.б_было, с.vб_было) = (с.б_было, б, vб);
+                с.кадр++;
+                if (с.кадр < 3)
+                    continue;
+                if (t - с.сменился <= 0.6)
+                {
+                    string пара = $"{с.клип_до} → {с.клип}";
+                    пары.TryGetValue(пара, out var п);
+                    if (t - с.сменился < dt * 1.5f)
+                        п.смен++;
+                    if (рывок > п.рывок)
+                        (п.рывок, п.кость) = (рывок, кость);
+                    п.бёдра = Mathf.Max(п.бёдра, б_рывок);
+                    пары[пара] = п;
+                    if (рывок > 250f || б_рывок > 0.4f)
+                        худшие.Add((Mathf.Max(рывок, б_рывок * 500f), FormattableString.Invariant(
+                            $"{ф.Name} {t:0.00}с {пара} +{t - с.сменился:0.00}: {рывок:0} °/с {кость}, бёдра {б_рывок:0.00} м/с")));
+                }
+                else
+                {
+                    внутри.TryGetValue(клип, out var в);
+                    if (рывок > в.рывок)
+                        (в.рывок, в.кость) = (рывок, кость);
+                    в.бёдра = Mathf.Max(в.бёдра, б_рывок);
+                    внутри[клип] = в;
+                }
+            }
+            if (t < секунд)
+                return;
+            GetTree().ProcessFrame -= Кадр;
+            _рывки_итог.Add(FormattableString.Invariant($"{t:0.0} с, кадров {кадров} (средний {t / Mathf.Max(1, кадров) * 1000:0} мс), фигур {виденные.Count}"));
+            _рывки_итог.Add("пары (смен; худший рывок в 0.6 с после смены, кость; бёдра):");
+            foreach (var (пара, п) in пары.OrderByDescending(x => x.Value.рывок))
+                _рывки_итог.Add(FormattableString.Invariant($"  {пара}: {п.смен}; {п.рывок:0} °/с {п.кость}; {п.бёдра:0.00} м/с"));
+            _рывки_итог.Add("внутри клипов (худший рывок; бёдра):");
+            foreach (var (клип, в) in внутри.OrderByDescending(x => x.Value.рывок))
+                _рывки_итог.Add(FormattableString.Invariant($"  {клип}: {в.рывок:0} °/с {в.кость}; {в.бёдра:0.00} м/с"));
+            _рывки_итог.Add($"скачки фигур ({скачки.Count}):");
+            _рывки_итог.AddRange(скачки.Take(15).Select(s => "  " + s));
+            _рывки_итог.Add("худшие на переходах:");
+            _рывки_итог.AddRange(худшие.OrderByDescending(x => x.рывок).Take(12).Select(x => "  " + x.что));
+        }
+        GetTree().ProcessFrame += Кадр;
+        return $"пишу {секунд} с";
+    }
+
     private static Vector3? Бёдра_фигуры(Сосед3D ф)
     {
         if (ф.FindChildren("*", "Skeleton3D", true, false).OfType<Skeleton3D>().FirstOrDefault() is not { } ск)
