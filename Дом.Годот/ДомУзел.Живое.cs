@@ -1372,6 +1372,11 @@ public partial class ДомУзел
         => !Пути.Песочница ? "не песочница"
          : _мир.Проба_пойти(id, new Vector3(ax, ay, az), new Vector3(bx, by, bz), стоять);
 
+    /// <summary>Проба: путь сетки от точки к точке — точками, без фигуры (`Мир.Проба_путь`).</summary>
+    public string Проба_путь(float ax, float ay, float az, float bx, float by, float bz)
+        => !Пути.Песочница ? "не песочница"
+         : _мир.Проба_путь(new Vector3(ax, ay, az), new Vector3(bx, by, bz));
+
     /// <summary>Проба (только песочница): сосед <paramref name="id"/> встаёт в метре перед
     /// героем, герой полторы секунды идёт вперёд — налетает (`Толкнул_кадр`).</summary>
     public string Проба_налететь(string id)
