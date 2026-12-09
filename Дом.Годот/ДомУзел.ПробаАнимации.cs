@@ -676,9 +676,11 @@ public partial class ДомУзел
         public Vector3 б_было, б_ещё, где_было;
         public float vб_было;
         public int кадр;
+        public int видел = -9;           // в каком кадре пробы видели последний раз
         public string клип = "", клип_до = "";
         public double сменился = -9;
         public bool виден;
+        public readonly List<(double t, string клип)> смены = new();
     }
 
     private readonly List<string> _рывки_итог = new();
@@ -706,7 +708,7 @@ public partial class ДомУзел
         var худшие = new List<(float рывок, string что)>();
         var скачки = new List<string>();
         double t0 = Time.GetTicksMsec() / 1000.0, t_было = 0;
-        int кадров = 0;
+        int кадров = 0, быстрых = 0;
         var виденные = new HashSet<string>(System.StringComparer.Ordinal);
         void Кадр()
         {
@@ -740,6 +742,11 @@ public partial class ДомУзел
                 }
                 if (с.ск is null || с.бёдра < 0)
                     continue;
+                // выпала из списка (ушла в `_уходят`, вернулась, передумав) — счёт
+                // заново: от прежнего места это не скачок, а кадры, которых не видели
+                if (с.видел != кадров - 1)
+                    с.кадр = 0;
+                с.видел = кадров;
                 виденные.Add(ф.Name);
                 bool виден = ф.IsVisibleInTree();
                 string клип = ф.аниматор.Клип_имя ?? "—";
@@ -748,6 +755,9 @@ public partial class ДомУзел
                     if (с.кадр > 0)
                         (с.клип_до, с.сменился) = (с.клип, t);
                     с.клип = клип;
+                    с.смены.Add((t, клип));
+                    if (с.смены.Count > 5)
+                        с.смены.RemoveAt(0);
                 }
                 // скачок фигуры в мире, пока видна
                 var где = ф.GlobalPosition;
@@ -757,7 +767,7 @@ public partial class ДомУзел
                     var кам = GetViewport().GetCamera3D();
                     bool в_кадре = кам is not null && (кам.IsPositionInFrustum(где) || кам.IsPositionInFrustum(с.где_было));
                     скачки.Add(FormattableString.Invariant(
-                        $"{ф.Name} {t:0.00}с {где.DistanceTo(с.где_было):0.00} м ({клип}){(в_кадре ? $" В КАДРЕ, до героя {где.DistanceTo(_герой.GlobalPosition):0.0} м" : "")}"));
+                        $"{ф.Name} {t:0.00}с {где.DistanceTo(с.где_было):0.00} м ({клип}) {с.где_было.X:0.0},{с.где_было.Y:0.0},{с.где_было.Z:0.0} → {где.X:0.0},{где.Y:0.0},{где.Z:0.0}; смены [{string.Join(" ", с.смены.Select(x => FormattableString.Invariant($"{x.клип}@{x.t - t:0.00}")))}]{(в_кадре ? $" В КАДРЕ, до героя {где.DistanceTo(_герой.GlobalPosition):0.0} м" : "")}"));
                 }
                 с.где_было = где;
                 с.виден = виден;
@@ -795,8 +805,14 @@ public partial class ДомУзел
                     п.бёдра = Mathf.Max(п.бёдра, б_рывок);
                     пары[пара] = п;
                     if (рывок > 250f || б_рывок > 0.4f)
+                    {
+                        string было = string.Join(" ", с.смены.Select(x => FormattableString.Invariant($"{x.клип}@{x.t - t:0.00}")));
+                        float скорость = (float)(ф.аниматор.Проигрыватель?.SpeedScale ?? 0);
                         худшие.Add((Mathf.Max(рывок, б_рывок * 500f), FormattableString.Invariant(
-                            $"{ф.Name} {t:0.00}с {пара} +{t - с.сменился:0.00}: {рывок:0} °/с {кость}, бёдра {б_рывок:0.00} м/с")));
+                            $"{ф.Name} {t:0.00}с {пара} +{t - с.сменился:0.00}: {рывок:0} °/с {кость}, бёдра {б_рывок:0.00} м/с; скорость {скорость:0.00}; смены [{было}]")));
+                    }
+                    if (t - с.сменился < dt * 1.5f && с.смены.Count >= 2 && с.смены[^1].t - с.смены[^2].t < 0.5)
+                        быстрых++;
                 }
                 else
                 {
@@ -817,11 +833,17 @@ public partial class ДомУзел
             _рывки_итог.Add("внутри клипов (худший рывок; бёдра):");
             foreach (var (клип, в) in внутри.OrderByDescending(x => x.Value.рывок))
                 _рывки_итог.Add(FormattableString.Invariant($"  {клип}: {в.рывок:0} °/с {в.кость}; {в.бёдра:0.00} м/с"));
+            _рывки_итог.Add($"смен клипа через меньше 0.5 с после прежней: {быстрых}");
             _рывки_итог.Add($"скачки фигур ({скачки.Count}):");
             _рывки_итог.AddRange(скачки.Take(15).Select(s => "  " + s));
+            var встать = Сосед3D.Скачки_встать ?? new List<string>();
+            Сосед3D.Скачки_встать = null;
+            _рывки_итог.Add($"«Встать» дальше метра ({встать.Count}):");
+            _рывки_итог.AddRange(встать.Take(12).Select(s => "  " + s));
             _рывки_итог.Add("худшие на переходах:");
             _рывки_итог.AddRange(худшие.OrderByDescending(x => x.рывок).Take(12).Select(x => "  " + x.что));
         }
+        Сосед3D.Скачки_встать = new List<string>();
         GetTree().ProcessFrame += Кадр;
         return $"пишу {секунд} с";
     }
