@@ -461,6 +461,66 @@ public partial class ДомУзел
     /// <summary>Проба (только песочница, Э6): кость <paramref name="кость"/>
     /// в клипе от <paramref name="с"/> до <paramref name="до"/> с шагом 1/30 с —
     /// поворот (углы YXZ, °) и место от бёдер: где в клипе рывок.</summary>
+    /// <summary>Проба (только песочница, утро 10.12): где стоящая (нижняя) стопа
+    /// шага <paramref name="клип"/> по доле круга против её места в стойке
+    /// <paramref name="стойка"/> — в какой доле вставать, чтобы смешение
+    /// в стойку не тащило её по полу (м, по горизонтали).</summary>
+    public string Проба_стойка(string клип, string стойка)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        if (Люди.Собрать(Люди.Цвета_соседа("проба", Colors.Gray, Colors.Bisque)) is not { } модель)
+            return "нет модели";
+        var корень = new Node3D { Name = "проба_стойка", Position = new Vector3(0, -200, 0) };
+        AddChild(корень);
+        корень.AddChild(модель.корень);
+        var п = модель.проигрыватель;
+        п.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
+        var ск = модель.скелет;
+        int л = ск.FindBone("mixamorig_LeftFoot"), пр = ск.FindBone("mixamorig_RightFoot");
+        if (!п.HasAnimation(клип) || !п.HasAnimation(стойка) || л < 0 || пр < 0
+            || !Люди.Контакт.TryGetValue(клип, out float к))
+        {
+            корень.QueueFree();
+            return "нет клипа, стойки, стоп или контакта";
+        }
+        Vector3 Где(int кость) => ск.GlobalTransform * ск.GetBoneGlobalPose(кость).Origin;
+        // стойка: средние места стоп по четырём мигам петли
+        п.Play(стойка, 0);
+        double дс = п.GetAnimation(стойка).Length;
+        Vector3 сл = default, сп = default;
+        for (int i = 0; i < 4; i++)
+        {
+            п.Seek(дс * i / 4, true);
+            сл += Где(л) / 4;
+            сп += Где(пр) / 4;
+        }
+        п.Play(клип, 0);
+        double длина = п.GetAnimation(клип).Length;
+        var итог = new List<string>
+        {
+            FormattableString.Invariant($"стойка: л {сл.X:0.00} {сл.Z:0.00}, п {сп.X:0.00} {сп.Z:0.00}; контакт {к:0.000}, длина {длина:0.00}"),
+        };
+        for (int i = 0; i < 50; i++)
+        {
+            double доля = i / 50.0;
+            п.Seek(Анимации.Время_доли(доля, к, длина), true);
+            var а = Где(л);
+            var б = Где(пр);
+            bool левая = а.Y <= б.Y;
+            var стоит = левая ? а : б;
+            var место = левая ? сл : сп;
+            var другая = левая ? б : а;
+            var её_место = левая ? сп : сл;
+            float едет = ((стоит - место) with { Y = 0 }).Length();
+            float вторая = ((другая - её_место) with { Y = 0 }).Length();
+            итог.Add(FormattableString.Invariant(
+                $"{доля:0.00}: {(левая ? "л" : "п")} {едет:0.00}, вторая {вторая:0.00} (выше на {Mathf.Abs(а.Y - б.Y):0.00})"));
+        }
+        корень.QueueFree();
+        return string.Join("; ", итог);
+    }
+
     public string Проба_кадры(string клип, string кость, double с, double до, double шаг)
     {
         if (!Пути.Песочница)
@@ -683,6 +743,7 @@ public partial class ДомУзел
         public float скольж;             // худшее за окно
         public string стоп_пара = "";
         public double доля = -1;         // доля круга шага в последний кадр шага
+        public double доля_стоп = -1;    // она же в миг остановки
         public float остаток = -1;       // сколько пути оставалось в последний кадр
         public float угол0, поворот, сдвиг_тела;
         public Vector3 тело0;
@@ -717,6 +778,7 @@ public partial class ДомУзел
         var худшие = new List<(float рывок, string что)>();
         var скачки = new List<string>();
         var скольжения = new Dictionary<string, List<float>>(System.StringComparer.Ordinal);
+        var доля_скольж = new List<(float доля, float скольж)>();
         var доли_стоп = new List<float>();
         var стоп_остаток = new List<string>();
         var быстрые_тройки = new Dictionary<string, int>(System.StringComparer.Ordinal);
@@ -776,7 +838,7 @@ public partial class ДомУзел
                     if (с.кадр > 0 && с.стопа_л >= 0 && с.стопа_п >= 0 && Шаговый(с.клип) && !Шаговый(клип))
                     {
                         if (с.доля >= 0)
-                            доли_стоп.Add(Mathf.Min(Mathf.Abs((float)с.доля - 0.25f), Mathf.Abs((float)с.доля - 0.75f)));
+                            доли_стоп.Add((float)Анимации.Доли_стойки(с.клип).Min(в => Math.Abs((с.доля - в) - Math.Round(с.доля - в))));
                         стоп_остаток.Add(FormattableString.Invariant($"{с.остаток:0.00}/{с.доля:0.00}"));
                         с.стоп_до = t + 0.6;
                         с.л0 = с.ск.GlobalTransform * с.ск.GetBoneGlobalPose(с.стопа_л).Origin;
@@ -787,6 +849,7 @@ public partial class ДомУзел
                         с.поворот = 0;
                         с.сдвиг_тела = 0;
                         с.стоп_пара = $"{с.клип} → {клип}" + (с.остаток < 0.05f ? " (конец пути)" : " (посреди)");
+                        с.доля_стоп = с.доля;
                     }
                     else if (с.стоп_до > t)
                         с.стоп_до = -9;              // снова пошёл — не остановка
@@ -826,6 +889,9 @@ public partial class ДомУзел
                         if (!повороты.TryGetValue(с.стоп_пара, out var пв))
                             повороты[с.стоп_пара] = пв = new List<(float, float)>();
                         пв.Add((с.поворот, с.сдвиг_тела));
+                        if (с.стоп_пара.StartsWith("Walk → ", System.StringComparison.Ordinal)
+                            && с.стоп_пара.EndsWith("(конец пути)", System.StringComparison.Ordinal) && с.доля_стоп >= 0)
+                            доля_скольж.Add(((float)с.доля_стоп, с.скольж));
                         if (с.сдвиг_тела > 0.3f)
                             уехали.Add(FormattableString.Invariant(
                                 $"{ф.Name} {t:0.00}с {с.стоп_пара}: тело {с.сдвиг_тела:0.00} м, клип {с.клип}, шагает {ф.идёт}, где {ф.GlobalPosition.X:0.0} {ф.GlobalPosition.Y:0.0} {ф.GlobalPosition.Z:0.0}"));
@@ -906,12 +972,15 @@ public partial class ДомУзел
                 _рывки_итог.Add($"  {тройка}: {n}");
             if (доли_стоп.Count > 0)
                 _рывки_итог.Add(FormattableString.Invariant(
-                    $"встали от «ноги рядом» (доля круга): в среднем {доли_стоп.Average():0.00}, ближе 0.05 — {доли_стоп.Count(x => x < 0.05f)} из {доли_стоп.Count}"));
+                    $"встали от доли стойки (`Доли_стойки` клипа, доля круга): в среднем {доли_стоп.Average():0.00}, ближе 0.05 — {доли_стоп.Count(x => x < 0.05f)} из {доли_стоп.Count}"));
             _рывки_итог.Add("остановки (остаток пути, м / доля круга): " + string.Join(" ", стоп_остаток));
             _рывки_итог.Add("стоящая стопа едет после остановки (за 0.6 с; среднее, худшее; остановок):");
             foreach (var (пара, сп) in скольжения.OrderByDescending(x => x.Value.Count))
                 _рывки_итог.Add(FormattableString.Invariant(
                     $"  {пара}: {сп.Average():0.00} м, {сп.Max():0.00} м; {сп.Count} (больше 0.15 м — {сп.Count(x => x > 0.15f)}); тело повернулось {повороты[пара].Average(x => x.поворот):0}° (до {повороты[пара].Max(x => x.поворот):0}°), сдвинулось {повороты[пара].Average(x => x.тело):0.00} м"));
+            // скольжение по доле, в которой встал (конец пути): где вставать — по замеру в игре
+            _рывки_итог.Add("Walk, конец пути, доля круга / стопа едет, м: " + string.Join(" ",
+                доля_скольж.OrderBy(x => x.доля).Select(x => FormattableString.Invariant($"{x.доля:0.00}/{x.скольж:0.00}"))));
             _рывки_итог.Add($"тело уехало в стойке больше 0.3 м за 0.6 с ({уехали.Count}):");
             _рывки_итог.AddRange(уехали.Take(10).Select(x => "  " + x));
             _рывки_итог.Add($"скачки фигур ({скачки.Count}):");
