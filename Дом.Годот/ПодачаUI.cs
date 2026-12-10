@@ -32,6 +32,7 @@ public partial class ПодачаUI : Control
 {
     private ColorRect _края = null!;
     private ColorRect _иней = null!;            // морозный узор у краёв (вечер 02.12)
+    private ColorRect _веки = null!;            // веки и туннель (вечер 10.12, `Дом.Экран.Ощущения`)
     private SubViewport? _узор;                 // узор инея — раз на размер окна (ночь 09.12, А4б)
     private ColorRect? _узор_краска;
     private float _иней_цель, _иней_сейчас;
@@ -78,6 +79,11 @@ public partial class ПодачаUI : Control
         AddChild(_узор);
         ((ShaderMaterial)_иней.Material).SetShaderParameter("pattern", _узор.GetTexture());
         Узор_по_окну();
+        // ---- веки и туннель: хочет спать — моргает и проваливается; страх —
+        // края темнеют в такт сердцу (вечер 10.12). Поверх всего: веки
+        // закрывают и интерфейс, как настоящие ----
+        _веки = Слой(ВЕКИ_ШЕЙДЕР);
+        _веки.Visible = false;
         // при нуле оба слоя прозрачны целиком — не рисуются вовсе (ночь 09.12, А4)
         _иней.Visible = false;
         _края.Visible = Края_видны(_что);
@@ -176,6 +182,19 @@ public partial class ПодачаUI : Control
 
     /// <summary>Сколько инея у краёв сейчас (проба).</summary>
     public float Иней_сейчас => _иней_сейчас;
+
+    /// <summary>Веки и туннель (`Дом.Экран.НаЭкране`: веки, туннель). При нуле
+    /// обоих слой не рисуется.</summary>
+    public void Веки(float закрыто, float туннель)
+    {
+        Ставить(_веки, "lids", закрыто);
+        Ставить(_веки, "tunnel", туннель);
+        _веки.Visible = закрыто > 0.001f || туннель > 0.001f;
+        Закрыто = закрыто;
+    }
+
+    /// <summary>Насколько закрыты глаза сейчас (проба).</summary>
+    public float Закрыто { get; private set; }
 
     // Имя параметра движку — из кэша: строка приводится к `StringName` молча,
     // новым объектом с финализатором на каждый вызов, а дыхание краёв ставится
@@ -289,6 +308,39 @@ public partial class ПодачаUI : Control
             float ridge = 1.0 - smoothstep(0.0, 0.035, abs(fbm(uv * 14.0 + n * 2.0) - 0.5));
             float detail = 0.35 * grain + 0.5 * ridge;      // 0.35 + detail — как было
             COLOR = vec4(n, detail / 0.85, 0.0, 1.0);
+        }
+        """;
+
+    /// <summary>
+    /// Веки: верхнее опускается, нижнее поднимается; край мягкий и дугой —
+    /// посередине глаз открыт шире, к углам веко ниже. Закрыты целиком — почти
+    /// чёрное с тёплым отсветом (свет сквозь веки). Туннель — края темнеют
+    /// к середине, сила приходит пульсом сердца из правила.
+    /// </summary>
+    private const string ВЕКИ_ШЕЙДЕР = """
+        shader_type canvas_item;
+        uniform float lids = 0.0;
+        uniform float tunnel = 0.0;
+
+        void fragment() {
+            vec2 uv = SCREEN_UV;
+            float x = (uv.x - 0.5) * 2.0;
+            float a = 0.0;
+            if (lids > 0.001) {
+                float soft = 0.02 + 0.05 * (1.0 - lids);
+                float top = lids * 0.53 + lids * (1.0 - lids) * 0.14 * x * x;
+                float bot = 1.0 - (lids * 0.5 + lids * (1.0 - lids) * 0.09 * x * x);
+                float up = 1.0 - smoothstep(top - soft, top + soft, uv.y);
+                float down = smoothstep(bot - soft, bot + soft, uv.y);
+                a = max(up, down);
+            }
+            if (tunnel > 0.001) {
+                vec2 p = uv - vec2(0.5);
+                p.x *= SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
+                float r = length(p);
+                a = max(a, tunnel * smoothstep(0.62 - 0.32 * tunnel, 0.95, r * 1.25));
+            }
+            COLOR = vec4(0.05, 0.018, 0.014, clamp(a, 0.0, 1.0));
         }
         """;
 

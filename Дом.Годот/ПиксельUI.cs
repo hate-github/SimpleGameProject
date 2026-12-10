@@ -92,13 +92,47 @@ public partial class ПиксельUI : ColorRect
         м.SetShaderParameter("lines", (float)System.Math.Max(0, Строк));
         м.SetShaderParameter("levels", (float)System.Math.Max(0, Оттенков));
         м.SetShaderParameter("dither", System.Math.Clamp(Дизеринг, 0f, 1f));
-        Visible = !_заслонён && (Строк > 0 || Оттенков > 0);
+        Visible = !_заслонён && (Строк > 0 || Оттенков > 0 || _тело);
         if (Мира && IsInsideTree())
             Доля_мира(GetViewport());
     }
 
     /// <summary>Мир закрыт непрозрачным экраном.</summary>
     private bool _заслонён;
+
+    // ---- тело на экране (вечер 10.12, `Дом.Экран.Ощущения`) ----
+
+    /// <summary>Тело видно в кадре: фильтр нужен и без зерна.</summary>
+    private bool _тело;
+
+    // имена параметров — из кэша: ставятся каждым кадром, строка в `StringName`
+    // приводилась бы новым объектом на каждый вызов (ночь 09.12, Б11)
+    private static readonly StringName МУТЬ = "blur", ВЫЦВЕТ = "desat", СИНЕВА = "cold",
+        ХРОМАТИКА = "chroma", ДВОЕНИЕ = "doubled";
+
+    /// <summary>
+    /// Тело героя на экране мира — тем же проходом, что зерно (лишнего прохода
+    /// по кадру нет): муть, выцвет, синева холода, разошедшиеся цвета, двоение.
+    /// Веки и туннель — слой поверх (`ПодачаUI`): они закрывают и интерфейс.
+    /// Ставит `ДомУзел` каждым кадром; фильтра мира нет — ничего.
+    /// </summary>
+    public static void Тело(НаЭкране э)
+    {
+        if (_мира is not { } ф || !IsInstanceValid(ф) || ф.Material is not ShaderMaterial м)
+            return;
+        м.SetShaderParameter(МУТЬ, э.муть);
+        м.SetShaderParameter(ВЫЦВЕТ, э.выцвет);
+        м.SetShaderParameter(СИНЕВА, э.синева);
+        м.SetShaderParameter(ХРОМАТИКА, э.хроматика);
+        м.SetShaderParameter(ДВОЕНИЕ, э.двоение);
+        bool есть = э.муть > 0.001f || э.выцвет > 0.001f || э.синева > 0.001f
+                    || э.хроматика > 0.001f || э.двоение > 0.001f;
+        if (есть != ф._тело)
+        {
+            ф._тело = есть;
+            ф.Обновить();            // видимость — одним путём, с долей мира
+        }
+    }
 
     /// <summary>
     /// Мир закрыт непрозрачным экраном во весь кадр — или открыт снова.
@@ -141,6 +175,12 @@ public partial class ПиксельUI : ColorRect
         uniform float lines = 320.0;
         uniform float levels = 16.0;
         uniform float dither = 0.35;
+        // тело на экране (`Дом.Экран.Ощущения`): ноль — как не было
+        uniform float blur = 0.0;
+        uniform float desat = 0.0;
+        uniform float cold = 0.0;
+        uniform float chroma = 0.0;
+        uniform float doubled = 0.0;
 
         const float BAYER[16] = float[16](
             0.0, 8.0, 2.0, 10.0,
@@ -154,6 +194,32 @@ public partial class ПиксельUI : ColorRect
             vec2 cell = floor(FRAGCOORD.xy / px);
             vec2 uv = (cell + 0.5) * px / size;
             vec3 c = texture(screen, uv).rgb;
+            // цвета расходятся от середины: красный наружу, синий внутрь
+            if (chroma > 0.001) {
+                vec2 d = (uv - vec2(0.5)) * chroma * 0.02;
+                c.r = texture(screen, uv + d).r;
+                c.b = texture(screen, uv - d).b;
+            }
+            // муть: четыре соседа на шаг зерна и дальше — чем сильнее, тем шире
+            if (blur > 0.001) {
+                vec2 o = vec2(px * (1.0 + 3.0 * blur)) / size;
+                vec3 s = texture(screen, uv + vec2(o.x, 0.0)).rgb + texture(screen, uv - vec2(o.x, 0.0)).rgb
+                       + texture(screen, uv + vec2(0.0, o.y)).rgb + texture(screen, uv - vec2(0.0, o.y)).rgb;
+                c = mix(c, (c + s) / 5.0, clamp(blur, 0.0, 1.0));
+            }
+            // двоение: второе изображение чуть вправо и вниз
+            if (doubled > 0.001) {
+                vec3 g = texture(screen, uv + vec2(doubled * 0.018, doubled * 0.004)).rgb;
+                c = mix(c, g, 0.45 * clamp(doubled, 0.0, 1.0));
+            }
+            if (desat > 0.001) {
+                float l = dot(c, vec3(0.299, 0.587, 0.114));
+                c = mix(c, vec3(l), clamp(desat, 0.0, 1.0));
+            }
+            // холод: красное уходит, синее остаётся
+            if (cold > 0.001) {
+                c = mix(c, c * vec3(0.8, 0.94, 1.16) + vec3(0.0, 0.008, 0.03), clamp(cold, 0.0, 1.0));
+            }
             if (levels > 0.0) {
                 int i = int(mod(cell.x, 4.0)) + int(mod(cell.y, 4.0)) * 4;
                 float d = (BAYER[i] / 16.0 - 0.5) / levels * dither;

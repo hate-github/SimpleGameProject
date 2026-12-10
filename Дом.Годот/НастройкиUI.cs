@@ -60,6 +60,7 @@ public partial class НастройкиUI : PanelContainer
     private CheckBox _инверсия = null!;
     private CheckBox _колесо = null!;
     private CheckBox _пропуск = null!;
+    private CheckBox _качать = null!;
     private OptionButton _режим = null!;
     private OptionButton _разрешение = null!;
     private Label _разрешение_что = null!;
@@ -333,6 +334,16 @@ public partial class НастройкиUI : PanelContainer
             Применено();
         };
         столбец.AddChild(_пропуск);
+
+        // качать взгляд шагом (вечер 10.12): от качки укачивает — выключается
+        _качать = Галочка("качать взгляд при ходьбе — шаг, хромота, крен");
+        _качать.Toggled += да =>
+        {
+            Настройки.качать_взгляд = да;
+            Записать();
+            Применено();
+        };
+        столбец.AddChild(_качать);
         return прокрутка;
     }
 
@@ -432,6 +443,7 @@ public partial class НастройкиUI : PanelContainer
         _инверсия.SetPressedNoSignal(Настройки.инверсия);
         _колесо.SetPressedNoSignal(Настройки.колесо_всегда);
         _пропуск.SetPressedNoSignal(Настройки.пропуск_сценок);
+        _качать.SetPressedNoSignal(Настройки.качать_взгляд);
         foreach (var к in Громкость.ВСЕ)
         {
             var (полоса, число) = _громкость[к.ключ];
