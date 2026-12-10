@@ -41,9 +41,11 @@ public static class ВещиНаДоске
     public const string ЗАМОК = "модели/сценки/Padlock.glb";
     public const string БОЛТОРЕЗ_А = "модели/сценки/BoltCutterA.glb";
     public const string БОЛТОРЕЗ_Б = "модели/сценки/BoltCutterB.glb";
+    /// <summary>Рука героя в вязаной перчатке (`конвейер/оружие_кодом.py`) — кулак.</summary>
+    public const string ПЕРЧАТКА = "модели/в_руках/код/Glove.glb";
 
     public static readonly string[] ВСЕ = { НОЖ, ДОСКА, СКОВОРОДА, ТАРЕЛКА, МОЛОТОК, МОНТИРОВКА, ТОПОР, КАСТРЮЛЯ, БАНКА, КЛЮЧ, НОЖОВКА, ЗАМОК,
-                                            БОЛТОРЕЗ_А, БОЛТОРЕЗ_Б };
+                                            БОЛТОРЕЗ_А, БОЛТОРЕЗ_Б, ПЕРЧАТКА };
 
     /// <summary>Числа `конвейер/посуда_кодом.py`: радиус внутренней стенки
     /// кастрюли (`ВНУТРИ`), радиус крышки банки внутри шва (`КРЫШКА`) и на
@@ -253,6 +255,25 @@ public static class ВещиНаДоске
         d = Vector3.Normalize(d);
         float м = r * КЛЮЧ_ШИРЕ / КЛЮЧ_ВНУТРИ;
         return new Место(d * м, Vector3.UnitZ * м, Vector3.Cross(d, Vector3.UnitZ) * м, П(x, y, h));
+    }
+
+    /// <summary>
+    /// Рука в перчатке на доске (ночь 11.12): кулак модели `Glove.glb`
+    /// (`конвейер/оружие_кодом.py` — кулак сжат вокруг оси +Y, пальцы к −Z,
+    /// запястье к +Z) лежит так, что ось кулака идёт по направлению поля
+    /// (<paramref name="dx"/>, <paramref name="dy"/>) — вдоль того, что держат
+    /// (верёвка, проволока, прут, спица), запястье — к зрителю; середина рамки —
+    /// в (x, y) на высоте <paramref name="h"/>, по оси кулака — <paramref name="длина"/>.
+    /// </summary>
+    public static Место? Кулак(Рамка р, float x, float y, float h, float dx, float dy, float длина = 0.075f)
+    {
+        var d = Д(dx, dy);
+        if (р.размер.Y < 1e-4f || d.LengthSquared() < 1e-10f)
+            return null;
+        d = Vector3.Normalize(d);
+        float м = длина / р.размер.Y;
+        var б = new Место(Vector3.Cross(d, Vector3.UnitZ) * м, d * м, Vector3.UnitZ * м, Vector3.Zero);
+        return б with { начало = П(x, y, h) - б.Точка((р.мин + р.макс) / 2) };
     }
 
     /// <summary>Ножовка боком: середина зубьев — в (x, y) поля (в пропиле зубья
