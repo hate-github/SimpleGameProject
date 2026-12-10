@@ -59,11 +59,14 @@ public static class Звуки
     /// (<paramref name="секунд"/> больше нуля) играет куском со случайного
     /// места и гасит к концу куска.
     /// </summary>
-    public static AudioStreamPlayer? Сыграть(Node куда, string имя, float громкость = 0f, float секунд = 0f)
+    public static AudioStreamPlayer? Сыграть(Node куда, string имя, float громкость = 0f, float секунд = 0f, float разброс = 0f)
     {
         if (Взять(имя) is not { } поток)
             return null;
         var п = new AudioStreamPlayer { Stream = поток, VolumeDb = громкость, Bus = Шины.ШАГИ, Name = "звук_" + имя };
+        // разброс высоты (звуки сценок, `Сок.РАЗБРОС`): повтор не одинаковый
+        if (разброс > 0f)
+            п.PitchScale = 1f + (float)GD.RandRange(-разброс, разброс);
         куда.AddChild(п);
         Пустить(п, поток, громкость, секунд);
         return п;

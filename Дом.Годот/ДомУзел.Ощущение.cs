@@ -50,6 +50,7 @@ public partial class ДомУзел
         Тело_сейчас = о;
         bool можно = Нельзя_открыть() is null && !_вопрос.Развёрнут && !_герой.Скован;
         _веки_героя.Кадр(delta, о.сон, можно);
+        Провал_звук(_веки_героя.провалился ? (float)_веки_героя.закрыто : 0f);
         var э = Ощущения.Экран(о, _тело_часы, _веки_героя.закрыто);
         ПиксельUI.Тело(э);
         _подача.Веки(э.веки, э.туннель);
@@ -66,6 +67,58 @@ public partial class ДомУзел
         ПиксельUI.Тело(НаЭкране.НИЧЕГО);
         _подача.Веки(0, 0);
         _герой.Ощущается = ВзглядТела.ОБЫЧНЫЙ;
+        Провал_звук(0f);
+    }
+
+    // ---- провал в сон глушит мир (вечер 10.12, план вечера О6) ----
+
+    /// <summary>Глушь провала на общей шине: срез частот и тише — эффекты
+    /// заводятся при первом провале, включены только в провал.</summary>
+    private (int шина, int срез, int тише)? _глушь;
+    private bool _глушь_вкл;
+
+    /// <summary>До какой частоты срезает и на сколько тише, когда веки сомкнулись совсем.</summary>
+    private const float ГЛУШЬ_ДО = 500f, ГЛУШЬ_ДБ = -12f;
+
+    /// <summary>
+    /// Провалился в сон — мир глохнет вместе с веками: срез от 20 кГц до
+    /// `ГЛУШЬ_ДО` и до `ГЛУШЬ_ДБ`; очнулся — звук вернулся рывком, как глаза.
+    /// Моргание не глушит — только провал. Своими эффектами на общей шине,
+    /// а не её громкостью: громкость шины пишут настройки.
+    /// </summary>
+    private void Провал_звук(float закрыто)
+    {
+        bool вкл = закрыто > 0.01f;
+        if (!вкл && !_глушь_вкл)
+            return;
+        if (_глушь is null)
+        {
+            int ш = AudioServer.GetBusIndex(Шины.ОБЩАЯ);
+            if (ш < 0)
+                return;
+            AudioServer.AddBusEffect(ш, new AudioEffectLowPassFilter { CutoffHz = 20000f });
+            AudioServer.AddBusEffect(ш, new AudioEffectAmplify());
+            int n = AudioServer.GetBusEffectCount(ш);
+            _глушь = (ш, n - 2, n - 1);
+        }
+        var (шина, срез, тише) = _глушь.Value;
+        _глушь_вкл = вкл;
+        AudioServer.SetBusEffectEnabled(шина, срез, вкл);
+        AudioServer.SetBusEffectEnabled(шина, тише, вкл);
+        if (!вкл)
+            return;
+        ((AudioEffectLowPassFilter)AudioServer.GetBusEffect(шина, срез)).CutoffHz = 20000f * Mathf.Pow(ГЛУШЬ_ДО / 20000f, закрыто);
+        ((AudioEffectAmplify)AudioServer.GetBusEffect(шина, тише)).VolumeDb = ГЛУШЬ_ДБ * закрыто;
+    }
+
+    /// <summary>Проба: глушь провала сейчас — включена ли, срез и громкость.</summary>
+    public string Проба_глушь()
+    {
+        if (_глушь is not { } г)
+            return "глуши нет";
+        var ф = (AudioEffectLowPassFilter)AudioServer.GetBusEffect(г.шина, г.срез);
+        var а = (AudioEffectAmplify)AudioServer.GetBusEffect(г.шина, г.тише);
+        return $"глушь {(AudioServer.IsBusEffectEnabled(г.шина, г.срез) ? "вкл" : "выкл")}, срез {ф.CutoffHz:0} Гц, {а.VolumeDb:0.0} дБ";
     }
 
     /// <summary>Проба (песочница): тело как у героя, который не спал, замёрз,

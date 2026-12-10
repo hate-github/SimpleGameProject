@@ -612,6 +612,10 @@ public partial class Стол3D : SubViewportContainer
         _камера.Transform = _камера_база.Translated(дыхание + дрожь);
     }
 
+    /// <summary>Мелкая дрожь, пока зовут каждый кадр (отмычка у штифта, что держит):
+    /// не толчок события, а рука, которая чувствует сопротивление.</summary>
+    public void Дрожать(float сила) => _толчок = Mathf.Max(_толчок, сила);
+
     /// <summary>Толчок сейчас (проба).</summary>
     public float Толчок_сейчас => _толчок;
 
