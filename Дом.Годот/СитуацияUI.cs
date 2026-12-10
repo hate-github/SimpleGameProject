@@ -13,7 +13,16 @@
 // стоит (`Идёт` — его спрашивает `ДелоUI.Играть`). Знакомую сценку карточка
 // показывает коротко и начинает сама.
 //
-// Окно висит посередине экрана над шкалой дела (`ДелоUI`), мышь видна.
+// Вечер 10.12 (автор: «мини-игры кажутся колхозными… сделай интересными»;
+// план вечера О2): не окно с рамкой посередине, а весь экран — герой занят
+// руками, и мир под сценкой не рисуется (`ДомУзел.Заслон_кадр`). Объём —
+// в зерне мира (`Стол3D.StretchShrink`) с теми же оттенками и сеткой, что фильтр
+// мира (`КРАСКА`), по краям темнее; рамки, шапки и «сделано %» нет — счёт
+// сценки мелко в углу, весть — строкой внизу, шкала дела — внизу поверх.
+// События сценки — телом (`Дом.Экран.Сок`: частицы, толчок), подсветка «сюда»
+// тише с каждым разом (`Сок.Подсветка`).
+//
+// Сценка — во весь экран под шкалой дела (`ДелоUI`), мышь видна.
 // Щелчок ловит `ДелоUI._Input` (он же глотает его, чтобы не долетел до мира)
 // и отдаёт сюда — `Нажали`; кнопка зажата — спрашивается у `Input` каждый кадр.
 
@@ -29,7 +38,7 @@ public partial class СитуацияUI : Control
     public const float МАСШТАБ = 440f;
     private const float ОТСТУП = 20f, ШАПКА = 44f, НИЗ = 34f;
     /// <summary>Где на окне начинается поле.</summary>
-    private static readonly Vector2 НАЧАЛО = new(ОТСТУП, ШАПКА);
+    private static readonly Vector2 НАЧАЛО = Vector2.Zero;     // во весь экран (вечер 10.12)
     /// <summary>Размер окна целиком.</summary>
     public static readonly Vector2 РАЗМЕР = new(Этап.ШИРИНА * МАСШТАБ + 2 * ОТСТУП, ШАПКА + МАСШТАБ + НИЗ + 8);
     /// <summary>Знакомая сценка (уже начинали в этой игре) — карточка висит столько и начинает сама.</summary>
@@ -44,7 +53,11 @@ public partial class СитуацияUI : Control
         {
             if (ReferenceEquals(_этап, value))
                 return;
+            if (_этап is not null)
+                _этап.Случилось -= Отдать;
             _этап = value;
+            if (value is not null)
+                value.Случилось += Отдать;
             _начато = value is null;
             _карточка = 0;
             _знакомая = value is not null && _видел.Contains(value.GetType());
@@ -58,6 +71,8 @@ public partial class СитуацияUI : Control
     private double _карточка;
     /// <summary>Какие сценки уже начинали — их карточка короткая.</summary>
     private static readonly HashSet<System.Type> _видел = new();
+    /// <summary>Сколько раз сценка этого вида начиналась — от этого подсветка тише.</summary>
+    private static readonly Dictionary<System.Type, int> _сыграно = new();
 
     // ---- подсказка рукой (план ночи 05.12, п. 4; 08.12 — призраком) ----
     /// <summary>Идёт подсказка рукой (`Дом.Экран.Показ`): игрок `Показ.ЖДАТЬ`
@@ -93,9 +108,69 @@ public partial class СитуацияUI : Control
         Size = РАЗМЕР;
         var поле = new Vector2(Этап.ШИРИНА, 1f) * МАСШТАБ;
         _объём = new Стол3D { Position = НАЧАЛО, Size = поле };
+        _объём.Material = new ShaderMaterial { Shader = new Shader { Code = КРАСКА } };
         AddChild(_объём);
         _поверх = new СитуацияПоверх { Position = НАЧАЛО, Size = поле, Рисовать = Поверх };
         AddChild(_поверх);
+    }
+
+    /// <summary>
+    /// Во весь экран (`ДелоUI.Разложить`): объём, поверх — на всё окно; объём
+    /// рисуется в зерне мира (точек на квадрат — как у фильтра мира) с его
+    /// оттенками и сеткой. Мышь и подписи переводит `Стол3D` с учётом зерна.
+    /// </summary>
+    public void Разложить(Vector2 окно)
+    {
+        Size = окно;
+        if (_объём is null)
+            return;
+        var (зерно, оттенков, дизеринг) = ПиксельUI.Как_мир(окно.Y);
+        _объём.Position = Vector2.Zero;
+        _объём.Size = окно;
+        _объём.StretchShrink = System.Math.Max(1, зерно);
+        if (_объём.Material is ShaderMaterial м)
+        {
+            м.SetShaderParameter("levels", (float)оттенков);
+            м.SetShaderParameter("dither", дизеринг * 0.6f);     // ровные плоскости сценки — тише рябь
+            м.SetShaderParameter("px", (float)System.Math.Max(1, зерно));
+        }
+        _поверх.Position = Vector2.Zero;
+        _поверх.Size = окно;
+    }
+
+    /// <summary>Объём сценки — краской мира: оттенки и сетка, как у фильтра мира
+    /// (зерно уже есть — объём рисуется в нём), по краям темнее — взгляд на руках.</summary>
+    private const string КРАСКА = """
+        shader_type canvas_item;
+        uniform float levels = 16.0;
+        uniform float dither = 0.35;
+        uniform float px = 3.0;
+        const float BAYER[16] = float[16](
+            0.0, 8.0, 2.0, 10.0,
+            12.0, 4.0, 14.0, 6.0,
+            3.0, 11.0, 1.0, 9.0,
+            15.0, 7.0, 13.0, 5.0);
+        void fragment() {
+            vec3 c = texture(TEXTURE, UV).rgb;
+            vec2 p = UV - vec2(0.5);
+            c *= mix(1.0, 0.5, smoothstep(0.42, 0.78, length(p * vec2(1.0, 0.8)) * 1.2));
+            if (levels > 0.0) {
+                vec2 cell = floor(FRAGCOORD.xy / px);
+                int i = int(mod(cell.x, 4.0)) + int(mod(cell.y, 4.0)) * 4;
+                float d = (BAYER[i] / 16.0 - 0.5) / levels * dither;
+                c = floor((c + d) * levels + 0.5) / levels;
+            }
+            COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
+        }
+        """;
+
+    /// <summary>Событие сценки — телом (`Сок`): частицы у руки и толчок.</summary>
+    private void Отдать(string что)
+    {
+        if (Сок.Для(что) is not { } о || _этап is null)
+            return;
+        Color? крошки = _этап is Этап э ? (э.вид == Дом.Ядро.ЭтапГотовки.ЧИСТИТЬ ? Кожура(э.что) : Мякоть(э.что)) : null;
+        _объём.Отдать(о, _мышь.X, _мышь.Y, _рука_h, крошки);
     }
 
     public override void _Process(double delta)
@@ -126,6 +201,8 @@ public partial class СитуацияUI : Control
             _нажали = false;
             _начато = true;
             _видел.Add(_этап.GetType());
+            _сыграно[_этап.GetType()] = _сыграно.GetValueOrDefault(_этап.GetType()) + 1;
+            _объём.Подсветка = Сок.Подсветка(_сыграно[_этап.GetType()]);
             // сценку с первого кадра делает игрок: подсказка рукой — только
             // по простою (`Подсказка_рукой`), и её ввод сценке не достаётся
             _без_рук = 0;
@@ -242,31 +319,35 @@ public partial class СитуацияUI : Control
     {
         if (_этап is not { } этап)
             return;
-        var шрифт = GetThemeDefaultFont();
-        DrawRect(new Rect2(Vector2.Zero, РАЗМЕР), ФОН);
-        DrawRect(new Rect2(Vector2.Zero, РАЗМЕР), РАМКА, false, 1f);
-        DrawString(шрифт, new Vector2(ОТСТУП, 30), этап.слово, HorizontalAlignment.Left, -1, 20, СВЕТЛЫЙ);
-        if (этап.весть is string весть && этап.весть_ещё > 0)
+        // поверх объёма (`СитуацияПоверх`): счёт сценки — мелко в углу; весть — строкой
+        // внизу, над шкалой дела. Сделано — в самой сценке и в шкале дела
+        _поверх_строки = (этап.весть is string весть && этап.весть_ещё > 0 ? весть : null,
+                          (float)System.Math.Clamp(этап.весть_ещё / 0.4, 0.0, 1.0));
+    }
+
+    private (string? весть, float видно) _поверх_строки;
+
+    /// <summary>Счёт сценки в углу, под ним — тонкая полоса «сделано» по самому делу
+    /// (`Сценка.сделано`: очищено, вбито, затянуто — не время); весть — внизу.</summary>
+    private void Строки(СитуацияПоверх х, Font шрифт, Сценка этап)
+    {
+        if (_низ.Length > 0)
+        {
+            х.DrawStringOutline(шрифт, new Vector2(24, 34), _низ, HorizontalAlignment.Left, х.Size.X * 0.6f, 15, 4, new Color(0, 0, 0, 0.7f));
+            х.DrawString(шрифт, new Vector2(24, 34), _низ, HorizontalAlignment.Left, х.Size.X * 0.6f, 15, СЕРЫЙ);
+        }
+        float сделано = (float)System.Math.Clamp(этап.сделано, 0.0, 1.0);
+        var полоса = new Rect2(new Vector2(24, 44), new Vector2(240, 5));
+        х.DrawRect(полоса, new Color(0, 0, 0, 0.55f));
+        х.DrawRect(new Rect2(полоса.Position, new Vector2(полоса.Size.X * сделано, полоса.Size.Y)), new Color(СЮДА, 0.75f));
+        if (_поверх_строки.весть is string в)
         {
             var цвет = ВЕСТЬ;
-            цвет.A = (float)System.Math.Clamp(этап.весть_ещё / 0.4, 0.0, 1.0);
-            DrawString(шрифт, new Vector2(ОТСТУП, 32), весть, HorizontalAlignment.Right, РАЗМЕР.X - 2 * ОТСТУП, 20, цвет);
+            цвет.A = _поверх_строки.видно;
+            float y = х.Size.Y - 118;
+            х.DrawStringOutline(шрифт, new Vector2(0, y), в, HorizontalAlignment.Center, х.Size.X, 20, 6, new Color(0, 0, 0, 0.8f * цвет.A));
+            х.DrawString(шрифт, new Vector2(0, y), в, HorizontalAlignment.Center, х.Size.X, 20, цвет);
         }
-        // сколько осталось — чертой под полем
-        float осталось = (float)System.Math.Clamp(1.0 - этап.прошло / этап.срок, 0.0, 1.0);
-        DrawRect(new Rect2(НАЧАЛО + new Vector2(0, МАСШТАБ + 3), new Vector2(Этап.ШИРИНА * МАСШТАБ * осталось, 4)),
-                 осталось < 0.25f ? ВЕСТЬ : СЕРЫЙ);
-        // сколько сделано — полосой по самому делу (`Сценка.сделано`: очищено,
-        // нарезано, затянуто), а не по времени; поверх — счёт сценки словами
-        float сделано = (float)System.Math.Clamp(этап.сделано, 0.0, 1.0);
-        var полоса = new Rect2(НАЧАЛО + new Vector2(0, МАСШТАБ + 11), new Vector2(Этап.ШИРИНА * МАСШТАБ, 19));
-        DrawRect(полоса, new Color(0, 0, 0, 0.55f));
-        DrawRect(new Rect2(полоса.Position, new Vector2(полоса.Size.X * сделано, полоса.Size.Y)), new Color(СЮДА, 0.42f));
-        DrawRect(полоса, РАМКА, false, 1f);
-        float строка = полоса.Position.Y + 15;
-        if (_низ.Length > 0)
-            DrawString(шрифт, new Vector2(полоса.Position.X + 8, строка), _низ, HorizontalAlignment.Left, полоса.Size.X - 110, 14, СВЕТЛЫЙ);
-        DrawString(шрифт, new Vector2(полоса.Position.X, строка), $"сделано {сделано * 100:0}%", HorizontalAlignment.Right, полоса.Size.X - 8, 14, СВЕТЛЫЙ);
     }
 
     /// <summary>Кадр объёма: доска и предметы сценки.</summary>
@@ -347,6 +428,7 @@ public partial class СитуацияUI : Control
         if (_этап is not { } этап)
             return;
         var шрифт = GetThemeDefaultFont();
+        Строки(х, шрифт, этап);
         // шкалы — числа, которые сценка показывает игроку
         switch (этап)
         {
@@ -363,7 +445,7 @@ public partial class СитуацияUI : Control
             case Разбить р:
             {
                 const double ДО = 5.0;
-                var шкала = new Rect2(Т(0.06f, 0.88f), new Vector2(0.5f, 0.035f) * МАСШТАБ);
+                var шкала = new Rect2(Т(0.06f, 0.88f), new Vector2(Т(0.56f, 0.88f).X - Т(0.06f, 0.88f).X, 15));
                 х.DrawRect(шкала, new Color(0, 0, 0, 0.6f));
                 float от = (float)(р.слабее / ДО), до = (float)System.Math.Min(1.0, р.сильнее / ДО);
                 х.DrawRect(new Rect2(шкала.Position + new Vector2(шкала.Size.X * от, 0), new Vector2(шкала.Size.X * (до - от), шкала.Size.Y)),
@@ -433,18 +515,19 @@ public partial class СитуацияUI : Control
     /// <summary>Строка вверху поля на тёмной полосе.</summary>
     private static void Надпись(СитуацияПоверх х, Font шрифт, string текст, float видно)
     {
-        float ширина = Этап.ШИРИНА * МАСШТАБ;
+        float ширина = х.Size.X;
         х.DrawRect(new Rect2(new Vector2(0, 8), new Vector2(ширина, 30)), new Color(0.03f, 0.028f, 0.025f, 0.72f * видно));
         var цвет = СЮДА;
         цвет.A = видно;
         х.DrawString(шрифт, new Vector2(0, 30), текст, HorizontalAlignment.Center, ширина, 18, цвет);
     }
 
-    private static Vector2 Т(float x, float y) => new Vector2(x, y) * МАСШТАБ;
+    /// <summary>Точка поля — на экране (через камеру объёма: поле во весь экран).</summary>
+    private Vector2 Т(float x, float y) => _объём.На_окне(x, y, 0.04f);
 
-    private static void Шкала(СитуацияПоверх х, Font шрифт, float x, float y, float ширина, string слово, float доля, Color цвет)
+    private void Шкала(СитуацияПоверх х, Font шрифт, float x, float y, float ширина, string слово, float доля, Color цвет)
     {
-        var рамка = new Rect2(Т(x, y), new Vector2(ширина, 0.03f) * МАСШТАБ);
+        var рамка = new Rect2(Т(x, y), new Vector2(Т(x + ширина, y).X - Т(x, y).X, 13));
         х.DrawRect(рамка, new Color(0, 0, 0, 0.6f));
         х.DrawRect(new Rect2(рамка.Position, new Vector2(рамка.Size.X * доля, рамка.Size.Y)), цвет);
         х.DrawString(шрифт, Т(x, y - 0.02f), слово, HorizontalAlignment.Left, -1, 14, СВЕТЛЫЙ);
@@ -454,12 +537,17 @@ public partial class СитуацияUI : Control
     private void Карточку(СитуацияПоверх х, Font шрифт, Сценка этап)
     {
         var поле = new Vector2(Этап.ШИРИНА, 1f) * МАСШТАБ;
-        х.DrawRect(new Rect2(Vector2.Zero, поле), new Color(0.03f, 0.028f, 0.025f, _знакомая ? 0.55f : 0.82f));
+        // карточка — посередине экрана, а не во всё поле: сценка во весь экран
+        х.DrawRect(new Rect2(Vector2.Zero, х.Size), new Color(0.02f, 0.018f, 0.016f, _знакомая ? 0.35f : 0.55f));
+        х.DrawSetTransform(((х.Size - поле) / 2).Floor());
+        х.DrawRect(new Rect2(Vector2.Zero, поле), new Color(0.03f, 0.028f, 0.025f, _знакомая ? 0.7f : 0.9f));
+        х.DrawRect(new Rect2(Vector2.Zero, поле), new Color("#5a5448"), false, 1f);
         var как = Понятно.Для(этап);
         float x = 40, y = 52, ширина = поле.X - 80;
         if (как is null)
         {
             х.DrawString(шрифт, new Vector2(x, y), этап.Подсказка, HorizontalAlignment.Left, ширина, 16, СВЕТЛЫЙ);
+            х.DrawSetTransform(Vector2.Zero);
             return;
         }
         х.DrawString(шрифт, new Vector2(x, y), "ЦЕЛЬ", HorizontalAlignment.Left, -1, 13, СЕРЫЙ);
@@ -487,6 +575,7 @@ public partial class СитуацияUI : Control
         var цвет = СЮДА;
         цвет.A = мерцание;
         х.DrawString(шрифт, new Vector2(0, поле.Y - 24), низ, HorizontalAlignment.Center, поле.X, 17, цвет);
+        х.DrawSetTransform(Vector2.Zero);
     }
 
     /// <summary>Значок мыши: корпус, левая кнопка светится, под ним — как ею действовать.</summary>
@@ -563,7 +652,7 @@ public partial class СитуацияUI : Control
 
     /// <summary>Пол или стол под всем полем — чтобы доска не висела в пустоте.</summary>
     private void Основа(Color цвет, float h = -0.02f)
-        => _объём.Плита(-0.8f, -0.6f, Сценка.ШИРИНА + 1.6f, 2.2f, h - 0.04f, 0.04f, цвет);
+        => _объём.Основа(цвет, h);            // стол или стена с текстурой (вечер 10.12)
 
     /// <summary>Нож лёжа: остриё, куда смотрит рукоять (по полю), высота.</summary>
     private void Нож(float x, float y, float h, Vector2 куда, float длина = 0.2f)
@@ -757,13 +846,14 @@ public partial class СитуацияUI : Control
             bool готов = л.Сверху >= Жарка.ГОТОВО && л.Снизу >= Жарка.ГОТОВО;
             if (!л.на_тарелке && л.Снизу > Жарка.РУМЯНО + 0.12)
             {
-                // дымок над тем, что пора переворачивать
+                // дым над тем, что пора переворачивать: светлый парок — румяно,
+                // гуще и темнее — подгорает (вечер 10.12: частицы, а не три шара)
                 float д = (float)System.Math.Clamp((л.Снизу - Жарка.РУМЯНО) / 0.4, 0.0, 1.0);
-                float t = (float)(Time.GetTicksMsec() % 1200) / 1200f;
-                for (int i = 0; i < 3; i++)
-                    _объём.Шар(П(л.x - 0.015f + 0.015f * i, л.y, h + 0.04f + 0.05f * i + 0.08f * t), 0.012f + 0.005f * i,
-                               new Color(0.75f, 0.75f, 0.75f, 0.35f * д));
+                _объём.Источник(П(л.x, л.y, h + 0.02f), л.Снизу > Жарка.СГОРЕЛО ? Частицы.ДЫМ : Частицы.ПАР, 1.5f + 6f * д);
             }
+            // масло стреляет из-под ломтика — тем чаще, чем горячее
+            if (!л.на_тарелке)
+                _объём.Источник(П(л.x, л.y, h + 0.012f), Частицы.БРЫЗГИ, 0.35f + 1.2f * (float)System.Math.Min(1.0, л.Снизу));
             if (!л.на_тарелке && л.Снизу > Жарка.СГОРЕЛО)
                 горит++;
             // готов с двух сторон — зелёным кольцом: щёлкни, на тарелку
@@ -797,6 +887,9 @@ public partial class СитуацияUI : Control
             ГЛАДЬ = ВЕРХ - ВещиНаДоске.ГЛАДЬ_НИЖЕ;
         }
         _рука_h = ГЛАДЬ;
+        // пар над кастрюлей — всё время, гуще, когда пена (вечер 10.12)
+        _объём.Источник(П(Варка.ЦX + (float)GD.RandRange(-0.15, 0.15), Варка.ЦY + (float)GD.RandRange(-0.12, 0.12), ГЛАДЬ + 0.02f),
+                        Частицы.ПАР, 5f + 12f * (float)System.Math.Min(1.0, в.пена.Count / 4.0));
         _объём.Дуга(Варка.ЦX, Варка.ЦY, Варка.Р + 0.05f, 0, Mathf.Tau, 0.006f, 0.022f, new Color(0.35f, 0.55f, 1f), 1.6f, 32);
         // кастрюля открытая: корпус до глади, суп вровень, выше — стенка по кругу и ручки
         if (!моделью)

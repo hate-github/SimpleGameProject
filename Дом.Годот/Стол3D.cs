@@ -14,6 +14,14 @@
 // (поле y вниз), z — к зрителю (над столом — вверх). `П(x, y, h)` переводит
 // точку поля на высоте h. Мышь — луч камеры в плоскость доски на высоте
 // руки (`Поле_под`): у стола предмет выше плоскости сдвинулся бы под рукой.
+//
+// Вечер 10.12 (автор: «мини-игры кажутся колхозными»; план вечера О2): поле —
+// на весь экран и рисуется в разрешении зерна мира (`StretchShrink` — тот же
+// пиксельный вид, что у мира, и в разы дешевле); под полем — стол или стена
+// с текстурой (`Основа`), а не плоский цвет; на события сценки — частицы
+// и толчок камеры (`Дом.Экран.Сок`, `Отдать`); подсветка «сюда» тише,
+// когда сценка знакома (`Подсветка`). Камера чуть дышит — рука держит,
+// а не штатив. Мышь и подписи переводятся с учётом зерна (`Поле_под`, `На_окне`).
 
 using Godot;
 using System.Collections.Generic;
@@ -28,9 +36,9 @@ public partial class Стол3D : SubViewportContainer
     /// <summary>Камера стола: высота и отступ к зрителю, угол обзора — поле 1.6 × 1
     /// целиком при соотношении окна 1.6 (с запасом на то, что торчит над столом).</summary>
     public static readonly Vector3 КАМЕРА_СТОЛА = new(0, 1.75f, 1.05f);
-    public const float FOV_СТОЛА = 32f;
+    public const float FOV_СТОЛА = 36f;      // во весь экран (вечер 10.12): вокруг поля виден стол
     public static readonly Vector3 КАМЕРА_СТЕНЫ = new(0, 0.25f, 2.05f);
-    public const float FOV_СТЕНЫ = 31f;
+    public const float FOV_СТЕНЫ = 35f;
 
     private SubViewport _вид = null!;
     private Camera3D _камера = null!;
@@ -49,6 +57,26 @@ public partial class Стол3D : SubViewportContainer
     private readonly List<MeshInstance3D>[] _пул = { new(), new(), new(), new() };
     private readonly int[] _занято = new int[4];
     private readonly Dictionary<long, StandardMaterial3D> _краски = new();
+
+    // ---- сок (вечер 10.12) ----
+    /// <summary>Подсветка «сюда»: 1 — полная; знакомая сценка — тише (`Сок.Подсветка`).</summary>
+    public float Подсветка { get; set; } = 1f;
+    private Transform3D _камера_база = Transform3D.Identity;
+    private float _толчок;
+    private double _часы;
+    private readonly RandomNumberGenerator _сл = new();
+    private struct Частица
+    {
+        public Vector3 где, скорость;
+        public float жить, всего, размер, тяжесть;
+        public Color цвет;
+        public bool светится;
+    }
+    private readonly List<Частица> _частицы = new();
+    private MeshInstance3D? _основа;
+    private bool _основа_в_кадре;
+    private StandardMaterial3D? _дерево, _штукатурка;
+    private static NoiseTexture2D? _зерно_материала;
 
     /// <summary>Модели вещей (нож, доска, молоток…) — пул копий по пути файла
     /// и рамка модели в её осях; файла нет — `есть` ложно, и сценка рисует
@@ -83,7 +111,7 @@ public partial class Стол3D : SubViewportContainer
         _вид = new SubViewport
         {
             OwnWorld3D = true,
-            Msaa3D = Viewport.Msaa.Msaa4X,
+            Msaa3D = Viewport.Msaa.Disabled,      // зерно мира — без сглаживания, как мир
             RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible,
             HandleInputLocally = false,
         };
@@ -115,6 +143,8 @@ public partial class Стол3D : SubViewportContainer
             LightColor = new Color(1f, 0.86f, 0.68f),
             Position = new Vector3(0.9f, 1.3f, 1.2f),
         });
+        TextureFilter = TextureFilterEnum.Nearest;     // зерно — квадратами, не мылом
+        _сл.Seed = 1012;
         _камера = new Camera3D { Current = true };
         _вид.AddChild(_камера);
         _доска = new Node3D();
@@ -139,6 +169,7 @@ public partial class Стол3D : SubViewportContainer
             _камера.Fov = FOV_СТЕНЫ;
             _камера.LookAtFromPosition(КАМЕРА_СТЕНЫ, new Vector3(0, 0.02f, 0), Vector3.Up);
         }
+        _камера_база = _камера.Transform;
     }
 
     /// <summary>Начать кадр: все фигуры — снова в пул.</summary>
@@ -148,6 +179,8 @@ public partial class Стол3D : SubViewportContainer
             return;
         if (как != _как)
             Поставить(как);
+        Камера_кадр();
+        _основа_в_кадре = false;
         System.Array.Clear(_занято);
         foreach (var м in _модели.Values)
             м.занято = 0;
@@ -156,6 +189,9 @@ public partial class Стол3D : SubViewportContainer
     /// <summary>Кончить кадр: что не поставлено в этом кадре — спрятать.</summary>
     public void Кончить()
     {
+        Частицы_кадр();
+        if (_основа is not null)
+            _основа.Visible = _основа_в_кадре;
         for (int ф = 0; ф < _пул.Length; ф++)
             for (int i = _занято[ф]; i < _пул[ф].Count; i++)
                 _пул[ф][i].Visible = false;
@@ -261,6 +297,7 @@ public partial class Стол3D : SubViewportContainer
     {
         if (!_готов || !IsInsideTree())
             return null;
+        мышь /= System.Math.Max(1, StretchShrink);      // окно вида — в зерне
         var о = _камера.ProjectRayOrigin(мышь);
         var н = _камера.ProjectRayNormal(мышь);
         var т = _доска.GlobalTransform;
@@ -278,7 +315,7 @@ public partial class Стол3D : SubViewportContainer
 
     /// <summary>Где на окне точка поля на высоте h (подписи поверх объёма).</summary>
     public Vector2 На_окне(float x, float y, float h = 0f)
-        => _готов ? _камера.UnprojectPosition(_доска.GlobalTransform * П(x, y, h)) : Vector2.Zero;
+        => _готов ? _камера.UnprojectPosition(_доска.GlobalTransform * П(x, y, h)) * System.Math.Max(1, StretchShrink) : Vector2.Zero;
 
     // ---- фигуры ----
 
@@ -293,7 +330,7 @@ public partial class Стол3D : SubViewportContainer
         }
         var м = пул[_занято[ф]++];
         м.Visible = true;
-        м.MaterialOverride = Краска(цвет, свет, металл);
+        м.MaterialOverride = Краска(цвет, свет * Подсветка, металл);
         м.CastShadow = цвет.A < 0.99f || свет > 0
             ? GeometryInstance3D.ShadowCastingSetting.Off
             : GeometryInstance3D.ShadowCastingSetting.On;
@@ -311,6 +348,21 @@ public partial class Стол3D : SubViewportContainer
             Roughness = металл ? 0.38f : 0.78f,
             Metallic = металл ? 0.55f : 0f,
         };
+        // не пластик (вечер 10.12): у непрозрачного неметалла — едва заметное зерно
+        // материала, по месту в мире (у бруска нет развёртки)
+        if (!металл && ц.A >= 0.99f && свет <= 0)
+        {
+            к.AlbedoTexture = _зерно_материала ??= new NoiseTexture2D
+            {
+                Noise = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.Perlin, Frequency = 0.09f, FractalOctaves = 2, Seed = 5 },
+                Width = 128, Height = 128, Seamless = true,
+                ColorRamp = new Gradient { Colors = new[] { new Color(0.84f, 0.84f, 0.84f), Colors.White }, Offsets = new[] { 0f, 1f } },
+            };
+            к.Uv1Triplanar = true;
+            к.Uv1WorldTriplanar = true;
+            к.Uv1Scale = new Vector3(5f, 5f, 5f);
+            к.TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest;
+        }
         if (ц.A < 0.99f)
             к.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
         if (свет > 0)
@@ -399,6 +451,172 @@ public partial class Стол3D : SubViewportContainer
                  цвет, Mathf.Atan2(-Mathf.Cos(а), -Mathf.Sin(а)), 0f, металл);
         }
     }
+
+    // ---- основа: стол или стена с текстурой (вечер 10.12) ----
+
+    /// <summary>
+    /// Под полем — стол (доски с волокном) или стена (штукатурка), окрашенные
+    /// тоном сценки: прежде здесь был плоский брус одного цвета. Шире поля —
+    /// поле на весь экран, и по краям видно, на чём лежит.
+    /// </summary>
+    public void Основа(Color тон, float h)
+    {
+        if (!_готов)
+            return;
+        if (_основа is null)
+        {
+            _основа = new MeshInstance3D
+            {
+                Mesh = new PlaneMesh { Size = new Vector2(7f, 5f), Orientation = PlaneMesh.OrientationEnum.Z },
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            _доска.AddChild(_основа);
+        }
+        var м = _как == Вид.СТОЛ ? Дерево() : Штукатурка();
+        м.AlbedoColor = тон.Lightened(0.08f);
+        _основа.MaterialOverride = м;
+        _основа.Position = new Vector3(0, 0, h);
+        _основа_в_кадре = true;
+    }
+
+    private StandardMaterial3D Дерево() => _дерево ??= Текстура(
+        new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.Perlin, Frequency = 0.012f, FractalOctaves = 4, Seed = 7 },
+        new Vector3(0.7f, 5.5f, 1f), 0.66f, 1.0f, 0.82f);
+
+    private StandardMaterial3D Штукатурка() => _штукатурка ??= Текстура(
+        new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.Perlin, Frequency = 0.3f, FractalOctaves = 2, Seed = 11 },
+        new Vector3(4f, 4f, 1f), 0.86f, 1.0f, 0.92f);      // мелкое зерно, не пятна: пятна под сеткой оттенков шли камуфляжем
+
+    /// <summary>Шум — в светлоту (тон кладётся цветом материала), тот же шум —
+    /// в рельеф: лампа сбоку показывает волокно и неровности.</summary>
+    private static StandardMaterial3D Текстура(FastNoiseLite шум, Vector3 растяжка, float от, float до, float шершавость)
+    {
+        var цвет = new Gradient();
+        цвет.SetColor(0, new Color(от, от, от));
+        цвет.SetColor(1, new Color(до, до, до));
+        return new StandardMaterial3D
+        {
+            AlbedoTexture = new NoiseTexture2D { Noise = шум, Width = 256, Height = 256, Seamless = true, ColorRamp = цвет },
+            NormalEnabled = true,
+            NormalTexture = new NoiseTexture2D { Noise = шум, Width = 256, Height = 256, Seamless = true, AsNormalMap = true, BumpStrength = 3f },
+            Uv1Scale = растяжка,
+            Roughness = шершавость,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
+        };
+    }
+
+    // ---- толчок и частицы (вечер 10.12, `Дом.Экран.Сок`) ----
+
+    /// <summary>
+    /// Событие сценки — телом: частицы у места (<paramref name="x"/>, <paramref name="y"/>
+    /// поля на высоте <paramref name="h"/>) и толчок камеры. Правил сценки не трогает.
+    /// </summary>
+    public void Отдать(Отдача о, float x, float y, float h, Color? крошки = null)
+    {
+        if (!_готов)
+            return;
+        _толчок = Mathf.Max(_толчок, о.толчок);
+        Брызнуть(о.что, о.сколько, П(x, y, h), крошки);
+        Брызнуть(о.ещё, о.ещё_сколько, П(x, y, h), крошки);
+    }
+
+    private void Брызнуть(Частицы что, int сколько, Vector3 где, Color? крошки)
+    {
+        if (что == Частицы.НЕТ || сколько <= 0)
+            return;
+        // у стола «вверх» — к зрителю (z доски), у стены — z тоже на зрителя,
+        // а тяжесть тянет вниз по y доски
+        for (int i = 0; i < сколько && _частицы.Count < 160; i++)
+        {
+            var (цвет, размер, скорость, вверх, жить, тяжесть, светится) = что switch
+            {
+                Частицы.КРОШКИ => (крошки ?? new Color("#e8d8a8"), 0.008f, 0.5f, 0.55f, 0.55f, 2.6f, false),
+                Частицы.СТРУЖКА => (крошки ?? new Color("#7d5a32"), 0.007f, 0.35f, 0.6f, 0.5f, 2.2f, false),
+                Частицы.ИСКРЫ => (new Color(1f, 0.78f, 0.35f), 0.004f, 1.6f, 0.9f, 0.35f, 3.0f, true),
+                Частицы.ЩЕПКИ => (new Color("#b98a52"), 0.01f, 0.9f, 0.8f, 0.7f, 3.2f, false),
+                Частицы.БРЫЗГИ => (new Color(0.98f, 0.85f, 0.42f), 0.005f, 0.9f, 1.0f, 0.45f, 3.0f, false),
+                Частицы.ПАР => (new Color(0.92f, 0.92f, 0.9f, 0.55f), 0.03f, 0.12f, 1.0f, 1.2f, -0.12f, false),
+                Частицы.ПЫЛЬ => (new Color(0.78f, 0.72f, 0.62f, 0.75f), 0.006f, 0.35f, 0.5f, 0.8f, 0.6f, false),
+                Частицы.СКОРЛУПА => (new Color("#f1ead6"), 0.007f, 0.6f, 0.7f, 0.6f, 3.0f, false),
+                Частицы.ДЫМ => (new Color(0.32f, 0.31f, 0.3f, 0.6f), 0.022f, 0.08f, 1.0f, 1.6f, -0.18f, false),
+                _ => (Colors.White, 0.005f, 0.4f, 0.5f, 0.5f, 1f, false),
+            };
+            float угол = _сл.RandfRange(0, Mathf.Tau);
+            float в_бок = _сл.RandfRange(0.3f, 1f) * скорость;
+            var v = new Vector3(Mathf.Cos(угол) * в_бок, Mathf.Sin(угол) * в_бок, вверх * скорость * _сл.RandfRange(0.5f, 1.2f));
+            _частицы.Add(new Частица
+            {
+                где = где + new Vector3(_сл.RandfRange(-0.01f, 0.01f), _сл.RandfRange(-0.01f, 0.01f), 0),
+                скорость = v,
+                жить = жить * _сл.RandfRange(0.7f, 1.2f),
+                всего = жить,
+                размер = размер * _сл.RandfRange(0.7f, 1.4f),
+                тяжесть = тяжесть,
+                цвет = цвет,
+                светится = светится,
+            });
+        }
+    }
+
+    /// <summary>Непрерывно: дым над подгорающим, пар над кастрюлей, масло стреляет —
+    /// <paramref name="в_секунду"/> частиц в среднем, случайно по кадрам.</summary>
+    public void Источник(Vector3 где, Частицы что, float в_секунду, Color? цвет = null)
+    {
+        if (!_готов || в_секунду <= 0)
+            return;
+        float dt = Mathf.Min((float)GetProcessDeltaTime(), 0.05f);
+        if (_сл.Randf() < в_секунду * dt)
+            Брызнуть(что, 1, где, цвет);
+    }
+
+    /// <summary>Частицы за кадр: летят, падают (у стола — на стол, у стены — вниз
+    /// по стене), гаснут; рисуются фигурами пула.</summary>
+    private void Частицы_кадр()
+    {
+        float dt = Mathf.Min((float)GetProcessDeltaTime(), 0.05f);
+        var вниз = _как == Вид.СТОЛ ? new Vector3(0, 0, -1) : new Vector3(0, -1, 0);
+        for (int i = _частицы.Count - 1; i >= 0; i--)
+        {
+            var ч = _частицы[i];
+            ч.жить -= dt;
+            if (ч.жить <= 0)
+            {
+                _частицы.RemoveAt(i);
+                continue;
+            }
+            ч.скорость += вниз * ч.тяжесть * dt;
+            ч.скорость *= 1f - 1.5f * dt;
+            ч.где += ч.скорость * dt;
+            if (_как == Вид.СТОЛ && ч.где.Z < 0.002f)
+            {
+                ч.где.Z = 0.002f;               // легла на стол
+                ч.скорость = new Vector3(ч.скорость.X * 0.3f, ч.скорость.Y * 0.3f, 0);
+            }
+            _частицы[i] = ч;
+            var цвет = ч.цвет;
+            цвет.A *= Mathf.Clamp(ч.жить / (ч.всего * 0.4f), 0f, 1f);
+            Шар(ч.где, ч.размер, цвет, ч.светится ? 2.2f / Mathf.Max(0.2f, Подсветка) : 0f);
+        }
+    }
+
+    /// <summary>Камера: дышит едва (рука держит, а не штатив) и вздрагивает от толчка.</summary>
+    private void Камера_кадр()
+    {
+        float dt = Mathf.Min((float)GetProcessDeltaTime(), 0.05f);
+        _часы += dt;
+        _толчок = Mathf.Max(0f, _толчок - dt * 3.5f);
+        float t = (float)_часы;
+        var дыхание = new Vector3(Mathf.Sin(t * 0.9f) * 0.003f, Mathf.Sin(t * 1.3f) * 0.002f, 0);
+        float т2 = _толчок * _толчок;
+        var дрожь = new Vector3(_сл.RandfRange(-1f, 1f), _сл.RandfRange(-1f, 1f), 0) * 0.018f * т2;
+        _камера.Transform = _камера_база.Translated(дыхание + дрожь);
+    }
+
+    /// <summary>Толчок сейчас (проба).</summary>
+    public float Толчок_сейчас => _толчок;
+
+    /// <summary>Частиц в воздухе (проба).</summary>
+    public int Частиц => _частицы.Count;
 
     /// <summary>Пульс подсветки: 0.35…1 раз в секунду — «сюда».</summary>
     public static float Пульс(float фаза = 0f)

@@ -118,7 +118,7 @@ public static partial class Проверки
         // ---- 3. заслон и фон меню ----
         string узел = Файл("ДомУзел.cs");
         if (!узел.Contains("    public override void _Process(double delta)\n    {\n        Заслон_кадр();\n", StringComparison.Ordinal)
-            || !узел.Contains("        bool заслон = _главное.Visible || _переход.Visible;\n", StringComparison.Ordinal)
+            || !узел.Contains("        bool заслон = _главное.Visible || _переход.Visible || _дело.Во_весь_экран;\n", StringComparison.Ordinal)
             || !узел.Contains("        ПиксельUI.Заслонить(GetViewport(), заслон);\n", StringComparison.Ordinal))
             Беда("узел не закрывает мир под главным меню и экраном перехода — мир и фильтр рисуются под непрозрачным экраном");
         if (!фильтр.Contains("        корень.Disable3D = заслон;\n        if (_мира is { } ф && IsInstanceValid(ф))\n        {\n            ф._заслонён = заслон;\n            ф.Обновить();", StringComparison.Ordinal))
