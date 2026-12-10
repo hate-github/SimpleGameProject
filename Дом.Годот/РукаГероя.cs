@@ -42,6 +42,7 @@ public partial class РукаГероя : Node3D
         _t = 0f;
         Visible = true;
         Поставить(0f);
+        Звуки.Сыграть(this, "шорох", -19f, 0f, Сок.РАЗБРОС);      // рукав куртки шуршит
     }
 
     private void Собрать(bool левая)
