@@ -1,0 +1,340 @@
+# Клипы людей кодом (вечер 10.12, автор: «сделай анимации сам»; план вечера О4).
+#
+# Основа — клип Mixamo со стандартным скелетом (`Idle.fbx`: дыхание, перенос
+# веса): его скелет и есть скелет клипа, и загрузчик игры (`Дом.Годот.Люди`)
+# берёт его так же, как любой файл Mixamo. Поверх основы:
+#   · позвоночник, шея, голова — малыми поворотами в осях арматуры
+#     (верх +Y, лицо +Z, левая сторона героя +X), переведёнными в оси кости;
+#   · руки и ноги — целями (IK): кисть туда, куда надо (у живота, за спиной),
+#     ступня — там, где стояла в основе (не скользит, когда бёдра ниже);
+#   · запекание видимой позы в новое действие (`nla.bake`, visual keying),
+#     цели и ограничения убираются, выгрузка — FBX только со скелетом.
+#
+# Клипы:
+#   Calm Talking    — говорит спокойно: правая рука у живота объясняет двумя-
+#                     тремя движениями, левая висит, голова кивает в такт.
+#   Calm Talking 2  — руки сложены у живота, пальцы-кисти чуть ходят; одна
+#                     рука раз отходит в жест; кивает.
+#   Old Man Standing — старик: чуть сутулый, шея вперёд, голова поднята —
+#                     смотрит перед собой; руки за спиной; колени мягкие;
+#                     медленно поводит головой.
+#
+# Запуск без окна:
+#   blender -b --factory-startup -P анимации_кодом.py -- <Idle.fbx> <куда> [имя…]
+# Пишет <куда>/<имя>.fbx. Путь вывода — латиницей (Blender на кириллице
+# в пути вывода спотыкается — ловушка музыки 02.12).
+
+import bpy, sys, math, os
+from mathutils import Vector, Quaternion, Matrix
+
+арг = sys.argv[sys.argv.index('--') + 1:]
+ОСНОВА, КУДА = арг[0], арг[1]
+ТОЛЬКО = set(арг[2:])
+os.makedirs(КУДА, exist_ok=True)
+
+M = 623.0                  # единиц скелета клипа в метре тела (рост 1.75 м)
+U = Vector((0, 1, 0))      # верх
+F = Vector((0, 0, 1))      # лицо
+L = Vector((1, 0, 0))      # левая сторона героя
+К = 'mixamorig:'
+
+
+def загрузить():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=ОСНОВА, automatic_bone_orientation=False)
+    sc = bpy.context.scene
+    а = next(o for o in sc.objects if o.type == 'ARMATURE')
+    for o in list(sc.objects):
+        if o is not а:
+            bpy.data.objects.remove(o, do_unlink=True)
+    return sc, а
+
+
+def основа_по_кадрам(sc, а, кадров):
+    """Поза основы: кость → [(кватернион, место)] по кадрам 1..кадров (по кругу основы)."""
+    д = а.animation_data.action
+    f0, f1 = int(д.frame_range[0]), int(д.frame_range[1])
+    длина = f1 - f0
+    поза = {pb.name: [] for pb in а.pose.bones}
+    for i in range(кадров):
+        sc.frame_set(f0 + (i % длина))
+        for pb in а.pose.bones:
+            # третье — поворот кости в арматуре в этой позе: через него ось арматуры
+            # переводится в оси кости (покой не годится — родители повёрнуты)
+            поза[pb.name].append((pb.rotation_quaternion.copy(), pb.location.copy(), pb.matrix.to_quaternion().copy()))
+    return поза
+
+
+def ось_кости(а, имя, ось):
+    """Ось арматуры — в оси кости (покой)."""
+    return (а.data.bones[К + имя].matrix_local.to_3x3().inverted() @ ось).normalized()
+
+
+def записать_основу(sc, а, поза, кадров, правка):
+    """Новое действие: основа плюс правка(i, имя) → [(ось арматуры, угол)], сдвиг бёдер (вектор арматуры)."""
+    новое = bpy.data.actions.new('работа')
+    а.animation_data.action = новое
+    if hasattr(а.animation_data, 'action_slot') and новое.slots:
+        а.animation_data.action_slot = новое.slots[0]
+    for pb in а.pose.bones:
+        pb.rotation_mode = 'QUATERNION'
+    for i in range(кадров):
+        for pb in а.pose.bones:
+            q, loc, в_арм = поза[pb.name][i]
+            имя = pb.name[len(К):] if pb.name.startswith(К) else pb.name
+            повороты, сдвиг = правка(i, имя)
+            for ось, угол in повороты:
+                # M' = R(ось) · M, M = P · B  →  B' = (P⁻¹ R P) B, ось в осях кости — B · M⁻¹ · ось
+                местная = (q @ в_арм.inverted()) @ ось
+                q = Quaternion(местная.normalized(), угол) @ q
+            if сдвиг is not None:
+                loc = loc + а.data.bones[pb.name].matrix_local.to_3x3().inverted() @ сдвиг
+            pb.rotation_quaternion = q
+            pb.location = loc
+            pb.keyframe_insert('rotation_quaternion', frame=i + 1)
+            if имя == 'Hips':
+                pb.keyframe_insert('location', frame=i + 1)
+    return новое
+
+
+def пустышка(а, имя):
+    е = bpy.data.objects.new(имя, None)
+    bpy.context.scene.collection.objects.link(е)
+    е.parent = а
+    е.matrix_parent_inverse = Matrix.Identity(4)
+    return е
+
+
+def ik(а, кость, цель, полюс, угол_полюса, цепь=2):
+    pb = а.pose.bones[К + кость]
+    к = pb.constraints.new('IK')
+    к.target = цель
+    к.pole_target = полюс
+    к.pole_angle = угол_полюса
+    к.chain_count = цепь
+    к.use_tail = True
+    return к
+
+
+def голова_кости(а, имя):
+    return а.pose.bones[К + имя].head.copy()
+
+
+def хвост_кости(а, имя):
+    return а.pose.bones[К + имя].tail.copy()
+
+
+def запечь(sc, а, кадров, имя):
+    bpy.context.view_layer.objects.active = а
+    а.select_set(True)
+    bpy.ops.object.mode_set(mode='POSE')
+    bpy.ops.pose.select_all(action='SELECT')
+    bpy.ops.nla.bake(frame_start=1, frame_end=кадров, only_selected=False, visual_keying=True,
+                     clear_constraints=True, clear_parents=False, use_current_action=False,
+                     bake_types={'POSE'})
+    bpy.ops.object.mode_set(mode='OBJECT')
+    д = а.animation_data.action
+    д.name = имя
+    for o in list(sc.objects):
+        if o.type == 'EMPTY':
+            bpy.data.objects.remove(o, do_unlink=True)
+    return д
+
+
+def выгрузить(sc, а, имя, кадров):
+    sc.frame_start, sc.frame_end = 1, кадров
+    for o in sc.objects:
+        o.select_set(o is а)
+    bpy.context.view_layer.objects.active = а
+    путь = os.path.join(КУДА, имя + '.fbx')
+    bpy.ops.export_scene.fbx(filepath=путь, use_selection=True, object_types={'ARMATURE'},
+                             add_leaf_bones=False, bake_anim=True, bake_anim_use_all_bones=True,
+                             bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False,
+                             bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0,
+                             apply_unit_scale=True, global_scale=1.0, axis_forward='-Z', axis_up='Y',
+                             primary_bone_axis='Y', secondary_bone_axis='X')
+    print('[клип]', путь, кадров, 'кадров')
+
+
+def гладко(x):
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def окно(t, от, до, вход=0.5, выход=0.6):
+    """0..1: поднялось к `от`+вход, держится, опустилось к `до`."""
+    return гладко((t - от) / вход) * (1 - гладко((t - (до - выход)) / выход))
+
+
+ФПС = 30
+
+
+# ---------------------------------------------------------------- спокойно говорит
+
+def спокойно(имя, вариант):
+    sc, а = загрузить()
+    sc.render.fps = ФПС
+    кадров = 250                                   # круг основы — 8.33 с
+    поза = основа_по_кадрам(sc, а, кадров)
+    сек = кадров / ФПС
+    # такты речи: кивок и жест
+    if вариант == 1:
+        жесты = [(0.6, 2.7), (3.4, 5.2), (6.1, 7.6)]       # правая рука объясняет
+        левая = []
+    else:
+        жесты = [(4.3, 5.9)]                              # правая раз отходит из «сложенных»
+        левая = [(1.2, 2.6)]
+
+    def правка(i, кость):
+        t = i / ФПС
+        пов = []
+        # кивки в такт словам — мягко, ±3°
+        кив = 0.05 * math.sin(t * math.tau * 0.9) * (0.5 + 0.5 * math.sin(t * math.tau / сек))
+        if кость == 'Head':
+            пов.append((L, кив + 0.02))
+            пов.append((U, 0.05 * math.sin(t * math.tau / сек)))
+        if кость == 'Neck':
+            пов.append((L, 0.5 * кив))
+        if кость in ('Spine1', 'Spine2'):
+            пов.append((L, 0.015 + 0.01 * math.sin(t * math.tau * 2 / сек)))
+        return пов, None
+
+    записать_основу(sc, а, поза, кадров, правка)
+
+    # цели рук: правая кисть у живота, левая — висит (влияние 0) или тоже у живота
+    бёдра = голова_кости(а, 'Hips')
+    кр, кл = пустышка(а, 'кисть_п'), пустышка(а, 'кисть_л')
+    пр, пл = пустышка(а, 'локоть_п'), пустышка(а, 'локоть_л')
+    ик_п = ik(а, 'RightForeArm', кр, пр, math.radians(-90))
+    ик_л = ik(а, 'LeftForeArm', кл, пл, math.radians(-90))
+    for i in range(кадров):
+        t = i / ФПС
+        f = i + 1
+        # правая
+        w = max([окно(t, от, до) for от, до in жесты] + [0.0])
+        if вариант == 2:
+            w_сложены = 1.0 - w                          # сложены у живота, пока нет жеста
+        else:
+            w_сложены = 0.0
+        у_живота_п = бёдра + U * (0.07 * M) + F * (0.2 * M) + L * (-0.04 * M)     # сложены у пояса, не у груди
+        жест = бёдра + U * (0.30 * M) + F * (0.33 * M) + L * (-0.20 * M) \
+            + (U * math.sin(t * math.tau * 1.1) * 0.035 + L * math.cos(t * math.tau * 0.8) * -0.03) * M
+        цель_п = у_живота_п * (1 - w) + жест * w if вариант == 2 else жест
+        кр.location = цель_п
+        кр.keyframe_insert('location', frame=f)
+        ик_п.influence = max(w, w_сложены)
+        ик_п.keyframe_insert('influence', frame=f)
+        пр.location = бёдра + U * (0.05 * M) + F * (-0.3 * M) + L * (-0.32 * M)     # локти ближе к телу
+        пр.keyframe_insert('location', frame=f)
+        # левая
+        wl = max([окно(t, от, до) for от, до in левая] + [0.0])
+        у_живота_л = бёдра + U * (0.05 * M) + F * (0.19 * M) + L * (0.03 * M)
+        жест_л = бёдра + U * (0.28 * M) + F * (0.30 * M) + L * (0.20 * M) + U * math.sin(t * math.tau * 1.3) * 0.03 * M
+        if вариант == 2:
+            кл.location = у_живота_л * (1 - wl) + жест_л * wl
+            ик_л.influence = 1.0
+        else:
+            кл.location = у_живота_л
+            ик_л.influence = 0.0
+        кл.keyframe_insert('location', frame=f)
+        ик_л.keyframe_insert('influence', frame=f)
+        пл.location = бёдра + U * (0.05 * M) + F * (-0.3 * M) + L * (0.32 * M)
+        пл.keyframe_insert('location', frame=f)
+    запечь(sc, а, кадров, имя)
+    выгрузить(sc, а, имя, кадров)
+
+
+# ---------------------------------------------------------------- старик
+
+def старик(имя):
+    sc, а = загрузить()
+    sc.render.fps = ФПС
+    кадров = 250
+    поза = основа_по_кадрам(sc, а, кадров)
+    сек = кадров / ФПС
+
+    def правка(i, кость):
+        t = i / ФПС
+        пов = []
+        дыхание = 0.012 * math.sin(t * math.tau / 4.2)
+        if кость == 'Spine':
+            пов.append((L, math.radians(6)))
+        if кость == 'Spine1':
+            пов.append((L, math.radians(7) + дыхание))
+        if кость == 'Spine2':
+            пов.append((L, math.radians(6)))
+        if кость == 'Neck':
+            пов.append((L, math.radians(14)))
+        if кость == 'Head':
+            # голова поднята — смотрит перед собой; медленно поводит
+            пов.append((L, math.radians(-17)))
+            пов.append((U, math.radians(9) * math.sin(t * math.tau / сек + 0.6)))
+        сдвиг = None
+        if кость == 'Hips':
+            сдвиг = U * (-0.025 * M) + F * (-0.02 * M)
+        return пов, сдвиг
+
+    записать_основу(sc, а, поза, кадров, правка)
+    # ступни — где стоят в основе; колени вперёд
+    ст_л, ст_п = пустышка(а, 'ступня_л'), пустышка(а, 'ступня_п')
+    кол_л, кол_п = пустышка(а, 'колено_л'), пустышка(а, 'колено_п')
+    ik(а, 'LeftLeg', ст_л, кол_л, math.radians(90))
+    ik(а, 'RightLeg', ст_п, кол_п, math.radians(90))
+    # кисти — за спиной у крестца, правая поверх левой
+    кр, кл = пустышка(а, 'кисть_п'), пустышка(а, 'кисть_л')
+    пр, пл = пустышка(а, 'локоть_п'), пустышка(а, 'локоть_л')
+    ik(а, 'RightForeArm', кр, пр, math.radians(-90))
+    ik(а, 'LeftForeArm', кл, пл, math.radians(-90))
+    for i in range(кадров):
+        f = i + 1
+        sc.frame_set(f)
+        бёдра = голова_кости(а, 'Hips')
+        ст_л.location = поза_ступни(а, поза, i, 'Left')
+        ст_п.location = поза_ступни(а, поза, i, 'Right')
+        for е in (ст_л, ст_п):
+            е.keyframe_insert('location', frame=f)
+        for е, сторона in ((кол_л, 1), (кол_п, -1)):
+            е.location = бёдра + U * (-0.45 * M) + F * (0.6 * M) + L * (сторона * 0.12 * M)
+            е.keyframe_insert('location', frame=f)
+        кл.location = бёдра + U * (0.06 * M) + F * (-0.21 * M) + L * (0.05 * M)
+        кр.location = бёдра + U * (0.09 * M) + F * (-0.23 * M) + L * (-0.03 * M)
+        пл.location = бёдра + U * (0.25 * M) + F * (-0.55 * M) + L * (0.5 * M)
+        пр.location = бёдра + U * (0.25 * M) + F * (-0.55 * M) + L * (-0.5 * M)
+        for е in (кл, кр, пл, пр):
+            е.keyframe_insert('location', frame=f)
+    запечь(sc, а, кадров, имя)
+    выгрузить(sc, а, имя, кадров)
+
+
+_ступни = {}
+
+
+def поза_ступни(а, поза, i, сторона):
+    """Где голова ступни в основе на кадре i (до правок) — запоминается при первом
+    запросе прогоном основы."""
+    if not _ступни:
+        sc = bpy.context.scene
+        рабочее = а.animation_data.action
+        # основа — первое действие файла
+        основа = next(д for д in bpy.data.actions if д is not рабочее and д.name != 'работа')
+        а.animation_data.action = основа
+        if hasattr(а.animation_data, 'action_slot') and основа.slots:
+            а.animation_data.action_slot = основа.slots[0]
+        f0, f1 = int(основа.frame_range[0]), int(основа.frame_range[1])
+        for k in range(250):
+            sc.frame_set(f0 + (k % (f1 - f0)))
+            for с in ('Left', 'Right'):
+                _ступни[(с, k)] = а.pose.bones[К + с + 'Foot'].head.copy()
+        а.animation_data.action = рабочее
+        if hasattr(а.animation_data, 'action_slot') and рабочее.slots:
+            а.animation_data.action_slot = рабочее.slots[0]
+    return _ступни[(сторона, i)]
+
+
+if not ТОЛЬКО or 'Calm Talking' in ТОЛЬКО:
+    спокойно('Calm Talking', 1)
+if not ТОЛЬКО or 'Calm Talking 2' in ТОЛЬКО:
+    спокойно('Calm Talking 2', 2)
+if not ТОЛЬКО or 'Old Man Standing' in ТОЛЬКО:
+    _ступни.clear()
+    старик('Old Man Standing')

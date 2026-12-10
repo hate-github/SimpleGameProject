@@ -307,8 +307,10 @@ public static class Люди
                     негодные.Add(к.файл);
                     continue;
                 }
-                var (бёдра, рост) = Покой(свой);
+                // клип кодом — покой скелета, на котором собран (`КлипЧеловека.покой`)
+                var (бёдра, рост) = к.покой is { } п && Покой_файла(п) is { } чужой ? чужой : Покой(свой);
                 var клип = (Animation)игрок.GetAnimation(игрок.GetAnimationList()[0]).Duplicate(true);
+                Свести_пути(клип);
                 // миг левой ноги впереди — по своему скелету клипа, до перевода на тело
                 double контакт = Анимации.ЛЮДИ.Any(р => р.файл == к.файл && р.шаг) ? Найти_контакт(клип, свой) : 0;
                 узел.Free();
@@ -585,6 +587,37 @@ public static class Люди
     }
 
     /// <summary>Покой скелета: где бёдра и сколько от носков до макушки.</summary>
+    /// <summary>Покой скелета другого файла клипов (клипы кодом собраны на Idle,
+    /// а покоем у них записан первый кадр). Нет файла — null.</summary>
+    private static (Vector3 бёдра, float рост)? Покой_файла(string файл)
+    {
+        string путь = $"{КЛИПЫ}/{файл}.fbx";
+        if (!ResourceLoader.Exists(путь) || GD.Load<PackedScene>(путь) is not { } сцена)
+            return null;
+        var узел = сцена.Instantiate<Node3D>();
+        var скелет = узел.FindChildren("*", "Skeleton3D", true, false).Cast<Skeleton3D>().FirstOrDefault();
+        (Vector3, float)? покой = скелет is null ? null : Покой(скелет);
+        узел.Free();
+        return покой;
+    }
+
+    /// <summary>
+    /// Путь дорожки — к скелету тела: «Skeleton3D:кость». Клипы кодом выгружены
+    /// из Blender с узлом «Armature» над скелетом, и путь у них
+    /// «Armature/Skeleton3D:кость» — на теле такого узла нет, клип молчал бы.
+    /// </summary>
+    private static void Свести_пути(Animation клип)
+    {
+        for (int т = 0; т < клип.GetTrackCount(); т++)
+        {
+            string путь = клип.TrackGetPath(т).ToString();
+            int двоеточие = путь.IndexOf(':');
+            int косая = двоеточие < 0 ? -1 : путь.LastIndexOf('/', двоеточие);
+            if (косая >= 0)
+                клип.TrackSetPath(т, путь[(косая + 1)..]);
+        }
+    }
+
     private static (Vector3 бёдра, float рост) Покой(Skeleton3D скелет)
     {
         float низ = float.MaxValue, верх = float.MinValue;
