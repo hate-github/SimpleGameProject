@@ -55,7 +55,10 @@ public static class Люди
     /// <summary>Модель соседа: корень (его вешают в фигуру), клипы, скелет
     /// и гнездо в правой кисти — туда ложится то, что в руках.</summary>
     public sealed record Модель(Node3D корень, AnimationPlayer проигрыватель, Skeleton3D скелет,
-                                BoneAttachment3D кисть);
+                                BoneAttachment3D кисть, BoneAttachment3D левая);
+
+    /// <summary>Левая кисть — в ней висит корзинка (вечер 10.12).</summary>
+    public const string ЛЕВАЯ = "mixamorig_LeftHand";
 
     /// <summary>Цвета соседа по краске: верхняя вещь, кожа, кофта, брюки, обувь, шапка, перчатки.</summary>
     public sealed record Цвета(IReadOnlyDictionary<Краска, Color> краски);
@@ -189,7 +192,9 @@ public static class Люди
         корень.RotationDegrees = new Vector3(0, 180, 0);      // Mixamo — лицом в +Z, сосед ходит в −Z
         var кисть = new BoneAttachment3D { Name = "кисть", BoneName = КИСТЬ };
         скелет.AddChild(кисть);
-        return new Модель(корень, игрок, скелет, кисть);
+        var левая = new BoneAttachment3D { Name = "кисть_левая", BoneName = ЛЕВАЯ };
+        скелет.AddChild(левая);
+        return new Модель(корень, игрок, скелет, кисть, левая);
     }
 
     /// <summary>
@@ -198,9 +203,9 @@ public static class Люди
     /// По нему руки кладутся в ладонь: их место в кисти считается один раз.
     /// Покой — лицом в +Z, как у Mixamo, каким бы его ни сохранил файл.
     /// </summary>
-    public static Transform3D Кисть_в_покое(Модель м)
+    public static Transform3D Кисть_в_покое(Модель м, bool левая = false)
     {
-        int кость = м.скелет.FindBone(КИСТЬ);
+        int кость = м.скелет.FindBone(левая ? ЛЕВАЯ : КИСТЬ);
         return м.корень.Transform * м.скелет.Transform * Лицом_вперёд(м.скелет) * м.скелет.GetBoneGlobalRest(кость);
     }
 

@@ -48,6 +48,15 @@ public partial class Руки3D : Node3D
     /// <summary>Что сейчас в руках.</summary>
     public Руки руки => _руки;
 
+    /// <summary>Левая ладонь соседа (вечер 10.12): что висит в левой (`В_ЛЕВОЙ` —
+    /// корзинка), висит там, а правая свободна — брать с полки. Нет — в правой.</summary>
+    public Node3D? Левая { get; set; }
+
+    /// <summary>Что висит в левой руке, а не в правой: корзинку держат левой,
+    /// правой берут товар (автор: «корзинка проваливается сквозь землю» —
+    /// она была в той же руке, что тянулась к полу).</summary>
+    public static readonly IReadOnlySet<string> В_ЛЕВОЙ = new HashSet<string>(System.StringComparer.Ordinal) { "Basket" };
+
     /// <summary>Модель предмета — если автор её положил, иначе null.
     /// Нужна аниматору: в модели могут быть свои клипы.</summary>
     public Node3D? вещь => _вещь;
@@ -221,10 +230,12 @@ public partial class Руки3D : Node3D
             Ствол_у_соседа();
         if (_вещь is null || _руки.ассет is not string а || !ВИСЯТ.Contains(а) || !IsInstanceValid(_вещь))
             return;
-        // вперёд — по проекции своей оси на пол: кисть крутится, а пакет — нет
+        // вперёд — по проекции своей оси на пол: кисть крутится, а пакет — нет;
+        // корзинка — у левой ладони (`В_ЛЕВОЙ`), если она есть
         var вперёд = GlobalBasis.Z with { Y = 0 };
         float рыск = вперёд.LengthSquared() > 1e-4f ? Mathf.Atan2(вперёд.X, вперёд.Z) : 0f;
-        _вещь.GlobalTransform = new Transform3D(new Basis(Vector3.Up, рыск), GlobalPosition);
+        var где = В_ЛЕВОЙ.Contains(а) && Левая is { } л && IsInstanceValid(л) ? л.GlobalPosition : GlobalPosition;
+        _вещь.GlobalTransform = new Transform3D(new Basis(Vector3.Up, рыск), где);
     }
 
     /// <summary>У соседа ствол и нож — от кисти вперёд-вниз по телу: за костью

@@ -718,6 +718,12 @@ public partial class Сосед3D : StaticBody3D
             рука.Origin = кисть.Origin + new Vector3(0, -0.06f, 0);
             модель.кисть.AddChild(с.руки);
             с.руки.Transform = кисть.AffineInverse() * рука;
+            // левая ладонь — там висит корзинка: правая свободна брать с полки
+            var левая = Люди.Кисть_в_покое(модель, левая: true);
+            var ладонь = new Node3D { Name = "левая_ладонь" };
+            модель.левая.AddChild(ладонь);
+            ладонь.Transform = левая.AffineInverse() * new Transform3D(Basis.Identity, левая.Origin + new Vector3(0, -0.06f, 0));
+            с.руки.Левая = ладонь;
             с.аниматор = new Аниматор
             {
                 Name = "аниматор", Рука = с.руки, Тело = корпус,

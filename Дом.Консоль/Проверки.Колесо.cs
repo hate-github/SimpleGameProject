@@ -222,7 +222,7 @@ public static partial class Проверки
                    один_метель = Дом.Экран.Тишина.Присел_во_дворе(false, false);
             if (один_до == один_помнит || !один_метель.Contains("снегу", StringComparison.Ordinal))
                 плохо.Add($"колесо: мысль на лавочке — не по метели и памяти: {один_до} / {один_помнит} / {один_метель}");
-            if (!модели.Contains("форма: true, двусторонне: true, слой: Хранилище.СЛОЙ_МЕБЕЛИ);", StringComparison.Ordinal)
+            if (!модели.Contains("форма: true, двусторонне: true, слой: Хранилище.СЛОЙ_МЕБЕЛИ, высота: СКАМЕЙКА_НИЖЕ);", StringComparison.Ordinal)
                 || !модели.Contains("CollisionLayer = слой,", StringComparison.Ordinal))
                 плохо.Add("колесо: скамейка твёрдая не слоем мебели — присевшего вытолкнет");
             if (!лавка.Contains("if (_партия is null || !Дом_спит || _герой.Сидит)", StringComparison.Ordinal)
