@@ -575,6 +575,19 @@ public partial class Герой : CharacterBody3D
 	/// <summary>Присмотреться — взгляд на полторы секунды чуть уже (`Дом.Экран.Тянется.Ближе`).</summary>
 	public void Присмотреться() => _присмотр_t = 0f;
 
+	private float _толчок, _толчок_t = 99f;
+
+	/// <summary>Толчок — удар рядом отдаётся в глаза мелкой дрожью (`Дом.Экран.Тянется.Толчок_сдвиг`);
+	/// новый слабее гаснущего прежнего — не перебивает.</summary>
+	public void Толчок(float сила)
+	{
+		float сейчас = _толчок * Mathf.Exp(-_толчок_t * Тянется.ТОЛЧОК_ГАСНЕТ);
+		if (сила <= сейчас)
+			return;
+		_толчок = сила;
+		_толчок_t = 0f;
+	}
+
 	/// <summary>Движения руки: достать, убрать, бить по замку, шаг (п. 21).</summary>
 	public Аниматор аниматор { get; private set; } = null!;
 
@@ -1225,9 +1238,11 @@ public partial class Герой : CharacterBody3D
 		float кач = (float)Дрожь * 0.012f;
 		_сидя = Mathf.MoveToward(_сидя, Сидит ? 1f : 0f, (float)delta * 2.5f);
 		float глаза = Mathf.Lerp(ГЛАЗА, _глаза_низ, Mathf.SmoothStep(0f, 1f, _сидя));
+		_толчок_t += (float)delta;
+		var (тх, ту) = _толчок_t < 1f ? Тянется.Толчок_сдвиг(_толчок, _толчок_t) : (0f, 0f);
 		_глаза.Position = new Vector3(
-			Mathf.Sin((float)_часы * 1.7f) * кач,
-			глаза + Mathf.Sin((float)_часы * 2.3f) * кач,
+			Mathf.Sin((float)_часы * 1.7f) * кач + тх,
+			глаза + Mathf.Sin((float)_часы * 2.3f) * кач + ту,
 			0);
 		if (Связан)
 		{
