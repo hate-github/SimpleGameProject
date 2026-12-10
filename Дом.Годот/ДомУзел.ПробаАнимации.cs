@@ -751,6 +751,12 @@ public partial class ДомУзел
         public double сменился = -9;
         public bool виден;
         public readonly List<(double t, string клип)> смены = new();
+        // разворот на месте (ночь 11.12, Н9): стоит и поворачивается — сколько
+        // проезжают по полу стопы, что стоят на земле
+        public bool разв;
+        public float разв_угол0, разв_путь, разв_тихо, разв_рыск = float.NaN;
+        public Vector3 разв_л, разв_п;
+        public bool разв_л_земля, разв_п_земля;
     }
 
     private readonly List<string> _рывки_итог = new();
@@ -785,6 +791,7 @@ public partial class ДомУзел
         Сосед3D.Замеры = (0, 0);
         var уехали = new List<string>();
         var повороты = new Dictionary<string, List<(float поворот, float тело)>>(System.StringComparer.Ordinal);
+        var развороты = new List<(float угол, float путь, string клип)>();
         double t0 = Time.GetTicksMsec() / 1000.0, t_было = 0;
         int кадров = 0, быстрых = 0;
         var виденные = new HashSet<string>(System.StringComparer.Ordinal);
@@ -867,6 +874,38 @@ public partial class ДомУзел
                     bool в_кадре = кам is not null && (кам.IsPositionInFrustum(где) || кам.IsPositionInFrustum(с.где_было));
                     скачки.Add(FormattableString.Invariant(
                         $"{ф.Name} {t:0.00}с {где.DistanceTo(с.где_было):0.00} м ({клип}) {с.где_было.X:0.0},{с.где_было.Y:0.0},{с.где_было.Z:0.0} → {где.X:0.0},{где.Y:0.0},{где.Z:0.0}; смены [{string.Join(" ", с.смены.Select(x => FormattableString.Invariant($"{x.клип}@{x.t - t:0.00}")))}]{(в_кадре ? $" В КАДРЕ, до героя {где.DistanceTo(_герой.GlobalPosition):0.0} м" : "")}"));
+                }
+                // разворот на месте (ночь 11.12, Н9): стоит (тело не идёт) и поворачивается
+                // быстрее 0.6 рад/с — сколько проезжают по полу стопы на земле (не выше
+                // другой на 2 см); кончился — поворот 0.3 с тише 0.2 рад/с или пошёл
+                if (с.стопа_л >= 0 && с.стопа_п >= 0)
+                {
+                    float рыск = ф.GlobalRotation.Y;
+                    float ω = float.IsNaN(с.разв_рыск) ? 0f : Mathf.Abs(Mathf.AngleDifference(с.разв_рыск, рыск)) / dt;
+                    float v = с.кадр > 0 ? ((где - с.где_было) with { Y = 0 }).Length() / dt : 0f;
+                    var л = с.ск.GlobalTransform * с.ск.GetBoneGlobalPose(с.стопа_л).Origin;
+                    var пр = с.ск.GlobalTransform * с.ск.GetBoneGlobalPose(с.стопа_п).Origin;
+                    float низ = Mathf.Min(л.Y, пр.Y);
+                    bool л_зем = л.Y <= низ + 0.02f, п_зем = пр.Y <= низ + 0.02f;
+                    bool стоит = v < 0.08f && !ф.идёт && с.кадр > 0;
+                    if (!с.разв && стоит && ω > 0.6f)
+                        (с.разв, с.разв_угол0, с.разв_путь, с.разв_тихо) = (true, с.разв_рыск, 0f, 0f);
+                    else if (с.разв)
+                    {
+                        if (л_зем && с.разв_л_земля)
+                            с.разв_путь += ((л - с.разв_л) with { Y = 0 }).Length();
+                        if (п_зем && с.разв_п_земля)
+                            с.разв_путь += ((пр - с.разв_п) with { Y = 0 }).Length();
+                        с.разв_тихо = ω < 0.2f ? с.разв_тихо + dt : 0f;
+                        if (!стоит || с.разв_тихо > 0.3f)
+                        {
+                            float угол = Mathf.Abs(Mathf.RadToDeg(Mathf.AngleDifference(с.разв_угол0, рыск)));
+                            if (стоит && угол >= 30f)
+                                развороты.Add((угол, с.разв_путь, клип));
+                            с.разв = false;
+                        }
+                    }
+                    (с.разв_л, с.разв_п, с.разв_л_земля, с.разв_п_земля, с.разв_рыск) = (л, пр, л_зем, п_зем, рыск);
                 }
                 с.где_было = где;
                 с.виден = виден;
@@ -978,6 +1017,9 @@ public partial class ДомУзел
             foreach (var (пара, сп) in скольжения.OrderByDescending(x => x.Value.Count))
                 _рывки_итог.Add(FormattableString.Invariant(
                     $"  {пара}: {сп.Average():0.00} м, {сп.Max():0.00} м; {сп.Count} (больше 0.15 м — {сп.Count(x => x > 0.15f)}); тело повернулось {повороты[пара].Average(x => x.поворот):0}° (до {повороты[пара].Max(x => x.поворот):0}°), сдвинулось {повороты[пара].Average(x => x.тело):0.00} м"));
+            string клипы_разв = string.Join(", ", развороты.GroupBy(р => р.клип).Select(г => $"{г.Key} {г.Count()}"));
+            _рывки_итог.Add(развороты.Count == 0 ? "разворот на месте (от 30°): не было"
+                : FormattableString.Invariant($"разворот на месте (от 30°): {развороты.Count}, поворот в среднем {развороты.Average(р => р.угол):0}°, стопы на земле проехали в среднем {развороты.Average(р => р.путь):0.00} м, худшее {развороты.Max(р => р.путь):0.00} м, на 90° — {развороты.Sum(р => р.путь) / развороты.Sum(р => р.угол) * 90:0.00} м; клипы в конце: {клипы_разв}"));
             // скольжение по доле, в которой встал (конец пути): где вставать — по замеру в игре
             _рывки_итог.Add("Walk, конец пути, доля круга / стопа едет, м: " + string.Join(" ",
                 доля_скольж.OrderBy(x => x.доля).Select(x => FormattableString.Invariant($"{x.доля:0.00}/{x.скольж:0.00}"))));
