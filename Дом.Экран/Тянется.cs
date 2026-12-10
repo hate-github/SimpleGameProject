@@ -80,4 +80,39 @@ public static class Тянется
     /// свободна — левой (true); заняты обе — никакой (null).</summary>
     public static bool? Левой(bool правая_занята, bool левая_занята)
         => !правая_занята ? false : !левая_занята ? true : null;
+
+    // ---- присмотреться (ночь 11.12, Н15) ----
+    // Пара к руке: дела глазами — «посмотреть», «присмотреться», «рассмотреть» —
+    // были только строкой; теперь взгляд на полторы секунды чуть сужается (поле
+    // зрения уже на `ПРИСМОТРЕТЬСЯ_ГРАДУСОВ`) и возвращается — присмотрелся.
+    // Глазок — нет: у него свой вид.
+
+    public const float ПРИСМОТРЕТЬСЯ_ГРАДУСОВ = 8f, ПРИСМОТРЕТЬСЯ_ДЛИНА = 1.7f;
+
+    /// <summary>Дело глазами — присмотреться.</summary>
+    public static bool Присматривается(string дело)
+    {
+        string д = дело.ToLowerInvariant();
+        return !д.Contains("глазок", StringComparison.Ordinal)
+               && (д.Contains("присмотр", StringComparison.Ordinal) || д.Contains("рассмотр", StringComparison.Ordinal)
+                   || д.StartsWith("посмотреть", StringComparison.Ordinal));
+    }
+
+    /// <summary>Насколько сужен взгляд в миг <paramref name="t"/> (0..1): за треть
+    /// секунды — до конца, держится, к концу хода — назад; вне хода — 0.</summary>
+    public static float Ближе(float t)
+    {
+        if (t <= 0f || t >= ПРИСМОТРЕТЬСЯ_ДЛИНА)
+            return 0f;
+        const float ВХОД = 0.35f, ВЫХОД = 0.5f;
+        if (t < ВХОД)
+        {
+            float x = 1f - t / ВХОД;
+            return 1f - x * x;
+        }
+        if (t < ПРИСМОТРЕТЬСЯ_ДЛИНА - ВЫХОД)
+            return 1f;
+        float y = (t - (ПРИСМОТРЕТЬСЯ_ДЛИНА - ВЫХОД)) / ВЫХОД;
+        return 1f - y * y * (3f - 2f * y);
+    }
 }
