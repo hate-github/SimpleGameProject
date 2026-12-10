@@ -21,19 +21,26 @@ public partial class РукаГероя : Node3D
     public const float ПЛЕЧЕВАЯ = 0.36f, ПРЕДПЛЕЧЬЕ = 0.33f;
     private bool _левая;
     private float _t = -1f, _до = Тянется.ДОТЯНУТЬСЯ;
+    /// <summary>Стучит: миги ударов записи (`Тянется.Удары_стука`); null — тянется к вещи.</summary>
+    private float[]? _удары;
 
     private static readonly StandardMaterial3D СУКНО = new() { AlbedoColor = new Color("#3b352f"), Roughness = 0.96f };
     private static readonly StandardMaterial3D ОБШЛАГ_СУКНО = new() { AlbedoColor = new Color("#2c2723"), Roughness = 0.98f };
 
     /// <summary>Тянется ли сейчас и какой рукой — для пробы.</summary>
-    public string Вид => _t < 0f ? "покой" : $"{(_левая ? "левая" : "правая")} {_t:0.00} с, доля {Тянется.Доля(_t):0.00}, до {_до:0.00} м";
+    public string Вид => _t < 0f ? "покой"
+        : $"{(_левая ? "левая" : "правая")}{(_удары is null ? "" : " стучит")} {_t:0.00} с, доля {Доля(_t):0.00}, замах {(_удары is null ? 0f : Тянется.Замах(_t, _удары)):0.00}, до {_до:0.00} м";
+
+    private float Доля(float t) => _удары is null ? Тянется.Доля(t) : Тянется.Доля_стука(t, _удары);
+    private float Длина => _удары is null ? Тянется.ДЛИНА : Тянется.Длина_стука(_удары);
 
     public override void _Ready() => Visible = false;
 
     /// <summary>Потянуться к цели в <paramref name="до_цели"/> м от глаз (null — нет
     /// цели под прицелом) правой или левой рукой.</summary>
-    public void Тянуться(float? до_цели, bool левая)
+    public void Тянуться(float? до_цели, bool левая, float[]? удары = null)
     {
+        _удары = удары;
         if (_кисть is null || _левая != левая)
             Собрать(левая);
         if (_кисть is null)
@@ -100,13 +107,13 @@ public partial class РукаГероя : Node3D
         if (_t < 0f)
             return;
         _t += (float)delta;
-        if (_t >= Тянется.ДЛИНА)
+        if (_t >= Длина)
         {
             _t = -1f;
             Visible = false;
             return;
         }
-        Поставить(Тянется.Доля(_t));
+        Поставить(Доля(_t));
     }
 
     /// <summary>Под краем кадра — справа внизу (левая — слева); у цели — чуть в сторону
@@ -120,6 +127,8 @@ public partial class РукаГероя : Node3D
         var от = new Vector3(0.24f * с, -0.46f, -0.30f);
         var к = new Vector3(0.06f * с, -0.075f, -_до);
         var где = от.Lerp(к, доля);
+        if (_удары is not null)
+            где += (от - к).Normalized() * (Тянется.ЗАМАХ_М * Тянется.Замах(_t, _удары));     // замах перед ударом
         var базис = new Basis(Vector3.Right, Mathf.DegToRad(28f * (1f - доля)))
                     * new Basis(Vector3.Up, Mathf.DegToRad(-12f * с));
         _кисть.Transform = new Transform3D(базис, где);

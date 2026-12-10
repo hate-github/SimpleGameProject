@@ -556,7 +556,7 @@ public partial class Герой : CharacterBody3D
 	/// ноша (пакет, сумка, корзинка; рюкзак — за спиной) или вещь двумя руками —
 	/// никак. Докуда — по лучу прицела; не упёрся — на вытянутую.
 	/// </summary>
-	public void Потянуться()
+	public void Потянуться(float[]? удары = null)
 	{
 		bool правая_занята = руки.руки.ассет is not null;
 		bool левая_занята = _ноша_вид is { } тара && тара != "РЮКЗАК"
@@ -564,7 +564,7 @@ public partial class Герой : CharacterBody3D
 		if (Тянется.Левой(правая_занята, левая_занята) is not bool левой)
 			return;
 		float? до = _луч.IsColliding() ? _глаза.GlobalPosition.DistanceTo(_луч.GetCollisionPoint()) : null;
-		_рука.Тянуться(до, левой);
+		_рука.Тянуться(до, левой, удары);
 	}
 
 	/// <summary>Проба: тянется ли рука героя и какой.</summary>
