@@ -900,7 +900,8 @@ public partial class СитуацияUI : Control
         float пульс = Стол3D.Пульс();
         foreach (var л in ж.ломтики)
         {
-            float h = (л.на_тарелке ? 0.02f : ДНО) + (float)System.Math.Sin(л.подскок / 0.25 * System.Math.PI) * 0.09f;
+            float h = (л.на_тарелке ? 0.02f : ДНО) + (float)System.Math.Sin(л.подскок / 0.25 * System.Math.PI) * 0.09f
+                      + (ReferenceEquals(л, ж.держу) && ж.тащу ? 0.04f : 0f);     // тащат — приподнят над сковородой
             float r = 0.05f;
             // кайма — нижняя сторона, середина — верхняя (так видно, когда переворачивать)
             if (хлеб)
