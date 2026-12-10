@@ -65,6 +65,66 @@ public partial class Мир
         };
     }
 
+    /// <summary>Сколько метёт сейчас (0..1) — ставит узел из погоды каждый кадр.</summary>
+    public float Метёт { get; set; }
+
+    /// <summary>С какой силы метели задувает в открытую дверь подъезда.</summary>
+    public const float ЗАДУВАЕТ_ОТ = 0.25f;
+
+    /// <summary>
+    /// Задуло (ночь 11.12): в метель открылась дверь подъезда — с улицы через порог
+    /// влетает горсть снега, низом, внутрь подъезда, и оседает. Сколько — по тому,
+    /// как метёт; в тихую погоду и до метели — ничего.
+    /// </summary>
+    private void Задуло(Vector3 петля)
+    {
+        if (Метёт < ЗАДУВАЕТ_ОТ)
+            return;
+        float сила = Mathf.Clamp((Метёт - ЗАДУВАЕТ_ОТ) / (1f - ЗАДУВАЕТ_ОТ), 0f, 1f);
+        var снег = new CpuParticles3D
+        {
+            Name = "задуло",
+            OneShot = true,
+            Emitting = false,
+            Amount = 30 + (int)(90 * сила),
+            Lifetime = 1.8,
+            Explosiveness = 0.6f,
+            EmissionShape = CpuParticles3D.EmissionShapeEnum.Box,
+            EmissionBoxExtents = new Vector3(ПРОЁМ_ШИРИНА * 0.45f, 0.7f, 0.1f),
+            Direction = Vector3.Back,                      // внутрь подъезда — от задней стены к лестнице (+Z)
+            Spread = 28,
+            InitialVelocityMin = 1.2f + 1.5f * сила,
+            InitialVelocityMax = 2.4f + 2.6f * сила,
+            Gravity = new Vector3(0, -1.6f, 0),
+            DampingMin = 0.6f,
+            DampingMax = 1.4f,
+            ScaleAmountMin = 0.5f,
+            ScaleAmountMax = 1.2f,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Mesh = new QuadMesh
+            {
+                Size = new Vector2(0.05f, 0.05f),
+                Material = new StandardMaterial3D
+                {
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
+                    AlbedoColor = new Color(0.93f, 0.95f, 0.97f, 0.8f),
+                    AlbedoTexture = Пятно(),
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                },
+            },
+        };
+        AddChild(снег);
+        // середина проёма — от петли полпроёма по стене, на высоте пояса, чуть снаружи
+        снег.GlobalPosition = new Vector3(петля.X + ПРОЁМ_ШИРИНА / 2, петля.Y + 0.8f, петля.Z - 0.15f);
+        снег.Restart();
+        GetTree().CreateTimer(3.0).Timeout += () =>
+        {
+            if (IsInstanceValid(снег))
+                снег.QueueFree();
+        };
+    }
+
     /// <summary>Снежок в точке <paramref name="где"/> — в стекло ли квартиры (из файла дома,
     /// с запасом на радиус снежка и отскок); да — какая квартира, своя ли и где стекло.
     /// Стекло квартиры — одна сетка на все её окна, и рамка накрывает простенки: рамка —
