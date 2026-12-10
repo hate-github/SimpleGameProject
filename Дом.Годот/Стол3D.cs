@@ -539,6 +539,8 @@ public partial class Стол3D : SubViewportContainer
                 Частицы.ПЫЛЬ => (new Color(0.78f, 0.72f, 0.62f, 0.75f), 0.006f, 0.35f, 0.5f, 0.8f, 0.6f, false),
                 Частицы.СКОРЛУПА => (new Color("#f1ead6"), 0.007f, 0.6f, 0.7f, 0.6f, 3.0f, false),
                 Частицы.ДЫМ => (new Color(0.32f, 0.31f, 0.3f, 0.6f), 0.022f, 0.08f, 1.0f, 1.6f, -0.18f, false),
+                // снег из щели рамы (ночь 11.12): вылетает к зрителю и оседает по стене
+                Частицы.СНЕГ => (new Color(0.95f, 0.97f, 1f, 0.9f), 0.0045f, 0.25f, 0.9f, 1.1f, 0.35f, false),
                 _ => (Colors.White, 0.005f, 0.4f, 0.5f, 0.5f, 1f, false),
             };
             float угол = _сл.RandfRange(0, Mathf.Tau);
