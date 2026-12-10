@@ -1,0 +1,204 @@
+// Стол по ходу пролога (ночь 11.12): «разложить покупки» и «заварить доширак»
+// показывали только шкалу и мысль, а на столе ничего не менялось. Теперь после
+// «разложить» на разделочной доске — батон и банка тушёнки, на тарелке — пачка
+// доширака; после «заварить» доширак открыт (крышка отогнута, лапша), над ним пар —
+// с минуту, если заварили только что, — а на доске рядом с батоном бутерброд
+// с колбасой. С нового дня стол убран. Что на столе — по ходу сценария
+// (`Сценарий.Стол_по_ходу`); вещи — на самой посуде, её детьми: разберут стол
+// на дрова — упадут вместе с ней.
+
+using Godot;
+
+namespace Дом.Годот;
+
+public partial class Мир
+{
+    private string _стол_что = "пусто";
+    private Node3D? _на_доске, _на_тарелке;
+    private CpuParticles3D? _пар_доширака;
+
+    /// <summary>Пар над дошираком — столько секунд после того, как заварили.</summary>
+    public const float ПАР_СЕКУНД = 70f;
+
+    /// <summary>Что сейчас на столе: «покупки», «ужин» или «пусто» — пробе.</summary>
+    public string Стол_виден => _стол_что + (_пар_доширака is { } п && IsInstanceValid(п) && п.Emitting ? ", пар" : "");
+
+    /// <summary>Середина того, что на столе (между доской и тарелкой), — пробе: встать и смотреть.</summary>
+    public Vector3? На_столе_где
+        => _на_доске is { } д && IsInstanceValid(д) && _на_тарелке is { } т && IsInstanceValid(т)
+           ? (д.GlobalPosition + т.GlobalPosition) / 2 : null;
+
+    /// <summary>Поставить на стол то, что на нём по ходу пролога (зовётся каждый кадр
+    /// сценария; то же самое и вещи целы — сразу назад). Пар — только если ужин
+    /// появился сейчас, из покупок: загрузились сразу к ужину — доширак давно остыл.</summary>
+    public void Стол_по_ходу(string что)
+    {
+        bool целы = (_на_доске is null || IsInstanceValid(_на_доске)) && (_на_тарелке is null || IsInstanceValid(_на_тарелке));
+        if (что == _стол_что && целы)
+            return;
+        bool свежий = _стол_что == "покупки" && что == "ужин" && целы;
+        _стол_что = что;
+        // прежние — из дерева сразу: иначе до конца кадра они ещё в рамке посуды,
+        // и новые встали бы поверх батона, а не доски
+        foreach (var старое in new[] { _на_доске, _на_тарелке })
+            if (старое is { } с && IsInstanceValid(с))
+            {
+                с.GetParent()?.RemoveChild(с);
+                с.QueueFree();
+            }
+        _на_доске = _на_тарелке = null;
+        _пар_доширака = null;
+        if (что == "пусто" || !_на_дрова.TryGetValue("стол", out var стол) || !стол.опора.Visible)
+            return;
+        Node3D? Посуда(string файл)
+        {
+            foreach (var (н, _) in стол.посуда)
+                if (IsInstanceValid(н) && н.Name.ToString() == "мебель_" + файл)
+                    return н;
+            return null;
+        }
+        if (Посуда("cutting_board") is { } доска)
+        {
+            _на_доске = На_посуду(доска, "на_доске", 1f, out float длина);
+            var батон = Модель_товара("батон");
+            батон.Position = new Vector3(-длина * 0.17f, 0, 0);
+            _на_доске.AddChild(батон);
+            if (что == "ужин")
+            {
+                var б = Бутерброд();
+                б.Position = new Vector3(длина * 0.27f, 0, 0);
+                б.RotationDegrees = new Vector3(0, 12, 0);
+                _на_доске.AddChild(б);
+            }
+            else
+            {
+                var банка = Модель_товара("свинина");
+                банка.Position = new Vector3(длина * 0.3f, 0, 0);
+                _на_доске.AddChild(банка);
+            }
+        }
+        if (Посуда("plate") is { } тарелка)
+        {
+            _на_тарелке = На_посуду(тарелка, "на_тарелке", 0.35f, out _);     // в тарелке — ниже края
+            _на_тарелке.AddChild(Доширак(что == "ужин"));
+            if (что == "ужин" && свежий)
+            {
+                _пар_доширака = Пар_доширака();
+                _на_тарелке.AddChild(_пар_доширака);
+                _пар_доширака.Position = new Vector3(0, 0.06f, 0);
+                var пар = _пар_доширака;
+                GetTree().CreateTimer(ПАР_СЕКУНД).Timeout += () =>
+                {
+                    if (IsInstanceValid(пар))
+                        пар.Emitting = false;
+                };
+            }
+        }
+    }
+
+    /// <summary>Узел поверх посуды: в середине, на доле <paramref name="высоты"/> её высоты
+    /// (доска — по верху, тарелка — ниже края), длинной стороной — по X узла.</summary>
+    private static Node3D На_посуду(Node3D посуда, string имя, float высоты, out float длина)
+    {
+        var р = Рамка_вещи(посуда, посуда.Transform.AffineInverse());     // в осях самой посуды
+        bool вдоль_x = р.Size.X >= р.Size.Z;
+        длина = Mathf.Max(р.Size.X, р.Size.Z);
+        var ц = р.GetCenter();
+        var узел = new Node3D
+        {
+            Name = имя,
+            Position = new Vector3(ц.X, р.Position.Y + р.Size.Y * высоты, ц.Z),
+            RotationDegrees = new Vector3(0, вдоль_x ? 0 : 90, 0),
+        };
+        посуда.AddChild(узел);
+        return узел;
+    }
+
+    /// <summary>Доширак: красное корытце; закрыт — жёлтая крышка, открыт — лапша
+    /// вровень с краем и крышка, отогнутая назад.</summary>
+    private static Node3D Доширак(bool открыт)
+    {
+        var д = new Node3D { Name = открыт ? "доширак_открыт" : "доширак" };
+        var крышка = new StandardMaterial3D { AlbedoColor = new Color("#e8c23a"), Roughness = 0.5f };
+        д.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.13f, 0.05f, 0.09f) },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#c62f2a"), Roughness = 0.6f },
+            Position = new Vector3(0, 0.025f, 0),
+        });
+        if (!открыт)
+        {
+            д.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.132f, 0.005f, 0.092f) }, MaterialOverride = крышка, Position = new Vector3(0, 0.0525f, 0) });
+            return д;
+        }
+        д.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.12f, 0.004f, 0.08f) },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#d9b46a"), Roughness = 0.3f },
+            Position = new Vector3(0, 0.047f, 0),
+        });
+        var петля = new Node3D { Position = new Vector3(0, 0.052f, -0.045f), RotationDegrees = new Vector3(-110, 0, 0) };
+        петля.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.132f, 0.003f, 0.092f) }, MaterialOverride = крышка, Position = new Vector3(0, 0, 0.046f) });
+        д.AddChild(петля);
+        return д;
+    }
+
+    /// <summary>Бутерброд: ломоть хлеба и три кружка колбасы.</summary>
+    private static Node3D Бутерброд()
+    {
+        var б = new Node3D { Name = "бутерброд" };
+        // корка — тёмный ломоть, мякиш — светлый поверх, чуть меньше: на светлой доске
+        // одним цветом ломоть с ней сливался (проба ночи 11.12)
+        б.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.097f, 0.012f, 0.077f) },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#a8692e"), Roughness = 0.9f },
+            Position = new Vector3(0, 0.006f, 0),
+        });
+        б.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.087f, 0.004f, 0.067f) },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#f3ead6"), Roughness = 0.95f },
+            Position = new Vector3(0, 0.0125f, 0),
+        });
+        var колбаса = new StandardMaterial3D { AlbedoColor = new Color("#b8655a"), Roughness = 0.6f };
+        for (int i = 0; i < 3; i++)
+            б.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.021f, BottomRadius = 0.021f, Height = 0.004f, RadialSegments = 12 },
+                MaterialOverride = колбаса,
+                Position = new Vector3(-0.026f + 0.026f * i, 0.016f, i % 2 == 0 ? 0.012f : -0.012f),
+            });
+        return б;
+    }
+
+    /// <summary>Пар над горячим: редкие светлые клубы, медленно вверх и вширь.</summary>
+    private static CpuParticles3D Пар_доширака() => new()
+    {
+        Name = "пар_доширака",
+        Amount = 16,
+        Lifetime = 2.4,
+        EmissionShape = CpuParticles3D.EmissionShapeEnum.Box,
+        EmissionBoxExtents = new Vector3(0.045f, 0.004f, 0.03f),
+        Direction = Vector3.Up,
+        Spread = 14,
+        InitialVelocityMin = 0.05f,
+        InitialVelocityMax = 0.11f,
+        Gravity = new Vector3(0, 0.025f, 0),
+        ScaleAmountMin = 0.7f,
+        ScaleAmountMax = 1.5f,
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        Mesh = new QuadMesh
+        {
+            Size = new Vector2(0.07f, 0.07f),
+            Material = new StandardMaterial3D
+            {
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
+                AlbedoColor = new Color(1f, 1f, 1f, 0.16f),
+                AlbedoTexture = Пятно(),
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            },
+        },
+    };
+}
