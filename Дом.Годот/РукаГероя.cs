@@ -12,7 +12,13 @@ namespace Дом.Годот;
 public partial class РукаГероя : Node3D
 {
     private Node3D? _кисть;
-    private MeshInstance3D? _рукав, _обшлаг;
+    private MeshInstance3D? _рукав, _обшлаг, _плечо;
+
+    /// <summary>Плечо — за плоскостью кадра справа внизу (у левой — слева), рука —
+    /// предплечье и плечо с локтем наружу и вниз: у края кадра согнута, к цели
+    /// выпрямляется (прямым цилиндром из угла кадра она читалась трубой — проба).</summary>
+    public static readonly Vector3 ПЛЕЧО = new(0.21f, -0.33f, 0.06f);
+    public const float ПЛЕЧЕВАЯ = 0.36f, ПРЕДПЛЕЧЬЕ = 0.33f;
     private bool _левая;
     private float _t = -1f, _до = Тянется.ДОТЯНУТЬСЯ;
 
@@ -43,7 +49,7 @@ public partial class РукаГероя : Node3D
         foreach (var н in GetChildren())
             н.QueueFree();
         _кисть = null;
-        _рукав = _обшлаг = null;
+        _рукав = _обшлаг = _плечо = null;
         _левая = левая;
         if (Руки3D.Модель(левая ? "GloveL" : "Glove") is not { } кисть)
             return;
@@ -63,8 +69,29 @@ public partial class РукаГероя : Node3D
             Mesh = new CylinderMesh { TopRadius = Хват.ОБШЛАГ, BottomRadius = Хват.ОБШЛАГ, Height = 0.045f, RadialSegments = 14, Rings = 1 },
             MaterialOverride = ОБШЛАГ_СУКНО,
         };
+        _плечо = new MeshInstance3D
+        {
+            Name = "плечо",
+            Mesh = new CylinderMesh { TopRadius = Хват.РУКАВ_У_КРАЯ + 0.006f, BottomRadius = Хват.РУКАВ_У_КРАЯ, Height = 1f, RadialSegments = 14, Rings = 1 },
+            MaterialOverride = СУКНО,
+        };
         AddChild(_рукав);
         AddChild(_обшлаг);
+        AddChild(_плечо);
+    }
+
+    /// <summary>Локоть: две кости от плеча <paramref name="п"/> к запястью <paramref name="з"/>
+    /// длиной <paramref name="a"/> и <paramref name="b"/>, сгиб — в сторону <paramref name="наружу"/>;
+    /// не дотянуться — рука прямая (чуть тянется), ближе — сгибается.</summary>
+    public static Vector3 Локоть(Vector3 п, Vector3 з, float a, float b, Vector3 наружу)
+    {
+        var ось = з - п;
+        float d = Mathf.Clamp(ось.Length(), Mathf.Abs(a - b) + 1e-3f, a + b - 1e-3f);
+        var u = ось.Normalized();
+        var v = (наружу - u * наружу.Dot(u)).Normalized();
+        float cosα = Mathf.Clamp((a * a + d * d - b * b) / (2f * a * d), -1f, 1f);
+        float α = Mathf.Acos(cosα);
+        return п + a * (Mathf.Cos(α) * u + Mathf.Sin(α) * v);
     }
 
     public override void _Process(double delta)
@@ -97,8 +124,19 @@ public partial class РукаГероя : Node3D
         _кисть.Transform = new Transform3D(базис, где);
         var з = Хват.ЗАПЯСТЬЕ;
         var запястье = _кисть.Transform * new Vector3(з.x * с, з.y, з.z);
-        var край = _левая ? new Vector3(Хват.РУКАВ_ЛЕВОЙ.x, Хват.РУКАВ_ЛЕВОЙ.y, Хват.РУКАВ_ЛЕВОЙ.z)
-                          : new Vector3(Хват.РУКАВ.x, Хват.РУКАВ.y, Хват.РУКАВ.z);
-        Руки3D.Натянуть(_рукав, _обшлаг, запястье, край);
+        var плечо = ПЛЕЧО with { X = ПЛЕЧО.X * с };
+        var локоть = Локоть(плечо, запястье, ПЛЕЧЕВАЯ, ПРЕДПЛЕЧЬЕ, new Vector3(с, -1f, 0.2f));
+        Руки3D.Натянуть(_рукав, _обшлаг, запястье, локоть);
+        if (_плечо is { } пл)
+        {
+            var ось = плечо - локоть;
+            float длина = ось.Length();
+            if (длина > 1e-3f)
+            {
+                var y = ось / длина;
+                var x = (Mathf.Abs(y.Dot(Vector3.Up)) > 0.95f ? Vector3.Right : Vector3.Up).Cross(y).Normalized();
+                пл.Transform = new Transform3D(new Basis(x, y * длина, x.Cross(y)), локоть + ось / 2);
+            }
+        }
     }
 }
