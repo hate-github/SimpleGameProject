@@ -205,7 +205,9 @@ public partial class Руки3D : Node3D
         }
     }
 
-    private static void Натянуть(MeshInstance3D рукав, MeshInstance3D обшлаг, Vector3 от, Vector3 до)
+    /// <summary>Рукав от запястья <paramref name="от"/> до точки за краем кадра <paramref name="до"/>
+    /// (и обшлаг у запястья) — у вещи в руке и у руки героя (`РукаГероя`).</summary>
+    internal static void Натянуть(MeshInstance3D рукав, MeshInstance3D обшлаг, Vector3 от, Vector3 до)
     {
         var ось = до - от;
         float длина = ось.Length();

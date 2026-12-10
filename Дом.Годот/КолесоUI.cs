@@ -17,6 +17,10 @@ public partial class КолесоUI : Control
     /// <summary>Сектор и что по нему сделать.</summary>
     public sealed record Дело(ПунктКолеса пункт, System.Action сделать);
 
+    /// <summary>Выбрано дело — до того, как оно сделано (ночь 11.12: рука героя
+    /// тянется к тому, что трогают, `ДомУзел.Тянуться_к`).</summary>
+    public System.Action<Дело>? Выбрано { get; init; }
+
     private readonly List<Дело> _дела = new();
     private string _заголовок = "";
     private int _под = -1;
@@ -89,6 +93,7 @@ public partial class КолесоUI : Control
         Звуки.Сыграть(this, "телефон_тап", -16f);
         Visible = false;
         Закрыт();
+        Выбрано?.Invoke(дело);
         дело.сделать();
     }
 
