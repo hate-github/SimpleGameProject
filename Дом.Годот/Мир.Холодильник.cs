@@ -8,6 +8,9 @@
 // в холодильник» показывали только мысль, а дверца стояла. Теперь она
 // распахивается, внутри лампочка (если есть ток), полки, колбаса и три яйца —
 // то, о чём мысль; через несколько секунд закрывается (`Холодильник_открыть`).
+// Что внутри — по ходу пролога (`Сценарий.Запас_холодильника`): утром колбаса
+// и три яйца, после яичницы пусто, после магазина — колбаса, яйца, молоко
+// и газировка.
 
 using Godot;
 
@@ -21,7 +24,7 @@ public partial class Мир
     private const float ХОЛОДИЛЬНИК_ДАЛЬНЯЯ_LX = 1.26f, ХОЛОДИЛЬНИК_ДАЛЬНЯЯ_Z = 3.163f + 0.3f;
 
     private AudioStreamPlayer3D? _гул_холодильника;
-    private Node3D? _дверца_петля, _нутро;
+    private Node3D? _дверца_петля, _нутро, _запас_утро, _запас_покупки;
     private OmniLight3D? _лампочка_холодильника;
     private float _дверца_знак = 1f;
     private Tween? _дверца_ход;
@@ -29,6 +32,9 @@ public partial class Мир
 
     /// <summary>Середина лица холодильника (к комнате) — пробе: встать перед ним.</summary>
     public Vector3? Холодильник_лицо => _нутро is { } н && IsInstanceValid(н) ? н.GlobalPosition + new Vector3(0, 0.45f, 0.3f) : null;
+
+    /// <summary>Что видно в холодильнике: «утро», «покупки» или «пусто» — пробе.</summary>
+    public string Запас_виден => _запас_утро is { Visible: true } ? "утро" : _запас_покупки is { Visible: true } ? "покупки" : "пусто";
 
     /// <summary>Насколько распахнута дверца, градусов — пробе и сторожам.</summary>
     public float Дверца_холодильника => _дверца_петля is { } п && IsInstanceValid(п) ? Mathf.Abs(Mathf.RadToDeg(п.Rotation.Y)) : 0f;
@@ -63,20 +69,64 @@ public partial class Мир
         _нутро.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.46f, 0.74f, 0.004f) }, MaterialOverride = стенка, Position = new Vector3(0, 0.42f, 0.2825f) });
         foreach (float h in new[] { 0.32f, 0.56f })
             _нутро.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.44f, 0.008f, 0.05f) }, MaterialOverride = Материал(new Color("#c8d2d8"), 0.2f), Position = new Vector3(0, h, 0.305f) });
-        _нутро.AddChild(new MeshInstance3D
+        var колбаса = Материал(new Color("#a35b4f"), 0.6f);
+        var скорлупа = Материал(new Color("#efe6d6"), 0.5f);
+        MeshInstance3D Колбаса() => new()
         {
             Mesh = new CylinderMesh { TopRadius = 0.024f, BottomRadius = 0.024f, Height = 0.17f, RadialSegments = 10 },
-            MaterialOverride = Материал(new Color("#a35b4f"), 0.6f),
+            MaterialOverride = колбаса,
             Position = new Vector3(-0.09f * с, 0.59f, 0.305f),
             RotationDegrees = new Vector3(0, 0, 90),
-        });
+        };
+        MeshInstance3D Яйцо(float x) => new()
+        {
+            Mesh = new SphereMesh { Radius = 0.021f, Height = 0.052f, RadialSegments = 10, Rings = 6 },
+            MaterialOverride = скорлупа,
+            Position = new Vector3(x * с, 0.588f, 0.305f),
+        };
+        // утро: колбаса и три яйца на верхней полке
+        _запас_утро = new Node3D { Name = "запас_утро" };
+        _нутро.AddChild(_запас_утро);
+        _запас_утро.AddChild(Колбаса());
         for (int i = 0; i < 3; i++)
-            _нутро.AddChild(new MeshInstance3D
-            {
-                Mesh = new SphereMesh { Radius = 0.021f, Height = 0.052f, RadialSegments = 10, Rings = 6 },
-                MaterialOverride = Материал(new Color("#efe6d6"), 0.5f),
-                Position = new Vector3((0.06f + 0.05f * i) * с, 0.588f, 0.305f),
-            });
+            _запас_утро.AddChild(Яйцо(0.06f + 0.05f * i));
+        // после магазина: колбаса и четыре яйца наверху, молоко и газировка на средней
+        _запас_покупки = new Node3D { Name = "запас_покупки", Visible = false };
+        _нутро.AddChild(_запас_покупки);
+        _запас_покупки.AddChild(Колбаса());
+        for (int i = 0; i < 4; i++)
+            _запас_покупки.AddChild(Яйцо(0.04f + 0.05f * i));
+        _запас_покупки.AddChild(new MeshInstance3D       // пакет молока: белый, синяя полоса
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.07f, 0.19f, 0.046f) },
+            MaterialOverride = Материал(new Color("#f1f0ea"), 0.5f),
+            Position = new Vector3(-0.1f * с, 0.324f + 0.095f, 0.305f),
+        });
+        _запас_покупки.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.072f, 0.045f, 0.048f) },
+            MaterialOverride = Материал(new Color("#3b67b0"), 0.5f),
+            Position = new Vector3(-0.1f * с, 0.324f + 0.11f, 0.305f),
+        });
+        var бутылка = Материал(new Color("#4e9a63"), 0.15f);
+        _запас_покупки.AddChild(new MeshInstance3D       // газировка: зелёная бутылка с горлышком и красной пробкой
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.03f, BottomRadius = 0.03f, Height = 0.15f, RadialSegments = 12 },
+            MaterialOverride = бутылка,
+            Position = new Vector3(0.09f * с, 0.324f + 0.075f, 0.305f),
+        });
+        _запас_покупки.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.013f, BottomRadius = 0.03f, Height = 0.05f, RadialSegments = 12 },
+            MaterialOverride = бутылка,
+            Position = new Vector3(0.09f * с, 0.324f + 0.175f, 0.305f),
+        });
+        _запас_покупки.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.014f, BottomRadius = 0.014f, Height = 0.02f, RadialSegments = 10 },
+            MaterialOverride = Материал(new Color("#c0392b"), 0.4f),
+            Position = new Vector3(0.09f * с, 0.324f + 0.21f, 0.305f),
+        });
         _лампочка_холодильника = new OmniLight3D
         {
             Name = "лампочка_саратова", Position = new Vector3(0, 0.66f, 0.34f), Visible = false,
@@ -107,13 +157,18 @@ public partial class Мир
     }
 
     /// <summary>Открыть дверцу холодильника (пролог: «открыть холодильник», «убрать
-    /// в холодильник») на <paramref name="секунд"/> и закрыть; лампочка горит, если ток.</summary>
-    public void Холодильник_открыть(float секунд = 3.5f)
+    /// в холодильник») на <paramref name="секунд"/> и закрыть; лампочка горит, если ток;
+    /// внутри — <paramref name="запас"/>: «утро», «покупки» или «пусто».</summary>
+    public void Холодильник_открыть(string запас = "утро", float секунд = 3.5f)
     {
         if (_дверца_петля is not { } петля || !IsInstanceValid(петля) || _нутро is null)
             return;
         _дверца_ход?.Kill();
         _нутро.Visible = true;
+        if (_запас_утро is { } у)
+            у.Visible = запас == "утро";
+        if (_запас_покупки is { } пк)
+            пк.Visible = запас == "покупки";
         if (_лампочка_холодильника is { } л)
             л.Visible = _холодильник_ток;
         float открыта = -_дверца_знак * Mathf.DegToRad(ДВЕРЦА_ГРАДУСОВ);
