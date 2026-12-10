@@ -389,8 +389,30 @@ public static partial class Проверки
         string створки_кадр = Тело20(створки, "    private void Створки_кадр(");
         int смотрит_в_кадре = кадр.IndexOf("        Смотреть_кадр(с);\n", StringComparison.Ordinal);
         int пауза_в_кадре = кадр.IndexOf("        if (_сценарий_пауза > 0)\n", StringComparison.Ordinal);
+        string колесо = Код("Дом.Годот", "ДомУзел.Колесо.cs"), дело = Код("Дом.Годот", "ДелоUI.cs");
+        string открыть_колесо = Тело20(колесо, "    private void Колесо_открыть()");
         foreach (var (что, есть) in new (string, bool)[]
         {
+            // 10.12, автор: «если вовремя нажать на дверь после разговора с сумасшедшим,
+            // будет открыто окно взаимодействия с дверью; при походе в магазин я могу
+            // нажать E и отменить поход, что ломает катсцену»
+            ("держит — клавиши мира молчат: колесо, руки, экраны",
+                узел.Contains("        if (Сценарий_держит && (Управление.Нажато(e, Клавиши.ДЕЙСТВИЕ) || Управление.Нажато(e, Клавиши.РУКИ)\n"
+                              + "                                || Управление.Нажато(e, Клавиши.СМЕНИТЬ) || Экран_по(e) is not null))\n"
+                              + "        {\n            GetViewport().SetInputAsHandled();\n            return;\n        }", StringComparison.Ordinal)),
+            ("держит — колесо не открывается и отложенным",
+                открыть_колесо.Contains("        if (Сценарий_держит)\n            return;", StringComparison.Ordinal)),
+            ("дорога, куда довёл сценарий, — дело сцены",
+                узел.Contains("смотреть: !ведут, держать: ведут);", StringComparison.Ordinal)
+                && узел.Contains("                                держать: держать),", StringComparison.Ordinal)),
+            ("дело сцены не бросают ни клавишей действия, ни Esc",
+                открыть_колесо.Contains("        if (_дело.занят)\n        {\n            if (_дело.Можно_бросить)\n                _дело.Прервать();\n            return;\n        }", StringComparison.Ordinal)
+                && узел.Contains("            if (_дело.занят && _дело.Можно_бросить)\n                _дело.Прервать();\n            else\n                Esc();", StringComparison.Ordinal)
+                && дело.Contains("    public bool Можно_бросить => _дело is not { держать: true };", StringComparison.Ordinal)),
+            ("дело сцены экран поверх не бросает — шкала стоит",
+                дело.Contains("            if (_дело.держать)\n            {\n                Показать();\n                return;\n            }\n            Прервать();", StringComparison.Ordinal)),
+            ("у дела сцены не написано «бросить»",
+                дело.Contains("_как_бросить.Text = дело.держать ? как.TrimEnd(' ', '·')", StringComparison.Ordinal)),
             ("держит — герой скован: ни шага, ни поворота мышью",
                 Тело20(узел, "    private void Мышь()").Contains("|| Сценарий_держит && !_герой.Связан", StringComparison.Ordinal)
                 && сц.Contains("    private bool Сценарий_держит => _сценарий is { кончен: false, держит: true } && _партия is not null;", StringComparison.Ordinal)),
