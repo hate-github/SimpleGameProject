@@ -286,6 +286,7 @@ public static partial class Проверки
             string хол_д = File.ReadAllText(Path.Combine(годот, "Мир.Холодильник.cs")).Replace("\r\n", "\n");
             string сцен_д = File.ReadAllText(Path.Combine(годот, "ДомУзел.Сценарий.cs")).Replace("\r\n", "\n");
             string ужин_д = File.ReadAllText(Path.Combine(годот, "Мир.Ужин.cs")).Replace("\r\n", "\n");
+            string табурет_д = File.ReadAllText(Path.Combine(годот, "Мир.Табурет.cs")).Replace("\r\n", "\n");
             foreach (var (где, строка, беда) in new (string, string, string)[]
             {
                 (хол_д, "_дверца_петля = new Node3D { Name = \"петля_саратова\", Position = место + new Vector3(-с * 0.26f, 0, 0.295f) };", "у холодильника нет дверцы на петле — «открыть холодильник» показывает только мысль"),
@@ -299,6 +300,9 @@ public static partial class Проверки
                 (ужин_д, "        bool свежий = _стол_что == \"покупки\" && что == \"ужин\" && целы;", "доширак парит и у загрузившегося к ужину — давно остывший"),
                 (ужин_д, "        if (Посуда(\"cutting_board\") is { } доска)", "покупки не на доске — встанут поверх компьютера или посуды"),
                 (ужин_д, "                        пар.Emitting = false;", "доширак парит вечно"),
+                (сцен_д, "        if (дело.Contains(\"осмотреть табурет\", System.StringComparison.Ordinal))\n            _мир.Табурет_качнуть();", "табурет «шатается», а стоит как вкопанный (или качается и после того, как подбили)"),
+                (табурет_д, "        foreach (float доля in new[] { 1f, -0.8f, 0.6f, -0.4f, 0.2f, 0f })", "табурет качается не затухая или не встаёт ровно"),
+                (табурет_д, "        var ровно = о.Rotation with { X = 0 };", "табурет качают от наклона, а не от ровного"),
             })
                 if (!где.Contains(строка, StringComparison.Ordinal))
                     плохо.Add("холодильник: " + беда);
