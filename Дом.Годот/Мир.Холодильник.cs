@@ -172,6 +172,8 @@ public partial class Мир
         if (_лампочка_холодильника is { } л)
             л.Visible = _холодильник_ток;
         float открыта = -_дверца_знак * Mathf.DegToRad(ДВЕРЦА_ГРАДУСОВ);
+        if (Mathf.Abs(петля.Rotation.Y) < 0.05f)
+            Звуки.Сыграть(this, "чпок", -12f, 0f, 0.05f);                // отлипла от уплотнителя
         _дверца_ход = CreateTween();
         _дверца_ход.TweenProperty(петля, "rotation:y", открыта, 0.35f).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
         _дверца_ход.TweenInterval(секунд);
