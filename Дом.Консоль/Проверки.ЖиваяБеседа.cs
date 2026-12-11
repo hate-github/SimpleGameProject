@@ -369,7 +369,7 @@ public static partial class Проверки
             string беседа_узел = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Беседа.cs"));
             if (!узел.Contains(".Concat(Чай_строка(с))", StringComparison.Ordinal)
                 || !беседа_узел.Contains("_чай_пили.Add($\"{с.id}@{День_беседы}\");", StringComparison.Ordinal)
-                || !беседа_узел.Contains("Прожить(сделано.часов);", StringComparison.Ordinal)
+                || !беседа_узел.Contains("Прожить(Своих_часов(сделано.часов));", StringComparison.Ordinal)
                 || !беседа_узел.Contains("        _чай_пили.Clear();", StringComparison.Ordinal))
                 плохо.Add("беседа: в окне до метели нет «зайти на чай», или чай не стоит часов, или зовут без конца");
             w($"  беседа: чай в гостях — {сделано.весть}");
