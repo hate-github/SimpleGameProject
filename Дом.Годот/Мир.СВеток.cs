@@ -207,6 +207,13 @@ public partial class Мир
         return GetWorld3D().DirectSpaceState.IntersectRay(луч).Count == 0;
     }
 
+    /// <summary>Видно ли лицо собеседника: стены и двери заслоняют, люди — нет.</summary>
+    public bool Лицо_видно(Vector3 глаза, Vector3 лицо)
+    {
+        var луч = PhysicsRayQueryParameters3D.Create(глаза, лицо, 1u | СЛОЙ_ДВЕРЕЙ);
+        return GetWorld3D().DirectSpaceState.IntersectRay(луч).Count == 0;
+    }
+
     /// <summary>Где первое дерево (проба).</summary>
     public (Vector3 где, float высота)? Первое_дерево => _деревья.Count == 0 ? null : _деревья[0];
 }

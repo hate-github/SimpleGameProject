@@ -893,7 +893,7 @@ public partial class Герой : CharacterBody3D
 		_ноша = new Node3D { Name = "ноша", Position = new Vector3(-0.30f, -0.27f, -0.55f), RotationDegrees = new Vector3(-10, -12, 6) };
 		_у_глаз.AddChild(_ноша);
 		_пар = Пар_изо_рта();
-		_глаза.AddChild(_пар);
+		_у_глаз.AddChild(_пар);             // и выдох — у своего края, а не поверх собеседника
 		аниматор = new Аниматор { Name = "аниматор", Рука = руки };
 		AddChild(аниматор);
 
