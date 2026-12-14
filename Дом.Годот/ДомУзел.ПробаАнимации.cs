@@ -1084,9 +1084,9 @@ public partial class ДомУзел
     {
         if (!Пути.Песочница)
             return "не песочница";
-        if (_мир.FindChild($"сосед_{id}", true, false) is not Сосед3D ф || !System.Enum.TryParse<Анимация>(что, out var а))
+        if (_мир.FindChild($"сосед_{id}", true, false) is not Сосед3D ф || !System.Enum.TryParse<Анимация>(что.Split('_')[0], out var а))
             return $"нет фигуры {id} или жеста {что}";
-        ф.Сделать(new Движение(а));
+        ф.Сделать(new Движение(а, что.Contains('_') ? что.Split('_')[1] : null));
         return $"{id}: {что}";
     }
 }
