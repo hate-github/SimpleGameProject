@@ -22,6 +22,7 @@
 // Полосой бывает и окно без лица (`разговором`): голос в трубке, продавец
 // без портрета — тот же разговор, только слева никого.
 
+using System.Linq;
 using Godot;
 using Дом.Экран;
 
@@ -53,6 +54,7 @@ public partial class ПоходUI : PanelContainer
     private ПортретUI _портрет = null!;
     private VBoxContainer _левый = null!;       // лицо и подпись под ним; без лица — не видно
     private Label _под_портретом = null!;      // кто он герою и как смотрит (`ПортретUI.Подпись`)
+    private HBoxContainer _шапка = null!;     // имя и «отойти» — одной строкой: полоса ниже
     private ColorRect _черта = null!;          // тонкая черта под именем
     private string? _лицо;
     private StyleBoxFlat _фон = null!;
@@ -242,6 +244,8 @@ public partial class ПоходUI : PanelContainer
         _низ_столбец = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _низ_столбец.AddThemeConstantOverride("separation", 8);
         ряд.AddChild(_низ_столбец);
+        _шапка = new HBoxContainer();
+        _низ_столбец.AddChild(_шапка);
         _низ_строки = new ScrollContainer
         {
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
@@ -326,13 +330,14 @@ public partial class ПоходUI : PanelContainer
         _разговор = да;
         if (да)
         {
-            В(_заголовок, _низ_столбец, 0);
+            В(_заголовок, _шапка, 0);
+            В(_закрыть, _шапка, 1);
+            _низ_столбец.MoveChild(_шапка, 0);
             В(_черта, _низ_столбец, 1);
             В(_текст, _низ_столбец, 2);
             В(_лента, _низ_столбец, 3);
             В(_строки, _низ_строки);
             В(_весть, _низ_столбец);
-            В(_закрыть, _низ_столбец);
         }
         else
         {
@@ -342,6 +347,7 @@ public partial class ПоходUI : PanelContainer
         }
         var выровнять = да ? HorizontalAlignment.Left : HorizontalAlignment.Center;
         _заголовок.HorizontalAlignment = выровнять;
+        _заголовок.SizeFlagsHorizontal = да ? SizeFlags.ExpandFill : SizeFlags.Fill;
         _текст.HorizontalAlignment = выровнять;
         _весть.HorizontalAlignment = выровнять;
         _заголовок.AddThemeFontSizeOverride("font_size", да ? 20 : 26);
@@ -392,7 +398,16 @@ public partial class ПоходUI : PanelContainer
         _под_портретом.Text = _разговор && _лицо is not null ? ПортретUI.Подпись?.Invoke(_лицо) ?? "" : "";
         _под_портретом.Visible = _под_портретом.Text.Length > 0;
         _строки.AddThemeConstantOverride("separation", _разговор ? 3 : 4);
-        foreach (var с in _строки_дай())
+        var все = _строки_дай();
+        // тем много и все короткие — в два столбца: полоса ниже, собеседник виден
+        GridContainer? два = null;
+        if (_разговор && КадрБеседы.В_два_столбца(все.Where(с => с.сделать is not null).Select(с => с.текст).ToList()))
+        {
+            два = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            два.AddThemeConstantOverride("h_separation", 8);
+            два.AddThemeConstantOverride("v_separation", 3);
+        }
+        foreach (var с in все)
         {
             if (с.сделать is null)
             {
@@ -419,7 +434,15 @@ public partial class ПоходUI : PanelContainer
                 if (Visible)
                     Разложить();
             };
-            _строки.AddChild(к);
+            if (два is null)
+            {
+                _строки.AddChild(к);
+                continue;
+            }
+            к.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            if (два.GetParent() is null)
+                _строки.AddChild(два);
+            два.AddChild(к);
         }
     }
 

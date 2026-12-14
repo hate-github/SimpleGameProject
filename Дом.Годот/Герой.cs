@@ -881,13 +881,17 @@ public partial class Герой : CharacterBody3D
 			Position = new Vector3(Хват.ПОКОЙ.x, Хват.ПОКОЙ.y, Хват.ПОКОЙ.z),
 			RotationDegrees = new Vector3(Хват.ПОКОЙ.тангаж, Хват.ПОКОЙ.рыск, Хват.ПОКОЙ.крен),
 		};
-		_глаза.AddChild(руки);
+		// всё, что герой держит у глаз, — под узлом, который гасит сдвиг кадра
+		// разговора (`Кадр`): вещь в руке остаётся у своего края экрана
+		_у_глаз = new Node3D { Name = "у_глаз" };
+		_глаза.AddChild(_у_глаз);
+		_у_глаз.AddChild(руки);
 		// рука к тому, что трогают (ночь 11.12, Н15): из-под края кадра к прицелу и назад
 		_рука = new РукаГероя { Name = "рука_тянется" };
-		_глаза.AddChild(_рука);
+		_у_глаз.AddChild(_рука);
 		// ноша — слева внизу: пакеты и сумка в руке, лямка рюкзака на плече
 		_ноша = new Node3D { Name = "ноша", Position = new Vector3(-0.30f, -0.27f, -0.55f), RotationDegrees = new Vector3(-10, -12, 6) };
-		_глаза.AddChild(_ноша);
+		_у_глаз.AddChild(_ноша);
 		_пар = Пар_изо_рта();
 		_глаза.AddChild(_пар);
 		аниматор = new Аниматор { Name = "аниматор", Рука = руки };
@@ -1093,6 +1097,63 @@ public partial class Герой : CharacterBody3D
 		var r = _глаза.Rotation;
 		if (!Связан)
 			_глаза.Rotation = new Vector3(r.X, r.Y, крен);
+		Кадр_кадр((float)delta);
+	}
+
+	// ---- кадр разговора (`Дом.Экран.КадрБеседы`, ночь 15.12) ----
+	private Node3D _у_глаз = null!;
+	private Vector3? _кадр_на;                 // макушка того, с кем окно
+	private float _кадр_верх = 1f;             // где начинается полоса окна, доля высоты
+	private Vector2 _кадр_сдвиг, _кадр_ход;    // сдвиг кадра (тангенсы) и его скорость
+	private float _кадр_шире = 1f;             // во сколько раз шире обычного
+
+	/// <summary>Сдвиг кадра сейчас — тангенсы вбок и вверх (проба).</summary>
+	public Vector2 Сдвиг_кадра => _кадр_сдвиг;
+
+	/// <summary>Показать того, чья макушка в точке <paramref name="на"/>, над полосой
+	/// окна, что начинается на доле <paramref name="верх"/> экрана; null — кадр как был.</summary>
+	public void Кадр(Vector3? на, float верх)
+	{
+		_кадр_на = на;
+		_кадр_верх = верх;
+	}
+
+	private void Кадр_кадр(float dt)
+	{
+		float тангенс = Mathf.Tan(Mathf.DegToRad(_глаза.Fov) / 2f);
+		var цель = Vector2.Zero;
+		float шире = 1f;
+		if (_кадр_на is Vector3 на)
+		{
+			var к = _глаза.GlobalTransform.AffineInverse() * на;
+			var н = _глаза.GlobalTransform.AffineInverse() * (на - Vector3.Up * КадрБеседы.ДО_КИСТЕЙ);
+			if (-к.Z > КадрБеседы.БЛИЖЕ && -к.Z < КадрБеседы.ДАЛЬШЕ && -н.Z > КадрБеседы.БЛИЖЕ && Mathf.Abs(к.X) < -к.Z)
+			{
+				float темя = к.Y / -к.Z, кисти = н.Y / -н.Z;
+				шире = КадрБеседы.Шире(темя, кисти, _кадр_верх, тангенс);
+				var (вбок, вверх) = КадрБеседы.Сдвиг(к.X / -к.Z, темя, кисти, _кадр_верх, тангенс * шире);
+				цель = new Vector2(вбок, вверх);
+			}
+		}
+		// без рывка в начале и без перелёта: затухание на грани
+		float б = КадрБеседы.БЫСТРОТА, ш = Mathf.Min(dt, 0.05f);
+		_кадр_ход += (б * б * (цель - _кадр_сдвиг) - 2f * б * _кадр_ход) * ш;
+		_кадр_сдвиг += _кадр_ход * ш;
+		_кадр_шире = Mathf.Lerp(_кадр_шире, шире, 1f - Mathf.Exp(-б * 0.6f * ш));
+		if (цель == Vector2.Zero && _кадр_сдвиг.Length() < 0.002f && _кадр_ход.Length() < 0.01f && _кадр_шире < 1.002f)
+		{
+			_кадр_сдвиг = _кадр_ход = Vector2.Zero;
+			_кадр_шире = 1f;
+			if (_глаза.Projection != Camera3D.ProjectionType.Perspective)
+			{
+				_глаза.SetPerspective(_глаза.Fov, _глаза.Near, _глаза.Far);
+				_у_глаз.Transform = Transform3D.Identity;
+			}
+			return;
+		}
+		_глаза.SetFrustum(2f * _глаза.Near * тангенс * _кадр_шире, _кадр_сдвиг * _глаза.Near, _глаза.Near, _глаза.Far);
+		_у_глаз.Transform = new Transform3D(new Basis(Vector3.Right * _кадр_шире, Vector3.Up * _кадр_шире,
+			new Vector3(-_кадр_сдвиг.X, -_кадр_сдвиг.Y, 1f)), Vector3.Zero);
 	}
 
 	public override void _PhysicsProcess(double delta)

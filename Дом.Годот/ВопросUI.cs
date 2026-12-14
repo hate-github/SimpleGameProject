@@ -76,6 +76,9 @@ public partial class ВопросUI : PanelContainer
     /// зовущий — он стоит и смотрит на героя, как собеседник беседы.</summary>
     public string? Лицо => Visible ? _текущий?.с_кем : null;
 
+    /// <summary>Верх полосы разговора — или null: закрыто или вопрос посередине.</summary>
+    public float? Верх_полосы => Visible && _разговор ? Position.Y : null;
+
     public ВопросИгроку? текущий => _текущий;
 
     public override void _Ready()
