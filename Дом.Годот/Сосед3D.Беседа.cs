@@ -40,7 +40,7 @@ public partial class Сосед3D
             _речь_пары = false;
     }
 
-    private const float ДОСЛУШАТЬ = 1.6f;
+    private const float ДОСЛУШАТЬ = 1.6f, ТРЕТИЙ_СЛЫШИТ = 2.6f;
 
     private bool Не_занят
         => !идёт && !_шагает && Visible && _пауза <= 0f && _до_стука < 0f && !_сторонится
@@ -51,7 +51,19 @@ public partial class Сосед3D
     /// ведут беседу.</summary>
     private void Беседовать(float dt)
     {
-        if (_рядом is not { } д || !IsInstanceValid(д) || д._рядом != this || string.CompareOrdinal(id, д.id) >= 0)
+        if (_рядом is not { } д || !IsInstanceValid(д))
+            return;
+        // третий рядом с говорящими — слушает: стоять к ним столбом никто не стоит
+        if (д._рядом != this)
+        {
+            var говорящий = д._речь_пары ? д : д._говорит > 0f && !д._говорит_с_героем ? д._говорит_с : null;
+            if (говорящий is { _речь_пары: true } г && г != this && IsInstanceValid(г) && Не_занят
+                && Гор(г._где - _где) < ТРЕТИЙ_СЛЫШИТ
+                && БеседаПары.Лицом(Mathf.AngleDifference(_лицом, Рыск_к(г._где)), 0f, сидят: Сидит))
+                В_беседе(г, Mathf.Max(0.5f, г._речь));
+            return;
+        }
+        if (string.CompareOrdinal(id, д.id) >= 0)
             return;
         if (_речь > 0f || д._речь > 0f)
             return;

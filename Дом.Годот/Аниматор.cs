@@ -429,6 +429,9 @@ public partial class Аниматор : Node
                 // опускается вниз — убрал
                 Анимация.Unequip => (new Vector3(0, -0.35f * к, 0.05f * к), new Vector3(-40 * к, 0, 0)),
                 // помахал, поздоровался — рука вверх и обратно
+                // жест словам, кулак ко рту, ладони — рука к груди и обратно
+                Анимация.Shrug or Анимация.WaveOff or Анимация.Thank or Анимация.Refuse or Анимация.Cough or Анимация.WarmHands
+                    => (new Vector3(0, 0.18f * Mathf.Sin(к * Mathf.Pi), 0), new Vector3(35 * Mathf.Sin(к * Mathf.Pi), 0, 0)),
                 Анимация.Greet or Анимация.Wave => (new Vector3(0, 0.3f * Mathf.Sin(к * Mathf.Pi), 0), new Vector3(60 * Mathf.Sin(к * Mathf.Pi), 0, 0)),
                 // взял, положил — вниз и обратно
                 Анимация.Pick or Анимация.Place => (new Vector3(0, -0.25f * Mathf.Sin(к * Mathf.Pi), -0.08f), new Vector3(-30 * Mathf.Sin(к * Mathf.Pi), 0, 0)),
@@ -444,6 +447,8 @@ public partial class Аниматор : Node
             Анимация.Interact or Анимация.Ring or Анимация.Push => (new Vector3(0, 0, -0.08f * Mathf.Abs(Mathf.Sin(t * 3f))), Vector3.Zero),
             // говорит: рука ходит у пояса
             Анимация.Talk or Анимация.Argue => (new Vector3(0.03f * Mathf.Sin(t * 2.1f), 0.05f * Mathf.Abs(Mathf.Sin(t * 1.7f)), -0.04f), new Vector3(-15, 0, 0)),
+            Анимация.Shrug or Анимация.WaveOff or Анимация.Thank or Анимация.Refuse or Анимация.Cough or Анимация.WarmHands
+                => (new Vector3(0, 0.15f, 0), new Vector3(30, 0, 0)),
             Анимация.Greet or Анимация.Wave => (new Vector3(0, 0.25f, 0), new Vector3(50, 0, 0)),
             // полез внутрь и обратно
             Анимация.Loot or Анимация.Pick or Анимация.Place => (new Vector3(0, -0.15f * Mathf.Abs(Mathf.Sin(t * 2.6f)), -0.06f), new Vector3(-25, 0, 0)),

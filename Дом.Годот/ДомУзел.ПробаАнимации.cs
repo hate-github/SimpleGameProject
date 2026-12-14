@@ -1077,4 +1077,16 @@ public partial class ДомУзел
         int i = ск.FindBone("mixamorig_Hips");
         return i < 0 ? null : ск.GlobalTransform * ск.GetBoneGlobalPose(i).Origin;
     }
+
+    /// <summary>Проба (только песочница): пробному соседу (`Проба_стоять`) — сделать
+    /// жест раз (`Shrug`, `Cough`…).</summary>
+    public string Проба_сделать(string id, string что)
+    {
+        if (!Пути.Песочница)
+            return "не песочница";
+        if (_мир.FindChild($"сосед_{id}", true, false) is not Сосед3D ф || !System.Enum.TryParse<Анимация>(что, out var а))
+            return $"нет фигуры {id} или жеста {что}";
+        ф.Сделать(new Движение(а));
+        return $"{id}: {что}";
+    }
 }
