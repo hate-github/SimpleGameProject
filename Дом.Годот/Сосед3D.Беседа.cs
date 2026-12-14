@@ -38,6 +38,46 @@ public partial class Сосед3D
         _слушал = _говорит > 0f && _речь <= 0f ? ДОСЛУШАТЬ : _слушал - dt;
         if (_речь <= 0f)
             _речь_пары = false;
+        Бубнит_кадр(dt);
+    }
+
+    // ---- слышно, что говорят: слов не разобрать (записи — те же, что под репликой
+    // в окне, `Дом.Экран.Голоса`), тише речи к герою; за этаж не слышно ----
+    /// <summary>Чья запись голоса у человека (id) — ставит узел; пусто — молча.</summary>
+    public static System.Func<string, string>? Голос_чей { get; set; }
+
+    private const float БУБНИТ_ДБ = -15f;
+    private AudioStreamPlayer3D? _бубнит;
+    private string _бубнит_чем = "";
+
+    private void Бубнит_кадр(float dt)
+    {
+        if (_речь_пары && _речь > 0.1f && Visible)
+        {
+            if (_бубнит_чем.Length == 0)
+                _бубнит_чем = Голос_чей?.Invoke(id) ?? "";
+            if (_бубнит_чем.Length == 0)
+                return;
+            if (_бубнит is null)
+            {
+                _бубнит = new AudioStreamPlayer3D
+                {
+                    Name = "бубнит", UnitSize = 1.6f, MaxDistance = 9f, Bus = Шины.ШАГИ,
+                    Position = new Vector3(0, 1.55f, -0.12f), AreaMask = 1u | Шины.СЛОЙ_ЭХА,
+                    PitchScale = Голоса.Высота(id), Stream = Звуки.Взять(_бубнит_чем, петля: true),
+                };
+                AddChild(_бубнит);
+            }
+            if (!_бубнит.Playing && _бубнит.Stream is { } запись)
+                _бубнит.Play((float)GD.RandRange(0.0, System.Math.Max(0.0, запись.GetLength() - 0.6)));
+            _бубнит.VolumeDb = БУБНИТ_ДБ;
+        }
+        else if (_бубнит is { Playing: true })
+        {
+            _бубнит.VolumeDb -= dt * 300f;
+            if (_бубнит.VolumeDb < БУБНИТ_ДБ - 34f)
+                _бубнит.Stop();
+        }
     }
 
     private const float ДОСЛУШАТЬ = 1.6f, ТРЕТИЙ_СЛЫШИТ = 2.6f;
