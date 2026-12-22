@@ -5253,6 +5253,60 @@ transform = Transform3D(40, 0, 0, 0, 14, 0, 0, 0, 12, 0, 0, 34)
 [node name="здание_школа" type="Marker3D" parent="двор"]
 transform = Transform3D(24, 0, 0, 0, 10, 0, 0, 0, 14, 32, 0, -38)
 
+[node name="двор_ракета0" type="Marker3D" parent="двор"]
+transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, 11.6, 0, -15.4)
+
+[node name="двор_песочница0" type="Marker3D" parent="двор"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 8.7, 0, -18)
+
+[node name="двор_ковровыбивалка0" type="Marker3D" parent="двор"]
+transform = Transform3D(0.913545, 0, 0.406737, 0, 1, 0, -0.406737, 0, 0.913545, -6.6, 0, -16.4)
+
+[node name="двор_верёвки0" type="Marker3D" parent="двор"]
+transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, 18, 0, -13.2)
+
+[node name="двор_покрышки0" type="Marker3D" parent="двор"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -8.4, 0, -9.7)
+
+[node name="двор_мусорка0" type="Marker3D" parent="двор"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.9, 0, -19.6)
+
+[node name="двор_таксофон0" type="Marker3D" parent="двор"]
+transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, 3.4, 0, -16.6)
+
+[node name="двор_голубятня0" type="Marker3D" parent="двор"]
+transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, 25, 0, -15)
+
+[node name="двор_забор0" type="Marker3D" parent="двор"]
+transform = Transform3D(10, 0, 0, 0, 1, 0, -0, 0, 1, 4.32, 0, -22.25)
+
+[node name="двор_забор1" type="Marker3D" parent="двор"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -6.32, 0, -22.25)
+
+[node name="двор_теплотрасса0" type="Marker3D" parent="двор"]
+transform = Transform3D(5, 0, 0, 0, 1, 0, -0, 0, 1, -33.8, 0, -23.9)
+
+[node name="двор_теплотрасса1" type="Marker3D" parent="двор"]
+transform = Transform3D(4, 0, 0, 0, 1, 0, -0, 0, 1, 7.8, 0, -23.9)
+
+[node name="двор_арка0" type="Marker3D" parent="двор"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -1, 0, -23.9)
+
+[node name="двор_столбы0" type="Marker3D" parent="двор"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.25, 0, -24.95)
+
+[node name="двор_указатель0" type="Marker3D" parent="двор"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.9, 0, -20.9)
+
+[node name="дальний_дом0" type="Marker3D" parent="двор"]
+transform = Transform3D(35.2133, 0, 2.49494, 0, 25.2, 0, -7.48482, 0, 11.7378, -43, 0, -52)
+
+[node name="дальний_дом1" type="Marker3D" parent="двор"]
+transform = Transform3D(53.8685, 0, -0.837078, 0, 25.2, 0, 3.76685, 0, 11.9708, 10, 0, -57)
+
+[node name="дальний_дом2" type="Marker3D" parent="двор"]
+transform = Transform3D(30.0202, 0, -5.63366, 0, 14, 0, 15.962, 0, 10.5954, 57, 0, -48)
+
 [node name="выход_в_город" type="Marker3D" parent="двор"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, -21.5)
 

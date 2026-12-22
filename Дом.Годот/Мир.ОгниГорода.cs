@@ -1,11 +1,12 @@
 // Огни дальних домов (план ночи 02.12.2026, блок 37). Дальние дома за валом
-// были тёмными коробками с полосами окон — и до метели, и вечером, когда весь
-// город светится. Теперь поверх полос — россыпь горящих окон: вечером видно,
+// были тёмными — и до метели, и вечером, когда весь город светится. Теперь
+// поверх стёкол — россыпь горящих окон (с 23.12 — по плану `Панелька`): вечером видно,
 // пока в городе есть ток (до метели — всегда, в метель — пока есть у нас:
 // одна сеть), и гаснет в сгоревшем и рухнувшем доме. Какие окна горят —
 // по зерну этажа, постоянно.
 
 using Godot;
+using Дом.Экран;
 
 namespace Дом.Годот;
 
@@ -16,36 +17,25 @@ public partial class Мир
     private bool _город_со_светом = true;
     private float _ночь_города = -1;
 
-    private void Огни_далёкие(Node3D здание, string место, Vector3 р, int этаж)
+    /// <summary>Горящие окна одного этажа — листами чуть поверх стёкол, у каждого
+    /// свой тон (лампа, люстра, телевизор); какие горят — `Панелька.План`.</summary>
+    private void Огни_далёкие(Node3D здание, string место, Панелька.Вид вид, List<Панелька.Окно> горят, Vector3 р)
     {
-        int окон = Math.Max(2, (int)(р.X / 1.4f));
-        // окно и простенок через пиксель: соседние горящие не сливаются в полосу
-        var картинка = Image.CreateEmpty(окон * 2, 1, false, Image.Format.Rgba8);
-        // своё зерно от имени места: string.GetHashCode в .NET меняется от запуска к запуску
-        int зерно = этаж;
-        foreach (char c in место)
-            зерно = зерно * 31 + c;
-        var кость = new System.Random(зерно);
-        for (int i = 0; i < окон; i++)
-        {
-            картинка.SetPixel(i * 2, 0, кость.NextDouble() < 0.45
-                ? new Color(1.0f, 0.78f, 0.48f, 1f) : new Color(0, 0, 0, 0));
-            картинка.SetPixel(i * 2 + 1, 0, new Color(0, 0, 0, 0));
-        }
+        var ст = new SurfaceTool();
+        ст.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (var о in горят)
+            Лист_окна(ст, вид, о, р, 0.06f, 0.84f, ТОНА_ОКОН[о.тон]);
         var мат = new StandardMaterial3D
         {
-            AlbedoTexture = ImageTexture.CreateFromImage(картинка),
-            TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
-            Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            VertexColorUseAsAlbedo = true,
             AlbedoColor = new Color(0, 0, 0, 1),
         };
         var огни = new MeshInstance3D
         {
             Name = "огни",
-            Mesh = new BoxMesh { Size = new Vector3(р.X * 0.9f, 0.55f, р.Z + 0.1f) },
+            Mesh = ст.Commit(),
             MaterialOverride = мат,
-            Position = new Vector3(0, ЭТАЖ * этаж + 1.5f, 0),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = false,
         };
@@ -73,6 +63,7 @@ public partial class Мир
         if (!заново && Mathf.Abs(ночь - _ночь_города) < 0.02f)
             return;
         _ночь_города = ночь;
+        Дым_города();                       // котельная топится от той же сети (`Мир.Панельки.cs`)
         foreach (var (место, огни, мат) in _огни_города)
         {
             if (!GodotObject.IsInstanceValid(огни))

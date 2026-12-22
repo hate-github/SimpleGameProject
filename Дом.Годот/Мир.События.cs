@@ -83,16 +83,18 @@ public partial class Мир
     }
 
     /// <summary>
-    /// Далёкие здания — по гнёздам `здание_<имя>`: коробка размером
+    /// Далёкие здания — по гнёздам `здание_<имя>` (места летописи)
+    /// и `дальний_дом<n>` (просто город): дом размером
     /// с масштаб гнезда, стоит на земле. Твёрдости у неё нет — она за валом,
     /// дойти до неё нельзя.
     /// </summary>
     private void Здания()
     {
         _здания.Clear();
-        foreach (var (имя, где) in Гнёзда("здание_"))
+        _дым_города.Clear();
+        foreach (var (имя, где) in Гнёзда("здание_").Concat(Гнёзда("дальний_дом")))
         {
-            string место = имя["здание_".Length..];
+            string место = имя.StartsWith("здание_", StringComparison.Ordinal) ? имя["здание_".Length..] : имя;
             var р = где.Basis.Scale;
             if (р.X <= 0.1f || р.Y <= 0.1f || р.Z <= 0.1f)
             {
@@ -106,38 +108,9 @@ public partial class Мир
                 Rotation = new Vector3(0, где.Basis.Orthonormalized().GetEuler().Y, 0),
             };
             AddChild(узел);
-            var м = new MeshInstance3D
-            {
-                Mesh = new BoxMesh { Size = р },
-                MaterialOverride = Материал(new Color("#34332f"), 0.95f),
-                Position = new Vector3(0, р.Y / 2, 0),
-            };
-            узел.AddChild(м);
-            // окна — тёмные полосы по этажам: издали здание читается
-            // зданием, а не коробкой
-            int этажей = Math.Max(1, (int)(р.Y / ЭТАЖ));
-            for (int э = 0; э < этажей; э++)
-            {
-                var полоса = new MeshInstance3D
-                {
-                    Mesh = new BoxMesh { Size = new Vector3(р.X * 0.9f, 0.9f, р.Z + 0.06f) },
-                    MaterialOverride = Стекло_далёкое(),
-                    Position = new Vector3(0, ЭТАЖ * э + 1.5f, 0),
-                };
-                узел.AddChild(полоса);
-                К_месту(место, полоса, окно: true);
-                Огни_далёкие(узел, место, р, э);           // `Мир.ОгниГорода.cs`
-            }
-            К_месту(место, м);
-            _здания[место] = узел;
+            Дальний_дом(узел, место, р, в_летописи: имя.StartsWith("здание_", StringComparison.Ordinal));   // `Мир.Панельки.cs`
         }
     }
-
-    private static StandardMaterial3D Стекло_далёкое() => new()
-    {
-        AlbedoColor = new Color("#1d2126"),
-        Roughness = 0.4f,
-    };
 
     /// <summary>
     /// Показать мир на это утро. Каждое место красится заново от того,

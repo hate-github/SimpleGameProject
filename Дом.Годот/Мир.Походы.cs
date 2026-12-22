@@ -78,24 +78,8 @@ public partial class Мир
     {
         var г = _дом?.Гнездо("выход_в_город")?.Origin ?? new Vector3(-1, 0, -21.5f);
         У_ворот = г + new Vector3(0, 0.1f, 2.0f);
-        // столб с табличкой: ворот как таковых давно нет, есть проезд
-        var столб = new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.12f, 1.8f, 0.12f) },
-            MaterialOverride = Материал(new Color("#3a3228"), 0.9f),
-            Position = г + new Vector3(1.6f, 0.9f, 0),
-        };
-        AddChild(столб);
-        AddChild(new Label3D
-        {
-            Text = "в город →",
-            FontSize = 96,
-            PixelSize = 0.004f,
-            Modulate = new Color("#d8d0bc"),
-            Position = г + new Vector3(1.6f, 1.9f, 0.1f),
-            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-            Shaded = false,
-        });
+        // ворот как таковых давно нет, есть проезд: указатель у него и труба над ним —
+        // гнёздами «двор_указатель…», «двор_арка…» (`Мир.ДворСоветский.cs`)
         Ворота = Предмет.Вокруг(this, new Aabb(г + new Vector3(-2.5f, 0, -0.5f), new Vector3(5, 2.4f, 1.0f)),
                                 0.1f, "ворота_в_город");
     }
