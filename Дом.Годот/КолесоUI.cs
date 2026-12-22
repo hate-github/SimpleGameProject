@@ -24,6 +24,7 @@ public partial class КолесоUI : Control
     private readonly List<Дело> _дела = new();
     private string _заголовок = "";
     private int _под = -1;
+    private bool _сразу;                 // первое дело наведено само (своя дверь)
     private float _раскрыто;              // 0..1 — кольцо разворачивается
 
     private const float ВНУТРИ = 64, СНАРУЖИ = 196, МЁРТВАЯ = 44, ЗАЗОР = 0.035f;
@@ -48,12 +49,15 @@ public partial class КолесоUI : Control
     }
 
     /// <summary>Открыть колесо над тем, что под прицелом.</summary>
-    public void Показать(string заголовок, IReadOnlyList<Дело> дела)
+    /// <param name="сразу">Первое дело наведено само: клавиша действия второй раз
+    /// делает его, не целясь (своя дверь: E, E — открыл).</param>
+    public void Показать(string заголовок, IReadOnlyList<Дело> дела, bool сразу = false)
     {
+        _сразу = сразу;
         _дела.Clear();
         _дела.AddRange(дела.Take(Колесо.БОЛЬШЕ_НЕ));
         _заголовок = заголовок;
-        _под = -1;
+        _под = сразу ? 0 : -1;
         _раскрыто = 0;
         Visible = true;
         QueueRedraw();
@@ -115,6 +119,8 @@ public partial class КолесоUI : Control
             {
                 var от = м.Position - Size / 2;
                 int под = Колесо.Сектор(от.X, от.Y, _дела.Count, МЁРТВАЯ);
+                if (под < 0 && _сразу)
+                    под = 0;
                 // за краем кольца выбор держится: мышь ушла дальше — сектор тот же
                 if (под != _под)
                 {
