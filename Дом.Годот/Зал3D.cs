@@ -58,6 +58,7 @@ public partial class Зал3D : Node3D
         public CpuParticles3D? искры;
         public AudioStreamPlayer3D? звук, угли_звук;
         public float зерно;
+        public Color ядро, тело, край, корень, цвет;    // какого огонь цвета, пока греет (`Не_греет`)
     }
 
     private sealed class Летит
@@ -91,6 +92,7 @@ public partial class Зал3D : Node3D
         foreach (var ч in данные.чаши)
             Чаша(ч);
         Дверь_построить();
+        Вторая_построить();
         Глаз_построить();
         Пепел_построить();
         Коробок_построить();
@@ -234,7 +236,7 @@ void fragment() {
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
 
-        var о = new ШагиОгня { навык = ч.навык, пламя = пламя, угли = угли, зерно = зерно };
+        var о = new ШагиОгня { навык = ч.навык, пламя = пламя, угли = угли, зерно = зерно, ядро = new(ядро), тело = new(тело), край = new(край), корень = new(корень) };
         if (ч.навык == Навык.СМЕКАЛКА)
             узел.AddChild(о.искры = Искры());
         // свет — у всех, кроме кармана: «огонь не отбрасывает света»
@@ -270,7 +272,7 @@ void fragment() {
     private static StandardMaterial3D? _камень, _железо;
     internal static readonly BoxMesh УГОЛЬ = new() { Size = new Vector3(0.05f, 0.038f, 0.044f) };
 
-    private static StandardMaterial3D Текстура(string путь, float плитка, Color цвет, float шерох)
+    internal static StandardMaterial3D Текстура(string путь, float плитка, Color цвет, float шерох)
     {
         var м = new StandardMaterial3D { Uv1Triplanar = true, Uv1Scale = Vector3.One / плитка, AlbedoColor = цвет, Roughness = шерох };
         if (ResourceLoader.Exists(путь))
@@ -616,7 +618,7 @@ void fragment() {
     {
         foreach (var о in _огни)
             if (о.навык == Навык.ФИЗИКА)
-                о.пламя.SetShaderParameter("edge", new Color(да ? "#46598c" : "#8f1c08"));
+                о.пламя.SetShaderParameter("edge", о.край = new Color(да ? "#46598c" : "#8f1c08"));
     }
 
     /// <summary>Отводит взгляд — «впервые».</summary>
@@ -767,10 +769,10 @@ void fragment() {
             о.пламя.SetShaderParameter("t", _часы);
             о.пламя.SetShaderParameter("size", new Vector2(г.ширина * (1f + 0.35f * всп), г.высота * (1f + 0.5f * всп) + 0.5f * всп));
             float мерцает = 0.86f + 0.10f * Mathf.Sin(_часы * 9.1f + о.зерно) + 0.06f * Mathf.Sin(_часы * 23.7f + о.зерно * 2f);
-            о.угли.EmissionEnergyMultiplier = (1.0f + 0.3f * о.уровень + всп) * мерцает;
+            о.угли.EmissionEnergyMultiplier = (1f - 0.8f * _остыло) * (1.0f + 0.3f * о.уровень + всп) * мерцает;
             if (о.свет is { } с)
             {
-                с.LightEnergy = (г.свет + 1.6f * всп) * мерцает;
+                с.LightEnergy = (1f - 0.45f * _остыло) * (г.свет + 1.6f * всп) * мерцает;
                 с.Position = new Vector3(0, Зал.ЧАША_ВЕРХ + 0.25f + г.высота * 0.45f, 0);
             }
             if (о.искры is { } и)
@@ -802,6 +804,7 @@ void fragment() {
             л.упал?.Invoke();
         }
         Остров_кадр(зал);
+        Концы_кадр(dt);
         Глаз_кадр(dt, на);
     }
 

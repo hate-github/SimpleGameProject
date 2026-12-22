@@ -27,6 +27,21 @@ public static class Сюжет
     /// <summary>Видел в подвале ячейку со своим номером.</summary>
     public const string ЯЧЕЙКА = ПРИСТАВКА + "ячейка";
 
+    /// <summary>Чем кончилась последняя жизнь, если не просто смертью:
+    /// «сюжет:конец:некоторые». Живёт, пока герой не вышел из зала в дверь №12.</summary>
+    public const string КОНЕЦ = ПРИСТАВКА + "конец:";
+    /// <summary>Выбрал «жить» и досмотрел титры.</summary>
+    public const string ЖИЛ = ПРИСТАВКА + "жил";
+
+    /// <summary>Кто остался, когда герой дожил: «сюжет:дожили:лида=Лида,…» —
+    /// для картины конца и титров; уходит вместе с концом.</summary>
+    public const string ДОЖИЛИ = ПРИСТАВКА + "дожили:";
+
+    /// <summary>Концы, где герой дожил: на каждый — свои слова и картина.</summary>
+    public static readonly IReadOnlySet<string> ДОЖИЛ = new HashSet<string>(StringComparer.Ordinal)
+        { "некоторые", "выстоял", "все", "чума", "один", "тёмная" };
+    public const string НИКТО = "никто", НЕ_ВСТАЁТ = "не_встаёт";
+
     /// <summary>Сколько разных лишних вещей заметить, чтобы приснилась стена.</summary>
     public const int ЛИШНЕГО_НАДО = 3;
     /// <summary>Умирает всё одинаково — стена приснится и так, но не раньше.</summary>
@@ -34,6 +49,50 @@ public static class Сюжет
 
     /// <summary>Заметка в телефоне после сна о стене: сама, никто её не писал.</summary>
     public const string ЗАМЕТКА_О_СТЕНЕ = "за воротами прямо";
+
+    /// <summary>Какой это конец для зала; null — обычная смерть. <paramref name="жив"/> —
+    /// дожил ли сам герой.</summary>
+    public static string? Какой(Развязка р, bool жив)
+    {
+        if (р.какая == Концовка.ПЕРЕСТАЛ_ВОЗВРАЩАТЬСЯ)
+            return НЕ_ВСТАЁТ;
+        if (!жив)
+            return р.дожило == 0 ? НИКТО : null;
+        return р.какая switch
+        {
+            Концовка.ЭПИДЕМИЯ => "чума",
+            Концовка.ТЁМНАЯ => "тёмная",
+            Концовка.ОДИНОЧКА => "один",
+            Концовка.ВСЕ_ЖИВЫ => "все",
+            Концовка.ДОМ_ВЫСТОЯЛ => "выстоял",
+            // «нирвана» имени конца не говорит — считаем по людям
+            Концовка.НИРВАНА when р.дожило == р.всего => "все",
+            Концовка.НИРВАНА when р.дожило <= 1 => "один",
+            _ => "некоторые",
+        };
+    }
+
+    /// <summary>Запомнить, чем кончилось (null — забыть): конец помнится один.</summary>
+    public static void Помнить_конец(ICollection<string> знания, string? конец)
+    {
+        foreach (string з in знания.Where(з => з == ЖИЛ || з.StartsWith(КОНЕЦ, StringComparison.Ordinal)
+                                         || з.StartsWith(ДОЖИЛИ, StringComparison.Ordinal)).ToList())
+            знания.Remove(з);
+        if (конец is not null)
+            знания.Add(КОНЕЦ + конец);
+    }
+
+    /// <summary>Запомнить доживших — после `Помнить_конец`: тот прежних снимает.</summary>
+    public static void Помнить_доживших(ICollection<string> знания, IEnumerable<(string id, string имя)> кто)
+        => знания.Add(ДОЖИЛИ + string.Join(",", кто.Select(к => $"{к.id}={к.имя}")));
+
+    public static IReadOnlyList<(string id, string имя)> Дожившие(IEnumerable<string> знания)
+        => знания.FirstOrDefault(з => з.StartsWith(ДОЖИЛИ, StringComparison.Ordinal))?[ДОЖИЛИ.Length..]
+               .Split(',', StringSplitOptions.RemoveEmptyEntries).Select(п => п.Split('=')).Where(п => п.Length == 2)
+               .Select(п => (п[0], п[1])).ToList() ?? new List<(string, string)>();
+
+    public static string? Конец(IEnumerable<string> знания)
+        => знания.FirstOrDefault(з => з.StartsWith(КОНЕЦ, StringComparison.Ordinal))?[КОНЕЦ.Length..];
 
     public static bool Служебное(string знание) => знание.StartsWith(ПРИСТАВКА, StringComparison.Ordinal);
 

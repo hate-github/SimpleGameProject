@@ -74,7 +74,7 @@ public partial class Мир
     }
 
     /// <summary>Рамка видимых сеток сцены в её собственных осях.</summary>
-    private static Aabb Рамка_сцены(Node3D сцена)
+    internal static Aabb Рамка_сцены(Node3D сцена)
     {
         Aabb? р = null;
         foreach (var н in сцена.FindChildren("*", "MeshInstance3D", true, false))

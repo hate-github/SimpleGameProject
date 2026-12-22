@@ -36,19 +36,26 @@ public partial class ЗалUI : Control
     };
 
     /// <summary>Открыт выбор: нужна мышь, герой стоит.</summary>
-    public bool Выбирает => _выбор.Visible;
+    public bool Выбирает => _выбор.Visible || Пишет;
+
+    /// <summary>Набирает слово: буквы — полю, а не залу.</summary>
+    public bool Пишет => _поле_слова.Visible;
+    /// <summary>Идут титры.</summary>
+    public bool Титры_идут => _титры.Visible;
+    /// <summary>Чужой голос на экране (телефон): чьей записью он бубнит; null — не чужой.</summary>
+    public string? Голосит => _печать >= 0f && ReferenceEquals(_пишет, _мысль) ? _чужой : null;
 
     /// <summary>Строка печатается или дочитывается.</summary>
     public bool Говорит => _печать >= 0f || _держит > 0;
 
     /// <summary>Глаз говорит — гул зала гуще; герой думает — слышен голос мысли.</summary>
     public bool Говорит_глаз => _печать >= 0f && ReferenceEquals(_пишет, _глаз);
-    public bool Печатает_мысль => _печать >= 0f && ReferenceEquals(_пишет, _мысль);
+    public bool Печатает_мысль => _печать >= 0f && ReferenceEquals(_пишет, _мысль) && _чужой is null;
 
     /// <summary>Проба: выбрать ответ, как мышью.</summary>
     public void Ответить(int номер) => Выбрать(номер);
 
-    /// <summary>Совсем темно — мира не видно.</summary>
+    /// <summary>Совсем темно — или совсем бело: мира не видно.</summary>
     public bool Темно => _тьма.Color.A > 0.995f;
 
     public override void _Ready()
@@ -75,6 +82,8 @@ public partial class ЗалUI : Control
         _выбор.AnchorTop = 0.77f;
         _выбор.AnchorBottom = 0.95f;
         AddChild(_выбор);
+        Слово_построить();
+        Титры_построить();
         // слог длиннее, чем промежуток до следующего: хвосты ложатся внахлёст
         for (int i = 0; i < _голос.Length; i++)
             AddChild(_голос[i] = new AudioStreamPlayer { Bus = Шины.ШАГИ, Name = $"голос_глаза{i}" });
@@ -106,7 +115,25 @@ public partial class ЗалUI : Control
         _тьма_цель = да ? 1f : 0f;
         _тьма_скорость = секунд > 0f ? 1f / секунд : 0f;
         if (секунд <= 0f)
-            _тьма.Color = new Color(0, 0, 0, _тьма_цель);
+            _тьма.Color = _цвет with { A = _тьма_цель };
+        if (да && _тьма.Color.A < 0.02f || да && секунд <= 0f)
+            Цвет(Colors.Black);
+    }
+
+    /// <summary>Всё заливает светом за <paramref name="секунд"/>; гаснет он той же
+    /// `Тьма(false)` — белым, каким пришёл.</summary>
+    public void Засветить(float секунд)
+    {
+        Тьма(true, секунд);
+        Цвет(new Color("#fff6e2"));
+    }
+
+    private Color _цвет = Colors.Black;
+
+    private void Цвет(Color к)
+    {
+        _цвет = к;
+        _тьма.Color = к with { A = _тьма.Color.A };
     }
 
     /// <summary>Глаз говорит — с этим лицом: от него и темп, и голос.</summary>
@@ -118,6 +145,15 @@ public partial class ЗалUI : Control
 
     public void Мысль(string что) => Печатать(_мысль, "— " + что, Зал.ПЕЧАТЬ_МЫСЛИ);
 
+    /// <summary>Говорит кто-то третий — мама в телефоне: строка его, тире уже в ней.</summary>
+    public void Голос(string что, string запись)
+    {
+        Печатать(_мысль, что, Зал.ПЕЧАТЬ_МЫСЛИ);
+        _чужой = запись;
+    }
+
+    private string? _чужой;
+
     private void Печатать(Label куда, string что, double знаков)
     {
         _глаз.Text = "";
@@ -128,6 +164,7 @@ public partial class ЗалUI : Control
         _знаков = знаков;
         _печать = 0f;
         _чем = null;
+        _чужой = null;
         _сказано = 0;
         _молчит = 0f;
         _держит = Зал.Дочитать(что);
@@ -136,6 +173,11 @@ public partial class ЗалUI : Control
     /// <summary>Клавиша действия: допечатать, а допечатано — дальше.</summary>
     public void Поторопить()
     {
+        if (Титры_идут)
+        {
+            _титры_t = Mathf.Max(_титры_t, _титры_готовы);
+            return;
+        }
         if (_печать >= 0f && _пишет is { } л)
         {
             л.VisibleCharacters = -1;
@@ -203,6 +245,10 @@ public partial class ЗалUI : Control
         Жми("");
         _выбор.Visible = false;
         _выбрал = null;
+        _поле_слова.Visible = false;
+        _титры.Visible = false;
+        _музыка?.Stop();
+        Цвет(Colors.Black);
         Visible = false;
     }
 
@@ -210,7 +256,8 @@ public partial class ЗалUI : Control
     public void Кадр(double dt)
     {
         if (_тьма_скорость > 0f)
-            _тьма.Color = new Color(0, 0, 0, Mathf.MoveToward(_тьма.Color.A, _тьма_цель, (float)dt * _тьма_скорость));
+            _тьма.Color = _цвет with { A = Mathf.MoveToward(_тьма.Color.A, _тьма_цель, (float)dt * _тьма_скорость) };
+        Титры_кадр((float)dt);
         Подложка.По_тексту(_глаз, Size.X * 0.74f, Size.X / 2, Size.Y * 0.67f);
         Подложка.По_тексту(_мысль, Size.X * 0.6f, Size.X / 2, Size.Y * 0.80f);
         Подложка.По_тексту(_жми, Size.X * 0.5f, Size.X / 2, Size.Y * 0.57f);
@@ -267,5 +314,6 @@ public partial class ЗалUI : Control
     public string Сейчас()
         => $"глаз «{_глаз.Text}», мысль «{_мысль.Text}», жми «{_жми.Text}», тьма {_тьма.Color.A:0.00}, "
            + $"слогов {Слогов}, "
-           + (Выбирает ? "выбор: " + string.Join(" / ", _выбор.GetChildren().OfType<Button>().Select(к => к.Text)) : "без выбора");
+           + (Титры_идут ? $"титры {_титры_t:0.0}: {string.Join(" | ", _титры.GetChildren().OfType<Label>().Select(л => $"{л.Text}@{л.Modulate.A:0.0}"))}, " : "")
+           + (Пишет ? "просит слово" : Выбирает ? "выбор: " + string.Join(" / ", _выбор.GetChildren().OfType<Button>().Select(к => к.Text)) : "без выбора");
 }
