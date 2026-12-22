@@ -199,6 +199,14 @@ public partial class Мир
         }
     }
 
+    /// <summary>Гость, что стоит у этой двери, звонит или стучит рукой, лицом к ней;
+    /// <paramref name="звук"/> — в миг касания. false — некому: не дошёл, говорит
+    /// или ещё поворачивается к двери (`Сосед3D.В_дверь`).</summary>
+    public bool Гость_в_дверь(int кв, bool звонит, System.Action звук)
+        => _люди.Values.Any(ф => GodotObject.IsInstanceValid(ф) && ф.IsInsideTree() && ф.Visible
+                                 && ф.Name.ToString().StartsWith($"дверь{кв}_", StringComparison.Ordinal)
+                                 && ф.В_дверь(звонит, звук));
+
     /// <summary>Входит ли ещё этот гость этой фигурой (иначе отложенный шаг молчит).</summary>
     private bool Входит(string id, Сосед3D ф)
         => _входят.TryGetValue(id, out var в) && в.ф == ф && GodotObject.IsInstanceValid(ф) && ф.IsInsideTree();
