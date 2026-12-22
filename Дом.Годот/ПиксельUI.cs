@@ -264,15 +264,16 @@ public partial class ПиксельUI : ColorRect
             float d = min(min(p.x - rag(p.y * 9.0, 1.0) * 0.016, ax - p.x - rag(p.y * 9.0, 7.0) * 0.016),
                           min(p.y - rag(p.x * 9.0, 13.0) * 0.014, 1.0 - p.y - rag(p.x * 9.0, 19.0) * 0.014));
             float ink = mix(1.0, smoothstep(0.0, 0.0025, d), frame);
-            // бег: клинья тушью от края к середине, сменяются десять раз в секунду
+            // бег: редкие бледные клинья в углах кадра (22.12, автор: «слишком сильный» —
+            // были втрое гуще, вдвое длиннее и почти чёрные)
             if (rush > 0.0) {
                 vec2 q = uv * 2.0 - 1.0;
                 float a = atan(q.y, q.x) * 14.0;
                 float k = floor(a);
-                float seed = hash(k + floor(TIME * 10.0) * 17.0);
-                float from = 1.42 - 0.42 * seed * rush;
-                float w = (length(q) - from) * 1.6;
-                ink *= seed > 0.62 ? 1.0 - smoothstep(-0.03, 0.03, w - abs(fract(a) - 0.5)) * 0.85 : 1.0;
+                float seed = hash(k + floor(TIME * 7.0) * 17.0);
+                float from = 1.42 - 0.28 * seed * rush;
+                float w = (length(q) - from) * 1.1;
+                ink *= seed > 0.8 ? 1.0 - smoothstep(-0.03, 0.03, w - abs(fract(a) - 0.5)) * 0.35 * rush : 1.0;
             }
             return c * ink;
         }
