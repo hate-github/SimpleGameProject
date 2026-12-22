@@ -46,7 +46,7 @@ public static class ЗалМагазина
     public const double РАСПЛАТИТЬСЯ_СЕКУНД = 2.5;
 
     /// <summary>Сколько выкладывают одну штуку из корзинки на ленту.</summary>
-    public const double ВЫЛОЖИТЬ_ШТУКУ = 0.9;
+    public const double ВЫЛОЖИТЬ_ШТУКУ = 1.4;      // один жест `Place`: из корзинки на ленту и назад
 
     /// <summary>Сколько шагает к кассе следующий в очереди, когда ушёл первый.</summary>
     public const double К_КАССЕ_СЕКУНД = 1.5;

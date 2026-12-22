@@ -86,7 +86,7 @@ public static partial class Проверки
         string фильтр = Файл("ПиксельUI.cs");
         if (!фильтр.Contains("float px = lines > 0.0 ? max(1.0, floor(size.y / lines + 0.5)) : 1.0;", StringComparison.Ordinal))
             Беда("шейдер фильтра считает зерно не так, как `Картинка.Зерно`");
-        if (!фильтр.Contains("vec2 uv = (cell + 0.5) * px / size;", StringComparison.Ordinal))
+        if (!фильтр.Contains("vec2 uv = comic ? SCREEN_UV : (cell + 0.5) * px / size;", StringComparison.Ordinal))
             Беда("шейдер берёт не середину квадрата зерна — мир в доле зерна попадает мимо");
         if (!фильтр.Contains("public int Зерно(float высота) => Картинка.Зерно((int)высота, Строк);", StringComparison.Ordinal))
             Беда("фильтр считает зерно мимо правила");
@@ -97,7 +97,7 @@ public static partial class Проверки
         if (!фильтр.Contains("        if (Мира)\n        {\n            _мира = this;\n            GetViewport().SizeChanged += Окно_изменилось;", StringComparison.Ordinal)
             || !фильтр.Contains("private void Окно_изменилось() => Доля_мира(GetViewport());", StringComparison.Ordinal))
             Беда("фильтр мира не пересчитывает долю, когда меняется окно");
-        if (!фильтр.Contains("        Visible = !_заслонён && (Строк > 0 || Оттенков > 0 || _тело);\n        if (Мира && IsInsideTree())\n            Доля_мира(GetViewport());", StringComparison.Ordinal))
+        if (!фильтр.Contains("        Visible = !_заслонён && (Комиксом || Строк > 0 || Оттенков > 0 || _тело);\n        if (Мира && IsInsideTree())\n            Доля_мира(GetViewport());", StringComparison.Ordinal))
             Беда("фильтр, меняя строки или видимость, не пересчитывает долю мира");
         if (!фильтр.Contains("            ф._тело = есть;\n            ф.Обновить();", StringComparison.Ordinal))
             Беда("тело на экране меняет видимость фильтра мимо `Обновить` — доля мира не пересчитывается");

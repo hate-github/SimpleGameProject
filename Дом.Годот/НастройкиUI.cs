@@ -65,6 +65,7 @@ public partial class НастройкиUI : PanelContainer
     private OptionButton _разрешение = null!;
     private Label _разрешение_что = null!;
     private CheckBox _синхронизация = null!;
+    private CheckBox _рисованный = null!;
     private Label _встроено = null!;
     private IReadOnlyList<Размер> _размеры = System.Array.Empty<Размер>();
     private readonly Dictionary<string, (HSlider полоса, Label число)> _громкость =
@@ -394,6 +395,17 @@ public partial class НастройкиUI : PanelContainer
         };
         сетка.AddChild(_синхронизация);
 
+        // вид мира (22.12): тушью — или пикселями, как раньше
+        сетка.AddChild(Подпись("рисованный вид", 300));
+        _рисованный = Галочка("контур тушью и штрих; без неё — пиксели, как раньше");
+        _рисованный.Toggled += да =>
+        {
+            Настройки.рисованный = да;
+            Записать();
+            Применено();
+        };
+        сетка.AddChild(_рисованный);
+
         _встроено = Тихо("игра встроена в окно редактора: режим и размер окна меняются "
                          + "только при отдельном запуске");
         _встроено.AddThemeColorOverride("font_color", БЕДА);
@@ -490,6 +502,7 @@ public partial class НастройкиUI : PanelContainer
             _разрешение.AddItem(р.ToString());
         _разрешение.Select(выбран);
         _синхронизация.SetPressedNoSignal(Настройки.синхронизация);
+        _рисованный.SetPressedNoSignal(Настройки.рисованный);
 
         bool встроено = Настроить.Встроено;
         _режим.Disabled = встроено;

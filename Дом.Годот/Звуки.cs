@@ -136,7 +136,30 @@ public static class Звуки
         if (петля)
             п.ProcessMode = Node.ProcessModeEnum.Always;
         куда.AddChild(п);
+        if (!петля)
+        {
+            СловоЗвука.Показать(п, имя, громкость);          // рисованный вид: слово у звука
+            За_стену(п, громкость);
+        }
         return п;
+    }
+
+    /// <summary>Разовый звук за стеной или на другом этаже — на глухую шину
+    /// (`Дом.Экран.Воздух.Глухо`). Стена — твердь мира на прямой от глаз; у самого
+    /// источника — не в счёт: стук звучит у полотна двери. Двери своим слоем
+    /// лучу не видны — сквозь свою дверь слышно ясно.</summary>
+    private static void За_стену(AudioStreamPlayer3D п, float громкость)
+    {
+        if (!п.IsInsideTree() || п.GetViewport()?.GetCamera3D() is not { } глаза)
+            return;
+        Vector3 от = глаза.GlobalPosition, до = п.GlobalPosition, путь = до - от;
+        float д = путь.Length();
+        bool стена = false;
+        if (д is > 1f and < 45f)
+            стена = п.GetWorld3D().DirectSpaceState.IntersectRay(
+                PhysicsRayQueryParameters3D.Create(от, до - путь / д * 0.45f, 1u)).Count > 0;
+        if (Воздух.Глухо(стена, путь.Y, громкость))
+            п.Bus = Шины.ЗА_СТЕНОЙ;
     }
 }
 
@@ -160,6 +183,10 @@ public static class Шины
     /// Не канал громкости, а «хвост»: в него звук отдаёт часть себя, пока
     /// звучит на лестнице (`Мир.Эхо_подъезда`).</summary>
     public const string ЭХО = "Эхо";
+
+    /// <summary>Глухая шина (22.12): звук за стеной и на другом этаже — низ без
+    /// верха и тише. Отдаёт в «шаги и вещи», поэтому громкость у неё та же.</summary>
+    public const string ЗА_СТЕНОЙ = "За стеной";
 
     /// <summary>Слой области эха: свой, чтобы прицел героя (луч видит области
     /// на первом слое) её не задевал. Источники слушают его маской.</summary>
@@ -205,6 +232,22 @@ public static class Шины
                 RoomSize = 0.62f, Damping = 0.45f, Spread = 0.8f, Hipass = 0.15f, Dry = 0f, Wet = 0.9f,
             });
         }
+        Завести_глухую();
+    }
+
+    /// <summary>Глухая шина и ограничитель на общей: выстрел поверх вьюги и музыки
+    /// не должен хрипеть.</summary>
+    private static void Завести_глухую()
+    {
+        if (AudioServer.GetBusIndex(ЗА_СТЕНОЙ) >= 0)
+            return;
+        AudioServer.AddBus();
+        int ш = AudioServer.BusCount - 1;
+        AudioServer.SetBusName(ш, ЗА_СТЕНОЙ);
+        AudioServer.SetBusSend(ш, ШАГИ);
+        AudioServer.SetBusVolumeDb(ш, -4f);
+        AudioServer.AddBusEffect(ш, new AudioEffectLowPassFilter { CutoffHz = 850f });
+        AudioServer.AddBusEffect(AudioServer.GetBusIndex(ОБЩАЯ), new AudioEffectHardLimiter { CeilingDb = -0.5f });
     }
 
     /// <summary>Стены: фильтр низких частот на шине метели.</summary>

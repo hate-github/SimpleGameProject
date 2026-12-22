@@ -55,7 +55,7 @@ public static class Люди
     /// <summary>Модель соседа: корень (его вешают в фигуру), клипы, скелет
     /// и гнездо в правой кисти — туда ложится то, что в руках.</summary>
     public sealed record Модель(Node3D корень, AnimationPlayer проигрыватель, Skeleton3D скелет,
-                                BoneAttachment3D кисть, BoneAttachment3D левая);
+                                BoneAttachment3D кисть, BoneAttachment3D левая, MeshInstance3D? тело);
 
     /// <summary>Левая кисть — в ней висит корзинка (вечер 10.12).</summary>
     public const string ЛЕВАЯ = "mixamorig_LeftHand";
@@ -93,11 +93,146 @@ public static class Люди
         код.Append("uniform int role = 0;\n");
         код.Append("uniform vec4 own : source_color = vec4(0.8, 0.8, 0.8, 1.0);\n");
         код.Append("uniform float shade = 1.0;\n");
+        код.Append("uniform bool drawn = false;\n");
+        код.Append(ЧЕРТЫ);
         код.Append("void fragment() {\n    vec3 c = own.rgb;\n");
         foreach (var к in краски)
             код.Append($"    if (role == {(int)к}) c = {Тела.Униформа(к)}.rgb;\n");
-        код.Append("    ALBEDO = min(c * shade, vec3(1.0));\n    ROUGHNESS = 0.95;\n}\n");
+        // рисованный вид (22.12, `Дом.Экран.Комикс`): краска гуще и ярче — под тушью
+        // тёмное пальто сливалось с тенью
+        код.Append("    c *= shade;\n    if (drawn) {\n        float m = dot(c, vec3(0.299, 0.587, 0.114));\n");
+        код.Append($"        c = max(mix(vec3(m), c, role == {(int)Краска.КОЖА} ? 0.95 : 1.35), vec3(0.0)) * 1.5 + 0.012;\n    }}\n");
+        код.Append("    if (drawn && face_zone) c *= 1.0 - features(UV);\n");
+        код.Append("    ALBEDO = min(c, vec3(1.0));\n    ROUGHNESS = 0.95;\n}\n");
+        код.Append(СВЕТ);
         return код.ToString();
+    }
+
+    /// <summary>
+    /// Свет на человеке. Рисованный — ступенью: свет и тень с узкой границей,
+    /// в тени — доля того же света (лицо против лампы видно, а в темноте никто
+    /// не светится), и кромка светом там, где тело отворачивается от глаз.
+    /// Без него — прежний ламберт.
+    /// </summary>
+    private const string СВЕТ = """
+        void light() {
+            float nl = dot(NORMAL, LIGHT);
+            float d = clamp(nl, 0.0, 1.0);
+            if (drawn) {
+                d = mix(0.30, 1.0, smoothstep(-0.04, 0.10, nl) * (0.65 + 0.35 * d));
+                float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+                d += smoothstep(0.62, 0.78, rim) * 0.45;
+            }
+            DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
+        }
+        """;
+
+    /// <summary>
+    /// Черты лица тушью (`Дом.Экран.Черты`). UV лица — от нас (`Развёртка_лица`):
+    /// x — от уха до уха (−1..1), y — от низа зоны вверх, в тех же долях.
+    /// Моргает от TIME со своей фазой, рот шевелится, пока сосед говорит.
+    /// </summary>
+    private const string ЧЕРТЫ = """
+        uniform bool face_zone = false;
+        // брови: наклон, толщина; глаза; рот
+        instance uniform vec4 look = vec4(0.0, 1.0, 1.0, 0.0);
+        // морщины, женское, щетина, усы
+        instance uniform vec4 look2 = vec4(0.0);
+        // рот шевелится, фаза
+        instance uniform vec2 alive = vec2(0.0);
+
+        float stroke(vec2 p, vec2 a, vec2 b, float w) {
+            vec2 ab = b - a;
+            float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+            // мазок кистью: к концу тоньше
+            float d = length(p - a - ab * t) - w * (1.0 - 0.55 * t);
+            return 1.0 - smoothstep(-0.012, 0.012, d);
+        }
+
+        float features(vec2 uv) {
+            vec2 p = vec2(abs(uv.x), uv.y);
+            float ink = 0.0;
+            // глаза: тёмная впадина, белок и зрачок; моргает раз в несколько секунд
+            float eye_y = 1.62;
+            float blink = step(0.965, fract(TIME * 0.27 + alive.y * 7.0));
+            vec2 e = (p - vec2(0.37, eye_y)) / vec2(0.19 * look.z, mix(0.085, 0.012, blink) * look.z);
+            float r = length(e);
+            float lid = 1.0 - smoothstep(0.0, 0.05, abs(r - 1.0) - 0.16);
+            float pupil = 1.0 - smoothstep(0.045, 0.07, length((p - vec2(0.36, eye_y)) * vec2(1.0, 0.85)));
+            ink = max(ink, max(lid, r < 1.0 ? pupil : 0.0));
+            // верхнее веко — жирнее; у женщин — с ресницей наружу
+            ink = max(ink, stroke(p, vec2(0.18, eye_y + 0.07), vec2(0.56, eye_y + 0.055 + 0.06 * look2.y), 0.028));
+            // брови
+            float b = look.x;
+            ink = max(ink, stroke(p, vec2(0.15, eye_y + 0.24 - 0.11 * b), vec2(0.62, eye_y + 0.24 + 0.09 * b), 0.055 * look.y));
+            // складка хмурых бровей
+            ink = max(ink, stroke(p, vec2(0.05, eye_y + 0.05), vec2(0.07, eye_y + 0.24), 0.018) * smoothstep(0.6, 0.9, b));
+            // нос: тень сбоку и ноздри
+            ink = max(ink, stroke(uv, vec2(0.10, 1.12), vec2(0.05, 1.50), 0.030));
+            ink = max(ink, stroke(uv, vec2(-0.10, 1.10), vec2(0.12, 1.10), 0.026));
+            // рот: линия с уголками, говорит — открывается
+            float open = alive.x * (0.5 + 0.5 * sin(TIME * 13.0 + alive.y * 40.0)) * (0.6 + 0.4 * sin(TIME * 5.3));
+            float mw = 0.24 - 0.05 * alive.x;
+            float my = 0.80 + look.w * 0.10 * (p.x / mw) * (p.x / mw);
+            float mouth = 1.0 - smoothstep(-0.012, 0.012, max(abs(uv.y - my) - 0.018 - 0.075 * max(open, 0.0) * (1.0 - (p.x / mw) * (p.x / mw)), p.x - mw));
+            ink = max(ink, mouth);
+            ink = max(ink, stroke(uv, vec2(-0.09, 0.68), vec2(0.09, 0.68), 0.016) * 0.8);
+            // губы у женщин — вторая линия ниже
+            ink = max(ink, look2.y * stroke(uv, vec2(-0.13, 0.715), vec2(0.13, 0.715), 0.022) * 0.7);
+            // усы
+            ink = max(ink, look2.w * stroke(p, vec2(0.0, 0.94), vec2(0.30, 0.86), 0.055));
+            // морщины: под глазами, от носа к рту, лоб
+            float old = look2.x;
+            ink = max(ink, old * 0.9 * stroke(p, vec2(0.20, eye_y - 0.19), vec2(0.52, eye_y - 0.13), 0.016));
+            ink = max(ink, old * 0.9 * stroke(p, vec2(0.18, 1.08), vec2(0.36, 0.74), 0.018));
+            ink = max(ink, old * 0.7 * stroke(p, vec2(0.0, 2.05), vec2(0.42, 2.03), 0.014));
+            // щетина — штрихом по челюсти
+            float jaw = smoothstep(1.0, 0.72, uv.y) * smoothstep(0.10, 0.22, abs(uv.y - 0.80) + 0.55 * max(0.0, p.x - 0.12));
+            float hatch = smoothstep(0.55, 0.75, abs(fract((uv.x + uv.y * 0.6) * 9.0) - 0.5) * 2.0);
+            ink = max(ink, look2.z * 0.55 * jaw * hatch);
+            return clamp(ink, 0.0, 1.0) * 0.97;
+        }
+
+        """;
+
+    private static readonly StringName ВИД = "look", ВИД2 = "look2", ЖИВОЕ = "alive";
+
+    /// <summary>Нарисовать соседу лицо: черты, говорит ли, своя фаза (моргает вразнобой).</summary>
+    public static void Лицо(MeshInstance3D тело, Черты ч, bool говорит, float фаза)
+    {
+        тело.SetInstanceShaderParameter(ВИД, new Vector4(ч.брови, ч.густые, ч.глаза, ч.рот));
+        тело.SetInstanceShaderParameter(ВИД2, new Vector4(ч.морщины, ч.женское ? 1 : 0, ч.щетина, ч.усы ? 1 : 0));
+        тело.SetInstanceShaderParameter(ЖИВОЕ, new Vector2(говорит ? 1 : 0, фаза));
+    }
+
+    /// <summary>Зона лица в теле автора — на ней рисуются черты.</summary>
+    public const string ЗОНА_ЛИЦА = "face zone";
+
+    /// <summary>Развёртка лица — проекцией спереди, по рамке зоны: вверх — самая
+    /// длинная сторона, вбок — та, что посередине тела (лицо симметрично).</summary>
+    private static void Развёртка_лица(Godot.Collections.Array массивы)
+    {
+        var т = массивы[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var р = new Aabb(т[0], Vector3.Zero);
+        foreach (var в in т)
+            р = р.Expand(в);
+        int вверх = (int)р.Size.MaxAxisIndex();
+        var прочие = new[] { 0, 1, 2 }.Where(о => о != вверх).ToArray();
+        float Мимо(int о) => Mathf.Abs(р.GetCenter()[о]) / Mathf.Max(р.Size[о], 1e-9f);
+        int вбок = Мимо(прочие[0]) < Мимо(прочие[1]) ? прочие[0] : прочие[1];
+        float пол = р.Size[вбок] / 2;
+        массивы[(int)Mesh.ArrayType.TexUV] = т.Select(в =>
+            new Vector2((в[вбок] - р.GetCenter()[вбок]) / пол, (в[вверх] - р.Position[вверх]) / пол)).ToArray();
+    }
+
+    private static bool _рисованные;
+
+    /// <summary>Рисованный вид людей — всем материалам, нынешним и будущим (`ДомУзел.Вид_поставить`).</summary>
+    public static void Рисованными(bool да)
+    {
+        _рисованные = да;
+        foreach (var м in _материалы.Values)
+            м.SetShaderParameter("drawn", да);
     }
 
     private static Shader? _шейдер;
@@ -194,7 +329,8 @@ public static class Люди
         скелет.AddChild(кисть);
         var левая = new BoneAttachment3D { Name = "кисть_левая", BoneName = ЛЕВАЯ };
         скелет.AddChild(левая);
-        return new Модель(корень, игрок, скелет, кисть, левая);
+        var тело = скелет.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().FirstOrDefault(м => м.Mesh == _тело);
+        return new Модель(корень, игрок, скелет, кисть, левая, тело);
     }
 
     /// <summary>
@@ -221,6 +357,73 @@ public static class Люди
             return Transform3D.Identity;
         var влево = скелет.GetBoneGlobalRest(л).Origin - скелет.GetBoneGlobalRest(п).Origin;
         return new Transform3D(new Basis(Vector3.Up, Mathf.Atan2(влево.Z, влево.X)), Vector3.Zero);
+    }
+
+    // ---------------------------------------------------------- ладонь (22.12)
+
+    private static readonly Dictionary<(string, double, float), Vector3?> _ладони = new();
+
+    /// <summary>Середина правой ладони в осях кости кисти: от запястья к среднему
+    /// пальцу на `Суставы3D.ЛАДОНЬ` метров (в единицах скелета).</summary>
+    public static Vector3 Ладонь_в_кисти(Skeleton3D скелет, float вылет = Суставы3D.ЛАДОНЬ)
+    {
+        int палец = скелет.FindBone("mixamorig_RightHandMiddle1");
+        var куда = палец >= 0 ? скелет.GetBoneRest(палец).Origin : Vector3.Up;
+        return куда.Normalized() * (вылет / _масштаб);
+    }
+
+    /// <summary>Где середина правой ладони в миг <paramref name="t"/> клипа —
+    /// в осях того, в ком стоит модель (фигура лицом в −Z), м. Клипа нет — null.</summary>
+    public static Vector3? Ладонь_в_касании(string клип, double t, float вылет = Суставы3D.ЛАДОНЬ)
+    {
+        if (_ладони.TryGetValue((клип, t, вылет), out var готова))
+            return готова;
+        Vector3? где = null;
+        if (_клипы?.HasAnimation(клип) == true && _основа is not null)
+        {
+            var образец = _основа.Instantiate<Node3D>();
+            if (образец.FindChildren("*", "Skeleton3D", true, false).Cast<Skeleton3D>().FirstOrDefault() is { } скелет
+                && скелет.FindBone(КИСТЬ) is >= 0 and var кисть)
+            {
+                образец.Scale = Vector3.One * _масштаб;
+                образец.RotationDegrees = new Vector3(0, 180, 0);
+                var поза = Поза_клипа(_клипы.GetAnimation(клип), скелет, кисть, t);
+                var путь = Transform3D.Identity;
+                for (Node? у = скелет; у is Node3D н; у = н == образец ? null : н.GetParent())
+                    путь = н.Transform * путь;
+                где = путь * (поза * Ладонь_в_кисти(скелет, вылет));
+            }
+            образец.Free();
+        }
+        _ладони[(клип, t, вылет)] = где;
+        return где;
+    }
+
+    /// <summary>Поза кости в миг клипа, в осях скелета: по дорожкам, без проигрывателя.</summary>
+    private static Transform3D Поза_клипа(Animation клип, Skeleton3D скелет, int кость, double t)
+    {
+        var вращ = new Dictionary<string, int>(System.StringComparer.Ordinal);
+        var сдвиг = new Dictionary<string, int>(System.StringComparer.Ordinal);
+        for (int т = 0; т < клип.GetTrackCount(); т++)
+        {
+            string путь = клип.TrackGetPath(т).ToString();
+            string имя = путь[(путь.LastIndexOf(':') + 1)..];
+            if (клип.TrackGetType(т) == Animation.TrackType.Rotation3D)
+                вращ[имя] = т;
+            else if (клип.TrackGetType(т) == Animation.TrackType.Position3D)
+                сдвиг[имя] = т;
+        }
+        var поза = Transform3D.Identity;
+        for (int b = кость; b >= 0; b = скелет.GetBoneParent(b))
+        {
+            var покой = скелет.GetBoneRest(b);
+            string имя = скелет.GetBoneName(b);
+            var своя = new Transform3D(
+                вращ.TryGetValue(имя, out int тр) ? new Basis(клип.RotationTrackInterpolate(тр, t)) : покой.Basis,
+                сдвиг.TryGetValue(имя, out int тс) ? клип.PositionTrackInterpolate(тс, t) : покой.Origin);
+            поза = своя * поза;
+        }
+        return поза;
     }
 
     private static bool Загрузить()
@@ -719,12 +922,15 @@ public static class Люди
             if (прятать.Contains(зона))
                 continue;
             var формат = исходная.SurfaceGetFormat(s) & Mesh.ArrayFormat.FlagUse8BoneWeights;
-            сетка.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, исходная.SurfaceGetArrays(s), flags: формат);
+            var массивы = исходная.SurfaceGetArrays(s);
+            if (зона == ЗОНА_ЛИЦА)
+                Развёртка_лица(массивы);
+            сетка.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, массивы, flags: формат);
             int новая = сетка.GetSurfaceCount() - 1;
             сетка.SurfaceSetName(новая, зона);
             var свой = Свой(исходная, s);
             сетка.SurfaceSetMaterial(новая, ТЕЛО.зоны.TryGetValue(зона, out var краска)
-                ? Краской(краска, свой, 1f)
+                ? Краской(краска, свой, 1f, лицо: зона == ЗОНА_ЛИЦА)
                 : Краской(Краска.СВОЯ, свой, 1f));
         }
         return сетка;
@@ -746,15 +952,17 @@ public static class Люди
     }
 
     /// <summary>Материал краски: один на все одинаковые — цвета соседа идут через instance uniform.</summary>
-    private static ShaderMaterial Краской(Краска краска, Color свой, float доля)
+    private static ShaderMaterial Краской(Краска краска, Color свой, float доля, bool лицо = false)
     {
-        string ключ = $"{(int)краска}|{свой.ToHtml()}|{доля:0.000}";
+        string ключ = $"{(int)краска}|{свой.ToHtml()}|{доля:0.000}|{лицо}";
         if (_материалы.TryGetValue(ключ, out var м))
             return м;
         м = new ShaderMaterial { Shader = _шейдер };
         м.SetShaderParameter("role", (int)краска);
         м.SetShaderParameter("own", свой);
         м.SetShaderParameter("shade", доля);
+        м.SetShaderParameter("drawn", _рисованные);
+        м.SetShaderParameter("face_zone", лицо);
         _материалы[ключ] = м;
         return м;
     }

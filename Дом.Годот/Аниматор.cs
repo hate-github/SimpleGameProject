@@ -93,6 +93,11 @@ public partial class Аниматор : Node
     /// в смешение выхода.</summary>
     public bool Разовое_идёт => _разово is not null;
 
+    /// <summary>Сколько секунд клипа разового прошло; играет не разовое или
+    /// заглушка — null (рука к цели: `Сосед3D.Достать_кадр`).</summary>
+    public double? Разовое_где
+        => _разово is not null && _клип && Проигрыватель is { } п && п.IsPlaying() ? п.CurrentAnimationPosition : null;
+
     /// <summary>Играется ли настоящий клип, а не заглушка.</summary>
     public bool клип => _клип;
 

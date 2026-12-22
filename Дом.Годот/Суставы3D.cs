@@ -1,0 +1,368 @@
+// Суставы соседа поверх клипа (22.12.2026): рука достаёт до настоящей точки
+// в мире — товара на полке, кнопки звонка, ленты, створки — и ни в одном
+// клипе не проходит сквозь тело. Правило — `Дом.Экран/РукиТела.cs`, здесь
+// только кости.
+//
+// Порядок за кадр: наклон к далёкой цели (спина, три кости поровну), рука
+// к цели, обе руки мимо тела. Стоит после `Взгляд3D`: тот доворачивает верх
+// спины вместе с плечами, и мерить руку надо уже там.
+//
+// Форма туловища снимается один раз — с вершин куртки и штанов, по костям
+// привязки (`Skin`), а не по покою скелета: покой у файла автора бывает
+// развёрнут (`Люди.Лицом_вперёд`), а привязка всегда та, в которой одевали.
+//
+// Рука к цели — сдвигом, а не приклеиванием: на сколько ладонь клипа
+// в миг касания (`Анимации.Касание`) не доходит до точки, на столько
+// и сдвинут весь замах. Клип остаётся собой — кулак стучит трижды,
+// а не липнет к двери.
+
+using Godot;
+using Дом.Экран;
+using Ч = System.Numerics;
+
+namespace Дом.Годот;
+
+public partial class Суставы3D : SkeletonModifier3D
+{
+    private const string К = "mixamorig_";
+    private static readonly string[] ТУЛОВИЩЕ = { "Hips", "Spine", "Spine1", "Spine2" };
+    private static readonly string[] СЛЕДОМ = { "Spine", "Spine1", "Spine2", "Neck" };
+
+    /// <summary>От запястья до середины ладони, м: брать — ладонью.</summary>
+    public const float ЛАДОНЬ = 0.09f;
+    /// <summary>Круче не наклоняется: дальше человек шагнул бы.</summary>
+    public const float НАКЛОН_ПРЕДЕЛ = 0.75f;
+    /// <summary>Наклона мало — таз вперёд не дальше этого, м: стопы стоят.</summary>
+    public const float ПОДАТЬСЯ_ДО = 0.14f;
+    /// <summary>За вещью ниже этого — приседает, м от пола; и ниже чем на столько — нет.</summary>
+    public const float ПРИСЕСТЬ_НИЖЕ = 0.95f, ПРИСЕСТЬ_ДО = 0.4f;
+
+    /// <summary>Сдвиг правой кисти в мире и его доля (0…1) — ставит `Сосед3D`.</summary>
+    public Vector3 Сдвиг { get; set; }
+    public float Доля { get; set; }
+    /// <summary>Выключить — стенд показывает «как было».</summary>
+    public bool Мимо_тела { get; set; } = true;
+
+    private sealed class Кости
+    {
+        public int плечо = -1, локоть = -1, кисть = -1, палец = -1;
+        public float поворот;            // локоть сейчас отведён на столько
+        public Vector3 наружу;           // кисть вынута из тела на столько
+        public Ч.Vector3 отведена;       // вся рука отведена от бока
+    }
+
+    private readonly Кости[] _руки = { new(), new() };        // правая, левая
+    private readonly int[] _тело = { -1, -1, -1, -1 };
+    private readonly Кости[] _ноги = { new(), new() };
+    private readonly ТелоСейчас _сейчас = new();
+    private bool _есть;
+    private ulong _был_кадр;
+
+    private static Dictionary<string, ФормаЧасти>? _форма;
+
+    /// <summary>Насколько руки в теле сейчас, м (стенд): до правки и после.</summary>
+    public float Было_в_теле { get; private set; }
+    public float Стало_в_теле { get; private set; }
+
+    public override void _Ready()
+    {
+        if (GetSkeleton() is not { } скелет)
+            return;
+        for (int i = 0; i < 4; i++)
+            _тело[i] = скелет.FindBone(К + ТУЛОВИЩЕ[i]);
+        foreach (var (р, сторона) in new[] { (_руки[0], "Right"), (_руки[1], "Left") })
+        {
+            р.плечо = скелет.FindBone(К + сторона + "Arm");
+            р.локоть = скелет.FindBone(К + сторона + "ForeArm");
+            р.кисть = скелет.FindBone(К + сторона + "Hand");
+            р.палец = скелет.FindBone(К + сторона + "HandMiddle1");
+        }
+        foreach (var (н, сторона) in new[] { (_ноги[0], "Right"), (_ноги[1], "Left") })
+        {
+            н.плечо = скелет.FindBone(К + сторона + "UpLeg");
+            н.локоть = скелет.FindBone(К + сторона + "Leg");
+            н.кисть = скелет.FindBone(К + сторона + "Foot");
+        }
+        _форма ??= Снять_форму(скелет);
+        _есть = _форма.Count > 0 && _тело.All(к => к >= 0) && _руки.Concat(_ноги).All(р => р.плечо >= 0 && р.локоть >= 0 && р.кисть >= 0);
+    }
+
+    // ------------------------------------------------------------ форма
+
+    private static Dictionary<string, ФормаЧасти> Снять_форму(Skeleton3D скелет)
+    {
+        var форма = new Dictionary<string, ФормаЧасти>(System.StringComparer.Ordinal);
+        float м = скелет.GlobalBasis.Scale.X;
+        var точки = ТУЛОВИЩЕ.ToDictionary(т => т, _ => new List<Ч.Vector3>(), System.StringComparer.Ordinal);
+        var рукав = new Dictionary<string, List<(float д, float r)>>(System.StringComparer.Ordinal);
+        var след = new Dictionary<string, Ч.Vector3>(System.StringComparer.Ordinal);
+        foreach (var меш in скелет.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>())
+        {
+            if (!меш.Visible || меш.Skin is not { } кожа || меш.Mesh is not ArrayMesh сетка)
+                continue;
+            var имена = new string[кожа.GetBindCount()];
+            for (int b = 0; b < имена.Length; b++)
+            {
+                string имя = кожа.GetBindName(b);
+                if (имя.Length == 0 && кожа.GetBindBone(b) is >= 0 and var кость)
+                    имя = скелет.GetBoneName(кость);
+                имена[b] = имя;
+            }
+            // место следующей кости в осях этой — по привязкам одной и той же вещи:
+            // у шапки и у куртки начало сетки разное, и смешивать их нельзя
+            for (int i = 0; i < ТУЛОВИЩЕ.Length; i++)
+            {
+                int своя = System.Array.IndexOf(имена, К + ТУЛОВИЩЕ[i]), дальше = System.Array.IndexOf(имена, К + СЛЕДОМ[i]);
+                if (своя >= 0 && дальше >= 0)
+                    след.TryAdd(ТУЛОВИЩЕ[i], Ч_(кожа.GetBindPose(своя) * кожа.GetBindPose(дальше).AffineInverse().Origin * м));
+            }
+            for (int s = 0; s < сетка.GetSurfaceCount(); s++)
+            {
+                var части = сетка.SurfaceGetArrays(s);
+                var верш = части[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                var кости = части[(int)Mesh.ArrayType.Bones].AsInt32Array();
+                var веса = части[(int)Mesh.ArrayType.Weights].AsFloat32Array();
+                if (верш.Length == 0 || кости.Length == 0)
+                    continue;
+                int n = кости.Length / верш.Length;
+                for (int v = 0; v < верш.Length; v++)
+                {
+                    int лучший = 0;
+                    for (int k = 1; k < n; k++)
+                        if (веса[v * n + k] > веса[v * n + лучший])
+                            лучший = k;
+                    int bind = кости[v * n + лучший];
+                    string имя = имена[bind];
+                    if (имя is К + "RightArm" or К + "RightForeArm")
+                    {
+                        // рукав: насколько он толще кости — доля вдоль кости и радиус
+                        int дальше = System.Array.IndexOf(имена, имя == К + "RightArm" ? К + "RightForeArm" : К + "RightHand");
+                        if (дальше >= 0)
+                        {
+                            var конец = кожа.GetBindPose(bind) * кожа.GetBindPose(дальше).AffineInverse().Origin;
+                            var т = кожа.GetBindPose(bind) * верш[v];
+                            float д = т.Dot(конец) / конец.LengthSquared();
+                            if (!рукав.TryGetValue(имя, out var р))
+                                рукав[имя] = р = new();
+                            р.Add((д, (т - конец * д).Length() * м));
+                        }
+                    }
+                    if (имя.StartsWith(К) && точки.TryGetValue(имя[К.Length..], out var список))
+                        список.Add(Ч_(кожа.GetBindPose(bind) * верш[v] * м));
+                }
+            }
+        }
+        for (int i = 0; i < ТУЛОВИЩЕ.Length; i++)
+        {
+            if (!след.TryGetValue(ТУЛОВИЩЕ[i], out var к) || точки[ТУЛОВИЩЕ[i]].Count < 20)
+                continue;
+            float длина = к.Length();
+            // подол куртки и таз — ниже кости бёдер; верх — до шеи
+            float от = i == 0 ? -0.16f : -0.01f;
+            форма[ТУЛОВИЩЕ[i]] = new ФормаЧасти(ТУЛОВИЩЕ[i], к, точки[ТУЛОВИЩЕ[i]], от, длина + 0.01f);
+        }
+        Рукав_словами = string.Join("; ", рукав.Select(р => р.Key[К.Length..] + ": " + string.Join(" ", Enumerable.Range(0, 5).Select(i =>
+        {
+            var тут = р.Value.Where(т => (int)(т.д * 5) == i && т.д >= 0).Select(т => т.r).Order().ToList();
+            return тут.Count == 0 ? "—" : $"{тут[тут.Count / 2] * 100:0.0}";
+        }))));
+        return форма;
+    }
+
+    /// <summary>Радиус рукава по пятым долям плеча и предплечья, см — с него
+    /// взяты `РукаТела.РУКАВ_*` (стенд печатает).</summary>
+    public static string Рукав_словами { get; private set; } = "";
+
+    /// <summary>Радиус одежды по кругу посередине каждой части (стенд, проба).</summary>
+    public static string Форма_словами()
+        => _форма is null ? "нет" : string.Join("; ", _форма.Values.Select(ф =>
+            $"{ф.кость} {ф.от:0.00}…{ф.до:0.00}: " + string.Join(" ", Enumerable.Range(0, 8).Select(у =>
+                $"{ф.Радиус((ф.от + ф.до) / 2, у * Mathf.Tau / 8) * 100:0}"))));
+
+    // ------------------------------------------------------------ кадр
+
+    public override void _ProcessModification()
+    {
+        // вне дерева — фигура прежнего мира (см. `Взгляд3D`)
+        if (!_есть || GetSkeleton() is not { } скелет || !скелет.IsInsideTree())
+            return;
+        ulong кадр = Time.GetTicksUsec();
+        float dt = Mathf.Min((кадр - _был_кадр) / 1e6f, 0.1f);
+        bool впервые = _был_кадр == 0;
+        _был_кадр = кадр;
+        bool тянется = Доля > 0.001f && Сдвиг.LengthSquared() > 1e-6f;
+        var мир = скелет.GlobalTransform;
+        if (тянется)
+        {
+            var цель = Место_г(скелет, мир, _руки[0].кисть) + Сдвиг * Доля;
+            Присесть(скелет, мир, цель);
+            Наклониться(скелет, мир, цель);
+            _к = цель;
+        }
+        Тело_сейчас(скелет, мир);
+        for (int i = 0; i < 2; i++)
+        {
+            var р = _руки[i];
+            var была = new РукаТела(Место(скелет, мир, р.плечо), Место(скелет, мир, р.локоть), Место(скелет, мир, р.кисть));
+            var стала = i == 0 && тянется ? была.Согнуть(Ч_(_к)) : была;
+            if (i == 0)
+                Было_в_теле = стала.Задевает(_сейчас);
+            else
+                Было_в_теле = Mathf.Max(Было_в_теле, стала.Задевает(_сейчас));
+            if (Мимо_тела)
+            {
+                // плавно: клип сменился — локоть отходит, а не скачет
+                // отходит быстро, возвращается не спеша: в теле рука видна, рядом — нет
+                var наружу = Г(стала.Кисть_наружу(_сейчас));
+                float д = наружу.LengthSquared() > р.наружу.LengthSquared() ? 1f : Скоро(false);
+                р.наружу = р.наружу.Lerp(наружу, д);
+                if (р.наружу.LengthSquared() > 1e-6f)
+                    стала = стала.Согнуть(стала.кисть + Ч_(р.наружу));
+                float мимо = стала.Локоть_мимо(_сейчас, р.поворот);
+                р.поворот = Mathf.Lerp(р.поворот, мимо, Скоро(Mathf.Abs(мимо) > Mathf.Abs(р.поворот)));
+                if (Mathf.Abs(р.поворот) > 0.005f)
+                    стала = стала.Повернуть(р.поворот);
+                var отвести = стала.Отвести_мимо(_сейчас);
+                р.отведена = Ч.Vector3.Lerp(р.отведена, отвести, Скоро(отвести.LengthSquared() > р.отведена.LengthSquared()));
+                стала = стала.Отвести(р.отведена);
+            }
+            float Скоро(bool наружу) => впервые ? 1f : 1f - Mathf.Exp((наружу ? -26f : -8f) * dt);
+            float теперь = стала.Задевает(_сейчас);
+            Стало_в_теле = i == 0 ? теперь : Mathf.Max(Стало_в_теле, теперь);
+            if (стала != была)
+                Поставить(скелет, мир, р, была, стала);
+        }
+    }
+
+    private void Тело_сейчас(Skeleton3D скелет, Transform3D мир)
+    {
+        _сейчас.Сначала();
+        for (int i = 0; i < 4; i++)
+        {
+            if (!_форма!.TryGetValue(ТУЛОВИЩЕ[i], out var часть))
+                continue;
+            var т = мир * скелет.GetBoneGlobalPose(_тело[i]);
+            var к = т.Basis.Orthonormalized().GetRotationQuaternion();
+            _сейчас.Часть(часть, Ч_(т.Origin), new Ч.Quaternion(к.X, к.Y, к.Z, к.W));
+        }
+    }
+
+    private Vector3 _к;              // куда ведут запястье в этом кадре
+
+    /// <summary>Вещь низко — присесть: таз ниже, стопы на месте, колени вперёд.
+    /// Одним наклоном до нижней полки не достать, а складываться пополам
+    /// при живых коленях никто не станет.</summary>
+    private void Присесть(Skeleton3D скелет, Transform3D мир, Vector3 цель)
+    {
+        float выше_пола = Место_г(скелет, мир, _руки[0].кисть).Y + Сдвиг.Y - мир.Origin.Y;
+        float ниже = Mathf.Clamp((ПРИСЕСТЬ_НИЖЕ - выше_пола) * 1.1f, 0f, ПРИСЕСТЬ_ДО) * Доля;
+        // и наклоном не достать — подать таз вперёд, перенести вес: стопы на месте
+        float вперёд = Mathf.Clamp(Недостаёт(скелет, мир, цель) + 0.02f, 0f, ПОДАТЬСЯ_ДО) * Доля;
+        if (ниже < 0.005f && вперёд < 0.005f)
+            return;
+        var ноги = new РукаТела[2];
+        for (int i = 0; i < 2; i++)
+            ноги[i] = new РукаТела(Место(скелет, мир, _ноги[i].плечо), Место(скелет, мир, _ноги[i].локоть), Место(скелет, мир, _ноги[i].кисть));
+        // таз — и чуть назад: иначе присевший валился бы вперёд
+        var назад = (мир.Basis * Vector3.Forward with { Y = 0 }).Normalized();
+        var к_цели = ((цель - Место_г(скелет, мир, _тело[0])) with { Y = 0 }).Normalized();
+        var сдвиг = Vector3.Down * (ниже + вперёд * 0.15f) + назад * (ниже * 0.35f) + к_цели * вперёд;
+        int таз = _тело[0], отец = скелет.GetBoneParent(таз);
+        var о = мир.Basis * (отец < 0 ? Basis.Identity : скелет.GetBoneGlobalPose(отец).Basis);
+        скелет.SetBonePosePosition(таз, скелет.GetBonePosePosition(таз) + о.Inverse() * сдвиг);
+        for (int i = 0; i < 2; i++)
+        {
+            var съехала = new РукаТела(ноги[i].плечо + Ч_(сдвиг), ноги[i].локоть + Ч_(сдвиг), ноги[i].кисть + Ч_(сдвиг));
+            Поставить(скелет, мир, _ноги[i], съехала, съехала.Согнуть(ноги[i].кисть));
+        }
+    }
+
+    /// <summary>Сколько не хватает руке при самом выгодном наклоне, м (меньше нуля — достаёт).</summary>
+    private float Недостаёт(Skeleton3D скелет, Transform3D мир, Vector3 цель)
+    {
+        var р = _руки[0];
+        Vector3 п = Место_г(скелет, мир, р.плечо), л = Место_г(скелет, мир, р.локоть), к = Место_г(скелет, мир, р.кисть);
+        float длина = (п.DistanceTo(л) + л.DistanceTo(к)) * 0.97f, меньше = п.DistanceTo(цель) - длина;
+        var низ = Место_г(скелет, мир, _тело[1]);
+        var куда = (цель - низ) with { Y = 0 };
+        if (меньше <= 0 || куда.LengthSquared() < 1e-4f)
+            return меньше;
+        var ось = Vector3.Up.Cross(куда.Normalized()).Normalized();
+        for (float у = 0.05f; у <= НАКЛОН_ПРЕДЕЛ; у += 0.05f)
+            меньше = Mathf.Min(меньше, (низ + (п - низ).Rotated(ось, у)).DistanceTo(цель) - длина);
+        return меньше;
+    }
+
+    /// <summary>Рука коротка — нагнуться: спина вперёд к цели, ровно на сколько
+    /// не хватает (ищется делением пополам), не круче предела.</summary>
+    private void Наклониться(Skeleton3D скелет, Transform3D мир, Vector3 цель)
+    {
+        var р = _руки[0];
+        Vector3 п = Место_г(скелет, мир, р.плечо), л = Место_г(скелет, мир, р.локоть), к = Место_г(скелет, мир, р.кисть);
+        float длина = (п.DistanceTo(л) + л.DistanceTo(к)) * 0.97f;
+        if (п.DistanceTo(цель) <= длина)
+            return;
+        var низ = Место_г(скелет, мир, _тело[1]);
+        var куда = (цель - низ) with { Y = 0 };
+        if (куда.LengthSquared() < 1e-4f)
+            return;
+        var ось = Vector3.Up.Cross(куда.Normalized()).Normalized();       // наклон вперёд
+        float Не_хватает(float у) => (низ + (п - низ).Rotated(ось, у)).DistanceTo(цель) - длина;
+        float от = 0, до = НАКЛОН_ПРЕДЕЛ;
+        if (Не_хватает(до) > 0)
+        {
+            // и на пределе не достаёт — наклон, при котором ближе всего
+            float лучше = 0, меньше = Не_хватает(0);
+            for (float у = 0.05f; у <= НАКЛОН_ПРЕДЕЛ; у += 0.05f)
+                if (Не_хватает(у) < меньше)
+                    (лучше, меньше) = (у, Не_хватает(у));
+            до = лучше;
+        }
+        else
+            for (int k = 0; k < 8; k++)
+            {
+                float с = (от + до) / 2;
+                if (Не_хватает(с) > 0) от = с; else до = с;
+            }
+        var q = new Quaternion(ось, до / 3f);
+        for (int i = 1; i < 4; i++)
+            Повернуть_кость(скелет, мир, _тело[i], q);
+    }
+
+    /// <summary>Повернуть кость поворотом мира; что ниже по цепи — едет с ней.</summary>
+    private static void Повернуть_кость(Skeleton3D скелет, Transform3D мир, int кость, Quaternion в_мире)
+    {
+        var с = мир.Basis.Orthonormalized().GetRotationQuaternion();
+        var в_скелете = с.Inverse() * в_мире * с;
+        int отец = скелет.GetBoneParent(кость);
+        var о = отец < 0 ? Quaternion.Identity : скелет.GetBoneGlobalPose(отец).Basis.Orthonormalized().GetRotationQuaternion();
+        скелет.SetBonePoseRotation(кость, (о.Inverse() * в_скелете * о * скелет.GetBonePoseRotation(кость)).Normalized());
+    }
+
+    private static void Поставить(Skeleton3D скелет, Transform3D мир, Кости р, РукаТела была, РукаТела стала)
+    {
+        // ладонь смотрит, куда смотрела в клипе: её поворот возвращается после руки
+        var ладонь = скелет.GetBoneGlobalPose(р.кисть).Basis.Orthonormalized().GetRotationQuaternion();
+        var плечо = Дуга(Г(была.локоть - была.плечо), Г(стала.локоть - стала.плечо));
+        Повернуть_кость(скелет, мир, р.плечо, плечо);
+        Повернуть_кость(скелет, мир, р.локоть, Дуга(плечо * Г(была.кисть - была.локоть), Г(стала.кисть - стала.локоть)));
+        var предплечье = скелет.GetBoneGlobalPose(р.локоть).Basis.Orthonormalized().GetRotationQuaternion();
+        скелет.SetBonePoseRotation(р.кисть, (предплечье.Inverse() * ладонь).Normalized());
+    }
+
+    private static Quaternion Дуга(Vector3 из, Vector3 в)
+    {
+        if (из.LengthSquared() < 1e-9f || в.LengthSquared() < 1e-9f)
+            return Quaternion.Identity;
+        из = из.Normalized();
+        в = в.Normalized();
+        var ось = из.Cross(в);
+        float s = ось.Length();
+        return s < 1e-6f ? Quaternion.Identity : new Quaternion(ось / s, Mathf.Atan2(s, из.Dot(в)));
+    }
+
+    private static Vector3 Место_г(Skeleton3D скелет, Transform3D мир, int кость) => мир * скелет.GetBoneGlobalPose(кость).Origin;
+    private static Ч.Vector3 Место(Skeleton3D скелет, Transform3D мир, int кость) => Ч_(Место_г(скелет, мир, кость));
+    private static Ч.Vector3 Ч_(Vector3 в) => new(в.X, в.Y, в.Z);
+    private static Vector3 Г(Ч.Vector3 в) => new(в.X, в.Y, в.Z);
+}

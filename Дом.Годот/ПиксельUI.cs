@@ -50,6 +50,29 @@ public partial class ПиксельUI : ColorRect
     /// зерна. У стендов (`Мебель`) — нет: там доля мира своя.</summary>
     public bool Мира { get; init; }
 
+    /// <summary>Рисованный вид (`Дом.Экран.Комикс`): вместо зерна и ступеней —
+    /// ступени света с мягким краем, провал теней, уклон места и рваная рамка.
+    /// Контур и штрих кладёт мир (`Тушь3D`).</summary>
+    public bool Комиксом { get; set; }
+
+    private static readonly StringName УКЛОН_ТЕНЬ = "tone_shade", УКЛОН_СВЕТ = "tone_light", УКЛОН_СОК = "tone_sat", ШТРИХИ = "rush";
+
+    /// <summary>Цветовой уклон места — фильтру мира, каждым кадром, пока цвет течёт.</summary>
+    public static void Цвет(Уклон у)
+    {
+        if (_мира is not { } ф || !IsInstanceValid(ф) || ф.Material is not ShaderMaterial м)
+            return;
+        м.SetShaderParameter(УКЛОН_ТЕНЬ, new Vector3(у.тень.r, у.тень.g, у.тень.b));
+        м.SetShaderParameter(УКЛОН_СВЕТ, new Vector3(у.свет.r, у.свет.g, у.свет.b));
+        м.SetShaderParameter(УКЛОН_СОК, у.насыщенность);
+    }
+
+    /// <summary>Штрихи скорости тушью по краям кадра: 0 — нет, 1 — бег.</summary>
+    public static void Штрихи(float сколько) => (_мира?.Material as ShaderMaterial)?.SetShaderParameter(ШТРИХИ, сколько);
+
+    /// <summary>Ручка шейдера — подбору вида (проба).</summary>
+    public static void Ручка(string имя, float сколько) => (_мира?.Material as ShaderMaterial)?.SetShaderParameter(имя, сколько);
+
     /// <summary>Своя доля игрока для мира («чёткость» на весь экран; в окне —
     /// единица). Ставит `Настроить.Окно`.</summary>
     public static double Чёткость { get; set; } = 1;
@@ -91,8 +114,9 @@ public partial class ПиксельUI : ColorRect
             return;
         м.SetShaderParameter("lines", (float)System.Math.Max(0, Строк));
         м.SetShaderParameter("levels", (float)System.Math.Max(0, Оттенков));
+        м.SetShaderParameter("comic", Комиксом);
         м.SetShaderParameter("dither", System.Math.Clamp(Дизеринг, 0f, 1f));
-        Visible = !_заслонён && (Строк > 0 || Оттенков > 0 || _тело);
+        Visible = !_заслонён && (Комиксом || Строк > 0 || Оттенков > 0 || _тело);
         if (Мира && IsInsideTree())
             Доля_мира(GetViewport());
     }
@@ -179,6 +203,17 @@ public partial class ПиксельUI : ColorRect
         shader_type canvas_item;
 
         uniform sampler2D screen : hint_screen_texture, filter_nearest;
+        // рисованный вид (`Дом.Экран.Комикс`)
+        uniform bool comic = false;
+        uniform vec3 tone_shade = vec3(1.0);
+        uniform vec3 tone_light = vec3(1.0);
+        uniform float tone_sat = 1.3;
+        uniform float bands = 6.0;
+        uniform float band_mix = 0.7;
+        uniform float gain = 1.12;
+        uniform float crush = 0.07;
+        uniform float frame = 1.0;
+        uniform float rush = 0.0;
         uniform float lines = 320.0;
         uniform float levels = 16.0;
         uniform float dither = 0.35;
@@ -195,11 +230,58 @@ public partial class ПиксельUI : ColorRect
             3.0, 11.0, 1.0, 9.0,
             15.0, 7.0, 13.0, 5.0);
 
+        float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+
+        float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+
+        // рваный край: крупная волна и мелкие зубцы вдоль стороны кадра
+        float rag(float t, float seed) {
+            float i = floor(t); float f = fract(t);
+            float big = mix(hash(i + seed), hash(i + 1.0 + seed), f * f * (3.0 - 2.0 * f));
+            float t2 = t * 5.3; float i2 = floor(t2); float f2 = fract(t2);
+            return big * 0.7 + mix(hash(i2 + seed * 3.0), hash(i2 + 1.0 + seed * 3.0), f2) * 0.3;
+        }
+
+        vec3 draw(vec3 c, vec2 uv, vec2 size) {
+            c *= gain;
+            float l = luma(c);
+            // ступени света с мягким краем: краска ложится плоскостями
+            float s = sqrt(clamp(l, 0.0, 1.0)) * bands;
+            float f = fract(s);
+            float q = (floor(s) + smoothstep(0.35, 0.65, f)) / bands;
+            float lq = mix(l, q * q, band_mix);
+            lq = max(0.0, lq - crush * (1.0 - smoothstep(0.0, 0.35, lq)) * 0.6);
+            c *= l > 0.001 ? lq / l : 0.0;
+            // уклон места: тени — в одно, света — в другое; яркость та же
+            vec3 tone = mix(tone_shade, tone_light, smoothstep(0.05, 0.55, lq));
+            c *= tone / max(0.001, luma(tone));
+            float m = luma(c);
+            c = max(vec3(0.0), mix(vec3(m), c, tone_sat));
+            // рваная рамка тушью: зубцы не толще сотой доли кадра
+            float e = size.y;
+            vec2 p = uv * size / e;
+            float ax = size.x / e;
+            float d = min(min(p.x - rag(p.y * 9.0, 1.0) * 0.016, ax - p.x - rag(p.y * 9.0, 7.0) * 0.016),
+                          min(p.y - rag(p.x * 9.0, 13.0) * 0.014, 1.0 - p.y - rag(p.x * 9.0, 19.0) * 0.014));
+            float ink = mix(1.0, smoothstep(0.0, 0.0025, d), frame);
+            // бег: клинья тушью от края к середине, сменяются десять раз в секунду
+            if (rush > 0.0) {
+                vec2 q = uv * 2.0 - 1.0;
+                float a = atan(q.y, q.x) * 14.0;
+                float k = floor(a);
+                float seed = hash(k + floor(TIME * 10.0) * 17.0);
+                float from = 1.42 - 0.42 * seed * rush;
+                float w = (length(q) - from) * 1.6;
+                ink *= seed > 0.62 ? 1.0 - smoothstep(-0.03, 0.03, w - abs(fract(a) - 0.5)) * 0.85 : 1.0;
+            }
+            return c * ink;
+        }
+
         void fragment() {
             vec2 size = vec2(textureSize(screen, 0));
             float px = lines > 0.0 ? max(1.0, floor(size.y / lines + 0.5)) : 1.0;
             vec2 cell = floor(FRAGCOORD.xy / px);
-            vec2 uv = (cell + 0.5) * px / size;
+            vec2 uv = comic ? SCREEN_UV : (cell + 0.5) * px / size;
             vec3 c = texture(screen, uv).rgb;
             // цвета расходятся от середины: красный наружу, синий внутрь
             if (chroma > 0.001) {
@@ -227,7 +309,9 @@ public partial class ПиксельUI : ColorRect
             if (cold > 0.001) {
                 c = mix(c, c * vec3(0.8, 0.94, 1.16) + vec3(0.0, 0.008, 0.03), clamp(cold, 0.0, 1.0));
             }
-            if (levels > 0.0) {
+            if (comic) {
+                c = draw(c, uv, size);
+            } else if (levels > 0.0) {
                 int i = int(mod(cell.x, 4.0)) + int(mod(cell.y, 4.0)) * 4;
                 float d = (BAYER[i] / 16.0 - 0.5) / levels * dither;
                 c = floor((c + d) * levels + 0.5) / levels;
