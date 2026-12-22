@@ -130,6 +130,9 @@ public partial class ПоходUI : PanelContainer
 
     /// <summary>Чьё лицо в открытом окне (id соседа, продавца) — или null.</summary>
     public string? Лицо => Visible ? _лицо : null;
+
+    /// <summary>Закрывает его только ответ (сценарий, поборы).</summary>
+    public bool Без_выхода => _без_выхода;
     /// <summary>Заголовок открытого окна (пробы).</summary>
     public string Заголовок => _заголовок.Text;
 

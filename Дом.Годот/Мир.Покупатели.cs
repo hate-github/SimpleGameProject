@@ -253,6 +253,10 @@ public partial class Мир
         return (где, лицом);
     }
 
+    /// <summary>Фигура жильца или прохожего в зале — пока он не вышел.</summary>
+    private Сосед3D? В_зале_по_id(string id)
+        => _в_зале.FirstOrDefault(п => п.id == id) is { } п && IsInstanceValid(п.ф) ? п.ф : null;
+
     /// <summary>Место покупателя в очереди: по порядку, за героем, пока его товар на ленте.</summary>
     private int Место_в_очереди(Покупатель п) => _очередь_зала.IndexOf(п) + (Касса_героя ? 1 : 0);
 
@@ -390,6 +394,8 @@ public partial class Мир
                 _очередь_зала.Remove(п);
                 continue;
             }
+            if (Держит_разговор(п.id))
+                continue;                       // говорит с героем — покупки подождут
             switch (п.этап)
             {
                 case Этап.Входит:
