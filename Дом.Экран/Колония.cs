@@ -32,6 +32,8 @@ public sealed class Колония
     private readonly Dictionary<string, IReadOnlyList<ШагЗала>> _сцены = new(StringComparer.Ordinal);
     public IReadOnlyDictionary<string, string> мысли { get; }
     public string дома { get; }
+    /// <summary>Продолжил жизнь после двери: первая мысль у своей постели.</summary>
+    public string после_двери { get; }
     public IReadOnlyList<string> титры { get; }
     public string последняя { get; }
 
@@ -41,6 +43,7 @@ public sealed class Колония
             _сцены[с] = СЛОВА.Шаги(о[с]!.AsArray());
         мысли = о["мысли"]!.AsObject().ToDictionary(п => п.Key, п => п.Value!.GetValue<string>(), StringComparer.Ordinal);
         дома = о["дома"]!.GetValue<string>();
+        после_двери = о["после_двери"]!.GetValue<string>();
         титры = о["титры"]!.AsArray().Select(x => x!.GetValue<string>()).ToList();
         последняя = о["последняя"]!.GetValue<string>();
     }
