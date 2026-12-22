@@ -147,11 +147,32 @@ public static partial class Проверки
         if (!File.ReadAllText(Path.Combine(годот, "Мир.cs")).Contains("Стены_квартиры(с, y, дальняя);", StringComparison.Ordinal))
             плохо.Add("своя квартира без вещей на стенах: Стены_квартиры не зовётся");
         string мир_cs = File.ReadAllText(Path.Combine(годот, "Мир.cs"));
-        foreach (var нужно in new[] { "Абажур(_лампочка.Position);", "Абажур_свет(что.свет);", "Занавески(с, lx, z, y, ширина);" })
+        foreach (var нужно in new[] { "Абажур(_лампочка.Position);", "Абажур_свет(что.свет);", "Занавески(стена, y, ширина, Простенки(з, стена));" })
             if (!мир_cs.Contains(нужно, StringComparison.Ordinal))
                 плохо.Add($"своя квартира: мир не зовёт {нужно.Split('(')[0]} — абажур и занавески (ночь 02.12, блок 10)");
         if (!File.ReadAllText(Path.Combine(годот, "ДомУзел.cs")).Contains("_мир.Час_квартиры(", StringComparison.Ordinal))
             плохо.Add("ходики стоят: узел не говорит миру час героя (Час_квартиры)");
+
+        // торец секции глухой (22.12, автор: «почему в главной комнате с компьютером есть
+        // окно, если там должна быть стена с соседской квартирой другого подъезда»): окна
+        // своей квартиры — только на улицу, в фасадной стене, а торец сплошной
+        foreach (var сцена in new[] { "квартира_ближняя.tscn", "квартира_дальняя.tscn" })
+        {
+            string т = File.ReadAllText(Path.Combine(годот, сцена)).Replace("\r\n", "\n");
+            double[] Место(Match м) => м.Groups[2].Value.Split(',').Select(ч => double.Parse(ч, CultureInfo.InvariantCulture)).ToArray();
+            var окна = Regex.Matches(т, @"\[node name=""(окно[^""]*)""[^\n]*\ntransform = Transform3D\(([^)]*)\)");
+            if (окна.Count == 0)
+                плохо.Add($"{сцена}: в квартире ни одного окна");
+            foreach (Match о in окна)
+                if (Место(о) is var в && (в[9] > 6.0 || Math.Abs(в[11]) < 5.4))
+                    плохо.Add($"{сцена}: «{о.Groups[1].Value}» (lx {в[9]:0.00}, z {в[11]:0.00}) — не в стене на улицу: за торцом квартира соседнего подъезда");
+            var торец = Regex.Matches(т, @"\[node name=""(стена_торец[^""]*)""[^\n]*\ntransform = Transform3D\(([^)]*)\)\nmesh = SubResource\(""([^""]+)""\)")
+                .Select(м => (z: Место(м)[11], размер: Regex.Match(т, $@"id=""{м.Groups[3].Value}""\]\nsize = Vector3\(([^)]*)\)").Groups[1].Value
+                                                    .Split(',').Select(ч => double.Parse(ч, CultureInfo.InvariantCulture)).ToArray()))
+                .Where(к => к.размер[1] > 2.5).ToList();
+            if (торец.Sum(к => к.размер[2]) < 5.2)
+                плохо.Add($"{сцена}: торцевая стена не сплошная — {торец.Sum(к => к.размер[2]):0.00} м во всю высоту из 5.3");
+        }
 
         string стены = File.ReadAllText(Path.Combine(годот, "Мир.Стены.cs"));
         // модели автора 03.12: ковёр на стене, ведро с пятью уровнями воды (раздел
@@ -419,7 +440,7 @@ public static partial class Проверки
             плохо.Add("фон: ворона — не в метель днём во дворе (или в буран)");
         // снег на отливе своего окна — тем же счётом, что у входа, по дням метели
         if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs")).Contains("_мир.Снег_на_отливе(Дом.Экран.Фон.Намело(", StringComparison.Ordinal)
-            || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.cs")).Contains("Снег_на_отливе(с, lx, z, y, ширина);", StringComparison.Ordinal))
+            || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.cs")).Contains("Снег_на_отливе(стена, y, ширина);", StringComparison.Ordinal))
             плохо.Add("снег на отливе: не ставится или не растёт по дням");
         // собака: до метели лает днём во дворе; первые три ночи метели воет, потом тишина
         if (Дом.Экран.Фон.Собака(0, 12, true, false) != "лай" || Дом.Экран.Фон.Собака(0, 12, false, true) is not null

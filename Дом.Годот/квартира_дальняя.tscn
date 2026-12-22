@@ -1,4 +1,4 @@
-[gd_scene load_steps=46 format=3 uid="uid://bКвартираДальняя"]
+[gd_scene load_steps=43 format=3 uid="uid://bКвартираДальняя"]
 
 [sub_resource type="BoxMesh" id="Box_0"]
 size = Vector3(6.53, 0.2, 5.18)
@@ -13,16 +13,7 @@ size = Vector3(6.53, 0.2, 5.18)
 size = Vector3(1.1, 0.2, 4.66)
 
 [sub_resource type="BoxMesh" id="Box_4"]
-size = Vector3(0.22, 2.6, 0.76)
-
-[sub_resource type="BoxMesh" id="Box_5"]
-size = Vector3(0.22, 0.85, 1.6)
-
-[sub_resource type="BoxMesh" id="Box_6"]
-size = Vector3(0.22, 0.5, 1.6)
-
-[sub_resource type="BoxMesh" id="Box_7"]
-size = Vector3(0.22, 2.6, 2.96)
+size = Vector3(0.22, 2.6, 5.32)
 
 [sub_resource type="BoxMesh" id="Box_8"]
 size = Vector3(0.77, 2.6, 0.22)
@@ -154,20 +145,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.55, 2.7, -1.37)
 mesh = SubResource("Box_3")
 
 [node name="стена_торец4" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.64, 1.3, 0.82)
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.64, 1.3, 3.1)
 mesh = SubResource("Box_4")
-
-[node name="стена_торец5" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.64, 0.425, 2)
-mesh = SubResource("Box_5")
-
-[node name="стена_торец6" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.64, 2.35, 2)
-mesh = SubResource("Box_6")
-
-[node name="стена_торец7" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.64, 1.3, 4.28)
-mesh = SubResource("Box_7")
 
 [node name="стена_фасад8" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.165, 1.3, 5.65)
@@ -316,9 +295,6 @@ mesh = SubResource("Box_43")
 [node name="кафель_пол44" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.03, -0.098, 2.36)
 mesh = SubResource("Box_44")
-
-[node name="окно_торец" type="Marker3D" parent="."]
-transform = Transform3D(9.79717e-17, 0, 1.6, 0, 1, 0, -1, 0, 6.12323e-17, 6.64, 0, 2)
 
 [node name="окно_кухня" type="Marker3D" parent="."]
 transform = Transform3D(1.2, 0, 0, 0, 1, 0, -0, 0, 1, 1.15, 0, 5.65)

@@ -825,7 +825,7 @@ public static partial class Проверки
             string мир_т = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.cs"));
             string стены_т = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.Стены.cs"));
             if (!узел_т.Contains("_мир.Тряпки_в_раме(Дом.Экран.Фон.Тряпки_в_раме(комната.утепление));", StringComparison.Ordinal)
-                || !мир_т.Contains("Тряпки_построить(с, lx, z, y, ширина);", StringComparison.Ordinal)
+                || !мир_т.Contains("Тряпки_построить(стена, y, ширина);", StringComparison.Ordinal)
                 || !стены_т.Contains("кусок.Visible = сторон >= 3 && (сторона != 3 || сторон >= 4);", StringComparison.Ordinal))
                 плохо.Add("сценарий пролога: щели заткнули — а в раме не видно ни тряпки (узел не зовёт, мир не строит или не показывает)");
             w($"  тряпки в раме: до {тр0}, заткнул {тр1}, второй уровень {тр2} сторон");
