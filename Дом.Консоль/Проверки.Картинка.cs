@@ -161,9 +161,9 @@ public static partial class Проверки
         string края = Шейдер(подача, "КРАЯ_ШЕЙДЕР"), иней = Шейдер(подача, "ИНЕЙ_ШЕЙДЕР"), узор = Шейдер(подача, "УЗОР_ШЕЙДЕР");
         // края прозрачны целиком ровно тогда, когда нет красноты и темноты и свет полный
         if (!подача.Contains("    public static bool Края_видны(Обстановка что) => что.краснота > 0 || что.темнота > 0 || что.свет < 1;", StringComparison.Ordinal)
-            || !края.Contains("            float r = edge * red * (0.55 + 0.45 * breath);\n            float d = edge * dark * 0.9 + (1.0 - light) * 0.35;", StringComparison.Ordinal)
-            || !края.Contains("            COLOR = vec4(c, clamp(r + d, 0.0, 0.92));", StringComparison.Ordinal)
-            || Сколько(края, "uniform float") != 4)
+            || !края.Contains("            float r = edge * red * (0.55 + 0.45 * breath);\n            float d = edge * dark * 0.6 + (1.0 - light) * 0.22;", StringComparison.Ordinal)
+            || !края.Contains("            COLOR = vec4(c, clamp(r + d, 0.0, edge_max));", StringComparison.Ordinal)
+            || Сколько(края, "uniform float") != 7)
             Беда("видимость краёв считается не по тому, от чего шейдер краёв непрозрачен: условие и шейдер разошлись");
         if (!подача.Contains("        _иней.Visible = false;\n        _края.Visible = Края_видны(_что);\n    }", StringComparison.Ordinal)
             || !подача.Contains("        Ставить(_края, \"light\", что.свет);\n        _края.Visible = Края_видны(что);\n    }", StringComparison.Ordinal))
@@ -172,6 +172,28 @@ public static partial class Проверки
             || Сколько(подача, "Ставить(_иней, \"frost\"") != 1 || Сколько(подача, "Иней_ставить(_иней_сейчас);") != 2
             || !иней.Contains("if (frost <= 0.001) { COLOR = vec4(0.0); }", StringComparison.Ordinal))
             Беда("иней ставят мимо `Иней_ставить` или прячут не там, где шейдер прозрачен");
+        // ---- 4б. у края жизни мир виден (23.12.2026, автор: «даже текст не видно») ----
+        // всё худшее разом: сквозь слои видна середина, проход к ней и пол под ногами,
+        // а края всё-таки закрыты — иначе плохо не читается
+        double Сквозь(double u, double v) => Дом.Экран.КраяЭкрана.Видно(u, v, 1, 1, 0.25, 1, 1);
+        foreach (var (u, v, не_меньше, где) in new[] { (0.5, 0.5, 0.8, "середина"), (0.3, 0.5, 0.6, "слева от середины"), (0.7, 0.5, 0.6, "справа от середины"),
+                                                       (0.5, 0.2, 0.6, "над серединой"), (0.5, 0.85, 0.45, "под ногами"), (0.15, 0.5, 0.2, "у бокового края") })
+            if (Сквозь(u, v) < не_меньше)
+                Беда($"у умирающего {где} экрана виден на {Сквозь(u, v):0.00} — надо {не_меньше:0.00}: играть вслепую");
+        if (Сквозь(0.02, 0.02) > 0.45)
+            Беда($"у умирающего угол экрана виден на {Сквозь(0.02, 0.02):0.00}: по краям не видно, что плохо");
+        if (Дом.Экран.КраяЭкрана.Видно(0.02, 0.02, 0, 0, 1, 0, 0) != 1)
+            Беда("у целого экран закрыт");
+        foreach (var (имя, число) in new[] { ("_края, \"edge_from\"", "КРАЙ_С"), ("_края, \"edge_to\"", "КРАЙ_ДО"), ("_края, \"edge_max\"", "КРАЙ_НЕ_ГУЩЕ"), ("_иней, \"frost_near\"", "ИНЕЙ_С"), ("_иней, \"frost_max\"", "ИНЕЙ_НЕ_ГУЩЕ") })
+            if (!подача.Contains($"        Ставить({имя}, Дом.Экран.КраяЭкрана.{число});", StringComparison.Ordinal))
+                Беда($"слой экрана берёт число не у правила: {число}");
+        if (!края.Contains("float edge = smoothstep(edge_from, edge_to, length(p) * 1.35);", StringComparison.Ordinal)
+            || !иней.Contains("clamp(a, 0.0, 1.0) * frost_max * clamp(frost * 1.3, 0.0, 1.0));", StringComparison.Ordinal))
+            Беда("шейдер краёв или инея считает не по числам правила");
+        // строки и окна — над инеем и краснотой, веки — над всем
+        string узел_слоёв = Файл("ДомУзел.cs");
+        if (!узел_слоёв.Contains("        _панели.MoveChild(_подача, _пиксели.GetIndex() + 1);\n        _подача.Веки_поверх(_панели, _переход.GetIndex());", StringComparison.Ordinal))
+            Беда("иней и краснота ложатся поверх строк — текста не прочесть");
         // имя параметра шейдера — из кэша (ночь 09.12, Б11): дыхание краёв ставится каждый
         // кадр, а строка там, где движок ждёт StringName, — новый объект с финализатором
         if (!подача.Contains("        if (!_имена.TryGetValue(имя, out var параметр))\n            _имена[имя] = параметр = new StringName(имя);\n"
@@ -179,7 +201,7 @@ public static partial class Проверки
             || !подача.Contains("Dictionary<string, StringName> _имена\n        = new(System.StringComparer.Ordinal);", StringComparison.Ordinal))
             Беда("края и иней ставят параметр шейдера строкой — новый StringName каждый кадр");
         // ближе границы без шума на 0.1 узор прозрачен: шум границы — от 0 до 1
-        if (!иней.Contains("                float base = mix(0.95, 0.52, frost);\n                if (r <= base - 0.10) { COLOR = vec4(0.0); }", StringComparison.Ordinal)
+        if (!иней.Contains("                float base = mix(0.95, frost_near, frost);\n                if (r <= base - 0.10) { COLOR = vec4(0.0); }", StringComparison.Ordinal)
             || !иней.Contains("                    float reach = base - n * 0.10;\n                    if (r <= reach) { COLOR = vec4(0.0); }", StringComparison.Ordinal))
             Беда("иней: середина экрана, где узор прозрачен, считается целиком — или граница сдвинута");
         // узор — те же числа, что слой инея считал каждым кадром, раз на окно
@@ -195,7 +217,7 @@ public static partial class Проверки
         if (!подача.Contains("        ((ShaderMaterial)_иней.Material).SetShaderParameter(\"pattern\", _узор.GetTexture());\n        Узор_по_окну();", StringComparison.Ordinal)
             || !подача.Contains("        var окно = GetWindow().Size;", StringComparison.Ordinal)
             || !подача.Contains("        _узор.Size = размер;\n        _узор_краска.Position = Vector2.Zero;\n        _узор_краска.Size = размер;\n        _узор.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;", StringComparison.Ordinal)
-            || !подача.Contains("                к.Size = Size;\n            }\n        Узор_по_окну();\n    }", StringComparison.Ordinal)
+            || !подача.Contains("            _веки.Size = Size;\n        }\n        Узор_по_окну();\n    }", StringComparison.Ordinal)
             || Сколько(подача, "UpdateMode.Always") != 0)
             Беда("окошко узора инея не по размеру окна, не пересчитывается с окном или рисует каждый кадр");
         // в коде шейдеров (без примечаний) — ни буквы кириллицы

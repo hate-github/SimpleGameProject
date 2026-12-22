@@ -84,9 +84,27 @@ public partial class ПодачаUI : Control
         // закрывают и интерфейс, как настоящие ----
         _веки = Слой(ВЕКИ_ШЕЙДЕР);
         _веки.Visible = false;
+        // сколько закрывают края — числами правила: по ним консоль сверяет, что
+        // мир видно и у самого края жизни (23.12.2026)
+        Ставить(_края, "edge_from", Дом.Экран.КраяЭкрана.КРАЙ_С);
+        Ставить(_края, "edge_to", Дом.Экран.КраяЭкрана.КРАЙ_ДО);
+        Ставить(_края, "edge_max", Дом.Экран.КраяЭкрана.КРАЙ_НЕ_ГУЩЕ);
+        Ставить(_иней, "frost_near", Дом.Экран.КраяЭкрана.ИНЕЙ_С);
+        Ставить(_иней, "frost_max", Дом.Экран.КраяЭкрана.ИНЕЙ_НЕ_ГУЩЕ);
         // при нуле оба слоя прозрачны целиком — не рисуются вовсе (ночь 09.12, А4)
         _иней.Visible = false;
         _края.Visible = Края_видны(_что);
+    }
+
+    /// <summary>Веки — поверх интерфейса, прочее — под ним (23.12.2026, автор:
+    /// «даже текст не видно»): иней и краснота легли на мир, а строки, окна
+    /// и телефон — над ними.</summary>
+    public void Веки_поверх(Control где, int место)
+    {
+        RemoveChild(_веки);
+        где.AddChild(_веки);
+        где.MoveChild(_веки, место);
+        По_окну();
     }
 
     private void По_окну()
@@ -99,6 +117,11 @@ public partial class ПодачаUI : Control
                 к.Position = Vector2.Zero;
                 к.Size = Size;
             }
+        if (_веки is not null && _веки.GetParent() != this)
+        {
+            _веки.Position = Vector2.Zero;
+            _веки.Size = Size;
+        }
         Узор_по_окну();
     }
 
@@ -269,6 +292,8 @@ public partial class ПодачаUI : Control
     private const string ИНЕЙ_ШЕЙДЕР = """
         shader_type canvas_item;
         uniform float frost = 0.0;
+        uniform float frost_near = 0.68;    // `Дом.Экран.КраяЭкрана`
+        uniform float frost_max = 0.55;
         // узор — раз на размер окна (`УЗОР_ШЕЙДЕР`): r — шум границы, g — зерно
         // и прожилки, (detail − 0.35) / 0.85
         uniform sampler2D pattern : filter_nearest;
@@ -283,7 +308,7 @@ public partial class ПодачаUI : Control
                 // граница узора неровная: шум по краю; середина чиста всегда.
                 // Ближе границы узор прозрачен (m = 0) — там шум не считается:
                 // fbm меньше единицы, и граница не ближе, чем без шума на 0.1
-                float base = mix(0.95, 0.52, frost);
+                float base = mix(0.95, frost_near, frost);
                 if (r <= base - 0.10) { COLOR = vec4(0.0); }
                 else {
                     vec4 pat = texture(pattern, uv);
@@ -294,7 +319,7 @@ public partial class ПодачаUI : Control
                         float m = smoothstep(reach, reach + 0.25, r);
                         // мелкое зерно и тонкие ледяные прожилки — из узора
                         float a = m * (0.35 + 0.85 * pat.g);
-                        COLOR = vec4(vec3(0.88, 0.93, 0.98), clamp(a, 0.0, 1.0) * 0.7 * clamp(frost * 1.3, 0.0, 1.0));
+                        COLOR = vec4(vec3(0.88, 0.93, 0.98), clamp(a, 0.0, 1.0) * frost_max * clamp(frost * 1.3, 0.0, 1.0));
                     }
                 }
             }
@@ -368,17 +393,20 @@ public partial class ПодачаUI : Control
         uniform float dark = 0.0;
         uniform float breath = 0.0;
         uniform float light = 1.0;
+        uniform float edge_from = 0.34;     // `Дом.Экран.КраяЭкрана`
+        uniform float edge_to = 1.0;
+        uniform float edge_max = 0.6;
 
         void fragment() {
             vec2 p = SCREEN_UV - vec2(0.5);
-            float edge = smoothstep(0.22, 0.72, length(p) * 1.35);
+            float edge = smoothstep(edge_from, edge_to, length(p) * 1.35);
 
             float r = edge * red * (0.55 + 0.45 * breath);
-            float d = edge * dark * 0.9 + (1.0 - light) * 0.35;
+            float d = edge * dark * 0.6 + (1.0 - light) * 0.22;
 
             vec3 c = mix(vec3(0.0), vec3(0.42, 0.03, 0.03),
                          r / max(r + d, 0.0001));
-            COLOR = vec4(c, clamp(r + d, 0.0, 0.92));
+            COLOR = vec4(c, clamp(r + d, 0.0, edge_max));
         }
         """;
 }
