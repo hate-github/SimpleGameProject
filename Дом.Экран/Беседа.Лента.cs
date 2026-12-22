@@ -123,6 +123,7 @@ public sealed partial class Беседы
     private readonly Dictionary<string, string> _ответы_герою = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _отклик = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _по_виду = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _встретил = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _привет_по_часу = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _пока_по_часу = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _чай = new(StringComparer.Ordinal);
@@ -521,6 +522,9 @@ public sealed partial class Беседы
         foreach (var x in б.GetProperty("пока_по_часу").EnumerateObject())
             foreach (var к_ in x.Value.EnumerateObject())
                 _пока_по_часу[x.Name + "." + к_.Name] = Список(к_.Value);
+        foreach (var x in б.GetProperty("встретил").EnumerateObject())
+            foreach (var к_ in x.Value.EnumerateObject())
+                _встретил[x.Name + "." + к_.Name] = Список(к_.Value);
         foreach (var x in б.GetProperty("привет_по_часу").EnumerateObject())
             foreach (var к_ in x.Value.EnumerateObject())
                 _привет_по_часу[x.Name + "." + к_.Name] = Список(к_.Value);
@@ -763,7 +767,7 @@ public sealed partial class Беседы
     /// про город спрашивал[|а]» (если о чём-то спрашивали). Раньше — не помнит,
     /// злой — тоже не вспоминает: у него на героя слова другие. null — нечего.
     /// </summary>
-    public string? Помнит(NPC я, NPC с, БылаБеседа? была, int день, double час, long зерно, int раз)
+    public string? Помнит(NPC я, NPC с, БылаБеседа? была, int день, double час, long зерно, int раз, bool встретил = false)
     {
         if (была is null || Отношение(я, с) == "злой")
             return null;
@@ -774,6 +778,8 @@ public sealed partial class Беседы
             return null;
         string кто = Отношение(я, с) == "свой" ? "свой" : "другой";
         var из = _помнит[когда + "." + кто];
+        if (встретил && (из = Не_в_дверях(из)).Count == 0)
+            return null;                     // всё — про дверь: поздоровается, как встречный
         string? тема = была.темы.FirstOrDefault(т => _о_чём.ContainsKey(т));
         if (когда == "вчера")
         {
