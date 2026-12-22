@@ -643,6 +643,27 @@ public static partial class Проверки
             || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs")).Contains("_подача.Иней(Дом.Экран.Фон.Иней_у_глаз(я.warmth, _пролог is not null));", StringComparison.Ordinal)
             || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ПодачаUI.cs")).Contains("_иней = Слой(ИНЕЙ_ШЕЙДЕР);", StringComparison.Ordinal))
             плохо.Add("фон: иней у глаз — не по холоду героя, до метели есть, или на экран не ставится");
+        // умер замёрзшим — а иней на экране остался и в зале, и в новой жизни (автор 23.12)
+        {
+            string Т(string ф, string метод)
+            {
+                string к = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", ф)).Replace("\r\n", "\n");
+                int с = к.IndexOf(метод, StringComparison.Ordinal);
+                return с < 0 ? "" : к[с..к.IndexOf("\n    }\n", с, StringComparison.Ordinal)];
+            }
+            foreach (var (ф, метод, строка) in new[]
+            {
+                ("ДомУзел.cs", "    private void Свернуть_жизнь()", "        Тело_сначала();"),
+                ("ДомУзел.cs", "    private void Завести(System.Text.Json.Nodes.JsonObject? сейв = null)", "        Тело_сначала();"),
+                ("ДомУзел.Зал.cs", "    private void В_зал(bool просветлён = false)", "        Тело_сначала();"),
+                ("ДомУзел.Ощущение.cs", "    private void Тело_сначала()", "        _тело_снимок = null;\n        _подача.Сначала();"),
+                ("ПодачаUI.cs", "    public void Сначала()", "        _иней_цель = _иней_сейчас = 0f;"),
+                ("ПодачаUI.cs", "    public void Сначала()", "        Иней_ставить(0f);"),
+                ("ПодачаUI.cs", "    public void Сначала()", "        Обновить(ЧИСТО);"),
+            })
+                if (!Т(ф, метод).Contains(строка, StringComparison.Ordinal))
+                    плохо.Add($"иней: прежнее тело осталось на экране — в «{метод.Trim()}» нет «{строка.Trim()}»");
+        }
         // глазок в инее: ниже нуля в метель — есть, теплее и до метели — нет; мир его рисует
         {
             var строки = Enumerable.Range(0, 8).Select(r => Дом.Экран.Фон.Продышать(-5, false, r)).ToList();
