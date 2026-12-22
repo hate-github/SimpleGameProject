@@ -42,7 +42,7 @@ public sealed class Зал
     /// <summary>Метки жизни для «если».</summary>
     public static readonly IReadOnlySet<string> МЕТКИ = new HashSet<string>(StringComparer.Ordinal)
         { "старик", "другая_смерть", "умер", "сам", "дожил", "углей_нет", "угли_мало", "угли_есть",
-          "проговорка", "моргнул", "ячейка" };
+          "проговорка", "моргнул", "ячейка", "правда" };
 
     private static readonly СловаШагов СЛОВА = new(ФАЙЛ, ДЕЛА, СОБЫТИЯ, МЕТКИ);
 
@@ -149,6 +149,11 @@ public sealed class Зал
     public Реплика промолчал { get; }
     public IReadOnlyList<ОтветЗалу> вопросы { get; }
 
+    /// <summary>Был в колонии: по разу — о том, как он оттуда ушёл, потом — по кругу.</summary>
+    public IReadOnlyList<ШагЗала> вышел { get; }
+    public IReadOnlyList<ШагЗала> лёг { get; }
+    public IReadOnlyList<IReadOnlyList<ШагЗала>> потом { get; }
+
     private Зал(JsonObject о, Тридцатый концы_)
     {
         тридцатый = концы_;
@@ -171,6 +176,9 @@ public sealed class Зал
                       .Select(x => new Реплика(x!.GetValue<string>(), СЛОВА.Лицо(к.Value, "лицо_опять"))).ToList() ?? new List<Реплика>())),
             StringComparer.Ordinal);
         проговорки = о["проговорки"]!.AsArray().Select(x => СЛОВА.Шаги(x!.AsArray())).ToList();
+        вышел = СЛОВА.Шаги(о["знает"]!["вышел"]!.AsArray());      // род: ключ файла
+        лёг = СЛОВА.Шаги(о["знает"]!["лёг"]!.AsArray());          // род: ключ файла
+        потом = о["знает"]!["потом"]!.AsArray().Select(x => СЛОВА.Шаги(x!.AsArray())).ToList();
         спроси = Сказать("спроси");
         промолчал = Сказать("промолчал");   // род: ключ файла, не слова игроку
         вопросы = о["вопросы"]!.AsArray().Select(x => СЛОВА.Ответ(x!)).ToList();
@@ -288,6 +296,13 @@ public sealed class Зал
     /// </summary>
     public IReadOnlyList<ШагЗала> Сверх(Наследие н, HashSet<string> метки)
     {
+        // знает, что это такое: ни проговариваться, ни отвечать на прежнее незачем
+        if (н.знания.Contains(Сюжет.ВЫШЕЛ))
+            return вышел;
+        if (н.знания.Contains(Сюжет.ЛЁГ))
+            return лёг;
+        if (н.знания.Contains(Сюжет.ПРАВДА))
+            return потом[н.жизней % потом.Count];
         if (н.концы.Count == 0 || Новая(н, н.концы.Count - 1) is not { } новая)
             return Array.Empty<ШагЗала>();
         if (!новая)

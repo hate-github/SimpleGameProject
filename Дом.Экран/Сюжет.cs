@@ -34,6 +34,12 @@ public static class Сюжет
     /// <summary>Открыл ячейку и увидел рубильник.</summary>
     public const string РУБИЛЬНИК = ПРИСТАВКА + "открывал";
 
+    /// <summary>Был в колонии и слышал, что это такое.</summary>
+    public const string ПРАВДА = ПРИСТАВКА + "правда";
+    /// <summary>Лёг обратно в капсулу — или ушёл в дверь, которую никто не открывал:
+    /// глаз скажет об этом в ближайшем зале и забудет.</summary>
+    public const string ЛЁГ = ПРИСТАВКА + "лёг", ВЫШЕЛ = ПРИСТАВКА + "вышел";
+
     /// <summary>Чем кончилась последняя жизнь, если не просто смертью:
     /// «сюжет:конец:некоторые». Живёт, пока герой не вышел из зала в дверь №12.</summary>
     public const string КОНЕЦ = ПРИСТАВКА + "конец:";
@@ -97,6 +103,16 @@ public static class Сюжет
         => знания.FirstOrDefault(з => з.StartsWith(ДОЖИЛИ, StringComparison.Ordinal))?[ДОЖИЛИ.Length..]
                .Split(',', StringSplitOptions.RemoveEmptyEntries).Select(п => п.Split('=')).Where(п => п.Length == 2)
                .Select(п => (п[0], п[1])).ToList() ?? new List<(string, string)>();
+
+    /// <summary>Глаз сказал, как герой ушёл из колонии, — второй раз не скажет.
+    /// После особого конца он говорил о другом: тогда ещё скажет.</summary>
+    public static void Сказано(ICollection<string> знания)
+    {
+        if (Конец(знания) is not null)
+            return;
+        знания.Remove(ЛЁГ);
+        знания.Remove(ВЫШЕЛ);
+    }
 
     public static string? Конец(IEnumerable<string> знания)
         => знания.FirstOrDefault(з => з.StartsWith(КОНЕЦ, StringComparison.Ordinal))?[КОНЕЦ.Length..];

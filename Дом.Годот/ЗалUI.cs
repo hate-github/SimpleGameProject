@@ -82,8 +82,9 @@ public partial class ЗалUI : Control
         _выбор.SetAnchorsPreset(LayoutPreset.FullRect);
         _выбор.AnchorLeft = 0.30f;
         _выбор.AnchorRight = 0.70f;
-        _выбор.AnchorTop = 0.77f;
-        _выбор.AnchorBottom = 0.95f;
+        // растёт от низа вверх: шесть вопросов к глазу за нижний край не уходят
+        _выбор.AnchorTop = _выбор.AnchorBottom = 0.965f;
+        _выбор.GrowVertical = GrowDirection.Begin;
         AddChild(_выбор);
         Слово_построить();
         Титры_построить();
@@ -210,6 +211,8 @@ public partial class ЗалUI : Control
             н.QueueFree();
         }
         _выбрал = выбрал;
+        if (что.Count > 4)
+            Молчать();                      // длинный список встаёт на место строки
         for (int i = 0; i < что.Count; i++)
         {
             int номер = i;

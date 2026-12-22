@@ -908,6 +908,29 @@ public static class Люди
         (меш.SurfaceGetMaterial(s) as BaseMaterial3D)?.AlbedoColor
         ?? new Color((float)Тела.ЭТАЛОН, (float)Тела.ЭТАЛОН, (float)Тела.ЭТАЛОН).LinearToSrgb();
 
+    private static ArrayMesh? _тело_целиком;
+
+    /// <summary>Снять верхнее: осталось тело в робе — торс, руки, кисти и ступни
+    /// на месте (у соседа они вырезаны под курткой). Капсулы колонии.</summary>
+    public static void Без_верхнего(Модель м)
+    {
+        if (м.тело is not { } тело || _основа is null)
+            return;
+        if (_тело_целиком is null)
+        {
+            var образец = _основа.Instantiate<Node3D>();
+            if (образец.FindChildren(ТЕЛО.сетка, "MeshInstance3D", true, false).OfType<MeshInstance3D>().FirstOrDefault()?.Mesh is ArrayMesh своя)
+                _тело_целиком = Сетка_тела(своя, new HashSet<string>());
+            образец.Free();
+        }
+        if (_тело_целиком is null)
+            return;
+        тело.Mesh = _тело_целиком;
+        foreach (var вещь in ТЕЛО.вещи)
+            foreach (var н in м.корень.FindChildren(вещь.сетка, "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+                н.Visible = false;
+    }
+
     /// <summary>
     /// Сетка тела для соседей: без зон, что прячутся под одеждой, и каждая
     /// зона — краской из таблицы. Зона не из таблицы — своим цветом (консоль

@@ -17,17 +17,19 @@ public enum ВидШагаЗала { МЫСЛЬ, ГЛАЗ, ГОЛОС, ПАУЗ�
 
 /// <summary>Что может сказать герой и что будет в ответ. <paramref name="если"/> —
 /// при какой метке это вообще приходит в голову; <paramref name="ключ"/> — что
-/// запомнить, раз спросил.</summary>
-public sealed record ОтветЗалу(string сказать, IReadOnlyList<ШагЗала> ответ, string? если = null, string? ключ = null);
+/// запомнить, раз спросил; <paramref name="хватит"/> — им кончаются расспросы.</summary>
+public sealed record ОтветЗалу(string сказать, IReadOnlyList<ШагЗала> ответ, string? если = null, string? ключ = null,
+                                bool хватит = false);
 
 /// <summary>Что говорит глаз и с каким лицом.</summary>
 public sealed record Реплика(string текст, Настроение лицо);
 
 /// <summary>Шаг сцены. <paramref name="если"/> — метка жизни, при которой он есть;
 /// <paramref name="лицо"/> — у реплик глаза; <paramref name="ложь"/> — врёт;
-/// <paramref name="кто"/> — чей это голос, если не глаз.</summary>
+/// <paramref name="кто"/> — чей это голос, если не глаз; <paramref name="все"/> —
+/// спросить можно обо всём по очереди: выбор возвращается, пока не «хватит».</summary>
 public sealed record ШагЗала(ВидШагаЗала вид, string текст, double секунд, string? если, IReadOnlyList<ОтветЗалу> выбор,
-                             Настроение лицо = Настроение.ПОКОЙ, bool ложь = false, string? кто = null)
+                             Настроение лицо = Настроение.ПОКОЙ, bool ложь = false, string? кто = null, bool все = false)
 {
     public static ШагЗала Глаз(Реплика р) => new(ВидШагаЗала.ГЛАЗ, р.текст, 0, null, Array.Empty<ОтветЗалу>(), р.лицо);
     public static ШагЗала Дело(string что) => new(ВидШагаЗала.ДЕЛО, что, 0, null, Array.Empty<ОтветЗалу>());
@@ -57,12 +59,13 @@ public sealed record СловаШагов(string файл, IReadOnlySet<string> 
     }
 
     public ОтветЗалу Ответ(JsonNode о)
-        => new(о["сказать"]!.GetValue<string>(), Шаги(о["ответ"]!.AsArray()), Если(о), о["ключ"]?.GetValue<string>());
+        => new(о["сказать"]!.GetValue<string>(), Шаги(о["ответ"]!.AsArray()), Если(о), о["ключ"]?.GetValue<string>(),
+               о["хватит"]?.GetValue<bool>() == true);
 
     private ШагЗала Шаг(JsonObject о)
     {
         string? если = Если(о);
-        var виды = о.Select(п => п.Key).Where(к => к is not ("если" or "лицо" or "ложь" or "кто")).ToList();
+        var виды = о.Select(п => п.Key).Where(к => к is not ("если" or "лицо" or "ложь" or "кто" or "все")).ToList();
         if (виды.Count != 1)
             throw new InvalidDataException($"{файл}: в шаге не одно дело, а {виды.Count}: {о.ToJsonString()}");
         var пусто = Array.Empty<ОтветЗалу>();
@@ -79,9 +82,18 @@ public sealed record СловаШагов(string файл, IReadOnlySet<string> 
             "пауза" => new(ВидШагаЗала.ПАУЗА, "", о["пауза"]!.GetValue<double>(), если, пусто),
             "дело" when дела.Contains(С()) => new(ВидШагаЗала.ДЕЛО, С(), 0, если, пусто),
             "ждать" when события.Contains(С()) => new(ВидШагаЗала.ЖДАТЬ, С(), 0, если, пусто),
-            "выбор" => new(ВидШагаЗала.ВЫБОР, "", 0, если, о["выбор"]!.AsArray().Select(x => Ответ(x!)).ToList()),
+            "выбор" => Выбор(о, если),
             _ => throw new InvalidDataException($"{файл}: неизвестный шаг {о.ToJsonString()}"),
         };
+    }
+
+    private ШагЗала Выбор(JsonObject о, string? если)
+    {
+        var ответы = о["выбор"]!.AsArray().Select(x => Ответ(x!)).ToList();
+        bool все = о["все"]?.GetValue<bool>() == true;
+        if (ответы.Count(в => в.хватит) != (все ? 1 : 0))
+            throw new InvalidDataException($"{файл}: расспросы кончаются одним «хватит»: {о.ToJsonString()}");
+        return new(ВидШагаЗала.ВЫБОР, "", 0, если, ответы, все: все);
     }
 }
 
@@ -142,7 +154,8 @@ public sealed class ХодЗала
             return null;
         var можно = Можно;
         var о = можно[Math.Clamp(номер, 0, можно.Count - 1)];
-        _шаги.InsertRange(_i + 1, о.ответ);
+        var ш = _шаги[_i];
+        _шаги.InsertRange(_i + 1, ш.все && !о.хватит ? о.ответ.Append(ш with { выбор = ш.выбор.Where(в => !ReferenceEquals(в, о)).ToList() }) : о.ответ);
         Дальше();
         return о.ключ;
     }

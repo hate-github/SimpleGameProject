@@ -177,11 +177,11 @@ public partial class ДомУзел
         return _герой.GetWorld3D().DirectSpaceState.IntersectRay(к).Count == 0;
     }
 
-    /// <summary>Темнота после рубильника кончилась.</summary>
+    /// <summary>Темнота после рубильника кончилась — и это не дом.</summary>
     private void Проснуться()
     {
         Ячейку_отпустить();
-        Очнуться_дома(За_миром.дома["пусто"]);
+        В_колонию();
     }
 
     /// <summary>Дела ячейки в ходе слов. True — умеем.</summary>

@@ -91,6 +91,45 @@ public partial class Герой
 			к.Scale = Vector3.One * Mathf.Max(0.001f, 1f - доля * доля);
 	}
 
+	private Node3D? _рука_12;
+
+	/// <summary>Своя рука в колонии: тонкая, роба, на запястье браслет с номером
+	/// (`конвейер/колония_кодом.py`). Поднимается к глазам — и опускается.</summary>
+	public void Рука_с_номером(bool да, bool сразу = false)
+	{
+		if (да == (_рука_12 is not null) && !сразу)
+			return;
+		var внизу = new Vector3(-0.10f, -0.62f, -0.42f);
+		if (!да)
+		{
+			if (_рука_12 is { } была)
+			{
+				_рука_12 = null;
+				if (сразу)
+					была.QueueFree();
+				else
+				{
+					var т = была.CreateTween();
+					т.TweenProperty(была, "position", внизу, 0.7).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.In);
+					т.TweenCallback(Callable.From(была.QueueFree));
+				}
+			}
+			return;
+		}
+		_рука_12 = new Node3D { Name = "рука_12", Position = внизу, RotationDegrees = new Vector3(-24, 10, 12) };
+		foreach (string имя in new[] { "ThinHand", "HandWear" })
+			if (GD.Load<PackedScene>($"res://модели/колония/{имя}.glb")?.Instantiate() is Node3D м)
+				_рука_12.AddChild(м);
+		_рука_12.AddChild(new Label3D
+		{
+			Text = "12", FontSize = 64, PixelSize = 0.024f / 64f, Position = new Vector3(0, -0.049f, 0.0345f), Modulate = new Color("#1d2422"), OutlineSize = 0,
+		});
+		_рука_12.AddChild(new OmniLight3D { LightColor = new Color("#e2fff0"), LightEnergy = 0.12f, OmniRange = 0.8f, Position = new Vector3(0.1f, 0.1f, 0.35f) });
+		_у_глаз.AddChild(_рука_12);
+		_рука_12.CreateTween().TweenProperty(_рука_12, "position", new Vector3(-0.07f, -0.10f, -0.40f), 1.3)
+			.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+	}
+
 	private Node3D Рука_зала(string имя)
 	{
 		var узел = new Node3D { Name = имя };
