@@ -156,7 +156,7 @@ public static partial class Проверки
         if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Колесо.cs"))
                  .Contains("Музыка.Тревога(_на_экране?.вопрос, _час_радио)", StringComparison.Ordinal))
             плохо.Add("музыка: музыкант не знает, что ломятся в дверь, — тревоги нет");
-        if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Колесо.cs")).Contains("               _ждём_дом || _в_зале);", StringComparison.Ordinal))
+        if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Колесо.cs")).Contains("               _ждём_дом || _в_зале || _место is not null);", StringComparison.Ordinal))
             плохо.Add("музыка: музыкант не знает, что жизнь кончилась, — играет над разбором");
         if (!корень.Contains("new Музыкант { Где = Место_музыки", StringComparison.Ordinal))
             плохо.Add("музыка: корень не заводит музыканта или не говорит ему, где игрок");

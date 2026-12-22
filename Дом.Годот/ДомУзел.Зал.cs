@@ -50,17 +50,7 @@ public partial class ДомУзел
         Снести_зал();
         _в_зале = true;
         // мир прошлой жизни — не видно, не слышно, не идёт
-        _мир.Visible = false;
-        _мир.ProcessMode = ProcessModeEnum.Disabled;
-        _звук.ProcessMode = ProcessModeEnum.Disabled;
-        _воздух.Visible = false;
-        foreach (var п in _панели.GetChildren().OfType<CanvasItem>())
-            if (п.Visible && !ReferenceEquals(п, _пиксели) && !ReferenceEquals(п, _прицел) && !ReferenceEquals(п, _зал_ui)
-                && !ReferenceEquals(п, _меню) && !ReferenceEquals(п, _главное) && !ReferenceEquals(п, _переход))
-            {
-                _зал_спрятал.Add(п);
-                п.Visible = false;
-            }
+        Спрятать_мир();
 
         _зал = new Зал3D();
         AddChild(_зал);
@@ -86,18 +76,9 @@ public partial class ДомУзел
         // тело — новое: ни холода, ни ноши, ни того, что было в руке
         Тело_сначала();
         _зал_пол = _игра?.герой?.пол ?? _зал_пол;
-        _герой.Встать();
-        _герой.Ноша(null);
-        _герой.Снежок_в_руке = false;
-        _герой.руки.Держать(new Руки(null, null, false));
-        _герой.Тяжесть = 0;
-        _герой.Дрожь = 0;
-        _герой.Пар = false;
-        Фонарик_кадр(false);
+        Налегке();
         _герой.Угли = 0;
         _герой.Коробок_в_руке = false;
-        _герой.Глядеть_на = null;
-        _герой.Velocity = Vector3.Zero;
         _герой.GlobalPosition = Зал3D.ГДЕ + new Vector3(0, 0.05f, Зал.НАЧАЛО_Z);
         _герой.Rotation = Vector3.Zero;
         _герой.Прямо();
@@ -142,14 +123,7 @@ public partial class ДомУзел
         _герой.Коробок_в_руке = false;
         _герой.глаза.Environment = null;
         _прицел.Есть_дело = false;
-        _мир.Visible = true;
-        _мир.ProcessMode = ProcessModeEnum.Inherit;
-        _звук.ProcessMode = ProcessModeEnum.Always;
-        _воздух.Visible = true;
-        foreach (var п in _зал_спрятал)
-            if (IsInstanceValid(п))
-                п.Visible = true;
-        _зал_спрятал.Clear();
+        Показать_мир();
     }
 
     /// <summary>Убрать саму комнату — когда героя уже переставили.</summary>
@@ -259,7 +233,7 @@ public partial class ДомУзел
             {
                 case ВидШагаЗала.ДЕЛО:
                     Зал_сделать(ш.текст);
-                    if (!_в_зале || _зал_ход is null)
+                    if (!В_сцене || _зал_ход is null)
                         return;                     // дело увело из зала: меню или новый человек
                     break;
                 case ВидШагаЗала.МЫСЛЬ or ВидШагаЗала.ГЛАЗ or ВидШагаЗала.ГОЛОС:
@@ -276,7 +250,7 @@ public partial class ДомУзел
                     if (_зал_врёт && !_зал_ui.Говорит_глаз)
                     {
                         _зал_врёт = false;
-                        _зал!.Моргнуть();
+                        _зал?.Моргнуть();
                     }
                     if (_зал_ui.Говорит)
                         return;
@@ -334,7 +308,7 @@ public partial class ДомУзел
 
     private void Глаз_говорит(Реплика р)
     {
-        _зал!.Лицо(р.лицо);
+        _зал?.Лицо(р.лицо);                 // за миром глаза не видно: говорят глазки дверей
         _зал_ui.Глаз(Зал.По_роду(р.текст, _зал_пол), р.лицо);
     }
 
@@ -350,6 +324,12 @@ public partial class ДомУзел
 
     private void Зал_сделать(string что)
     {
+        if (!_в_зале)
+        {
+            if (!Место_сделать(что))        // за миром — свои дела (`ДомУзел.ЗаМиром.cs`)
+                GD.PrintErr($"[за миром] не умею: {что}");
+            return;
+        }
         var зал = _зал!;
         switch (что)
         {

@@ -843,6 +843,8 @@ public partial class Герой : CharacterBody3D
 		set { if (_шаги is not null) _шаги.В_снегоступах = value; }
 	}
 	private float _путь;
+	/// <summary>Сколько шагов сделано: за миром они возвращаются (`Коридор3D`).</summary>
+	public int Шагов => _шагов;
 	private int _шагов;                      // сколько шагов сделано — какая нога (качка, хромота)
 	private const float ШАГ_ДЛИНА = 0.85f;     // метров пути на шаг
 	private const float ШАГ_БЕГОМ = 1.25f;     // бегом шаг длиннее

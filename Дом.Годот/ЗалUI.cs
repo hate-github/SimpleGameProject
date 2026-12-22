@@ -58,6 +58,9 @@ public partial class ЗалUI : Control
     /// <summary>Совсем темно — или совсем бело: мира не видно.</summary>
     public bool Темно => _тьма.Color.A > 0.995f;
 
+    /// <summary>Темнота сошла совсем.</summary>
+    public bool Светло => _тьма.Color.A < 0.005f;
+
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;

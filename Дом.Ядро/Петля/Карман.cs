@@ -92,6 +92,10 @@ public sealed class Карман
         return null;
     }
 
+    /// <summary>Ключ с биркой «12» из-за мира: места не занимает, вынуть его
+    /// незачем, пока не дошёл до ячейки. Умер — пропал, как всё в кармане.</summary>
+    public bool ключ { get; set; }
+
     public double свободно => System.Math.Max(0.0, предел - занято);
 
     public IReadOnlyList<string> ресурсы => _вещи.Ключи;
@@ -191,6 +195,7 @@ public sealed class Карман
     {
         _вещи.Очистить();
         _инструменты.Clear();
+        ключ = false;
     }
 
     public override string ToString()
@@ -213,6 +218,7 @@ public sealed class Карман
     {
         ["вещи"] = Числа_в(_вещи.Ключи.Select(к => new KeyValuePair<string, double>(к, _вещи[к]))),
         ["инструменты"] = Числа_в(_инструменты),
+        ["ключ"] = ключ,
     };
 
     public void Разложить(System.Text.Json.Nodes.JsonObject о)
@@ -222,5 +228,6 @@ public sealed class Карман
             _вещи[к] = v!.GetValue<double>();
         foreach (var (к, v) in о["инструменты"]!.AsObject())
             _инструменты[к] = v!.GetValue<double>();
+        ключ = о["ключ"]?.GetValue<bool>() == true;     // в старом сейве нет — не выносил
     }
 }
