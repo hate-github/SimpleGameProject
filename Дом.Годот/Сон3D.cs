@@ -31,6 +31,9 @@ public partial class Сон3D : Control
     private OmniLight3D? _лампа, _свет2;
     private readonly List<(MeshInstance3D что, OmniLight3D? свет)> _окна = new();
     private StandardMaterial3D? _дым, _жар;
+    private CpuParticles3D? _снег;
+    private ShaderMaterial? _глаз;
+    private Node3D? _белый;                         // потолок, каким он станет
 
     /// <summary>Снится сейчас — и пока открываются глаза.</summary>
     public bool Идёт => _идёт;
@@ -97,6 +100,9 @@ public partial class Сон3D : Control
         _человек = null;
         _лампа = _свет2 = null;
         _дым = _жар = null;
+        _снег = null;
+        _глаз = null;
+        _белый = null;
         _окна.Clear();
         foreach (var п in _звучит)
             if (IsInstanceValid(п))
@@ -152,7 +158,7 @@ public partial class Сон3D : Control
         // кадр подгрузки — не полсекунды сна
         _t += Mathf.Min((float)delta, 0.05f);
         Картина(_t);
-        bool белым = _что is КартинаСна.СНЕГ or КартинаСна.ЗА_ДВЕРЬЮ or КартинаСна.БЕЛОЕ;
+        bool белым = _что is КартинаСна.СНЕГ or КартинаСна.ЗА_ДВЕРЬЮ or КартинаСна.БЕЛОЕ or КартинаСна.СТЕНА;
         float гаснет = _что is КартинаСна.ДВЕРЬ or КартинаСна.СТУЛ ? 0.06f : 1.4f;
         float темно = Mathf.Max(1f - Mathf.SmoothStep(0f, 0.9f, _t), Mathf.SmoothStep(_длится - гаснет, _длится, _t));
         Веки(белым && _t > 1f ? new Color("#dfe4e8") : Colors.Black, темно);
@@ -304,6 +310,35 @@ public partial class Сон3D : Control
         return ч;
     }
 
+    private void Номер(Vector3 где, float точка, string цвет)
+        => _сцена!.AddChild(new Label3D
+        {
+            Text = "12", FontSize = 96, PixelSize = точка, Position = где, Modulate = new Color(цвет), OutlineSize = 0, DoubleSided = false,
+        });
+
+    /// <summary>Коридор, которого в доме нет: жёлтые обои, двери через шаг, лампа
+    /// за лампой — от <paramref name="z"/> вглубь.</summary>
+    private void Жёлтый_коридор(float z, float ширина = 2.2f)
+    {
+        const float ДЛИНА = 15f;
+        float с = z - ДЛИНА / 2;
+        Брус(new(ширина, 0.1f, ДЛИНА), new(0, -0.06f, с), "#7a5a3a");
+        Брус(new(ширина, 0.1f, ДЛИНА), new(0, 2.55f, с), "#b9ab84");
+        foreach (int б in new[] { -1, 1 })
+        {
+            Брус(new(0.1f, 2.6f, ДЛИНА), new(б * (ширина / 2 + 0.05f), 1.3f, с), "#c9a545");
+            for (int i = 0; i < 6; i++)
+            {
+                Брус(new(0.06f, 2.0f, 0.86f), new(б * ширина / 2, 1.0f, z - 1.6f - i * 2.4f), "#6b3d28");
+                for (int п = 0; п < 3; п++)      // полоски на обоях
+                    Брус(new(0.012f, 2.5f, 0.07f), new(б * (ширина / 2 - 0.006f), 1.25f, z - 0.4f - i * 2.4f - п * 0.3f), "#a8842e");
+            }
+        }
+        Брус(new(ширина, 2.6f, 0.1f), new(0, 1.3f, z - ДЛИНА), "#c9a545");
+        for (int i = 0; i < 6; i++)
+            Брус(new(0.34f, 0.05f, 0.9f), new(0, 2.48f, z - 1.2f - i * 2.4f), "#fff0b8", 3.5f);
+    }
+
     private void Смотреть(Vector3 откуда, float рыск, float тангаж, float крен = 0f)
     {
         _глаза.Position = откуда;
@@ -321,8 +356,7 @@ public partial class Сон3D : Control
             case КартинаСна.ДВЕРЬ:
                 Комната(1.9f, 1.5f, -5f, 2.5f, "#5d6b4e", "#5a4632", глухая: false);
                 Дверь(-5f, 1.9f, 2.5f, "#5d6b4e", "#6b3d28");
-                Брус(new(8f, 5f, 0.1f), new(0, 2f, -9.5f), "#ffe2a8", 1.4f);   // площадка за дверью — один свет
-                Брус(new(8f, 0.1f, 4.6f), new(0, -0.06f, -7.3f), "#8a7a60");
+                Жёлтый_коридор(-5.1f);          // а должна быть площадка
                 _лампа = Свет(new(0, 1.9f, -7.6f), "#ffd890", 0f, 9f);
                 Свет(new(0, 2.2f, 0.2f), "#8a90a0", 1.8f, 7f);
                 Человек(new(0, 0, -6.6f), "#33373d", тёмный: !_свой, _свой ? null : "Axe");
@@ -334,6 +368,16 @@ public partial class Сон3D : Control
                 _кровля = Брус(new(0.09f, 0.13f, 0.09f), new(0, 2.15f, -1.9f), "#ffe6b0", 3f);
                 ((MeshInstance3D)_кровля).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 Брус(new(1.1f, 1.9f, 0.4f), new(-1.5f, 0.95f, -4.9f), "#4a3020");
+                // фотографии над тумбой: чужие — и одна своя, с номером
+                foreach (var (x, y, своя) in new[] { (-0.55f, 1.72f, false), (-0.12f, 1.55f, false), (0.98f, 1.62f, true), (1.45f, 1.78f, false) })
+                {
+                    Брус(new(0.36f, 0.46f, 0.03f), new(x, y, -5.12f), "#2a1c12");
+                    Брус(new(0.30f, 0.40f, 0.03f), new(x, y, -5.11f), своя ? "#cfc6ae" : "#8f866e", своя ? 0.35f : 0f);
+                    Брус(new(0.10f, 0.13f, 0.03f), new(x, y + 0.05f, -5.10f), "#4b4438");
+                    Брус(new(0.19f, 0.10f, 0.03f), new(x, y - 0.08f, -5.10f), "#4b4438");
+                    if (своя)
+                        Номер(new(x, y - 0.165f, -5.08f), 0.0011f, "#8a1c10");
+                }
                 Человек(new(0.3f, 0, -4.1f), "#5b4a36", тёмный: false, "Shotgun");
                 break;
             case КартинаСна.ПОСТЕЛЬ:
@@ -342,7 +386,7 @@ public partial class Сон3D : Control
                 Брус(new(1.5f, 0.35f, 2.2f), new(0, 0.42f, -1.1f), "#6f6a78");   // одеяло и ноги под ним
                 Брус(new(0.2f, 0.16f, 0.4f), new(-0.16f, 0.66f, -1.8f), "#6f6a78");
                 Брус(new(0.2f, 0.16f, 0.4f), new(0.16f, 0.66f, -1.8f), "#6f6a78");
-                Брус(new(6f, 4f, 0.1f), new(0, 1.6f, -7f), "#d9c79a", 0.8f);
+                Жёлтый_коридор(-4.3f);          // а должна быть прихожая
                 _лампа = Свет(new(0.2f, 1.8f, -5.6f), "#ffdf9c", 0f, 7f);
                 Свет(new(1.2f, 2f, 0.4f), "#6f86a8", 1.3f, 6f);
                 Человек(new(0, 0, -5.6f), "#222222", тёмный: true, "Crowbar");
@@ -359,7 +403,7 @@ public partial class Сон3D : Control
                 _жар = (StandardMaterial3D)щель.MaterialOverride;
                 _лампа = Свет(new(-1.1f, 0.6f, -2.6f), "#ff8a3c", 2.4f, 4.5f);
                 Свет(new(0.9f, 1.6f, -3.4f), "#9fc0e0", 1.1f, 5f);
-                Снег(new(0, 2.5f, -1.5f), new(2f, 0.1f, 2.6f), 420, 0.55f, 0.08f);
+                _снег = Снег(new(0, 2.5f, -1.5f), new(2f, 0.1f, 2.6f), 420, 0.55f, 0.08f);
                 _кровля = Брус(new(4.2f, 1f, 6.4f), new(0, -0.5f, -1.2f), "#dfe8f0");   // намело — поднимается
                 break;
             case КартинаСна.СТОЛ:
@@ -372,6 +416,16 @@ public partial class Сон3D : Control
                         Брус(new(0.32f, 0.8f, 0.9f), new(с * 1.12f, 1.75f, z), "#1a1410");
                         Брус(new(0.04f, 0.8f, 0.42f), new(с * 0.86f, 1.75f, z + 0.66f), "#b8a98a");
                         Брус(new(0.34f, 0.03f, 0.9f), new(с * 1.11f, 1.75f, z), "#b8a98a");
+                        if (с == 1 && i == 1)
+                        {
+                            // холодильник: дверца настежь, пусто — и в нём горит свет
+                            Брус(new(0.5f, 1.35f, 0.62f), new(1.05f, 0.68f, z), "#dfe3e0");
+                            Брус(new(0.03f, 1.1f, 0.5f), new(0.79f, 0.74f, z), "#f4fbff", 2.6f);
+                            foreach (float п in new[] { 0.5f, 0.85f })
+                                Брус(new(0.05f, 0.02f, 0.5f), new(0.785f, п, z), "#8fa0a8");
+                            Брус(new(0.5f, 1.25f, 0.05f), new(0.56f, 0.72f, z - 0.36f), "#e8ece9");
+                            Свет(new(0.45f, 0.9f, z + 0.1f), "#d8f0ff", 1.6f, 3f);
+                        }
                     }
                 _кто = new Node3D();
                 _сцена!.AddChild(_кто);
@@ -396,6 +450,10 @@ public partial class Сон3D : Control
                 _сцена!.AddChild(_вещь);
                 _вещь.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.022f, Height = 0.06f }, MaterialOverride = Краска("#8fd0ff", 0.8f) });
                 Свет(new(0.7f, 1.9f, 0.2f), "#dfeaf0", 1.6f, 4f);
+                // бирка на вентиле — клеёнка на нитке, как вещи в больнице
+                Брус(new(0.006f, 0.12f, 0.006f), new(-0.10f, 1.45f, -1.06f), "#d8d2c0");
+                Брус(new(0.17f, 0.10f, 0.008f), new(-0.10f, 1.35f, -1.06f), "#d9a24a", 0.25f);
+                Номер(new(-0.10f, 1.35f, -1.05f), 0.0008f, "#241408");
                 break;
             case КартинаСна.ПОТОЛОК:
                 Комната(3f, 1.8f, -1.8f, 6f, "#6d6a58", "#3a3028");
@@ -409,6 +467,17 @@ public partial class Сон3D : Control
                     Брус(new(д, 0.012f, 0.02f), new(x, -0.004f, z), "#2f2a22", куда: _кровля).RotationDegrees = new(0, у, 0);
                 _лампа = new OmniLight3D { Position = new(0, -0.6f, -0.3f), LightColor = new Color("#ffcf8a"), LightEnergy = 1.8f, OmniRange = 5f };
                 _кровля.AddChild(_лампа);
+                // под ним проступит другой: белый, в плитку, с лампами в ряд
+                _белый = new Node3D { Position = new(0, -0.02f, 0), Visible = false };
+                _кровля.AddChild(_белый);
+                Брус(new(3f, 0.02f, 3.6f), new(0, 0, 0), "#e6ebe8", 0.5f, _белый);
+                for (int i = -2; i <= 2; i++)
+                {
+                    Брус(new(3f, 0.024f, 0.014f), new(0, -0.002f, i * 0.6f), "#93a09c", 0f, _белый);
+                    Брус(new(0.014f, 0.024f, 3.6f), new(i * 0.6f, -0.002f, 0), "#93a09c", 0f, _белый);
+                }
+                foreach (int с in new[] { -1, 1 })
+                    Брус(new(0.26f, 0.05f, 3.2f), new(с * 0.6f, -0.01f, 0), "#ffffff", 4f, _белый);
                 break;
             case КартинаСна.ДЫМ:
                 Комната(4f, 2f, -4f, 2.5f, "#6e5e48", "#4a3826");
@@ -443,15 +512,57 @@ public partial class Сон3D : Control
                     Брус(new(1.3f, 1.5f, 0.1f), new(x, y, -6.18f), "#cfc8ba");
                     _окна.Add((Брус(new(1.1f, 1.3f, 0.12f), new(x, y, -6.15f), "#ffd27a", 1.5f), null));
                 }
+                // последнее не погаснет: в нём не лампа
+                _глаз = Зал3D.Глаз_краска(Настроение.ИНТЕРЕС);
+                _глаз.SetShaderParameter("lid", 0f);
+                _сцена!.AddChild(new MeshInstance3D
+                {
+                    Mesh = new QuadMesh { Size = Vector2.One * 1.7f }, MaterialOverride = _глаз, Position = new(2.6f, 7f, -6.02f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                });
                 Снег(new(0, 4f, -2f), new(7f, 4f, 5f), 900, 1.2f, 3.2f);
                 break;
             default:
                 Воздух("#b9c2ca", "#dfe6ec", 1.0f, 0.06f);
                 Брус(new(80, 0.2f, 80), new(0, -0.1f, 0), "#dfe6ec");
                 Дверь(-7f, 0.9f, 2.06f, "#dfe6ec", "#6b3d28");
-                Брус(new(0.86f, 2f, 0.02f), new(0, 1.02f, -7.12f), "#ffffff", 2f);
+                // за дверью — кафель до плеча и лампы в ряд
+                foreach (int б in new[] { -1, 1 })
+                {
+                    Брус(new(0.1f, 1.5f, 9f), new(б * 1.0f, 0.75f, -11.7f), "#9fc4b8", 0.35f);
+                    Брус(new(0.1f, 1.1f, 9f), new(б * 1.0f, 2.05f, -11.7f), "#eef2ee", 0.35f);
+                    for (int i = 0; i < 14; i++)
+                        Брус(new(0.012f, 1.5f, 0.02f), new(б * 0.945f, 0.75f, -7.5f - i * 0.6f), "#5e7f76");
+                }
+                Брус(new(2f, 0.05f, 9f), new(0, 0.01f, -11.7f), "#b8a890");
+                Брус(new(2f, 0.05f, 9f), new(0, 2.6f, -11.7f), "#e8ece8", 0.3f);
+                Брус(new(2f, 2.6f, 0.1f), new(0, 1.3f, -16.2f), "#dfe6e2", 0.4f);
+                for (int i = 0; i < 5; i++)
+                    Брус(new(0.3f, 0.06f, 1.1f), new(0, 2.54f, -8f - i * 1.8f), "#ffffff", 4f);
                 Свет(new(1.5f, 3f, -4f), "#ffffff", 0.8f, 9f);
                 Снег(new(0, 3f, -3f), new(6f, 3f, 5f), 500, 0.8f, 1.0f);
+                break;
+            case КартинаСна.СТЕНА:
+                // двор, каким он бывает в метель; ворота; за ними бело и ровно
+                Воздух("#aab6c0", "#c8d4dc", 0.62f, 0.045f);
+                Брус(new(90, 0.2f, 120), new(0, -0.1f, -30), "#dfe6ec");
+                foreach (int б in new[] { -1, 1 })
+                {
+                    Брус(new(9f, 1.9f, 0.18f), new(б * 6.6f, 0.95f, -8f), "#8f969a");      // забор, плитами
+                    for (int i = 0; i < 4; i++)
+                        Брус(new(0.10f, 2.0f, 0.26f), new(б * (2.3f + i * 2.9f), 1.0f, -8f), "#7a8186");
+                    Брус(new(0.24f, 2.5f, 0.24f), new(б * 1.95f, 1.25f, -8f), "#6a7075");
+                    // створки настежь: прут за прутом
+                    for (int i = 0; i < 8; i++)
+                        Брус(new(0.04f, 1.8f, 0.04f), new(б * 1.9f, 1.0f, -8.3f - i * 0.22f), "#3c4348");
+                    foreach (float y in new[] { 0.25f, 1.75f })
+                        Брус(new(0.05f, 0.06f, 1.8f), new(б * 1.9f, y, -9.1f), "#3c4348");
+                }
+                // стена: ни снега на ней, ни конца — и прямая щель света
+                Брус(new(80, 30, 0.3f), new(0, 15, -36f), "#eef3f4", 0.35f);
+                _кровля = Брус(new(0.10f, 2.3f, 0.05f), new(0, 1.15f, -35.8f), "#ffc23c", 0.9f);
+                _лампа = Свет(new(0, 1.3f, -34f), "#ffe9a0", 1.6f, 9f);
+                _снег = Снег(new(0, 4f, -8f), new(9f, 4f, 9f), 900, 1.0f, 2.4f);
                 break;
         }
     }
@@ -467,7 +578,7 @@ public partial class Сон3D : Control
                 if (Раз(2, 2.3f)) Звук("стук_дерево", 2f, высота: 0.9f);
                 Смотреть(new(0.05f * Mathf.Sin(t), 1.6f + дышит, 0.9f - 1.6f * Доля(t, 0.6f, 4f)), 0, -2, Mathf.Sin(t * 0.8f));
                 _створка!.RotationDegrees = new(0, 100f * Доля(t, 3.5f, 4.1f), 0);
-                _лампа!.LightEnergy = 0.4f + 5f * Доля(t, 3.5f, 4.0f);
+                _лампа!.LightEnergy = 0.4f + 3f * Доля(t, 3.5f, 4.0f);
                 if (Раз(3, 3.5f)) Звук("дверь_открыть", 0f);
                 if (Раз(4, 3.7f)) Звук("напряжение", -4f);
                 if (_свой)
@@ -527,6 +638,14 @@ public partial class Сон3D : Control
                 _жар!.EmissionEnergyMultiplier = 3f * стынет;
                 _лампа!.LightEnergy = 2.4f * стынет * (0.85f + 0.15f * Mathf.Sin(t * 13f));
                 _кровля!.Position = new(0, -0.5f + 0.72f * Доля(t, 0.5f, 8f), -1.2f);
+                // и вдруг не падает: висит, как был
+                if (Раз(2, 6.1f))
+                {
+                    _снег!.SpeedScale = 0f;
+                    foreach (var п in _звучит)
+                        if (IsInstanceValid(п))
+                            п.Stop();
+                }
                 Смотреть(new(0, 1.35f - 0.4f * Доля(t, 2f, 8f) + дышит, 1.5f), 6f - 8f * Доля(t, 0f, 7f), -6f, 5f * Доля(t, 3f, 8f));
                 break;
             case КартинаСна.СТОЛ:
@@ -565,11 +684,23 @@ public partial class Сон3D : Control
                 _кровля!.Position = new(0, 2.6f - 1.45f * Доля(t, 0.6f, 8.2f), 0);
                 _лампа!.LightEnergy = 1.8f * (1f - 0.75f * Доля(t, 3f, 8f)) * (0.8f + 0.2f * Mathf.Sin(t * 6f));
                 Смотреть(new(0, 0.5f + дышит, 0.75f), 0, 62f, 7f * Mathf.Sin(t * 0.6f));
+                // мигнуло — и потолок не тот
+                _белый!.Visible = t is > 5.0f and < 5.12f or > 5.5f and < 5.7f or > 6.2f;
+                if (_белый.Visible)
+                    _лампа.LightEnergy = 0.5f;
+                if (Раз(2, 5.0f)) Звук("пик", -8f);
+                if (Раз(3, 6.2f)) Звук("голос_трубка", -9f);
+                if (Раз(4, 6.4f)) Звук("пик", -6f);
+                if (Раз(5, 7.4f)) Звук("пик", -6f);
                 break;
             case КартинаСна.ДЫМ:
                 if (Раз(0, 0f)) { Звук("тление", 0f, петля: true); Звук("сердце", -16f, петля: true, высота: 0.8f); }
                 _лампа!.LightEnergy = 3f * (0.85f + 0.15f * Mathf.Sin(t * 9f + Mathf.Sin(t * 4f)));
                 _кровля!.Position = new(0, 2.6f - 1.75f * Доля(t, 0.4f, 7.6f), 0);
+                if (Раз(1, 3.2f)) Звук("шорох", -3f, высота: 1.2f);
+                if (Раз(2, 4.9f)) Звук("шорох", -2f, высота: 1.05f);
+                if (Раз(3, 5.8f)) Звук("кашель_м_1", -9f, высота: 0.9f);
+                if (Раз(4, 6.9f)) Звук("шорох", -1f, высота: 1.15f);
                 Смотреть(new(0, 1.15f - 0.25f * Доля(t, 4f, 8f) + дышит, 0.9f), 0, -4, 6f * Доля(t, 4f, 8f));
                 break;
             case КартинаСна.ЗА_ДВЕРЬЮ:
@@ -579,12 +710,29 @@ public partial class Сон3D : Control
                 _створка!.RotationDegrees = new(0, -85f * (1f - закрыта), 0);
                 _лампа!.LightEnergy = 3f * (1f - закрыта);
                 if (Раз(1, 1.45f)) Звук("дверь_закрыть", 0f);
+                float смотрит = Доля(t, 6.6f, 7.4f);
+                _глаз!.SetShaderParameter("lid", смотрит);
+                _глаз.SetShaderParameter("t", t);
+                _глаз.SetShaderParameter("gaze", new Vector2(-0.10f, -0.16f));   // вниз, на того, кто у двери
+                if (Раз(2, 6.6f)) Звук("напряжение", -8f);
                 for (int i = 0; i < _окна.Count; i++)
                     if (Раз(10 + i, 2.8f + 0.62f * i))
                     {
                         _окна[i].что.MaterialOverride = Краска("#15181d");
                         Звук("выключатель", -6f);
                     }
+                break;
+            case КартинаСна.СТЕНА:
+                if (Раз(0, 0f)) Звук("вьюга", -5f, петля: true);
+                // идёшь через ворота и дальше, прямо; снег стихает раньше, чем кончается
+                float дошёл = 38f * Доля(t, 0f, 14.6f);
+                Смотреть(new(0.04f * Mathf.Sin(t * 5f), 1.6f + 0.025f * Mathf.Abs(Mathf.Sin(t * 5f)), 4f - дошёл), 0, 1);
+                if (_звучит.Count > 0 && IsInstanceValid(_звучит[0]))
+                    _звучит[0].VolumeDb = -5f - 45f * Доля(t, 7.5f, 9.5f);
+                _снег!.Emitting = t < 7.0f;
+                _воздух.FogDensity = 0.045f - 0.03f * Доля(t, 7f, 11f);
+                if (Раз(1, 10f)) Звук("лампа", -10f, петля: true);
+                _лампа!.LightEnergy = 1.6f + 1.2f * Доля(t, 10f, 14f);
                 break;
             default:
                 if (Раз(0, 0f)) Звук("вьюга", -12f, петля: true);
