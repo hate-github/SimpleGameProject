@@ -130,6 +130,9 @@ public partial class Обстановка3D : Node3D
 	/// </summary>
 	public void Следом(Vector3 где) => _снег.Position = где;
 
+	/// <summary>Мир встал — хлопья не летят: вместо них висящие (`Мир.Замер.cs`).</summary>
+	public void Снег_виден(bool да) => _снег.Visible = да;
+
 	private readonly List<GpuParticlesCollisionBox3D> _крыши = new();
 
 	/// <summary>

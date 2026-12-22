@@ -1946,10 +1946,13 @@ public partial class Сосед3D : StaticBody3D
     /// <summary>Дома шапку не носят (сосед на пороге своей квартиры, `Мир.НаПороге.cs`).
     /// Снимается только шапка: под курткой и перчатками зоны тела вынуты из сетки
     /// (`ВещьТела.прячет`), без них сосед остался бы без рук и груди.</summary>
-    public void Без_шапки()
+    public void Без_шапки() => Без_шапки(this);
+
+    /// <summary>То же — у фигуры, что собрана без соседа (старик в окне, `Мир.Замер.cs`).</summary>
+    public static void Без_шапки(Node фигура)
     {
         foreach (var вещь in Тела.МУЖЧИНА.вещи.Where(в => в.прячет.Count == 0))
-            foreach (var н in FindChildren(вещь.сетка, "MeshInstance3D", true, false))
+            foreach (var н in фигура.FindChildren(вещь.сетка, "MeshInstance3D", true, false))
                 ((MeshInstance3D)н).Visible = false;
     }
 
