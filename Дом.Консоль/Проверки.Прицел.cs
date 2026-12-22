@@ -292,7 +292,8 @@ public static partial class Проверки
             if (!мр.Contains("    public const uint СЛОЙ_ВИДНО = 32;", StringComparison.Ordinal))
                 плохо.Add("прицел: нет слоя `Мир.СЛОЙ_ВИДНО` — нетвёрдого соседа лучу не видно");
             int слоёв = 0;
-            foreach (var стр in сд.Split('\n'))
+            string ход = Код("Сосед3D.Тропа.cs");
+            foreach (var стр in (сд + "\n" + ход).Split('\n'))
             {
                 string с = стр.Trim();
                 if (!с.StartsWith("CollisionLayer = ", StringComparison.Ordinal))
@@ -301,10 +302,10 @@ public static partial class Проверки
                 if (!с.Contains("Мир.СЛОЙ_ВИДНО", StringComparison.Ordinal))
                     плохо.Add($"прицел: фигура ставит слой без «видно» — нетвёрдую не разглядеть ({с})");
             }
-            if (слоёв < 3)
-                плохо.Add($"прицел: в Сосед3D.cs строк со слоем {слоёв}, ждали не меньше трёх — сканер смотрит не туда");
-            if (сд.Contains("CollisionLayer == 0", StringComparison.Ordinal)
-                || !сд.Contains("if ((CollisionLayer & Мир.СЛОЙ_ЛЮДЕЙ) == 0 && (Герой_где", StringComparison.Ordinal))
+            if (слоёв < 4)
+                плохо.Add($"прицел: в Сосед3D*.cs строк со слоем {слоёв}, ждали не меньше четырёх — сканер смотрит не туда");
+            if ((сд + ход).Contains("CollisionLayer == 0", StringComparison.Ordinal)
+                || !ход.Contains("if (_впритирку <= 0f && (CollisionLayer & Мир.СЛОЙ_ЛЮДЕЙ) == 0\n            && (Герой_где is not Vector3 гр", StringComparison.Ordinal))
                 плохо.Add("прицел: твёрдость идущего проверяется по пустому слою — «видно» его не обнулит, и он не затвердеет");
             int лучей = 0;
             foreach (var стр in гр.Split('\n'))

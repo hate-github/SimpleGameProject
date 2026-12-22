@@ -471,7 +471,10 @@ public static partial class Проверки
                 мир.Contains("if (Выйти_из_квартиры(с.дом, ф, герой) is { } из)", StringComparison.Ordinal)
                 && мир.Contains("if (домой && Войти_в_квартиру(кв_дома, ф, id,", StringComparison.Ordinal)),
             ("через проём своей двери — и без пола (под стеной его нет), на всех трёх путях",
-                сосед.Contains("        bool порог = _сквозь_порог && _точка <= _порог_точек;\n        if (!входит && _на_тверди && !порог && (", StringComparison.Ordinal)
+                Код("Дом.Годот", "Сосед3D.Тропа.cs") is var ход
+                && ход.Contains("        bool порог = _s < _порог_до;", StringComparison.Ordinal)
+                && ход.Contains("_право[i] = л.s[i] < _порог_до ? 0f : Край(у, вправо);", StringComparison.Ordinal)
+                && Тело20(сосед, "    public void Идти(").Contains("порог_точек: !сквозь_порог ? 0 :", StringComparison.Ordinal)
                 && Тело20(сосед, "    public void Идти(").Contains("_сквозь_порог = сквозь_порог;", StringComparison.Ordinal)
                 && мир.Contains("ф.Идти(путь, бегом: false, () => ф.Встать(где, лицом, зовут, твёрдый), сквозь_порог: из_проёма);", StringComparison.Ordinal)
                 && мир.Contains("ф.Идти(путь, бегом: false, Дошёл, сквозь_порог: из_проёма is not null);", StringComparison.Ordinal)
