@@ -1,0 +1,219 @@
+// Слова зала на экране (22.12.2026): голос глаза — сверху, под ним самим,
+// своим шрифтом; мысль героя — снизу, как мысли на ходу; что сказать — строками
+// посередине. Темнота поверх мира — здесь же: в зале закрывают и открывают глаза.
+//
+// Шрифт глаза — моноширинный, машинописный, больше нигде в игре его нет: по нему
+// его потом и узнают (сюжет автора: «шрифт у человека будет такой же как и у
+// глаза-сущности»). Берётся из системы: файла шрифта у нас нет.
+
+using Godot;
+using Дом.Экран;
+
+namespace Дом.Годот;
+
+public partial class ЗалUI : Control
+{
+    private ColorRect _тьма = null!;
+    private Label _глаз = null!, _мысль = null!, _жми = null!;
+    private VBoxContainer _выбор = null!;
+    private System.Action<int>? _выбрал;
+    private float _тьма_цель, _тьма_скорость = 1f;
+    private float _печать = -1f;
+    private double _держит;
+    private Label? _пишет;
+    private double _знаков;
+
+    /// <summary>Шрифт глаза — и администратора, когда дойдёт до него.</summary>
+    public static readonly Font ШРИФТ = new SystemFont
+    {
+        FontNames = new[] { "Courier New", "Liberation Mono", "DejaVu Sans Mono", "monospace" },
+        FontWeight = 700,
+    };
+
+    /// <summary>Открыт выбор: нужна мышь, герой стоит.</summary>
+    public bool Выбирает => _выбор.Visible;
+
+    /// <summary>Строка печатается или дочитывается.</summary>
+    public bool Говорит => _печать >= 0f || _держит > 0;
+
+    /// <summary>Глаз говорит — гул зала гуще; герой думает — слышен голос мысли.</summary>
+    public bool Говорит_глаз => _печать >= 0f && ReferenceEquals(_пишет, _глаз);
+    public bool Печатает_мысль => _печать >= 0f && ReferenceEquals(_пишет, _мысль);
+
+    /// <summary>Проба: выбрать ответ, как мышью.</summary>
+    public void Ответить(int номер) => Выбрать(номер);
+
+    /// <summary>Совсем темно — мира не видно.</summary>
+    public bool Темно => _тьма.Color.A > 0.995f;
+
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _тьма = new ColorRect { Color = new Color(0, 0, 0, 0), MouseFilter = MouseFilterEnum.Ignore };
+        _тьма.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_тьма);
+        _глаз = Строка(new Color("#f0dfbd"), 30, 0.12f, 0.88f, 0.09f);
+        _глаз.AddThemeFontOverride("font", ШРИФТ);
+        _глаз.AddThemeConstantOverride("outline_size", 9);
+        // чёрная полоса под словами: сам глаз светлый, буквы на нём тонут
+        Подложка.Дать(_глаз, 0.86f);
+        _мысль = Строка(new Color("#d9cfb8"), 20, 0.2f, 0.8f, 0.80f);
+        _жми = Строка(new Color("#e8e2d0"), 18, 0.25f, 0.75f, 0.60f);
+        Подложка.Дать(_жми, 0.6f);
+        Подложка.Дать(_мысль, 0.5f);
+        _выбор = new VBoxContainer { Visible = false };
+        _выбор.AddThemeConstantOverride("separation", 8);
+        _выбор.SetAnchorsPreset(LayoutPreset.FullRect);
+        _выбор.AnchorLeft = 0.30f;
+        _выбор.AnchorRight = 0.70f;
+        _выбор.AnchorTop = 0.62f;
+        _выбор.AnchorBottom = 0.92f;
+        AddChild(_выбор);
+        Visible = false;
+    }
+
+    private Label Строка(Color цвет, int размер, float слева, float справа, float сверху)
+    {
+        var л = new СтрокаНаФоне
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = MouseFilterEnum.Ignore,
+            AnchorLeft = слева, AnchorRight = справа, AnchorTop = сверху, AnchorBottom = сверху,
+            // переносы считаются по целой строке: слово не перескакивает, пока печатается
+            VisibleCharactersBehavior = TextServer.VisibleCharactersBehavior.CharsAfterShaping,
+        };
+        л.AddThemeColorOverride("font_color", цвет);
+        л.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.92f));
+        л.AddThemeConstantOverride("outline_size", 6);
+        л.AddThemeFontSizeOverride("font_size", размер);
+        AddChild(л);
+        return л;
+    }
+
+    /// <summary>Экран темнеет или светлеет за <paramref name="секунд"/>; ноль — сразу.</summary>
+    public void Тьма(bool да, float секунд)
+    {
+        _тьма_цель = да ? 1f : 0f;
+        _тьма_скорость = секунд > 0f ? 1f / секунд : 0f;
+        if (секунд <= 0f)
+            _тьма.Color = new Color(0, 0, 0, _тьма_цель);
+    }
+
+    public void Глаз(string что) => Печатать(_глаз, что, Зал.ПЕЧАТЬ_ГЛАЗА);
+    public void Мысль(string что) => Печатать(_мысль, "— " + что, Зал.ПЕЧАТЬ_МЫСЛИ);
+
+    private void Печатать(Label куда, string что, double знаков)
+    {
+        _глаз.Text = "";
+        _мысль.Text = "";
+        куда.Text = что;
+        куда.VisibleCharacters = 0;
+        _пишет = куда;
+        _знаков = знаков;
+        _печать = 0f;
+        _держит = Зал.Дочитать(что);
+    }
+
+    /// <summary>Клавиша действия: допечатать, а допечатано — дальше.</summary>
+    public void Поторопить()
+    {
+        if (_печать >= 0f && _пишет is { } л)
+        {
+            л.VisibleCharacters = -1;
+            _печать = -1f;
+        }
+        else
+            _держит = 0;
+    }
+
+    /// <summary>Подсказка под прицелом или просьба нажать клавишу.</summary>
+    public void Жми(string что) => _жми.Text = что;
+
+    public void Молчать()
+    {
+        _глаз.Text = "";
+        _мысль.Text = "";
+        _печать = -1f;
+        _держит = 0;
+        _пишет = null;
+    }
+
+    public void Спросить(IReadOnlyList<string> что, System.Action<int> выбрал)
+    {
+        foreach (var н in _выбор.GetChildren())
+        {
+            _выбор.RemoveChild(н);
+            н.QueueFree();
+        }
+        _выбрал = выбрал;
+        for (int i = 0; i < что.Count; i++)
+        {
+            int номер = i;
+            var к = new Button { Text = $"{i + 1}.  {что[i]}", FocusMode = FocusModeEnum.None, Alignment = HorizontalAlignment.Left };
+            к.AddThemeFontSizeOverride("font_size", 20);
+            к.Pressed += () => Выбрать(номер);
+            _выбор.AddChild(к);
+        }
+        _выбор.Visible = true;
+    }
+
+    private void Выбрать(int номер)
+    {
+        if (!_выбор.Visible)
+            return;
+        _выбор.Visible = false;
+        _выбрал?.Invoke(номер);
+    }
+
+    /// <summary>Цифра — ответ с этим номером. True — съели клавишу.</summary>
+    public bool Цифра(InputEvent e)
+    {
+        if (!Выбирает || e is not InputEventKey { Pressed: true, Echo: false } к)
+            return false;
+        int n = к.PhysicalKeycode is >= Key.Key1 and <= Key.Key9 ? (int)(к.PhysicalKeycode - Key.Key1)   // клавиша: номер ответа, как в окнах разговора
+              : к.PhysicalKeycode is >= Key.Kp1 and <= Key.Kp9 ? (int)(к.PhysicalKeycode - Key.Kp1) : -1;
+        if (n < 0 || n >= _выбор.GetChildCount())
+            return false;
+        Выбрать(n);
+        return true;
+    }
+
+    public void Убрать()
+    {
+        Молчать();
+        Жми("");
+        _выбор.Visible = false;
+        _выбрал = null;
+        Visible = false;
+    }
+
+    /// <summary>Кадр: темнота, печать, сколько ещё держать строку.</summary>
+    public void Кадр(double dt)
+    {
+        if (_тьма_скорость > 0f)
+            _тьма.Color = new Color(0, 0, 0, Mathf.MoveToward(_тьма.Color.A, _тьма_цель, (float)dt * _тьма_скорость));
+        Подложка.По_тексту(_глаз, Size.X * 0.74f, Size.X / 2, Size.Y * 0.07f);
+        Подложка.По_тексту(_мысль, Size.X * 0.6f, Size.X / 2, Size.Y * 0.80f);
+        Подложка.По_тексту(_жми, Size.X * 0.5f, Size.X / 2, Size.Y * 0.57f);
+        if (_печать >= 0f && _пишет is { } л)
+        {
+            _печать += (float)(dt * _знаков);
+            if (_печать >= л.Text.Length)
+            {
+                л.VisibleCharacters = -1;
+                _печать = -1f;
+            }
+            else
+                л.VisibleCharacters = (int)_печать;
+        }
+        else if (_держит > 0)
+            _держит -= dt;                  // строка остаётся до следующей: вопрос глаза виден, пока отвечают
+    }
+
+    /// <summary>Проба: что на экране словами.</summary>
+    public string Сейчас()
+        => $"глаз «{_глаз.Text}», мысль «{_мысль.Text}», жми «{_жми.Text}», тьма {_тьма.Color.A:0.00}, "
+           + (Выбирает ? "выбор: " + string.Join(" / ", _выбор.GetChildren().OfType<Button>().Select(к => к.Text)) : "без выбора");
+}

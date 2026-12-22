@@ -1233,7 +1233,7 @@ public partial class Герой : CharacterBody3D
 				Проба_вперёд -= delta;
 				куда.Y -= 1;
 			}
-			куда = куда.Normalized();
+			куда = Без_шага ? Vector2.Zero : куда.Normalized();
 			// сидит — первый шаг поднимает, но в этот кадр ещё не идёт
 			if (Сидит && куда != Vector2.Zero)
 				Встать();
