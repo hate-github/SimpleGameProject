@@ -51,7 +51,7 @@ public sealed class Зал
     public static readonly IReadOnlySet<string> ДЕЛА = new HashSet<string>(StringComparer.Ordinal)
     {
         "темно", "открыть_глаза", "проснуться", "на_глаз", "резкость", "встать", "чаша_кармана", "коробок",
-        "время_стоит", "время_идёт", "карман_выше", "угли", "дверь", "мел", "отвести_взгляд",
+        "время_стоит", "время_идёт", "карман_выше", "физика_и_карман", "угли", "дверь", "мел", "отвести_взгляд",
     };
 
     /// <summary>Чего ждут от игрока.</summary>
@@ -116,6 +116,8 @@ public sealed class Зал
     public string мел { get; }
     /// <summary>Углей меньше горсти, а бросает.</summary>
     public Реплика мало { get; }
+    /// <summary>Чем кормит чаша Физики, когда карман уже подарен.</summary>
+    public string физика_с_подарком { get; }
     /// <summary>Ключ конца → что сказать в первый раз и что при повторах.</summary>
     public IReadOnlyDictionary<string, (Реплика? раз, IReadOnlyList<Реплика> опять)> концы { get; }
 
@@ -127,6 +129,7 @@ public sealed class Зал
             throw new InvalidDataException($"{ФАЙЛ}: чаш {что.Count}, а в зале их {МЕСТА.Length}");
         первый = Шаги(о["первый"]!.AsArray());
         у_двери = Шаги(о["у_двери"]!.AsArray());
+        физика_с_подарком = о["физика_с_подарком"]!.GetValue<string>();
         Реплика Сказать(string ключ) => new(о[ключ]!["глаз"]!.GetValue<string>(), Лицо(о[ключ]!, "лицо"));
         рекорд = Сказать("рекорд");
         нирвана = Сказать("нирвана");
@@ -148,6 +151,9 @@ public sealed class Зал
         => о[ключ]?.GetValue<string>() is { } л && л == л.ToLowerInvariant() && Enum.TryParse(л.ToUpperInvariant(), out Настроение н)
             && Enum.IsDefined(н) ? н
             : throw new InvalidDataException($"{ФАЙЛ}: у реплики нет лица или оно незнакомое: {о.ToJsonString()}");
+
+    /// <summary>Чем чаша кормит — строка под прицелом. Физика до подарка — одна сила.</summary>
+    public string Что(Чаша ч, Наследие н) => ч.навык == Навык.ФИЗИКА && н.был_в_зале ? физика_с_подарком : ч.что;
 
     private static IReadOnlyList<ШагЗала> Шаги(JsonArray а) => а.Select(x => Шаг(x!.AsObject())).ToList();
 

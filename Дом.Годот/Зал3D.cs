@@ -638,6 +638,13 @@ void fragment() {
     private readonly float[] _лицо = ЛицоГлаза.У(Настроение.ПОКОЙ).Числа(), _лицо_ход = new float[15];
     private float _прищур, _резкость, _свои_часы;
 
+    /// <summary>После подарка огонь Физики — с холодным краем, как у кармана.</summary>
+    public void Физика_и_карман(bool да)
+    {
+        foreach (var о in _огни)
+            if (о.навык == Навык.ФИЗИКА)
+                о.пламя.SetShaderParameter("edge", new Color(да ? "#46598c" : "#8f1c08"));
+    }
 
     /// <summary>Отводит взгляд — «впервые».</summary>
     public void Отвести(bool да) => _отвёл = да;
