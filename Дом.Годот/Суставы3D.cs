@@ -43,8 +43,18 @@ public partial class Суставы3D : SkeletonModifier3D
     /// <summary>Куда в мире ведут левую ладонь (цевьё ружья) — ставит `Сосед3D`;
     /// null — рука, как в клипе. Приходит и уходит плавно.</summary>
     public Vector3? Левая_цель { get; set; }
+    /// <summary>Стоя прямо: ни приседа, ни поклона (`Достать.Прямо`) — у двери.</summary>
+    public bool Прямо { get; set; }
+    private float Наклон_до => Прямо ? Достать.ПРЯМО_НАКЛОН : НАКЛОН_ПРЕДЕЛ;
+    /// <summary>То же правой (шейка ружья, которое несут двумя); дело рукой
+    /// (`Доля`) важнее.</summary>
+    public Vector3? Правая_цель { get; set; }
+    private float _правая_доля;
+    private Vector3 _правая_где;
     private float _левая_доля;
     private Vector3 _левая_где;
+    /// <summary>На сколько спина сейчас наклонена к вещи, рад (осмотр, стенд).</summary>
+    public float Наклон { get; private set; }
     /// <summary>Выключить — стенд показывает «как было».</summary>
     public bool Мимо_тела { get; set; } = true;
 
@@ -195,6 +205,7 @@ public partial class Суставы3D : SkeletonModifier3D
         float dt = Mathf.Min((кадр - _был_кадр) / 1e6f, 0.1f);
         bool впервые = _был_кадр == 0;
         _был_кадр = кадр;
+        Наклон = 0f;
         bool тянется = Доля > 0.001f && Сдвиг.LengthSquared() > 1e-6f;
         var мир = скелет.GlobalTransform;
         if (тянется)
@@ -272,9 +283,9 @@ public partial class Суставы3D : SkeletonModifier3D
     private void Присесть(Skeleton3D скелет, Transform3D мир, Vector3 цель)
     {
         float выше_пола = Место_г(скелет, мир, _руки[0].кисть).Y + Сдвиг.Y - мир.Origin.Y;
-        float ниже = Mathf.Clamp((ПРИСЕСТЬ_НИЖЕ - выше_пола) * 1.1f, 0f, ПРИСЕСТЬ_ДО) * Доля;
+        float ниже = Прямо ? 0f : Mathf.Clamp((ПРИСЕСТЬ_НИЖЕ - выше_пола) * 1.1f, 0f, ПРИСЕСТЬ_ДО) * Доля;
         // и наклоном не достать — подать таз вперёд, перенести вес: стопы на месте
-        float вперёд = Mathf.Clamp(Недостаёт(скелет, мир, цель) + 0.02f, 0f, ПОДАТЬСЯ_ДО) * Доля;
+        float вперёд = Mathf.Clamp(Недостаёт(скелет, мир, цель) + 0.02f, 0f, Прямо ? Достать.ПРЯМО_ПОДАТЬСЯ : ПОДАТЬСЯ_ДО) * Доля;
         if (ниже < 0.005f && вперёд < 0.005f)
             return;
         var ноги = new РукаТела[2];
@@ -305,7 +316,7 @@ public partial class Суставы3D : SkeletonModifier3D
         if (меньше <= 0 || куда.LengthSquared() < 1e-4f)
             return меньше;
         var ось = Vector3.Up.Cross(куда.Normalized()).Normalized();
-        for (float у = 0.05f; у <= НАКЛОН_ПРЕДЕЛ; у += 0.05f)
+        for (float у = 0.05f; у <= Наклон_до; у += 0.05f)
             меньше = Mathf.Min(меньше, (низ + (п - низ).Rotated(ось, у)).DistanceTo(цель) - длина);
         return меньше;
     }
@@ -325,12 +336,12 @@ public partial class Суставы3D : SkeletonModifier3D
             return;
         var ось = Vector3.Up.Cross(куда.Normalized()).Normalized();       // наклон вперёд
         float Не_хватает(float у) => (низ + (п - низ).Rotated(ось, у)).DistanceTo(цель) - длина;
-        float от = 0, до = НАКЛОН_ПРЕДЕЛ;
+        float от = 0, до = Наклон_до;
         if (Не_хватает(до) > 0)
         {
             // и на пределе не достаёт — наклон, при котором ближе всего
             float лучше = 0, меньше = Не_хватает(0);
-            for (float у = 0.05f; у <= НАКЛОН_ПРЕДЕЛ; у += 0.05f)
+            for (float у = 0.05f; у <= Наклон_до; у += 0.05f)
                 if (Не_хватает(у) < меньше)
                     (лучше, меньше) = (у, Не_хватает(у));
             до = лучше;
@@ -341,6 +352,7 @@ public partial class Суставы3D : SkeletonModifier3D
                 float с = (от + до) / 2;
                 if (Не_хватает(с) > 0) от = с; else до = с;
             }
+        Наклон = до;
         var q = new Quaternion(ось, до / 3f);
         for (int i = 1; i < 4; i++)
             Повернуть_кость(скелет, мир, _тело[i], q);
