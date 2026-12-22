@@ -302,7 +302,9 @@ public partial class Мир : Node3D
         Приямок();
         for (int э = 1; э < этажей; э++)
             Лестница(ЭТАЖ * (э - 1));
+        int до_квартиры = GetChildCount();
         Квартира(ЭТАЖ * (Этаж(_своя) - 1));
+        Слой_квартиры(до_квартиры);       // свой свет (`Мир.Отделка.cs`)
         Деревья();
         Сугробы();
         Двор_вещи();
@@ -351,6 +353,7 @@ public partial class Мир : Node3D
                 LightColor = new Color(подвал ? "#ffd49a" : "#ffdca8"),
                 LightEnergy = подвал ? 1.0f : 1.1f,
                 OmniRange = подвал ? 7.5f : 9.0f,
+                LightCullMask = uint.MaxValue & ~СЛОЙ_ВИДА_КВАРТИРЫ,   // не сквозь стены квартиры
                 Name = имя,
             };
             AddChild(л);
@@ -551,6 +554,7 @@ public partial class Мир : Node3D
     /// входит множителем, и потому одна годится левой и правой.</summary>
     private void Крыло(Заготовка з, float с, float y)
     {
+        Комнаты_отделки(з, с, y);         // обои по комнатам (`Мир.Отделка.cs`)
         foreach (var (имя, _, размер, где) in з.коробки)
         {
             if (размер.X <= 0 || размер.Y <= 0 || размер.Z <= 0)
@@ -1668,6 +1672,7 @@ public partial class Мир : Node3D
         };
         AddChild(_лампочка);
         Абажур(_лампочка.Position);   // `Мир.Стены.cs`
+        Патроны(з, с, y);             // кухня и прихожая (`Мир.Отделка.cs`)
         // утром герой встаёт у кровати (ночь 02.12, блок 60): по гнезду
         // «у_постели» — там и лицом туда; без гнезда — с той стороны,
         // где лампа, и лицом к ней
@@ -3472,7 +3477,7 @@ public partial class Мир : Node3D
 
     // ---------- кирпичи ----------
 
-    private StaticBody3D Коробка(StandardMaterial3D материал, Vector3 размер,
+    private StaticBody3D Коробка(Material материал, Vector3 размер,
                                  Vector3 где)
     {
         var тело = new StaticBody3D { Position = где };

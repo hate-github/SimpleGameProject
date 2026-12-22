@@ -59,6 +59,7 @@ public partial class Мир
             _лампа_мат.EmissionEnergyMultiplier = горит ? 3.0f : 0f;
         if (_лампочка is not null && IsInstanceValid(_лампочка))
             _лампочка.LightEnergy = горит ? 2.4f : 0.0f;
+        Патроны_свет(горит);                   // кухня и прихожая (`Мир.Отделка.cs`)
     }
 
     /// <summary>Мигнуть, не гася (блок 75): накануне метели свет вздрагивает —

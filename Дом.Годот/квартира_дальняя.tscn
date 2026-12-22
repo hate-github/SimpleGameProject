@@ -126,6 +126,12 @@ size = Vector3(0.008, 0.6, 1.344)
 [sub_resource type="BoxMesh" id="Box_44"]
 size = Vector3(1.62, 0.2, 1.36)
 
+[sub_resource type="BoxMesh" id="Entry0"]
+size = Vector3(0.006, 2.6, 3.41)
+
+[sub_resource type="BoxMesh" id="Entry1"]
+size = Vector3(0.006, 0.5, 1.0)
+
 [node name="КвартираДальняя" type="Node3D"]
 
 [node name="пол0" type="MeshInstance3D" parent="."]
@@ -355,3 +361,41 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.1, 0, 2.8)
 
 [node name="створка_кладовка" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.45, 0, 2.8)
+
+[node name="отделка_прихожая0" type="Marker3D" parent="."]
+transform = Transform3D(1.1, 0, 0, 0, 1, 0, 0, 0, 6.74, 0.55, 0, -0.33)
+
+[node name="отделка_прихожая1" type="Marker3D" parent="."]
+transform = Transform3D(1.74, 0, 0, 0, 1, 0, 0, 0, 0.9, 1.97, 0, 1.11)
+
+[node name="отделка_зал0" type="Marker3D" parent="."]
+transform = Transform3D(3.57, 0, 0, 0, 1, 0, 0, 0, 2.38, 4.745, 0, 1.85)
+
+[node name="отделка_спальня0" type="Marker3D" parent="."]
+transform = Transform3D(2.24, 0, 0, 0, 1, 0, 0, 0, 2.38, 4.08, 0, 4.35)
+
+[node name="отделка_кладовка0" type="Marker3D" parent="."]
+transform = Transform3D(1.21, 0, 0, 0, 1, 0, 0, 0, 2.38, 5.925, 0, 4.35)
+
+[node name="отделка_кухня0" type="Marker3D" parent="."]
+transform = Transform3D(2.84, 0, 0, 0, 1, 0, 0, 0, 2.38, 1.42, 0, 4.35)
+
+[node name="отделка_фартук0" type="Marker3D" parent="."]
+transform = Transform3D(1.3, 0, 0, 0, 0.6, 0, 0, 0, 0.2, 2.2, 1.2, 3.16)
+
+[node name="дорожка0" type="Marker3D" parent="."]
+transform = Transform3D(0.7, 0, 0, 0, 1, 0, 0, 0, 5.4, 0.55, 0, -0.2)
+
+[node name="патрон0" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 4.35)
+
+[node name="патрон1" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0, -1.3)
+
+[node name="стена_вход51" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.003, 1.3, -1.045)
+mesh = SubResource("Entry0")
+
+[node name="стена_вход52" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.003, 2.35, -3.25)
+mesh = SubResource("Entry1")

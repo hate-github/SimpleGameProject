@@ -251,7 +251,7 @@ public static partial class Проверки
         {
             var все_гнёзда = Заготовка_текстом(File.ReadAllText(Path.Combine(годот, файл))).гнёзда.Select(г => г.имя).ToList();
             var гнёзда = все_гнёзда.Where(и => !и.StartsWith("окно", StringComparison.Ordinal) && !и.StartsWith("створка", StringComparison.Ordinal)
-                                               && !Расстановка.НЕ_ДВИГАЮТСЯ.Contains(и));
+                                               && !Расстановка.НЕ_ДВИГАЮТСЯ.Contains(и) && !Отделка.Гнездо(и));
             var должно = гнёзда.Concat(new[] { "холодильник", "раковина", "плита" }).Order(StringComparer.Ordinal).ToList();
             var есть = список.Order(StringComparer.Ordinal).ToList();
             if (!должно.SequenceEqual(есть))

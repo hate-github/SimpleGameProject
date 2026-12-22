@@ -6,6 +6,15 @@
 // потолок — побелка. Текстура кладётся по миру (триплан): коробки разные,
 // а рисунок идёт ровно, без швов на стыках.
 //
+// С 23.12.2026 — по комнатам (`Дом.Экран.Отделка`, гнёзда `отделка_…` заготовок):
+// в зале олива с розетками, в спальне голубые с веточкой, в прихожей «под кирпич»,
+// в кладовке газеты, на кухне масляная краска с побелкой и кафельный фартук
+// (`отделка_фартук<n>` — ящик: X — длина, Y — высота, Z — толщина), на полу
+// линолеум или доски, по прихожей — ковровая дорожка (`дорожка<n>`). Одна
+// коробка — стена двух комнат, поэтому обои выбирает шейдер: по точке в шаге
+// перед стеной. Нет гнёзд — старые обои, как были. Картинки —
+// `конвейер/отделка_квартиры.py`.
+//
 // Наружная стена (`стена_зад`, `стена_фасад`, `стена_торец`) делится по
 // толщине: две трети снаружи — панель, треть внутри — обои. Наружу — там,
 // где у стены нет квартиры: торец — к концу дома по X, фасадные — по знаку Z.
@@ -16,7 +25,264 @@ namespace Дом.Годот;
 
 public partial class Мир
 {
-    private StandardMaterial3D? _обои, _пол_доской, _побелка, _панель;
+    private StandardMaterial3D? _обои, _пол_доской, _побелка, _панель, _дорожка_мат;
+    private ShaderMaterial? _комнаты_мат;
+    private const string ОТДЕЛКА = "res://модели/дом/отделка/";
+
+    // Обои и полы по комнатам: чья стена — по точке в шаге перед ней (правило —
+    // `Дом.Экран.Отделка.Чья`). Градиенты координат берутся до выбора картинки:
+    // иначе на границе комнат шла бы полоска чужого уровня размытия.
+    private const string ШЕЙДЕР_КОМНАТ = """
+        shader_type spatial;
+        render_mode diffuse_lambert, specular_disabled;
+        uniform sampler2D wall0 : source_color, filter_linear_mipmap, repeat_enable;
+        uniform sampler2D wall1 : source_color, filter_linear_mipmap, repeat_enable;
+        uniform sampler2D wall2 : source_color, filter_linear_mipmap, repeat_enable;
+        uniform sampler2D wall3 : source_color, filter_linear_mipmap, repeat_enable;
+        uniform sampler2D wall4 : source_color, filter_linear_mipmap, repeat_enable;
+        uniform sampler2D old_wall : source_color, filter_linear_mipmap, repeat_enable;
+        uniform sampler2D white : source_color, filter_linear_mipmap, repeat_enable;
+        uniform sampler2D apron : source_color, filter_linear_mipmap, repeat_enable;
+        uniform sampler2D lino : source_color, filter_linear_mipmap, repeat_enable;
+        uniform sampler2D planks : source_color, filter_linear_mipmap, repeat_enable;
+        uniform vec4 rooms[8];
+        uniform float kinds[8];
+        uniform int room_count = 0;
+        uniform vec3 apron_from[2];
+        uniform vec3 apron_to[2];
+        uniform int apron_count = 0;
+        uniform float floor_y = 0.0;
+        uniform float step_out = 0.09;
+        uniform float nobody = 0.3;
+        uniform float paint_top = 1.5;
+        uniform float skirting = 0.08;
+        uniform float border = 2.5;
+        varying vec3 world;
+        varying vec3 facing;
+
+        void vertex() {
+            world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+            facing = normalize(mat3(MODEL_MATRIX) * NORMAL);
+        }
+
+        int room_at(vec2 p) {
+            float best = nobody;
+            int kind = -1;
+            for (int i = 0; i < room_count; i++) {
+                vec2 d = max(vec2(0.0), max(rooms[i].xy - p, p - rooms[i].zw));
+                float far = length(d);
+                if (far < best) {
+                    best = far;
+                    kind = int(kinds[i] + 0.5);
+                }
+            }
+            return kind;
+        }
+
+        void fragment() {
+            ROUGHNESS = 0.92;
+            if (abs(facing.y) > 0.7) {
+                vec2 f = world.xz;
+                vec2 fx = dFdx(f), fy = dFdy(f);
+                int k = room_at(f);
+                if (k == 2 || k == 3) {
+                    ALBEDO = textureGrad(lino, f, fx, fy).rgb;
+                    ROUGHNESS = 0.7;
+                } else {
+                    ALBEDO = textureGrad(planks, f, fx, fy).rgb;
+                }
+            } else {
+                bool along_x = abs(facing.z) > abs(facing.x);
+                vec2 uv = vec2(along_x ? world.x : world.z, -(world.y - floor_y));
+                vec2 ux = dFdx(uv), uy = dFdy(uv);
+                float h = world.y - floor_y;
+                int k = room_at(world.xz + facing.xz * step_out);
+                vec3 c;
+                if (k == 0) c = textureGrad(wall0, uv, ux, uy).rgb;
+                else if (k == 1) c = textureGrad(wall1, uv, ux, uy).rgb;
+                else if (k == 2) c = textureGrad(wall2, uv, ux, uy).rgb;
+                else if (k == 3) {
+                    c = textureGrad(wall3, uv, ux, uy).rgb;
+                    vec3 up = textureGrad(white, uv * 0.7, ux * 0.7, uy * 0.7).rgb;
+                    c = h > paint_top ? up : c;
+                    if (h > paint_top - 0.02 && h < paint_top + 0.012) c = vec3(0.09, 0.14, 0.13);
+                    for (int i = 0; i < apron_count; i++) {
+                        if (all(greaterThan(world, apron_from[i])) && all(lessThan(world, apron_to[i]))) {
+                            vec2 t = vec2(uv.x, apron_to[i].y - world.y) / 0.6;
+                            c = textureGrad(apron, t, ux / 0.6, uy / 0.6).rgb;
+                            ROUGHNESS = 0.4;
+                        }
+                    }
+                }
+                else if (k == 4) c = textureGrad(wall4, uv, ux, uy).rgb;
+                else c = textureGrad(old_wall, uv, ux, uy).rgb;
+                if (k == 0 || k == 1) {
+                    if (h > border && h < border + 0.05) c = mix(c, vec3(0.16, 0.09, 0.05), 0.75);
+                }
+                if (k >= 0 && h < skirting) c = h > skirting - 0.012 ? vec3(0.05, 0.025, 0.015) : vec3(0.20, 0.10, 0.055);
+                ALBEDO = c;
+            }
+        }
+        """;
+
+    /// <summary>Комнаты своей квартиры — в шейдер отделки: до коробок (`Крыло`).
+    /// Гнёзд нет — отделка прежняя.</summary>
+    private void Комнаты_отделки(Заготовка з, float с, float y)
+    {
+        _комнаты_мат = null;
+        var комнаты = new List<Vector4>();
+        var виды = new List<float>();
+        var от = new List<Vector3>();
+        var до = new List<Vector3>();
+        foreach (var (имя, где) in з.гнёзда)
+        {
+            var р = где.Basis.Scale;
+            var м = Точка(с, где.Origin.X, y + где.Origin.Y, где.Origin.Z);
+            if (Дом.Экран.Отделка.Вид(имя) is >= 0 and var вид && комнаты.Count < Дом.Экран.Отделка.КОМНАТ)
+            {
+                комнаты.Add(new Vector4(м.X - р.X / 2, м.Z - р.Z / 2, м.X + р.X / 2, м.Z + р.Z / 2));
+                виды.Add(вид);
+            }
+            else if (имя.StartsWith(Дом.Экран.Отделка.ГНЕЗДО + Дом.Экран.Отделка.ФАРТУК, StringComparison.Ordinal)
+                     && от.Count < Дом.Экран.Отделка.ФАРТУКОВ)
+            {
+                от.Add(м - р / 2);
+                до.Add(м + р / 2);
+            }
+            else if (имя.StartsWith(Дом.Экран.Отделка.ДОРОЖКА, StringComparison.Ordinal))
+                Дорожка_ковровая(имя, м, р, с * где.Basis.GetEuler().Y);
+        }
+        if (комнаты.Count == 0)
+            return;
+        var мат = new ShaderMaterial { Shader = new Shader { Code = ШЕЙДЕР_КОМНАТ } };
+        void Картинка(string параметр, string путь)
+        {
+            if (ResourceLoader.Exists(путь))
+                мат.SetShaderParameter(параметр, GD.Load<Texture2D>(путь));
+            else
+                GD.PrintErr($"нет текстуры отделки {путь}");
+        }
+        for (int i = 0; i < Дом.Экран.Отделка.ВИДЫ.Length; i++)
+            Картинка($"wall{i}", ОТДЕЛКА + Дом.Экран.Отделка.ВИДЫ[i].стены + ".jpg");
+        Картинка("old_wall", ОТДЕЛКА + "oboi.jpg");
+        Картинка("apron", ОТДЕЛКА + "room_apron.jpg");
+        Картинка("lino", ОТДЕЛКА + "room_linoleum.jpg");
+        Картинка("planks", ОТДЕЛКА + "room_floor.jpg");
+        Картинка("white", "res://модели/дом/дом_ceiling.jpg");
+        мат.SetShaderParameter("room_count", комнаты.Count);
+        мат.SetShaderParameter("apron_count", от.Count);
+        while (комнаты.Count < Дом.Экран.Отделка.КОМНАТ) { комнаты.Add(Vector4.Zero); виды.Add(0); }
+        while (от.Count < Дом.Экран.Отделка.ФАРТУКОВ) { от.Add(Vector3.Zero); до.Add(Vector3.Zero); }
+        мат.SetShaderParameter("rooms", комнаты.ToArray());
+        мат.SetShaderParameter("kinds", виды.ToArray());
+        мат.SetShaderParameter("apron_from", от.ToArray());
+        мат.SetShaderParameter("apron_to", до.ToArray());
+        мат.SetShaderParameter("floor_y", y);
+        мат.SetShaderParameter("step_out", Дом.Экран.Отделка.ШАГ);
+        мат.SetShaderParameter("nobody", Дом.Экран.Отделка.НИЧЬЯ);
+        мат.SetShaderParameter("paint_top", Дом.Экран.Отделка.ОТБИВКА);
+        мат.SetShaderParameter("skirting", Дом.Экран.Отделка.ПЛИНТУС);
+        мат.SetShaderParameter("border", Дом.Экран.Отделка.БОРДЮР);
+        _комнаты_мат = мат;
+    }
+
+    /// <summary>Ковровая дорожка на полу: плоская, без твёрдости; ширина — X гнезда,
+    /// длина — Z, рисунок по длине раз на ширину.</summary>
+    private void Дорожка_ковровая(string имя, Vector3 где, Vector3 размер, float рыск)
+    {
+        string путь = ОТДЕЛКА + "room_runner.jpg";
+        if (!ResourceLoader.Exists(путь))
+            return;
+        _дорожка_мат ??= new StandardMaterial3D { AlbedoTexture = GD.Load<Texture2D>(путь), Roughness = 1f };
+        var мат = (StandardMaterial3D)_дорожка_мат.Duplicate();
+        мат.Uv1Scale = new Vector3(1, размер.Z / размер.X, 1);
+        var м = new MeshInstance3D
+        {
+            Name = имя,
+            Mesh = new PlaneMesh { Size = new Vector2(размер.X, размер.Z) },
+            MaterialOverride = мат,
+            Position = где + new Vector3(0, ДОРОЖКА_НАД_ПОЛОМ, 0),
+            Rotation = new Vector3(0, рыск, 0),
+        };
+        AddChild(м);
+    }
+
+    // Лампочки Ильича на кухне и в прихожей — по гнёздам `патрон<n>` заготовки:
+    // провод, патрон, голая лампочка. Свет — вместе с лампой комнаты (ток, шнурок,
+    // мигание): прежде вся квартира жила от одной лампы, и стены, что стоят к ней
+    // спиной, — плита с фартуком, стена входной двери — были чёрными.
+    private readonly List<OmniLight3D> _патроны = new();
+    private const float ПАТРОН_СИЛА = 1.15f, ПАТРОН_ДАЛЬНОСТЬ = 3.8f;
+
+    private void Патроны(Заготовка з, float с, float y)
+    {
+        _патроны.Clear();
+        if (_лампа_мат is null)
+            return;
+        foreach (var (имя, где) in з.гнёзда)
+        {
+            if (!имя.StartsWith(Дом.Экран.Отделка.ПАТРОН, StringComparison.Ordinal))
+                continue;
+            var верх = Точка(с, где.Origin.X, y + ПОТОЛОК, где.Origin.Z);
+            var чёрный = Материал(new Color("#1c1a18"), 0.6f);
+            Меш(чёрный, new Vector3(0.008f, 0.3f, 0.008f), верх + new Vector3(0, -0.15f, 0));
+            AddChild(new MeshInstance3D
+            {
+                Name = имя,
+                Mesh = new CylinderMesh { TopRadius = 0.014f, BottomRadius = 0.022f, Height = 0.06f, RadialSegments = 8 },
+                Position = верх + new Vector3(0, -0.32f, 0),
+                MaterialOverride = чёрный,
+            });
+            AddChild(new MeshInstance3D
+            {
+                Name = имя + "_лампочка",
+                Mesh = new SphereMesh { Radius = 0.035f, Height = 0.09f, RadialSegments = 10, Rings = 6 },
+                Position = верх + new Vector3(0, -0.385f, 0),
+                MaterialOverride = _лампа_мат,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+            var свет = new OmniLight3D
+            {
+                Position = верх + new Vector3(0, -0.75f, 0),   // ниже: у потолка точка выжигает пятно
+                LightColor = new Color("#ffe0b0"),
+                LightEnergy = 0f,
+                OmniRange = ПАТРОН_ДАЛЬНОСТЬ,
+                LightCullMask = СЛОЙ_ВИДА_КВАРТИРЫ,
+            };
+            AddChild(свет);
+            _патроны.Add(свет);
+        }
+    }
+
+    /// <summary>Слой вида своей квартиры. На сетку движок (Mobile) берёт не больше
+    /// восьми точечных, и лампы подъезда — они светили сквозь стены — отнимали места
+    /// у ламп комнат: какая стена оставалась чёрной, решал случай. Лампы подъезда
+    /// этот слой не освещают, лампочки кухни и прихожей — только его.</summary>
+    public const uint СЛОЙ_ВИДА_КВАРТИРЫ = 1u << 13;
+
+    /// <summary>Всё, что поставила `Квартира`, — на её слой вида.</summary>
+    private void Слой_квартиры(int с_какого)
+    {
+        for (int i = с_какого; i < GetChildCount(); i++)
+            На_слой_квартиры(GetChild(i));
+    }
+
+    private static void На_слой_квартиры(Node узел)
+    {
+        if (узел is VisualInstance3D в and not Light3D)
+            в.Layers = СЛОЙ_ВИДА_КВАРТИРЫ;
+        foreach (var д in узел.GetChildren())
+            На_слой_квартиры(д);
+    }
+
+    private void Патроны_свет(bool горит)
+    {
+        foreach (var свет in _патроны)
+            if (IsInstanceValid(свет))
+                свет.LightEnergy = горит ? ПАТРОН_СИЛА : 0f;
+    }
+
+    private const float ДОРОЖКА_НАД_ПОЛОМ = 0.012f;       // интерьер толще на 3 мм (`Крыло`)
 
     private static StandardMaterial3D Триплан(string путь, float плитка, float шерох = 0.92f)
     {
@@ -47,7 +313,7 @@ public partial class Мир
 
         if (имя.StartsWith("пол", StringComparison.Ordinal))
         {
-            var пол = Коробка(_пол_доской, размер, точка);
+            var пол = Коробка((Material?)_комнаты_мат ?? _пол_доской, размер, точка);
             пол.Name = имя;
             Поверхность.Пометить(пол, Поверхность.ДЕРЕВО);
             return true;
@@ -65,7 +331,7 @@ public partial class Мир
         {
             if (!имя.StartsWith("обои", StringComparison.Ordinal) && !имя.StartsWith("стена", StringComparison.Ordinal))
                 return false;
-            Коробка(_обои, размер, точка).Name = имя;
+            Коробка((Material?)_комнаты_мат ?? _обои, размер, точка).Name = имя;
             return true;
         }
         // наружная: по тонкой оси — две трети панели снаружи, треть обоев внутри
@@ -76,7 +342,7 @@ public partial class Мир
         var р_снаружи = по_x ? размер with { X = снаружи } : размер with { Z = снаружи };
         var р_внутри = по_x ? размер with { X = внутри } : размер with { Z = внутри };
         Коробка(_панель, р_снаружи, точка + наружу * (толщина / 2 - снаружи / 2)).Name = имя + "_снаружи";
-        Коробка(_обои, р_внутри, точка - наружу * (толщина / 2 - внутри / 2)).Name = имя + "_внутри";
+        Коробка((Material?)_комнаты_мат ?? _обои, р_внутри, точка - наружу * (толщина / 2 - внутри / 2)).Name = имя + "_внутри";
         return true;
     }
 }
