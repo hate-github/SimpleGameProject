@@ -533,6 +533,28 @@ void fragment() {
 	ALPHA = alpha * smoothstep(0.0, 0.10, lid);
 }";
 
+    /// <summary>Тот же глаз — не в зале: в окне из сна, на стене коридора, на экране.
+    /// Лицо неподвижно; двигать — `SetShaderParameter`.</summary>
+    internal static ShaderMaterial Глаз_краска(Настроение н)
+    {
+        var м = new ShaderMaterial { Shader = new Shader { Code = ГЛАЗ } };
+        Глаз_лицом(м, ЛицоГлаза.У(н));
+        return м;
+    }
+
+    internal static void Глаз_лицом(ShaderMaterial м, ЛицоГлаза л)
+    {
+        м.SetShaderParameter("cracks", л.трещины);
+        м.SetShaderParameter("spikes", л.шипы);
+        м.SetShaderParameter("slit", л.щель);
+        м.SetShaderParameter("top", new Vector3(л.верх, л.верх_крен, л.верх_излом));
+        м.SetShaderParameter("low", new Vector2(л.низ, л.низ_излом));
+        м.SetShaderParameter("tint", new Vector3(л.красный, л.зелёный, л.синий));
+        м.SetShaderParameter("pupil", л.зрачок);
+        м.SetShaderParameter("shake", л.дрожь);
+        м.SetShaderParameter("gaze", new Vector2(л.вбок, л.ввысь) * ЛицоГлаза.ХОД);
+    }
+
     private const float СВЕТ_ГЛАЗА = 5.5f;
 
     private void Глаз_построить()
@@ -564,6 +586,13 @@ void fragment() {
         if (сразу)
             _веко = _веко_цель;
     }
+
+    /// <summary>Моргнул — раз, коротко, и свет в зале моргнул с ним. Так он делает,
+    /// только когда соврал.</summary>
+    public void Моргнуть() => _моргает = 0f;
+
+    private float _моргает = -1f;
+    private const float МОРГАЕТ_СЕКУНД = 0.42f;
 
     /// <summary>Наводит резкость: зрачок сужается и отпускает.</summary>
     public void Резкость() => _резкость = 1.1f;
@@ -779,6 +808,15 @@ void fragment() {
     private void Глаз_кадр(float dt, Vector3 на)
     {
         _веко = Mathf.MoveToward(_веко, _веко_цель, dt * 0.8f);
+        float веко = _веко;
+        if (_моргает >= 0f)
+        {
+            _моргает += dt;
+            float м = _моргает / МОРГАЕТ_СЕКУНД;    // закрыл быстро, открыл медленнее
+            веко *= м >= 1f ? 1f : м < 0.35f ? 1f - м / 0.35f : (м - 0.35f) / 0.65f;
+            if (м >= 1f)
+                _моргает = -1f;
+        }
         _свои_часы += dt;                           // время зала стоит, а он — нет
         // лицо: каждое число — на своей пружине, чуть проскакивает и садится
         var цели = ЛицоГлаза.У(_настроение).Числа();
@@ -818,11 +856,11 @@ void fragment() {
         _глаз.SetShaderParameter("tint", цвет);
         _глаз.SetShaderParameter("shake", Mathf.Clamp(л_.дрожь, 0f, 1f));
         _глаз.SetShaderParameter("pupil", _зрачок);
-        _глаз.SetShaderParameter("lid", _веко);
+        _глаз.SetShaderParameter("lid", веко);
         _глаз.SetShaderParameter("gaze", (_взгляд + new Vector2(л_.вбок, л_.ввысь)).LimitLength(1.1f) * ЛицоГлаза.ХОД);
         // и свет в зале — его цвета: злится — краснеет всё
         _глаз_свет.LightColor = new Color(0.55f + 0.38f * л_.красный, 0.30f + 0.62f * л_.зелёный, 0.16f + 0.95f * л_.синий);
-        _глаз_свет.LightEnergy = СВЕТ_ГЛАЗА * _веко;
+        _глаз_свет.LightEnergy = СВЕТ_ГЛАЗА * веко;
     }
 
     private const float ГУЛ = -13f;

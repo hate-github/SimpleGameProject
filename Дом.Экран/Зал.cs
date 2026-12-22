@@ -16,24 +16,6 @@ using Дом.Ядро;
 
 namespace Дом.Экран;
 
-public enum ВидШагаЗала { МЫСЛЬ, ГЛАЗ, ПАУЗА, ДЕЛО, ЖДАТЬ, ВЫБОР }
-
-/// <summary>Что может сказать герой и что будет в ответ.</summary>
-public sealed record ОтветЗалу(string сказать, IReadOnlyList<ШагЗала> ответ);
-
-/// <summary>Что говорит глаз и с каким лицом.</summary>
-public sealed record Реплика(string текст, Настроение лицо);
-
-/// <summary>Шаг зала. <paramref name="если"/> — метка жизни, при которой он есть;
-/// <paramref name="лицо"/> — у реплик глаза.</summary>
-public sealed record ШагЗала(ВидШагаЗала вид, string текст, double секунд, string? если, IReadOnlyList<ОтветЗалу> выбор,
-                             Настроение лицо = Настроение.ПОКОЙ)
-{
-    public static ШагЗала Глаз(Реплика р) => new(ВидШагаЗала.ГЛАЗ, р.текст, 0, null, Array.Empty<ОтветЗалу>(), р.лицо);
-    public static ШагЗала Дело(string что) => new(ВидШагаЗала.ДЕЛО, что, 0, null, Array.Empty<ОтветЗалу>());
-    public static ШагЗала Пауза(double с) => new(ВидШагаЗала.ПАУЗА, "", с, null, Array.Empty<ОтветЗалу>());
-}
-
 /// <summary>Чаша: какой навык, что под прицелом, где стоит (оси зала: герой
 /// встаёт в +Z и смотрит в −Z).</summary>
 public sealed record Чаша(Навык навык, string что, float x, float z);
@@ -59,7 +41,10 @@ public sealed class Зал
 
     /// <summary>Метки жизни для «если».</summary>
     public static readonly IReadOnlySet<string> МЕТКИ = new HashSet<string>(StringComparer.Ordinal)
-        { "старик", "другая_смерть", "умер", "сам", "дожил", "углей_нет", "угли_мало", "угли_есть" };
+        { "старик", "другая_смерть", "умер", "сам", "дожил", "углей_нет", "угли_мало", "угли_есть",
+          "проговорка", "моргнул", "ячейка" };
+
+    private static readonly СловаШагов СЛОВА = new(ФАЙЛ, ДЕЛА, СОБЫТИЯ, МЕТКИ);
 
     // ---------------------------------------------------------------- комната
 
@@ -153,65 +138,47 @@ public sealed class Зал
     /// <summary>Ключ конца → что сказать в первый раз и что при повторах.</summary>
     public IReadOnlyDictionary<string, (Реплика? раз, IReadOnlyList<Реплика> опять)> концы { get; }
 
+    /// <summary>Умер так же, как раньше, — глаз проговаривается, по порядку:
+    /// что он пишет, для кого и что его самого проверяют.</summary>
+    public IReadOnlyList<IReadOnlyList<ШагЗала>> проговорки { get; }
+    /// <summary>Умер по-новому — можно спросить одно.</summary>
+    public Реплика спроси { get; }
+    public Реплика промолчал { get; }
+    public IReadOnlyList<ОтветЗалу> вопросы { get; }
+
     private Зал(JsonObject о)
     {
         var что = о["чаши"]!.AsObject();
         чаши = МЕСТА.Select(м => new Чаша(м.навык, что[м.навык.ToString()]!.GetValue<string>(), м.x, м.z)).ToList();
         if (что.Count != МЕСТА.Length)
             throw new InvalidDataException($"{ФАЙЛ}: чаш {что.Count}, а в зале их {МЕСТА.Length}");
-        первый = Шаги(о["первый"]!.AsArray());
-        у_двери = Шаги(о["у_двери"]!.AsArray());
+        первый = СЛОВА.Шаги(о["первый"]!.AsArray());
+        у_двери = СЛОВА.Шаги(о["у_двери"]!.AsArray());
         физика_с_подарком = о["физика_с_подарком"]!.GetValue<string>();
-        Реплика Сказать(string ключ) => new(о[ключ]!["глаз"]!.GetValue<string>(), Лицо(о[ключ]!, "лицо"));
+        Реплика Сказать(string ключ) => new(о[ключ]!["глаз"]!.GetValue<string>(), СЛОВА.Лицо(о[ключ]!, "лицо"));
         рекорд = Сказать("рекорд");
         нирвана = Сказать("нирвана");
         мел = о["мел"]!.GetValue<string>();
         край = о["край"]!.GetValue<string>();
         мало = Сказать("мало");
         концы = о["концы"]!.AsObject().ToDictionary(к => к.Key,
-            к => (к.Value!["раз"] is { } р ? new Реплика(р.GetValue<string>(), Лицо(к.Value, "лицо")) : null,
+            к => (к.Value!["раз"] is { } р ? new Реплика(р.GetValue<string>(), СЛОВА.Лицо(к.Value, "лицо")) : null,
                   (IReadOnlyList<Реплика>)(к.Value["опять"]?.AsArray()
-                      .Select(x => new Реплика(x!.GetValue<string>(), Лицо(к.Value, "лицо_опять"))).ToList() ?? new List<Реплика>())),
+                      .Select(x => new Реплика(x!.GetValue<string>(), СЛОВА.Лицо(к.Value, "лицо_опять"))).ToList() ?? new List<Реплика>())),
             StringComparer.Ordinal);
+        проговорки = о["проговорки"]!.AsArray().Select(x => СЛОВА.Шаги(x!.AsArray())).ToList();
+        спроси = Сказать("спроси");
+        промолчал = Сказать("промолчал");   // род: ключ файла, не слова игроку
+        вопросы = о["вопросы"]!.AsArray().Select(x => СЛОВА.Ответ(x!)).ToList();
+        if (вопросы.Any(в => в.ключ is null) || вопросы.Select(в => в.ключ).Distinct(StringComparer.Ordinal).Count() != вопросы.Count)
+            throw new InvalidDataException($"{ФАЙЛ}: у вопроса нет своего ключа");
     }
 
     public static Зал Прочитать(string папка)
         => new(JsonNode.Parse(File.ReadAllText(Path.Combine(папка, ФАЙЛ)))!.AsObject());
 
-    /// <summary>Лицо реплики. Забытое — ошибка файла: глаз без лица говорил бы
-    /// с тем, что осталось от прошлой строки.</summary>
-    private static Настроение Лицо(JsonNode о, string ключ)
-        => о[ключ]?.GetValue<string>() is { } л && л == л.ToLowerInvariant() && Enum.TryParse(л.ToUpperInvariant(), out Настроение н)
-            && Enum.IsDefined(н) ? н
-            : throw new InvalidDataException($"{ФАЙЛ}: у реплики нет лица или оно незнакомое: {о.ToJsonString()}");
-
     /// <summary>Чем чаша кормит — строка под прицелом. Физика до подарка — одна сила.</summary>
     public string Что(Чаша ч, Наследие н) => ч.навык == Навык.ФИЗИКА && н.был_в_зале ? физика_с_подарком : ч.что;
-
-    private static IReadOnlyList<ШагЗала> Шаги(JsonArray а) => а.Select(x => Шаг(x!.AsObject())).ToList();
-
-    private static ШагЗала Шаг(JsonObject о)
-    {
-        string? если = о["если"]?.GetValue<string>();
-        if (если is not null && !МЕТКИ.Contains(если.TrimStart('!')))
-            throw new InvalidDataException($"{ФАЙЛ}: неизвестная метка «{если}»");
-        var виды = о.Select(п => п.Key).Where(к => к is not ("если" or "лицо")).ToList();
-        if (виды.Count != 1)
-            throw new InvalidDataException($"{ФАЙЛ}: в шаге не одно дело, а {виды.Count}: {о.ToJsonString()}");
-        var пусто = Array.Empty<ОтветЗалу>();
-        string С() => о[виды[0]]!.GetValue<string>();
-        return виды[0] switch
-        {
-            "мысль" => new(ВидШагаЗала.МЫСЛЬ, С(), 0, если, пусто),
-            "глаз" => new(ВидШагаЗала.ГЛАЗ, С(), 0, если, пусто, Лицо(о, "лицо")),
-            "пауза" => new(ВидШагаЗала.ПАУЗА, "", о["пауза"]!.GetValue<double>(), если, пусто),
-            "дело" when ДЕЛА.Contains(С()) => new(ВидШагаЗала.ДЕЛО, С(), 0, если, пусто),
-            "ждать" when СОБЫТИЯ.Contains(С()) => new(ВидШагаЗала.ЖДАТЬ, С(), 0, если, пусто),
-            "выбор" => new(ВидШагаЗала.ВЫБОР, "", 0, если, о["выбор"]!.AsArray()
-                .Select(x => new ОтветЗалу(x!["сказать"]!.GetValue<string>(), Шаги(x["ответ"]!.AsArray()))).ToList()),
-            _ => throw new InvalidDataException($"{ФАЙЛ}: неизвестный шаг {о.ToJsonString()}"),
-        };
-    }
 
     // ----------------------------------------------------------------- о чём
 
@@ -264,6 +231,9 @@ public sealed class Зал
             @out.Add("умер");
             @out.Add(ключ == "старик" ? "старик" : "другая_смерть");
         }
+        @out.UnionWith(Сюжет.Метки(н.знания));
+        if (Повторов(н) > 0)
+            @out.Add("проговорка");
         @out.Add(н.очки <= 0 ? "углей_нет" : Хватает(н, ручки) ? "угли_есть" : "угли_мало");
         return @out;
     }
@@ -296,6 +266,34 @@ public sealed class Зал
         return @out;
     }
 
+    /// <summary>Та ли это смерть, какой он ещё не умирал; null — не смерть.</summary>
+    private static bool? Новая(Наследие н, int i)
+        => Ключ(н.концы[i].причина) is "дожил" or "сам" ? null
+           : !н.концы.Take(i).Any(к => О_чём(к) == О_чём(н.концы[i]));
+
+    /// <summary>Сколько раз он уже умирал так, как умирал раньше.</summary>
+    public static int Повторов(Наследие н) => Enumerable.Range(0, н.концы.Count).Count(i => Новая(н, i) == false);
+
+    /// <summary>Сколько вопросов — на выбор за раз.</summary>
+    public const int ВОПРОСОВ = 3;
+
+    /// <summary>
+    /// Сверх строки о смерти: новая смерть — можно спросить одно (чего ещё
+    /// не спрашивал), повторная — глаз проговаривается. Кончилось то или другое —
+    /// молчит и дальше.
+    /// </summary>
+    public IReadOnlyList<ШагЗала> Сверх(Наследие н, HashSet<string> метки)
+    {
+        if (н.концы.Count == 0 || Новая(н, н.концы.Count - 1) is not { } новая)
+            return Array.Empty<ШагЗала>();
+        if (!новая)
+            return Повторов(н) is var раз && раз <= проговорки.Count ? проговорки[раз - 1] : Array.Empty<ШагЗала>();
+        var можно = вопросы.Where(в => !н.знания.Contains(Сюжет.СПРОСИЛ + в.ключ) && (в.если is null || метки.Contains(в.если)))
+            .Take(ВОПРОСОВ).ToList();
+        return можно.Count == 0 ? Array.Empty<ШагЗала>()
+            : new[] { ШагЗала.Глаз(спроси), ШагЗала.Выбор(можно.Append(new ОтветЗалу("(молчать)", new[] { ШагЗала.Глаз(промолчал) })).ToList()) };
+    }
+
     /// <summary>
     /// Что будет в зале на этот раз. Первый — с подарком; дальше глаз говорит
     /// строку-две и замолкает, а угли раскладывают молча.
@@ -313,6 +311,8 @@ public sealed class Зал
         if (строки.Count == 0)
             шаги.Add(ШагЗала.Дело("отвести_взгляд"));
         шаги.AddRange(строки.Select(ШагЗала.Глаз));
+        if (!просветлён)
+            шаги.AddRange(Сверх(н, метки));
         шаги.Add(ШагЗала.Дело("угли"));
         шаги.Add(ШагЗала.Дело("дверь"));
         return new ХодЗала(шаги, метки, пол);
@@ -343,70 +343,4 @@ public sealed class Зал
     /// <summary>Сколько строка держится после печати: короткая — чтобы её
     /// услышали, длинная — чтобы дочитали.</summary>
     public static double Дочитать(string текст) => 0.9 + текст.Length * 0.028;
-}
-
-/// <summary>
-/// Ход зала: по шагам, с выбором и ожиданием. Узел спрашивает текущий шаг,
-/// показывает его и зовёт `Дальше`; ответ игрока вставляет свои шаги сразу
-/// за выбором.
-/// </summary>
-public sealed class ХодЗала
-{
-    private readonly List<ШагЗала> _шаги;
-    private readonly HashSet<string> _метки;
-    private readonly string _пол;
-    private int _i;
-
-    public ХодЗала(IReadOnlyList<ШагЗала> шаги, HashSet<string> метки, string пол)
-    {
-        _шаги = шаги.ToList();
-        _метки = метки;
-        _пол = пол;
-        Пропустить();
-    }
-
-    /// <summary>Шаг сейчас — слова уже в роде героя; null — ход кончился.</summary>
-    public ШагЗала? шаг => _i >= _шаги.Count ? null
-        : _шаги[_i] with { текст = Зал.По_роду(_шаги[_i].текст, _пол) };
-
-    /// <summary>Что можно сказать на шаге «выбор».</summary>
-    public IReadOnlyList<string> сказать
-        => _i >= _шаги.Count ? Array.Empty<string>() : _шаги[_i].выбор.Select(о => Зал.По_роду(о.сказать, _пол)).ToList();
-
-    private bool Есть(ШагЗала ш)
-        => ш.если is not { } е || (е.StartsWith('!') ? !_метки.Contains(е[1..]) : _метки.Contains(е));
-
-    private void Пропустить()
-    {
-        while (_i < _шаги.Count && !Есть(_шаги[_i]))
-            _i++;
-    }
-
-    /// <summary>Шаг сделан.</summary>
-    public void Дальше()
-    {
-        if (_i >= _шаги.Count)
-            return;
-        _i++;
-        Пропустить();
-    }
-
-    /// <summary>Герой выбрал, что сказать.</summary>
-    public void Выбрать(int номер)
-    {
-        if (_i >= _шаги.Count || _шаги[_i].вид != ВидШагаЗала.ВЫБОР)
-            return;
-        var ответ = _шаги[_i].выбор[Math.Clamp(номер, 0, _шаги[_i].выбор.Count - 1)].ответ;
-        _шаги.InsertRange(_i + 1, ответ);
-        Дальше();
-    }
-
-    /// <summary>Игрок сделал то, чего ждали? Не ждали — ничего.</summary>
-    public bool Случилось(string что)
-    {
-        if (шаг is not { вид: ВидШагаЗала.ЖДАТЬ } ш || ш.текст != что)
-            return false;
-        Дальше();
-        return true;
-    }
 }

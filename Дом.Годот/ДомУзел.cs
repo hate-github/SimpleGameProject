@@ -1008,6 +1008,12 @@ public partial class ДомУзел : Node
             if (з.StartsWith(Знакомство.ИМЯ, System.StringComparison.Ordinal)
                 || з.StartsWith(Реплики.ЗНАНИЕ, System.StringComparison.Ordinal))
                 continue;               // имена и тоны — одной строкой ниже
+            if (Сюжет.Служебное(з))
+            {
+                if (Сюжет.Словами(з) is { } словами)
+                    yield return словами;
+                continue;
+            }
             if (з.StartsWith(Затворник.ЗНАНИЕ, System.StringComparison.Ordinal))
                 continue;               // не память, а то, что стало с соседом (`Затворник`)
             yield return з switch
