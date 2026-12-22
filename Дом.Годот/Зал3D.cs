@@ -2,7 +2,7 @@
 //
 // Чёрный пол в пепле, стен нет — есть темнота; пепел падает, как снег. Четыре
 // чаши на камнях полукругом, за ними дверь без стены, №12. Над всем — глаз:
-// радужка из лепестков, как диафрагма, зрачок ходит рывками. Зал стоит сам
+// прореха в обугленной корке, в ней радужка из лепестков, вокруг тлеют трещины. Зал стоит сам
 // по себе, далеко от дома и не внутри `Мир`: мир между жизнями строится заново,
 // а из главного меню в зал попадают, когда мира ещё нет вовсе.
 //
@@ -41,7 +41,7 @@ public partial class Зал3D : Node3D
     private CpuParticles3D _пепел = null!;
     private Node3D _коробок = null!, _мел = null!;
     private AudioStreamPlayer? _гул;
-    private float _часы, _зрачок = 0.42f, _зрачок_цель = 0.42f, _зрачок_ждёт = 1.5f, _веко = 1f, _веко_цель = 1f;
+    private float _часы, _зрачок = 0.42f, _зрачок_цель, _зрачок_ждёт = 1.5f, _веко = 1f, _веко_цель = 1f;
     private Vector2 _взгляд, _взгляд_цель;
     private bool _отвёл, _пепел_вверх, _лампы;
     private readonly RandomNumberGenerator _бросок = new() { Seed = 12 };   // вид, а не ход игры
@@ -488,6 +488,8 @@ void fragment() {
 
     // ----------------------------------------------------------------- глаз
 
+    // Прореха в обугленной корке: рваные края, раскалённые трещины вокруг и цветок
+    // лепестков в темноте разлома. Лицо складывают они (`ЛицоГлаза`).
     private const string ГЛАЗ = @"
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled, depth_draw_never;
@@ -495,53 +497,96 @@ uniform float t = 0.0;
 uniform float pupil = 0.42;
 uniform float lid = 1.0;
 uniform vec2 gaze = vec2(0.0);
+uniform float cracks = 0.35;
+uniform float spikes = 0.0;
+uniform float slit = 0.0;
+uniform vec3 top = vec3(0.5, 0.0, 0.0);
+uniform vec2 low = vec2(-0.46, 0.0);
+uniform vec3 tint = vec3(0.8, 0.46, 0.18);
+uniform float shake = 0.0;
 const float BLADES = 11.0;
+const float SPAN = 1.60;
+const float IR = 0.46;
+const float WIDE = 0.96;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 	return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+float bend(float k, float x) { return k * (k >= 0.0 ? 0.28 - x * x : 0.36 - 0.8 * abs(x)); }
+// до ближнего шва между обломками корки; z — свой номер обломка
+vec3 shards(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	float a = 9.0, b = 9.0, id = 0.0;
+	for (int y = -1; y <= 1; y++) { for (int x = -1; x <= 1; x++) {
+		vec2 g = vec2(float(x), float(y));
+		vec2 o = g + vec2(h(i + g), h(i + g + 37.0)) - f;
+		float d = dot(o, o);
+		if (d < a) { b = a; a = d; id = h(i + g + 11.0); } else if (d < b) { b = d; }
+	} }
+	return vec3(sqrt(b) - sqrt(a), sqrt(a), id);
+}
 void fragment() {
-	vec2 p = (UV - 0.5) * 2.0;
+	vec2 p = (UV - 0.5) * 2.0 * SPAN;
 	p.y = -p.y;
-	float R = length(p);
-	// тело глаза: тускнеет к краю и тонет в темноте
-	vec3 c = mix(vec3(0.17, 0.085, 0.060), vec3(0.020, 0.008, 0.006), smoothstep(0.50, 0.97, R));
-	float ang = atan(p.y, p.x);
-	float vein = abs(n(vec2(ang * 7.0, R * 3.5)) - 0.5) + abs(n(vec2(ang * 17.0 + 3.0, R * 6.0)) - 0.5) * 0.5;
-	c = mix(vec3(0.30, 0.035, 0.015), c, smoothstep(0.02, 0.075, vein + (1.0 - R) * 0.03));
-	// радужка идёт за героем
-	vec2 q = p - gaze * 0.24;
-	float r = length(q);
-	float IR = 0.60;
-	if (r < IR) {
-		float tw = (r / IR) * 1.15 + pupil * 1.6;          // лепестки закручены, как в диафрагме
-		float a = (atan(q.y, q.x) + tw) / 6.2831853 * BLADES;
+	p += shake * 0.012 * vec2(sin(t * 47.0), sin(t * 39.0 + 1.3));
+	// края разлома: сходятся к углам и изломаны, как скол
+	float narrow = pow(max(1.0 - p.x * p.x / (WIDE * WIDE), 0.0), 0.6);
+	float chip = (abs(fract(p.x * 4.3 + 0.2) - 0.5) - 0.25) * 0.11 + (n(vec2(p.x * 13.0, 2.0)) - 0.5) * 0.07;
+	float chip2 = (abs(fract(p.x * 3.7 + 0.6) - 0.5) - 0.25) * 0.11 + (n(vec2(p.x * 11.0, 9.0)) - 0.5) * 0.07;
+	float yu = ((top.x + top.y * p.x + bend(top.z, p.x)) * lid + chip * min(lid, 1.0)) * narrow;
+	float yl = ((low.x + bend(low.y, p.x)) * lid + chip2 * min(lid, 1.0)) * narrow;
+	float out_y = max(p.y - yu, yl - p.y);
+	float away = length(vec2(max(abs(p.x) - WIDE, 0.0), max(out_y, 0.0)));
+	vec3 c = vec3(0.0);
+	float alpha = 1.0;
+	if (away <= 0.0) {
+		// внутри — темнота, в ней тлеет
+		float ember = n(p * 5.0 + vec2(0.0, -t * 0.22)) * n(p * 11.0 + vec2(3.0, -t * 0.35));
+		c = mix(vec3(0.010, 0.003, 0.002), vec3(0.17, 0.020, 0.006), smoothstep(0.22, 0.62, ember));
+		vec2 q = p - gaze;
+		float r = length(q);
+		float ang = atan(q.y, q.x);
+		float a = (ang + (r / IR) * 1.15 + pupil * 1.6) / 6.2831853 * BLADES;
 		float f = fract(a);
-		float id = floor(a);
-		float k = h(vec2(mod(id, BLADES), 3.0));
-		vec3 warm = mix(vec3(0.16, 0.065, 0.030), vec3(0.50, 0.27, 0.12), 0.20 + 0.80 * f);
-		warm *= 0.72 + 0.28 * k;
-		warm *= 0.80 + 0.34 * n(vec2(a * 9.0, r * 16.0));
-		warm = mix(warm, vec3(0.90, 0.62, 0.34), smoothstep(0.09, 0.0, r - pupil * IR) * 0.70);
-		warm *= mix(1.0, 0.32, smoothstep(0.80, 1.0, r / IR));
-		warm *= mix(0.12, 1.0, smoothstep(0.0, 0.055, min(f, 1.0 - f) * r / IR * 1.4));  // щели между лепестками
-		c = warm;
-		// зрачок — не круг, а многоугольник: столько же сторон, сколько лепестков
+		float k = h(vec2(mod(floor(a), BLADES), 3.0));
+		// каждый лепесток кончается сам: мягко или остриём
+		float peak = 1.0 - abs(f - 0.5) * 2.0;
+		float tip = IR * mix(0.86 + 0.16 * sqrt(peak), 0.70 + 0.50 * peak, spikes) * (0.95 + 0.10 * k + 0.02 * sin(t * 1.7 + k * 40.0));
+		if (r < tip) {
+			vec3 w = mix(tint * 0.16, tint * 0.62, 0.20 + 0.80 * f);
+			w *= 0.70 + 0.30 * k;
+			w *= 0.80 + 0.34 * n(vec2(a * 9.0, r * 16.0));
+			w = mix(w, tint, smoothstep(0.10, 0.0, r - pupil * IR) * 0.80);
+			w *= mix(1.0, 0.45, smoothstep(0.62, 1.0, r / tip));
+			w *= mix(0.08, 1.0, smoothstep(0.0, 0.060, min(f, 1.0 - f) * r / IR * 1.4));
+			c = w;
+		}
+		// зрачок: многоугольник, щель или звезда
+		vec2 s = slit >= 0.0 ? vec2(q.x / (1.0 + 1.1 * slit), q.y * (1.0 + 2.2 * slit)) : vec2(q.x * (1.0 - 2.2 * slit), q.y / (1.0 - 1.1 * slit));
 		float seg = 6.2831853 / BLADES;
-		float b = mod(atan(q.y, q.x) + pupil * 1.6, seg) - seg * 0.5;
-		float poly = r * cos(b) / cos(seg * 0.5);
-		if (poly < pupil * IR) { c = vec3(0.004, 0.003, 0.003); }
-		// блик — ровный прямоугольник, как от лампы
-		vec2 g = q - vec2(-0.24, 0.27);
-		if (abs(g.x) < 0.075 && abs(g.y) < 0.020) { c = vec3(0.95, 0.96, 0.92); }
+		float b = mod(atan(s.y, s.x) + pupil * 1.6, seg) - seg * 0.5;
+		float hole = pupil * IR * (1.0 + spikes * 0.45 * (1.0 - abs(b) / (seg * 0.5) * 2.0));
+		if (length(s) * cos(b) / cos(seg * 0.5) < hole) { c = vec3(0.003, 0.002, 0.002); }
+		// тень от верхнего края
+		c *= mix(0.25, 1.0, smoothstep(0.0, 0.10, yu - p.y));
 	} else {
-		c *= mix(0.25, 1.0, smoothstep(IR, IR + 0.05, r));
+		// корка: чёрные обломки, швы между ними раскалены тем дальше, чем сильнее чувство
+		vec2 w = p * 3.6 + vec2(n(p * 3.0), n(p * 3.0 + 9.0)) * 0.7;
+		vec3 v = shards(w);
+		float reach = 0.10 + 0.62 * cracks;
+		float near = clamp(1.0 - away / reach, 0.0, 1.0);
+		float beat = 0.82 + 0.18 * sin(t * (1.6 + 5.0 * shake) - away * 7.0 + v.z * 5.0);
+		float line = smoothstep(0.03 + 0.15 * near, 0.0, v.x) * near * beat;
+		vec3 hot = mix(vec3(0.55, 0.06, 0.012), tint, near * near);
+		c = vec3(0.020, 0.013, 0.012) * (0.5 + v.z) * smoothstep(0.75, 0.0, away);
+		c = mix(c, hot, clamp(line * 1.5, 0.0, 1.0));
+		// сам скол светится изнутри
+		c = mix(mix(tint, vec3(1.0, 0.72, 0.36), 0.35), c, smoothstep(0.022, 0.036, away));
+		alpha = max(smoothstep(0.80, 0.45, away), line);
 	}
-	// веки: сомкнуты — глаза нет, одна темнота
-	float open = sqrt(max(1.0 - p.x * p.x, 0.0)) * lid;
-	float gap = open - abs(p.y + 0.03 * (1.0 - lid));
-	c *= smoothstep(0.0, 0.05, gap);
+	// сомкнут — глаза нет, одна темнота
+	c *= smoothstep(0.0, 0.25, lid);
 	ALBEDO = c;
-	ALPHA = smoothstep(1.0, 0.86, R) * step(0.0, gap);
+	ALPHA = alpha * smoothstep(0.0, 0.10, lid);
 }";
 
     private const float СВЕТ_ГЛАЗА = 5.5f;
@@ -553,7 +598,7 @@ void fragment() {
         var где = new Vector3(0, Зал.ГЛАЗ_Y, Зал.ГЛАЗ_Z);
         _глаз_меш = new MeshInstance3D
         {
-            Name = "глаз", Mesh = new QuadMesh { Size = Vector2.One * r * 2f }, MaterialOverride = _глаз,
+            Name = "глаз", Mesh = new QuadMesh { Size = Vector2.One * r * 2f * ЛицоГлаза.РИСУНОК }, MaterialOverride = _глаз,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         // лицом вниз и к герою: лицо квада — +Z
@@ -577,11 +622,22 @@ void fragment() {
     }
 
     /// <summary>Наводит резкость: зрачок сужается и отпускает.</summary>
-    public void Резкость()
+    public void Резкость() => _резкость = 1.1f;
+
+    /// <summary>Лицо сменилось: сперва прищур, потом новое — перемену видно, даже
+    /// если смотрели на чашу.</summary>
+    public void Лицо(Настроение н)
     {
-        _зрачок_цель = 0.16f;
-        _зрачок_ждёт = 1.1f;
+        if (н == _настроение)
+            return;
+        _настроение = н;
+        _прищур = 1f;
     }
+
+    private Настроение _настроение = Настроение.ПОКОЙ;
+    private readonly float[] _лицо = ЛицоГлаза.У(Настроение.ПОКОЙ).Числа(), _лицо_ход = new float[15];
+    private float _прищур, _резкость, _свои_часы;
+
 
     /// <summary>Отводит взгляд — «впервые».</summary>
     public void Отвести(bool да) => _отвёл = да;
@@ -764,32 +820,49 @@ void fragment() {
     private void Глаз_кадр(float dt, Vector3 на)
     {
         _веко = Mathf.MoveToward(_веко, _веко_цель, dt * 0.8f);
-        // зрачок — рывками: ступенька, пауза, ступенька, как лепестки диафрагмы
+        _свои_часы += dt;                           // время зала стоит, а он — нет
+        // лицо: каждое число — на своей пружине, чуть проскакивает и садится
+        var цели = ЛицоГлаза.У(_настроение).Числа();
+        int шагов = Mathf.CeilToInt(Mathf.Min(dt, 0.1f) / 0.017f);
+        float ш = Mathf.Min(dt, 0.1f) / Mathf.Max(шагов, 1);
+        for (int к = 0; к < шагов; к++)
+            for (int i = 0; i < _лицо.Length; i++)
+            {
+                _лицо_ход[i] += ((цели[i] - _лицо[i]) * 95f - _лицо_ход[i] * 13f) * ш;
+                _лицо[i] += _лицо_ход[i] * ш;
+            }
+        var л_ = ЛицоГлаза.Из(_лицо);
+        _прищур = Mathf.MoveToward(_прищур, 0f, dt * 3.2f);
+        _резкость = Mathf.MoveToward(_резкость, 0f, dt);
+        // зрачок — рывками, как лепестки диафрагмы, около того, что просит лицо
         if ((_зрачок_ждёт -= dt) <= 0f)
         {
-            if (Mathf.Abs(_зрачок - _зрачок_цель) > 0.012f)
-            {
-                _зрачок = Mathf.MoveToward(_зрачок, _зрачок_цель, 0.055f);
-                _зрачок_ждёт = 0.07f;
-            }
-            else
-            {
-                _зрачок_цель = _бросок.RandfRange(0.30f, 0.50f);
-                _зрачок_ждёт = _бросок.RandfRange(1.8f, 4.5f);
-            }
+            _зрачок_цель = _бросок.RandfRange(-0.04f, 0.04f);
+            _зрачок_ждёт = _бросок.RandfRange(1.2f, 3.5f);
         }
-        else if (_зрачок_цель < 0.2f)
-            _зрачок = Mathf.MoveToward(_зрачок, _зрачок_цель, dt * 0.9f);
+        float зрачок_цель = _резкость > 0f ? 0.16f : Mathf.Clamp(л_.зрачок + _зрачок_цель, 0.10f, 0.70f);
+        _зрачок = Mathf.MoveToward(_зрачок, зрачок_цель, dt * 0.9f);
         // взгляд — за героем, скачком, когда тот ушёл с точки
         var л = _глаз_меш.GlobalTransform.AffineInverse() * на;
         var цель = _отвёл ? new Vector2(0.95f, 0.55f) : new Vector2(Mathf.Clamp(л.X / 9f, -1f, 1f), Mathf.Clamp(л.Y / 9f, -1f, 1f));
         if ((цель - _взгляд_цель).Length() > 0.07f)
             _взгляд_цель = цель;
         _взгляд = _взгляд.Lerp(_взгляд_цель, 1f - Mathf.Exp(-(_отвёл ? 1.6f : 11f) * dt));
-        _глаз.SetShaderParameter("t", _часы);
+        _глаз.SetShaderParameter("t", _свои_часы);
+        float сжат = 0.45f * _прищур;
+        _глаз.SetShaderParameter("cracks", Mathf.Clamp(л_.трещины + 0.35f * _прищур, 0f, 1.15f));   // перемена — вспышкой по швам
+        _глаз.SetShaderParameter("spikes", Mathf.Clamp(л_.шипы, 0f, 1f));
+        _глаз.SetShaderParameter("slit", Mathf.Clamp(л_.щель, -1f, 1f));
+        _глаз.SetShaderParameter("top", new Vector3(Mathf.Lerp(л_.верх, 0.05f, сжат), л_.верх_крен, л_.верх_излом));
+        _глаз.SetShaderParameter("low", new Vector2(Mathf.Lerp(л_.низ, -0.12f, сжат), л_.низ_излом));
+        var цвет = new Vector3(л_.красный, л_.зелёный, л_.синий);
+        _глаз.SetShaderParameter("tint", цвет);
+        _глаз.SetShaderParameter("shake", Mathf.Clamp(л_.дрожь, 0f, 1f));
         _глаз.SetShaderParameter("pupil", _зрачок);
         _глаз.SetShaderParameter("lid", _веко);
-        _глаз.SetShaderParameter("gaze", _взгляд);
+        _глаз.SetShaderParameter("gaze", (_взгляд + new Vector2(л_.вбок, л_.ввысь)).LimitLength(1.1f) * ЛицоГлаза.ХОД);
+        // и свет в зале — его цвета: злится — краснеет всё
+        _глаз_свет.LightColor = new Color(0.55f + 0.38f * л_.красный, 0.30f + 0.62f * л_.зелёный, 0.16f + 0.95f * л_.синий);
         _глаз_свет.LightEnergy = СВЕТ_ГЛАЗА * _веко;
     }
 
@@ -812,5 +885,5 @@ void fragment() {
     /// <summary>Проба: что где горит и что с глазом.</summary>
     public string Сейчас()
         => string.Join(", ", _огни.Select(о => $"{Навыки.Имя(о.навык)} {о.уровень:0.0}/{о.цель:0}"))
-           + $"; веко {_веко:0.00}, зрачок {_зрачок:0.00}, взгляд {_взгляд.X:0.00} {_взгляд.Y:0.00}, время {Время:0}, летит {_летят.Count}, коробок {_коробок.Visible}, мел {_мел.Visible}";
+           + $"; лицо {_настроение}, веко {_веко:0.00}, зрачок {_зрачок:0.00}, взгляд {_взгляд.X:0.00} {_взгляд.Y:0.00}, время {Время:0}, летит {_летят.Count}, коробок {_коробок.Visible}, мел {_мел.Visible}";
 }
