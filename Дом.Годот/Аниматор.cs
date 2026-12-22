@@ -86,6 +86,31 @@ public partial class Аниматор : Node
     private bool _клип;
     private Transform3D? _рука_покой, _тело_покой;
 
+    /// <summary>Рука героя на шаге (`Взмах.Шаг`): ставит `Герой` каждым кадром по своим
+    /// ступням. Пока он идёт (сила), своих часов у шага заглушки нет; null — сосед.</summary>
+    public (СдвигРуки сдвиг, float сила)? Шаг_руки { get; set; }
+
+    /// <summary>Сколько раз вещь коснулась замка с начала дела — по нему стучит звук
+    /// (`Хранилище`): прежде звук шёл по часам дела, мимо руки.</summary>
+    public int Ударов => Бьёт(_сейчас) ? Взмах.Ударов(_t) : 0;
+
+    /// <summary>По замку бьют; болторез и отмычка — жмут и крутят.</summary>
+    private static bool Бьёт(Движение д) => д.что is Анимация.BreakLock && д.ассет is not ("BoltCutter" or "Lockpick");
+
+    /// <summary>Дело кончилось посреди замаха — рука идёт в покой столько секунд,
+    /// а не прыгает туда за кадр.</summary>
+    private const float РУКА_ВЕРНУЛАСЬ = 0.16f;
+    private (Vector3 сдвиг, Vector3 поворот) _рука_где, _рука_от;
+    private float _рука_смена = 1f;
+
+    /// <summary>Вещь взята на время дела — рука поднимает её из-под края кадра
+    /// (22.12: молоток появлялся в руке сразу, на весь кадр).</summary>
+    public void Из_под_края()
+    {
+        _рука_от = _рука_где = (new Vector3(0, -0.35f, 0.05f), new Vector3(-40, 0, 0));
+        _рука_смена = 0f;
+    }
+
     /// <summary>Что играется сейчас: разовое, если идёт, иначе состояние.</summary>
     public Движение сейчас => _разово ?? _сейчас;
 
@@ -149,6 +174,8 @@ public partial class Аниматор : Node
             return;
         _сейчас = д;
         _t = 0;
+        _рука_от = _рука_где;
+        _рука_смена = 0f;
         _план.Clear();
         if (_разово is not null && Срочно(д))
             Разово_кончилось();
@@ -175,6 +202,8 @@ public partial class Аниматор : Node
         _разово = д;
         _t_разово = 0;
         _по_концу = по_концу;
+        _рука_от = _рука_где;
+        _рука_смена = 0f;
         _план.Clear();
         Начать(д);
     }
@@ -404,6 +433,20 @@ public partial class Аниматор : Node
         {
             _рука_покой ??= Рука.Transform;
             var (сдвиг, поворот) = _клип ? (Vector3.Zero, Vector3.Zero) : Рукой();
+            // «достал» начинается снизу само; прочее — от того места, где рука
+            _рука_смена = _разово?.что is Анимация.Equip ? 1f : Mathf.Min(1f, _рука_смена + (float)delta / РУКА_ВЕРНУЛАСЬ);
+            if (_рука_смена < 1f)
+            {
+                float к = Mathf.SmoothStep(0f, 1f, _рука_смена);
+                сдвиг = _рука_от.сдвиг.Lerp(сдвиг, к);
+                поворот = _рука_от.поворот.Lerp(поворот, к);
+            }
+            _рука_где = (сдвиг, поворот);
+            if (Шаг_руки is { } ш)
+            {
+                сдвиг += new Vector3(ш.сдвиг.x, ш.сдвиг.y, ш.сдвиг.z);
+                поворот += new Vector3(ш.сдвиг.тангаж, ш.сдвиг.рыск, ш.сдвиг.крен);
+            }
             var покой = _рука_покой.Value;
             Рука.Transform = new Transform3D(
                 покой.Basis * Basis.FromEuler(поворот * (Mathf.Pi / 180f)),
@@ -447,7 +490,8 @@ public partial class Аниматор : Node
         return _сейчас.что switch
         {
             Анимация.Idle or Анимация.Sit or Анимация.Sad => (new Vector3(0, 0.004f * Mathf.Sin(t * 1.3f), 0), Vector3.Zero),
-            Анимация.Walk => (new Vector3(0.01f * Mathf.Sin(t * 4f), 0.02f * Mathf.Abs(Mathf.Sin(t * 4f)), 0), Vector3.Zero),
+            // идёт ногами — рука по ступням (`Шаг_руки`); своими часами — дорога, где тело стоит
+            Анимация.Walk => (new Vector3(0.01f * Mathf.Sin(t * 4f), 0.02f * Mathf.Abs(Mathf.Sin(t * 4f)), 0) * (1f - Mathf.Clamp(Шаг_руки?.сила ?? 0f, 0f, 1f)), Vector3.Zero),
             Анимация.Run => (new Vector3(0.02f * Mathf.Sin(t * 7f), 0.04f * Mathf.Abs(Mathf.Sin(t * 7f)), 0), new Vector3(8, 0, 0)),
             Анимация.Interact or Анимация.Ring or Анимация.Push => (new Vector3(0, 0, -0.08f * Mathf.Abs(Mathf.Sin(t * 3f))), Vector3.Zero),
             // говорит: рука ходит у пояса
@@ -457,12 +501,12 @@ public partial class Аниматор : Node
             Анимация.Greet or Анимация.Wave => (new Vector3(0, 0.25f, 0), new Vector3(50, 0, 0)),
             // полез внутрь и обратно
             Анимация.Loot or Анимация.Pick or Анимация.Place => (new Vector3(0, -0.15f * Mathf.Abs(Mathf.Sin(t * 2.6f)), -0.06f), new Vector3(-25, 0, 0)),
-            // замах и удар
-            Анимация.Attack or Анимация.Kick => (Vector3.Zero, new Vector3(Удар(t, 0.7f, -70, 40), 0, 0)),
+            // замах к себе и удар вперёд (`Взмах`)
+            Анимация.Attack or Анимация.Kick => Удар(),
             // по замку: молоток бьёт, болторез и отмычка — жмут и крутят
             Анимация.BreakLock when _сейчас.ассет is "BoltCutter" or "Lockpick"
                 => (new Vector3(0, 0, -0.05f), new Vector3(0, 0, 18 * Mathf.Sin(t * 5f))),
-            Анимация.BreakLock => (new Vector3(0, 0, -0.04f), new Vector3(Удар(t, 0.75f, -50, 30), 0, 0)),
+            Анимация.BreakLock => Удар(),
             // рычаг: налёг — отпустил
             Анимация.UseTool => (new Vector3(0, 0, -0.05f), new Vector3(0, 0, 25 * Mathf.Sin(t * 4.5f))),
             Анимация.Injured => (new Vector3(0, -0.05f + 0.01f * Mathf.Sin(t * 1.1f), 0), new Vector3(-10, 0, 0)),
@@ -492,10 +536,10 @@ public partial class Аниматор : Node
         };
     }
 
-    /// <summary>Удар: медленный замах и быстрый удар, по кругу.</summary>
-    private static float Удар(float t, float период, float замах, float удар)
+    /// <summary>Удар: замах и быстрый удар, по кругу (`Взмах.Удар`).</summary>
+    private (Vector3 сдвиг, Vector3 поворот) Удар()
     {
-        float ф = (t % период) / период;
-        return ф < 0.7f ? Mathf.Lerp(0, замах, ф / 0.7f) : Mathf.Lerp(замах, удар, (ф - 0.7f) / 0.3f);
+        var у = Взмах.Удар(_t);
+        return (new Vector3(у.x, у.y, у.z), new Vector3(у.тангаж, у.рыск, у.крен));
     }
 }

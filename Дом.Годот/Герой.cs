@@ -672,6 +672,10 @@ public partial class Герой : CharacterBody3D
 	}
 	private string? _ноша_вид;
 
+	/// <summary>Узел ноши у камеры в покое; на шаге качается вокруг него (`Рука_на_шаге`).</summary>
+	private static readonly Transform3D НОША_ПОКОЙ
+		= new(Basis.FromEuler(new Vector3(-10, -12, 6) * (Mathf.Pi / 180f)), new Vector3(-0.30f, -0.27f, -0.55f));
+
 	/// <summary>Что несёт в таре (ночь 30.11, блок 32): пакеты — брусками в левой
 	/// руке у края экрана; сумка (04.12, просьба автора сделать модели в Blender) —
 	/// моделью `Satchel` (`конвейер/ноша_кодом.py` → `модели/в_руках/код/`; положит
@@ -758,7 +762,7 @@ public partial class Герой : CharacterBody3D
 	/// рукав — к левому краю кадра (22.12: прежде тара висела в воздухе сама).</summary>
 	private bool Модель_ноши(string ассет)
 	{
-		var к_камере = _ноша.Transform.AffineInverse();
+		var к_камере = НОША_ПОКОЙ.AffineInverse();
 		var где = к_камере * Руки3D.В_камере(Хват.ТАРА[ассет].поза);
 		if (!Модель_ноши(ассет, где))
 			return false;
@@ -908,7 +912,7 @@ public partial class Герой : CharacterBody3D
 		_рука = new РукаГероя { Name = "рука_тянется" };
 		_у_глаз.AddChild(_рука);
 		// ноша — слева внизу: пакеты и сумка в руке, лямка рюкзака на плече
-		_ноша = new Node3D { Name = "ноша", Position = new Vector3(-0.30f, -0.27f, -0.55f), RotationDegrees = new Vector3(-10, -12, 6) };
+		_ноша = new Node3D { Name = "ноша", Transform = НОША_ПОКОЙ };
 		_у_глаз.AddChild(_ноша);
 		_пар = Пар_изо_рта();
 		_у_глаз.AddChild(_пар);             // и выдох — у своего края, а не поверх собеседника
@@ -1106,6 +1110,7 @@ public partial class Герой : CharacterBody3D
 			крен += 0.02f * о.плывёт * Mathf.Sin(t * 0.55f);
 			v += 0.01f * о.плывёт * Mathf.Sin(t * 0.43f);
 		}
+		Рука_на_шаге(ф, нога < 0f, (float)delta);
 		// холод: мелкая дрожь
 		h += 0.0022f * о.дрожь * (Mathf.Sin(t * 43f) + 0.6f * Mathf.Sin(t * 71f));
 		v += 0.0018f * о.дрожь * (Mathf.Cos(t * 47f) + 0.6f * Mathf.Sin(t * 63f));
@@ -1118,6 +1123,24 @@ public partial class Герой : CharacterBody3D
 		if (!Связан)
 			_глаза.Rotation = new Vector3(r.X, r.Y, крен);
 		Кадр_кадр((float)delta);
+	}
+
+	private float _бег_сила;                    // плавно: 0 — шагом, 1 — бегом
+
+	/// <summary>Вещь в правой и тара в левой — в такт ступням (`Взмах.Шаг`, 22.12): прежде
+	/// на бегу висели у камеры как приклеенные. Левая идёт навстречу правой.</summary>
+	private void Рука_на_шаге(float доля, bool правая, float delta)
+	{
+		_бег_сила = Mathf.MoveToward(_бег_сила, Бежит ? 1f : 0f, delta * 4f);
+		аниматор.Шаг_руки = (Взмах.Шаг(доля, правая, _качка_сила, _бег_сила, Качать), _качка_сила);
+		var л = Взмах.Шаг(доля, !правая, _качка_сила, _бег_сила, Качать);
+		// тара висит: ходит за рукой, но почти не клонится
+		_ноша.Transform = new Transform3D(НОША_ПОКОЙ.Basis, НОША_ПОКОЙ.Origin + new Vector3(л.x, л.y, л.z * 0.6f));
+		if (_снежок is not null)
+		{
+			var п = аниматор.Шаг_руки.Value.сдвиг;
+			_снежок.Position = new Vector3(п.x, п.y, п.z);
+		}
 	}
 
 	// ---- кадр разговора (`Дом.Экран.КадрБеседы`, ночь 15.12) ----
