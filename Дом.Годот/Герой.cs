@@ -684,6 +684,7 @@ public partial class Герой : CharacterBody3D
 		if (тара == _ноша_вид)
 			return;
 		_ноша_вид = тара;
+		руки.Левая_с_тарой = тара is not null and not "РЮКЗАК";      // рюкзак — за спиной
 		foreach (var н in _ноша.GetChildren())
 			н.QueueFree();
 		void Брус(Color c, Vector3 размер, Vector3 где, float шерох = 0.8f)
@@ -692,12 +693,16 @@ public partial class Герой : CharacterBody3D
 		switch (тара)
 		{
 			case "ПАКЕТ":
-				Брус(new Color("#d8d8d0"), new Vector3(0.22f, 0.2f, 0.12f), new Vector3(0, -0.1f, 0), 0.4f);
-				Брус(new Color("#d8d8d0"), new Vector3(0.02f, 0.12f, 0.02f), new Vector3(-0.06f, 0.05f, 0), 0.4f);
-				Брус(new Color("#d8d8d0"), new Vector3(0.02f, 0.12f, 0.02f), new Vector3(0.06f, 0.05f, 0), 0.4f);
+				// та же модель, что у соседей и покупателей (22.12): прежде — ящик с двумя палками
+				if (!Модель_ноши("Bag"))
+				{
+					Брус(new Color("#d8d8d0"), new Vector3(0.22f, 0.2f, 0.12f), new Vector3(0, -0.1f, 0), 0.4f);
+					Брус(new Color("#d8d8d0"), new Vector3(0.02f, 0.12f, 0.02f), new Vector3(-0.06f, 0.05f, 0), 0.4f);
+					Брус(new Color("#d8d8d0"), new Vector3(0.02f, 0.12f, 0.02f), new Vector3(0.06f, 0.05f, 0), 0.4f);
+				}
 				break;
 			case "СУМКА":
-				if (!Модель_ноши("Satchel", СУМКА_ХВАТ, СУМКА_ПОВОРОТ))
+				if (!Модель_ноши("Satchel"))
 				{
 					Брус(new Color("#4a3426"), new Vector3(0.3f, 0.2f, 0.12f), new Vector3(0, -0.12f, 0), 0.7f);
 					Брус(new Color("#2e2018"), new Vector3(0.22f, 0.02f, 0.02f), new Vector3(0, 0.02f, 0), 0.7f);
@@ -712,14 +717,14 @@ public partial class Герой : CharacterBody3D
 				// магазинная корзинка (`ДомУзел.Корзина.cs`): «КОРЗИНКА:батон,говядина,…» —
 				// в ней лежат сами товары (08.12, автор: «продукты не видно в корзине»)
 				var товары = Дом.Экран.Касса.Из_руки(к);
-				if (!Модель_ноши("Basket", КОРЗИНКА_ХВАТ, КОРЗИНКА_ПОВОРОТ))
+				if (!Модель_ноши("Basket"))
 				{
 					Брус(new Color("#b8241a"), new Vector3(0.4f, 0.2f, 0.26f), new Vector3(0, -0.27f, 0), 0.45f);
 					break;
 				}
-				// последним добавлена она: прежняя «Basket» ещё в дереве до конца кадра (QueueFree),
-				// и новая получила другое имя — по имени не искать
-				var корзинка = _ноша.GetChild<Node3D>(_ноша.GetChildCount() - 1);
+				// прежняя «Basket» ещё в дереве до конца кадра (QueueFree), и новая
+				// получила другое имя — по имени не искать
+				var корзинка = _тара!;
 				for (int i = 0; i < товары.Count; i++)
 				{
 					// по дну рядами 4 × 3, второй слой — со сдвигом (`Касса.В_корзинке`);
@@ -734,20 +739,6 @@ public partial class Герой : CharacterBody3D
 		}
 	}
 
-	/// <summary>Корзинка в руке: хват — как у сумки, ниже и дальше (она шире
-	/// и висит ниже ручки на 0.17 м); лицом к камере длинной стороной и верхом
-	/// к ней на 28° — видно, что внутри. Первая расстановка (хват на 0.2, без
-	/// наклона) закрывала треть кадра стенкой, а свёртков не было видно (проба).</summary>
-	private static readonly Vector3 КОРЗИНКА_ХВАТ = new(0.08f, 0.08f, -0.08f);
-	private static readonly Vector3 КОРЗИНКА_ПОВОРОТ = new(28, 18, 0);
-
-	/// <summary>Где хват сумки относительно узла ноши и как она повёрнута
-	/// (к камере — лицом с карманом): над нижним краем кадра видны ручки и верх
-	/// вещи, остальное ниже — висит, как в опущенной руке. Подобрано по снимкам
-	/// пробы (`шаги_карман_ноша.json`): на 0.10 — одни ручки над краем кадра,
-	/// на 0.17 видно клапан с пряжкой.</summary>
-	private static readonly Vector3 СУМКА_ХВАТ = new(0.02f, 0.17f, 0.0f);
-	private static readonly Vector3 СУМКА_ПОВОРОТ = new(0, 28, 0);
 	/// <summary>Лямка рюкзака за спиной: входит в кадр у левого края, ниже
 	/// середины, и уходит за нижний край, пряжкой к камере. Подобрано снимком
 	/// пробы (`шаги_ноша_рука.json`): на высоте прежнего бруска (верх на 0.25)
@@ -761,17 +752,36 @@ public partial class Герой : CharacterBody3D
 	/// лицом к +Z; <paramref name="хват"/> — где хват относительно узла ноши.
 	/// Файла нет — false, и тара остаётся брусками.</summary>
 	private bool Модель_ноши(string ассет, Vector3 хват, Vector3 поворот)
+		=> Модель_ноши(ассет, new Transform3D(Basis.FromEuler(поворот * (Mathf.Pi / 180f)), хват));
+
+	/// <summary>Тара в левой руке: место у камеры — `Хват.ТАРА`, на ручке — кулак,
+	/// рукав — к левому краю кадра (22.12: прежде тара висела в воздухе сама).</summary>
+	private bool Модель_ноши(string ассет)
+	{
+		var к_камере = _ноша.Transform.AffineInverse();
+		var где = к_камере * Руки3D.В_камере(Хват.ТАРА[ассет].поза);
+		if (!Модель_ноши(ассет, где))
+			return false;
+		var р = Хват.РУКАВ_ТАРЫ;
+		Руки3D.Кисть_с_рукавом(_ноша, левая: true, где * new Transform3D(Руки3D.Кисть_на_ручке(левая: true), Vector3.Zero),
+		                       к_камере * new Vector3(р.x, р.y, р.z));
+		return true;
+	}
+
+	private Node3D? _тара;
+
+	private bool Модель_ноши(string ассет, Transform3D где)
 	{
 		if (Руки3D.Модель(ассет) is not { } м)
 			return false;
 		м.Name = ассет;
-		м.Position = хват;
-		м.RotationDegrees = поворот;
+		м.Transform = где;
 		_ноша.AddChild(м);
+		_тара = м;
 		return true;
 	}
 
-	private MeshInstance3D? _снежок;
+	private Node3D? _снежок;
 
 	/// <summary>Снежок в руке (вечер 02.12): белый комок справа внизу, пока не брошен
 	/// (`ДомУзел.Снежок.cs`).</summary>
@@ -788,15 +798,21 @@ public partial class Герой : CharacterBody3D
 				_снежок = null;
 				return;
 			}
-			_снежок = new MeshInstance3D
+			// комок — в кулаке пальцами вверх, рукав за край кадра (22.12: прежде висел сам)
+			_снежок = new Node3D { Name = "снежок" };
+			_снежок.AddChild(new MeshInstance3D
 			{
-				Name = "снежок",
 				Mesh = new SphereMesh { Radius = 0.045f, Height = 0.09f, RadialSegments = 10, Rings = 6 },
-				Position = new Vector3(0.2f, -0.2f, -0.42f),
+				Position = new Vector3(Хват.СНЕЖОК.x, Хват.СНЕЖОК.y, Хват.СНЕЖОК.z),
 				MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#e8ecef"), Roughness = 1f },
 				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-			};
-			_глаза.AddChild(_снежок);
+			});
+			// в правой уже вещь — снежок остаётся над ней: третьей руки нет
+			if (руки.руки.ассет is null)
+				Руки3D.Кисть_с_рукавом(_снежок, левая: false,
+				                       new Transform3D(Basis.Identity, new Vector3(Хват.СНЕЖОК.x + 0.01f, Хват.СНЕЖОК.y - 0.062f, Хват.СНЕЖОК.z + 0.01f)),
+				                       new Vector3(Хват.РУКАВ.x, Хват.РУКАВ.y, Хват.РУКАВ.z));
+			_у_глаз.AddChild(_снежок);
 		}
 	}
 

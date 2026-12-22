@@ -144,29 +144,56 @@ public partial class Руки3D : Node3D
         _поза = new Node3D { Name = "поза", Transform = В_осях_руки(х.поза) };
         _обвязка.AddChild(_поза);
         _поза.AddChild(вещь);
+        вещь.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(х.оборот)), Vector3.Zero) * вещь.Transform;
         if (Модель("Glove") is not { } кисть)
             return;     // перчатки нет — вещь без руки, как было
         кисть.Name = "перчатка";
-        кисть.Transform = new Transform3D(х.правая_угол is float у ? Кисть_вдоль(у) : Basis.Identity,
+        кисть.Transform = new Transform3D(х.правая_угол is float у ? Кисть_вдоль(у) : new Basis(Vector3.Up, Mathf.DegToRad(х.кисть_рыск)),
                                           new Vector3(х.правая_x, х.правая_y, х.правая_z));
         _поза.AddChild(кисть);
         _кисть = кисть;
-        (_рукав, _обшлаг) = Рукав("рукав");
+        (_рукав, _обшлаг) = Рукав(_обвязка, "рукав");
         if (х.левая_z is float лz && Модель("GloveL") is { } левая)
         {
             левая.Name = "перчатка_левая";
             левая.Transform = new Transform3D(КИСТЬ_НА_ЦЕВЬЕ, new Vector3(0, х.левая_y ?? 0f, лz));
             _поза.AddChild(левая);
             _левая = левая;
-            (_рукав_левой, _обшлаг_левой) = Рукав("рукав_левой");
+            (_рукав_левой, _обшлаг_левой) = Рукав(_обвязка, "рукав_левой");
         }
         Рукава();
     }
 
-    private static readonly StandardMaterial3D СУКНО = new() { AlbedoColor = new Color("#3b352f"), Roughness = 0.96f };
-    private static readonly StandardMaterial3D ОБШЛАГ_СУКНО = new() { AlbedoColor = new Color("#2c2723"), Roughness = 0.98f };
+    /// <summary>Кисть на ручке того, что висит: рукоять поперёк взгляда, тыльной
+    /// стороной вверх, запястье — к герою. Левая; у правой пальцы в другую сторону.</summary>
+    public static Basis Кисть_на_ручке(bool левая)
+    {
+        float с = левая ? 1f : -1f;
+        var x = Vector3.Down * с;
+        var y = Vector3.Right * с;
+        return new Basis(x, y, x.Cross(y));
+    }
 
-    private (MeshInstance3D рукав, MeshInstance3D обшлаг) Рукав(string имя)
+    /// <summary>Кисть с рукавом у камеры героя: перчатка — где сказано, рукав от
+    /// запястья до <paramref name="край"/> за кадром (оси узла <paramref name="где"/>).
+    /// Не качается — ставится один раз. Перчатки нет — ничего, как было.</summary>
+    internal static Node3D? Кисть_с_рукавом(Node3D где, bool левая, Transform3D кисть, Vector3 край)
+    {
+        if (Модель(левая ? "GloveL" : "Glove") is not { } м)
+            return null;
+        м.Name = левая ? "перчатка_левая" : "перчатка";
+        м.Transform = кисть;
+        где.AddChild(м);
+        var (рукав, обшлаг) = Рукав(где, "рукав");
+        var з = Хват.ЗАПЯСТЬЕ;
+        Натянуть(рукав, обшлаг, кисть * new Vector3(левая ? -з.x : з.x, з.y, з.z), край);
+        return м;
+    }
+
+    internal static readonly StandardMaterial3D СУКНО = new() { AlbedoColor = new Color("#5c5947"), Roughness = 0.96f };
+    internal static readonly StandardMaterial3D ОБШЛАГ_СУКНО = new() { AlbedoColor = new Color("#454235"), Roughness = 0.98f };
+
+    private static (MeshInstance3D рукав, MeshInstance3D обшлаг) Рукав(Node3D куда, string имя)
     {
         // ось цилиндра — +Y: низ у запястья, верх — у края кадра
         var рукав = new MeshInstance3D
@@ -181,10 +208,14 @@ public partial class Руки3D : Node3D
             Mesh = new CylinderMesh { TopRadius = Хват.ОБШЛАГ, BottomRadius = Хват.ОБШЛАГ, Height = 0.045f, RadialSegments = 14, Rings = 1 },
             MaterialOverride = ОБШЛАГ_СУКНО,
         };
-        _обвязка!.AddChild(рукав);
-        _обвязка.AddChild(обшлаг);
+        куда.AddChild(рукав);
+        куда.AddChild(обшлаг);
         return (рукав, обшлаг);
     }
+
+    /// <summary>Левая рука героя занята тарой: у ружья её нет — держит одной
+    /// правой. Иначе с пакетом и двустволкой рук выходило три (проба 22.12).</summary>
+    public bool Левая_с_тарой { get; set; }
 
     /// <summary>Рукава — от запястья перчатки до точки за краем кадра; узел
     /// руки качается, край кадра — нет, поэтому каждый кадр.</summary>
@@ -199,6 +230,7 @@ public partial class Руки3D : Node3D
         }
         if (_рукав_левой is not null && _левая is not null && _поза is not null)
         {
+            _левая.Visible = _рукав_левой.Visible = _обшлаг_левой!.Visible = !Левая_с_тарой;
             var з = Хват.ЗАПЯСТЬЕ;
             Натянуть(_рукав_левой, _обшлаг_левой!, _поза.Transform * _левая.Transform * new Vector3(-з.x, з.y, з.z),
                      к_камере * new Vector3(Хват.РУКАВ_ЛЕВОЙ.x, Хват.РУКАВ_ЛЕВОЙ.y, Хват.РУКАВ_ЛЕВОЙ.z));

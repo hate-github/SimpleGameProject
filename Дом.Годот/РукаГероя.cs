@@ -24,8 +24,8 @@ public partial class РукаГероя : Node3D
     /// <summary>Стучит: миги ударов записи (`Тянется.Удары_стука`); null — тянется к вещи.</summary>
     private float[]? _удары;
 
-    private static readonly StandardMaterial3D СУКНО = new() { AlbedoColor = new Color("#3b352f"), Roughness = 0.96f };
-    private static readonly StandardMaterial3D ОБШЛАГ_СУКНО = new() { AlbedoColor = new Color("#2c2723"), Roughness = 0.98f };
+    private static StandardMaterial3D СУКНО => Руки3D.СУКНО;
+    private static StandardMaterial3D ОБШЛАГ_СУКНО => Руки3D.ОБШЛАГ_СУКНО;
 
     /// <summary>Тянется ли сейчас и какой рукой — для пробы.</summary>
     public string Вид => _t < 0f ? "покой"
