@@ -9,6 +9,15 @@
 // комнаты — нет. Поэтому одна формула даёт и силуэты, и рёбра, и нормали
 // не нужны (в mobile их и нет).
 //
+// Стены и потолок дома — разные плоскости без общих вершин, и на стыке бывает
+// щель тоньше точки: в один пиксель видно, что за стеной. Вторая разность рисует
+// вокруг него ромбик, а при повороте головы щель попадает в другие точки —
+// «чёрные точки бегают по потолку» (автор, 22.12). Поэтому, где вышла линия,
+// она считается второй раз по глубине без одиночных провалов (`solid`): точка,
+// что глубже соседей и слева-справа, и сверху-снизу, — щель, а не край. Вдоль
+// настоящего ребра глубина идёт ровно, и правило его не трогает. Сам пиксель
+// щели закрывается цветом соседнего: без чернил в нём видно, что за стеной.
+//
 // Штрих лежит на вещах, а не на экране: полосы считаются по точке мира, иначе
 // при повороте головы они ехали бы по стенам, как грязь на стекле.
 //
@@ -47,6 +56,7 @@ public partial class Тушь3D : MeshInstance3D
         uniform float far_from = 14.0;
         uniform float far_to = 34.0;
         uniform float width_near = 1.6;
+        uniform float seam_deep = 0.15;
         // штрих: ниже какой яркости и сколько полос на метр
         uniform float hatch_below = 0.060;
         uniform float hatch_scale = 26.0;
@@ -57,9 +67,36 @@ public partial class Тушь3D : MeshInstance3D
             POSITION = vec4(VERTEX.xy, 1.0, 1.0);
         }
 
-        float lap(vec2 uv, vec2 o, float c) {
-            float a = texture(depth_tex, uv + o).r + texture(depth_tex, uv - o).r - 2.0 * c;
-            return abs(a);
+        float raw(vec2 uv) {
+            return textureLod(depth_tex, uv, 0.0).r;
+        }
+
+        // depth without pinholes: a lone pixel deeper than both pairs of its
+        // neighbours is a hairline seam, not an edge; a plane stays as it is
+        float solid(vec2 uv, vec2 px) {
+            float c = raw(uv);
+            float h = min(raw(uv + vec2(px.x, 0.0)), raw(uv - vec2(px.x, 0.0)));
+            float v = min(raw(uv + vec2(0.0, px.y)), raw(uv - vec2(0.0, px.y)));
+            float both = min(h, v);
+            float one = max(h, v);
+            // two seam pixels side by side: deep only across, but much deeper
+            return c < both ? both : (c < one * (1.0 - seam_deep) ? one : c);
+        }
+
+        // line at a point: second difference over the nearest depth around
+        float line_at(vec2 uv, vec2 px, float w, bool clean, out float c, out float near_d) {
+            vec2 o[4] = { vec2(px.x * w, 0.0), vec2(0.0, px.y * w), px * w * 0.75, vec2(px.x, -px.y) * w * 0.75 };
+            c = clean ? solid(uv, px) : raw(uv);
+            near_d = c;
+            float l = 0.0;
+            for (int i = 0; i < 4; i++) {
+                float a = clean ? solid(uv + o[i], px) : raw(uv + o[i]);
+                float b = clean ? solid(uv - o[i], px) : raw(uv - o[i]);
+                l += abs(a + b - 2.0 * c) * (i < 2 ? 1.0 : 0.5);
+                // far side of an edge: the divisor is the near thing, so the line covers both pixels
+                if (i < 2) near_d = max(near_d, max(a, b));
+            }
+            return near_d > 0.0 ? smoothstep(edge_from, edge_to, l / near_d) : 0.0;
         }
 
         void fragment() {
@@ -70,12 +107,24 @@ public partial class Тушь3D : MeshInstance3D
             float z = c > 0.0 ? -view.z : 1000.0;
             // ближняя вещь обведена толще дальней
             float w = mix(width_near, 1.0, smoothstep(1.0, 6.0, z));
-            float l = lap(SCREEN_UV, vec2(px.x * w, 0.0), c) + lap(SCREEN_UV, vec2(0.0, px.y * w), c)
-                    + 0.5 * lap(SCREEN_UV, px * w * 0.75, c) + 0.5 * lap(SCREEN_UV, vec2(px.x, -px.y) * w * 0.75, c);
-            // у дальней стороны края делитель — ближняя вещь: линия ложится на обе точки
-            float near_d = max(c, max(max(texture(depth_tex, SCREEN_UV + vec2(px.x * w, 0.0)).r, texture(depth_tex, SCREEN_UV - vec2(px.x * w, 0.0)).r),
-                                      max(texture(depth_tex, SCREEN_UV + vec2(0.0, px.y * w)).r, texture(depth_tex, SCREEN_UV - vec2(0.0, px.y * w)).r)));
-            float ink = near_d > 0.0 ? smoothstep(edge_from, edge_to, l / near_d) : 0.0;
+            float cc;
+            float near_d;
+            float ink = line_at(SCREEN_UV, px, w, false, cc, near_d);
+            // the seam pixel itself shows what is behind the wall: cover it with
+            // the colour of the nearest neighbour
+            vec3 patch_colour = vec3(0.0);
+            bool seam = false;
+            if (ink > 0.0) {
+                ink = line_at(SCREEN_UV, px, w, true, cc, near_d);
+                seam = cc > c;
+                if (seam) {
+                    vec2 best = vec2(px.x, 0.0);
+                    if (raw(SCREEN_UV - vec2(px.x, 0.0)) > raw(SCREEN_UV + best)) best = -vec2(px.x, 0.0);
+                    if (raw(SCREEN_UV + vec2(0.0, px.y)) > raw(SCREEN_UV + best)) best = vec2(0.0, px.y);
+                    if (raw(SCREEN_UV - vec2(0.0, px.y)) > raw(SCREEN_UV + best)) best = -vec2(0.0, px.y);
+                    patch_colour = textureLod(screen_tex, SCREEN_UV + best, 0.0).rgb;
+                }
+            }
             float zn = near_d > 0.0 ? z * c / near_d : 1000.0;
             ink *= 1.0 - smoothstep(far_from, far_to, zn);
 
@@ -98,6 +147,10 @@ public partial class Тушь3D : MeshInstance3D
             }
             ALBEDO = vec3(0.004, 0.003, 0.006);
             ALPHA = clamp(max(ink, lines), 0.0, 1.0);
+            if (seam) {
+                ALBEDO = mix(patch_colour, ALBEDO, ink);
+                ALPHA = 1.0;
+            }
         }
         """;
 }
