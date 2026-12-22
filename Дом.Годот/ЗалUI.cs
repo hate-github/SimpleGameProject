@@ -22,6 +22,11 @@ public partial class ЗалUI : Control
     private double _держит;
     private Label? _пишет;
     private double _знаков;
+    private Настроение? _чем;                       // с каким лицом говорит глаз; у мысли — null
+    private int _сказано;                           // сколько знаков уже прозвучало
+    private float _молчит;                          // дух переводит: на точке и запятой
+    private readonly AudioStreamPlayer[] _голос = new AudioStreamPlayer[3];
+    private int _чей_черёд;
 
     /// <summary>Шрифт глаза — и администратора, когда дойдёт до него.</summary>
     public static readonly Font ШРИФТ = new SystemFont
@@ -70,6 +75,9 @@ public partial class ЗалUI : Control
         _выбор.AnchorTop = 0.77f;
         _выбор.AnchorBottom = 0.95f;
         AddChild(_выбор);
+        // слог длиннее, чем промежуток до следующего: хвосты ложатся внахлёст
+        for (int i = 0; i < _голос.Length; i++)
+            AddChild(_голос[i] = new AudioStreamPlayer { Bus = Шины.ШАГИ, Name = $"голос_глаза{i}" });
         Visible = false;
     }
 
@@ -101,7 +109,13 @@ public partial class ЗалUI : Control
             _тьма.Color = new Color(0, 0, 0, _тьма_цель);
     }
 
-    public void Глаз(string что) => Печатать(_глаз, что, Зал.ПЕЧАТЬ_ГЛАЗА);
+    /// <summary>Глаз говорит — с этим лицом: от него и темп, и голос.</summary>
+    public void Глаз(string что, Настроение чем)
+    {
+        Печатать(_глаз, что, ГолосГлаза.Печать(чем));
+        _чем = чем;
+    }
+
     public void Мысль(string что) => Печатать(_мысль, "— " + что, Зал.ПЕЧАТЬ_МЫСЛИ);
 
     private void Печатать(Label куда, string что, double знаков)
@@ -113,6 +127,9 @@ public partial class ЗалUI : Control
         _пишет = куда;
         _знаков = знаков;
         _печать = 0f;
+        _чем = null;
+        _сказано = 0;
+        _молчит = 0f;
         _держит = Зал.Дочитать(что);
     }
 
@@ -199,7 +216,12 @@ public partial class ЗалUI : Control
         Подложка.По_тексту(_жми, Size.X * 0.5f, Size.X / 2, Size.Y * 0.57f);
         if (_печать >= 0f && _пишет is { } л)
         {
-            _печать += (float)(dt * _знаков);
+            if (_молчит > 0f)
+                _молчит -= (float)dt;
+            else
+                _печать += (float)(dt * _знаков);
+            if (_чем is { } чем)
+                Проговорить(л.Text, чем);
             if (_печать >= л.Text.Length)
             {
                 л.VisibleCharacters = -1;
@@ -212,8 +234,38 @@ public partial class ЗалUI : Control
             _держит -= dt;                  // строка остаётся до следующей: вопрос глаза виден, пока отвечают
     }
 
+    /// <summary>Напечатанное — вслух: слог на гласной, вдох на точке. За кадр —
+    /// не больше одного слога: на просадке кадров слоги не ложатся аккордом.</summary>
+    private void Проговорить(string текст, Настроение чем)
+    {
+        bool звучал = false;
+        for (; _сказано < Mathf.Min((int)_печать, текст.Length); _сказано++)
+        {
+            if (!звучал && ГолосГлаза.На_знаке(текст, _сказано, чем) is { } с && Звуки.Взять(с.запись) is { } поток)
+            {
+                var г = _голос[_чей_черёд++ % _голос.Length];
+                г.Stream = поток;
+                г.PitchScale = с.высота;
+                г.VolumeDb = с.дб;
+                г.Play();
+                Слогов++;
+                звучал = true;
+            }
+            if (ГолосГлаза.Пауза(текст, _сказано) is > 0f and var п)
+            {
+                _молчит = п;
+                _печать = ++_сказано;               // печать встала здесь же
+                break;
+            }
+        }
+    }
+
+    /// <summary>Проба: сколько слогов прозвучало за зал.</summary>
+    public int Слогов { get; private set; }
+
     /// <summary>Проба: что на экране словами.</summary>
     public string Сейчас()
         => $"глаз «{_глаз.Text}», мысль «{_мысль.Text}», жми «{_жми.Text}», тьма {_тьма.Color.A:0.00}, "
+           + $"слогов {Слогов}, "
            + (Выбирает ? "выбор: " + string.Join(" / ", _выбор.GetChildren().OfType<Button>().Select(к => к.Text)) : "без выбора");
 }

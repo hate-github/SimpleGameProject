@@ -1,6 +1,6 @@
 // Зал между жизнями — комната (22.12.2026, `Дом.Экран.Зал` — правила).
 //
-// Чёрный пол в пепле, стен нет — есть темнота; пепел падает, как снег. Четыре
+// Остров над бездной (`Зал3D.Остров.cs`), стен нет — есть темнота; пепел падает, как снег. Четыре
 // чаши на камнях полукругом, за ними дверь без стены, №12. Над всем — глаз:
 // прореха в обугленной корке, в ней радужка из лепестков, вокруг тлеют трещины. Зал стоит сам
 // по себе, далеко от дома и не внутри `Мир`: мир между жизнями строится заново,
@@ -52,12 +52,11 @@ public partial class Зал3D : Node3D
         public Навык навык;
         public float уровень, цель, вспышка;
         public ShaderMaterial пламя = null!;
-        public ShaderMaterial? дрожь;
         public StandardMaterial3D угли = null!;
         public MeshInstance3D лампы = null!;
         public OmniLight3D? свет;
         public CpuParticles3D? искры;
-        public AudioStreamPlayer3D? звук;
+        public AudioStreamPlayer3D? звук, угли_звук;
         public float зерно;
     }
 
@@ -85,10 +84,10 @@ public partial class Зал3D : Node3D
             AmbientLightEnergy = 1.3f,
             FogEnabled = true,
             FogLightColor = new Color("#120805"),
-            FogDensity = 0.055f,
+            FogDensity = 0.030f,
             TonemapMode = Godot.Environment.ToneMapper.Filmic,
         };
-        Пол();
+        Остров_построить();
         foreach (var ч in данные.чаши)
             Чаша(ч);
         Дверь_построить();
@@ -96,7 +95,7 @@ public partial class Зал3D : Node3D
         Пепел_построить();
         Коробок_построить();
         Мел_построить();
-        _гул = Звук_петлёй("лампа", -30f);
+        _гул = Звук_петлёй("бездна", ГУЛ);
     }
 
     private AudioStreamPlayer? Звук_петлёй(string имя, float громкость)
@@ -107,37 +106,6 @@ public partial class Зал3D : Node3D
         AddChild(п);
         п.Play();
         return п;
-    }
-
-    // ------------------------------------------------------------------ пол
-
-    private const string ПОЛ = @"
-shader_type spatial;
-varying vec3 w;
-float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-	return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
-void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	float big = n(w.xz * 0.55) * 0.6 + n(w.xz * 1.7) * 0.4;
-	float ash = smoothstep(0.42, 0.72, big + (n(w.xz * 9.0) - 0.5) * 0.28);
-	float speck = step(0.986, h(floor(w.xz * 60.0)));
-	vec3 c = mix(vec3(0.020, 0.016, 0.014), vec3(0.115, 0.100, 0.090), ash);
-	ALBEDO = c + speck * vec3(0.16, 0.15, 0.14);
-	ROUGHNESS = 0.96;
-}";
-
-    private void Пол()
-    {
-        var тело = new StaticBody3D { Name = "пол_зала" };
-        тело.AddChild(new MeshInstance3D
-        {
-            Mesh = new PlaneMesh { Size = new Vector2(80, 80) },
-            MaterialOverride = new ShaderMaterial { Shader = new Shader { Code = ПОЛ } },
-        });
-        тело.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(80, 1, 80) }, Position = new Vector3(0, -0.5f, 0) });
-        Поверхность.Пометить(тело, Поверхность.БЕТОН);
-        AddChild(тело);
     }
 
     // ----------------------------------------------------------------- чаши
@@ -184,26 +152,6 @@ void fragment() {
 	if (v > 0.47 && y < 0.72) { c = core; }
 	c = mix(root, c, smoothstep(0.03, mix(0.10, 0.34, calm), y));
 	ALBEDO = c;
-}";
-
-    // Над чашей Физики дрожит воздух — картинка за ней плывёт.
-    private const string ДРОЖЬ = @"
-shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
-uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap;
-uniform float t = 0.0;
-uniform float power = 0.0;
-void vertex() {
-	vec3 to = normalize(vec3(INV_VIEW_MATRIX[3].x - MODEL_MATRIX[3].x, 0.0001, INV_VIEW_MATRIX[3].z - MODEL_MATRIX[3].z));
-	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), to));
-	vec3 at = MODEL_MATRIX[3].xyz + side * VERTEX.x + vec3(0.0, VERTEX.y, 0.0);
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
-}
-void fragment() {
-	float m = smoothstep(0.5, 0.15, abs(UV.x - 0.5)) * smoothstep(0.0, 0.3, UV.y) * smoothstep(1.0, 0.7, UV.y);
-	vec2 d = vec2(sin(UV.y * 46.0 + t * 7.0), cos(UV.y * 33.0 + t * 5.0)) * 0.006 * power * m;
-	ALBEDO = textureLod(screen, SCREEN_UV + d, 0.0).rgb;
-	ALPHA = m > 0.02 ? 1.0 : 0.0;
 }";
 
     // «В чашах отражается не герой, а белый потолок с лампами. Недолго.»
@@ -287,17 +235,6 @@ void fragment() {
         });
 
         var о = new ШагиОгня { навык = ч.навык, пламя = пламя, угли = угли, зерно = зерно };
-        if (ч.навык == Навык.ФИЗИКА)
-        {
-            о.дрожь = new ShaderMaterial { Shader = new Shader { Code = ДРОЖЬ }, RenderPriority = 2 };
-            узел.AddChild(new MeshInstance3D
-            {
-                Mesh = new QuadMesh { Size = new Vector2(1.3f, 2.2f) }, MaterialOverride = о.дрожь,
-                Position = new Vector3(0, Зал.ЧАША_ВЕРХ + 1.2f, 0),
-                CustomAabb = new Aabb(new Vector3(-2, -2, -2), new Vector3(4, 6, 4)),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            });
-        }
         if (ч.навык == Навык.СМЕКАЛКА)
             узел.AddChild(о.искры = Искры());
         // свет — у всех, кроме кармана: «огонь не отбрасывает света»
@@ -317,6 +254,9 @@ void fragment() {
         о.звук = Звуки.Точка(узел, "огонь_1", new Vector3(0, Зал.ЧАША_ВЕРХ, 0), -20f, 1.6f, 14f, петля: true);
         if (о.звук.Stream is { } поток)
             о.звук.Play((float)(поток.GetLength() * i / 4.0));
+        о.угли_звук = Звуки.Точка(узел, "тление", new Vector3(0, Зал.ЧАША_ВЕРХ, 0), -20f, 1.4f, 10f, петля: true);
+        if (о.угли_звук.Stream is { } тлеет)
+            о.угли_звук.Play((float)(тлеет.GetLength() * i / 4.0));
         _огни.Add(о);
 
         // тело — не пройти сквозь; луч прицела видит область вокруг
@@ -420,7 +360,11 @@ void fragment() {
     {
         foreach (var о in _огни)
             if (о.навык == н)
+            {
                 о.вспышка = 1f;
+                if (о.звук?.GetParent() is Node3D узел)
+                    Звуки.Точка(узел, "разгорается", new Vector3(0, Зал.ЧАША_ВЕРХ, 0), -7f, 4f).Play();
+            }
     }
 
     /// <summary>Где жерло чаши — в осях мира.</summary>
@@ -769,7 +713,14 @@ void fragment() {
                 и.SpeedScale = Время;
             if (о.звук is { } з)
                 з.StreamPaused = !да;
+            if (о.угли_звук is { } у)
+                у.StreamPaused = !да;
         }
+        // и бездна молчит: слышно одного его
+        if (_гул is { } г)
+            г.StreamPaused = !да;
+        foreach (var д in _души)
+            д.StreamPaused = !да;
     }
 
     /// <summary>Кадр зала: огонь, пепел, угли в полёте — по времени зала; глаз —
@@ -786,8 +737,6 @@ void fragment() {
             float всп = о.вспышка * о.вспышка;
             о.пламя.SetShaderParameter("t", _часы);
             о.пламя.SetShaderParameter("size", new Vector2(г.ширина * (1f + 0.35f * всп), г.высота * (1f + 0.5f * всп) + 0.5f * всп));
-            о.дрожь?.SetShaderParameter("t", _часы);
-            о.дрожь?.SetShaderParameter("power", 0.25f + 0.13f * о.уровень);
             float мерцает = 0.86f + 0.10f * Mathf.Sin(_часы * 9.1f + о.зерно) + 0.06f * Mathf.Sin(_часы * 23.7f + о.зерно * 2f);
             о.угли.EmissionEnergyMultiplier = (1.0f + 0.3f * о.уровень + всп) * мерцает;
             if (о.свет is { } с)
@@ -798,7 +747,9 @@ void fragment() {
             if (о.искры is { } и)
                 и.Emitting = о.уровень >= 0.9f;
             if (о.звук is { } з)
-                з.VolumeDb = -24f + 2.6f * о.уровень + 6f * всп;
+                з.VolumeDb = -24f + 2.6f * о.уровень + 6f * всп - 14f * Зал.Тлеет(о.уровень) * Зал.Тлеет(о.уровень);
+            if (о.угли_звук is { } тлеет)
+                тлеет.VolumeDb = -11f + Mathf.LinearToDb(Mathf.Max(Зал.Тлеет(о.уровень), 0.001f));
             // лампы в чаше — недолго: раз в девять секунд на полсекунды
             float миг = _лампы ? Mathf.PosMod(_часы + о.зерно, 9f) : 9f;
             о.лампы.Visible = миг < 0.55f;
@@ -821,6 +772,7 @@ void fragment() {
             _летят.RemoveAt(i);
             л.упал?.Invoke();
         }
+        Остров_кадр(зал);
         Глаз_кадр(dt, на);
     }
 
@@ -873,11 +825,13 @@ void fragment() {
         _глаз_свет.LightEnergy = СВЕТ_ГЛАЗА * _веко;
     }
 
-    /// <summary>Глаз говорит — голоса у него нет, но гул становится гуще.</summary>
+    private const float ГУЛ = -13f;
+
+    /// <summary>Глаз говорит — бездна притихает: слушает и она.</summary>
     public void Говорит(bool да)
     {
         if (_гул is { } г)
-            г.VolumeDb = Mathf.MoveToward(г.VolumeDb, да ? -17f : -30f, 0.9f);
+            г.VolumeDb = Mathf.MoveToward(г.VolumeDb, да ? ГУЛ - 7f : ГУЛ, 0.35f);
     }
 
     /// <summary>Зал не виден и не слышен, но пол на месте: герой ещё стоит на нём.</summary>
@@ -886,11 +840,16 @@ void fragment() {
         Visible = false;
         _гул?.Stop();
         foreach (var о in _огни)
+        {
             о.звук?.Stop();
+            о.угли_звук?.Stop();
+        }
+        foreach (var д in _души)
+            д.Stop();
     }
 
     /// <summary>Проба: что где горит и что с глазом.</summary>
     public string Сейчас()
         => string.Join(", ", _огни.Select(о => $"{Навыки.Имя(о.навык)} {о.уровень:0.0}/{о.цель:0}"))
-           + $"; лицо {_настроение}, веко {_веко:0.00}, зрачок {_зрачок:0.00}, взгляд {_взгляд.X:0.00} {_взгляд.Y:0.00}, время {Время:0}, летит {_летят.Count}, коробок {_коробок.Visible}, мел {_мел.Visible}";
+           + $"; голоса внизу {_слышно:0.00}; лицо {_настроение}, веко {_веко:0.00}, зрачок {_зрачок:0.00}, взгляд {_взгляд.X:0.00} {_взгляд.Y:0.00}, время {Время:0}, летит {_летят.Count}, коробок {_коробок.Visible}, мел {_мел.Visible}";
 }

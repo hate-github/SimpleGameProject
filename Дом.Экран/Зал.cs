@@ -63,9 +63,39 @@ public sealed class Зал
 
     // ---------------------------------------------------------------- комната
 
-    /// <summary>Где герой открывает глаза, где дверь и центр глаза; радиус круга,
-    /// за который не уйти: стен в зале нет, есть темнота.</summary>
-    public const float НАЧАЛО_Z = 4.6f, ДВЕРЬ_Z = -5.6f, КРУГ = 9.5f;
+    /// <summary>Где герой открывает глаза, где дверь и центр глаза; край —
+    /// `Край`: зал — остров над бездной (просьба автора 23.12.2026).</summary>
+    public const float НАЧАЛО_Z = 4.6f, ДВЕРЬ_Z = -5.6f;
+
+    /// <summary>Сколько до обрыва в сторону <paramref name="угол"/> (от +X к +Z):
+    /// край обломан, а не вычерчен циркулем.</summary>
+    public static float Край(float угол)
+        => 8.2f + 0.55f * MathF.Sin(3 * угол + 0.7f) + 0.32f * MathF.Sin(5 * угол + 2.1f) + 0.16f * MathF.Sin(11 * угол + 0.4f);
+
+    /// <summary>Ближе к обрыву герой не подходит: дальше ноги не идут.</summary>
+    public const float ОТ_КРАЯ = 0.45f;
+
+    /// <summary>С какого расстояния до обрыва слышно тех, кто внизу.</summary>
+    public const float ГОЛОСА_С = 3.0f;
+
+    /// <summary>Место героя на острове: дальше края — на краю.</summary>
+    public static (float x, float z) На_острове(float x, float z)
+    {
+        float r = MathF.Sqrt(x * x + z * z), предел = Край(MathF.Atan2(z, x)) - ОТ_КРАЯ;
+        return r <= предел ? (x, z) : (x / r * предел, z / r * предел);
+    }
+
+    /// <summary>Как слышно голоса внизу: 0 — посреди острова, 1 — у обрыва.</summary>
+    public static float Голоса_внизу(float x, float z)
+    {
+        float до = Край(MathF.Atan2(z, x)) - ОТ_КРАЯ - MathF.Sqrt(x * x + z * z);
+        float д = Math.Clamp(1f - до / (ГОЛОСА_С - ОТ_КРАЯ), 0f, 1f);
+        return д * д * (3f - 2f * д);
+    }
+
+    /// <summary>Тлеет или горит: доля звука углей — вся на пустой чаше, на третьем
+    /// уровне её уже не слышно за пламенем.</summary>
+    public static float Тлеет(float уровень) => Math.Clamp(1f - уровень / 3f, 0f, 1f);
     /// <summary>Глаз — так низко, чтобы бровь была в кадре у стоящего, а не
     /// только у того, кто задрал голову.</summary>
     public const float ГЛАЗ_Y = 7.0f, ГЛАЗ_Z = -9.5f, ГЛАЗ_РАДИУС = 4.4f;
@@ -114,6 +144,8 @@ public sealed class Зал
     public Реплика рекорд { get; }
     public Реплика нирвана { get; }
     public string мел { get; }
+    /// <summary>Герой впервые у обрыва.</summary>
+    public string край { get; }
     /// <summary>Углей меньше горсти, а бросает.</summary>
     public Реплика мало { get; }
     /// <summary>Чем кормит чаша Физики, когда карман уже подарен.</summary>
@@ -134,6 +166,7 @@ public sealed class Зал
         рекорд = Сказать("рекорд");
         нирвана = Сказать("нирвана");
         мел = о["мел"]!.GetValue<string>();
+        край = о["край"]!.GetValue<string>();
         мало = Сказать("мало");
         концы = о["концы"]!.AsObject().ToDictionary(к => к.Key,
             к => (к.Value!["раз"] is { } р ? new Реплика(р.GetValue<string>(), Лицо(к.Value, "лицо")) : null,
