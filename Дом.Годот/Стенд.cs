@@ -80,6 +80,15 @@ public partial class Стенд : Node3D
                 с.Дверь();
                 с._люди[0].Держать(new Руки("монтировка", "Crowbar", true), new Движение(Анимация.BreakLock, "Crowbar"));
             }, null, new Vector3(1.6f, 1.5f, 0.6f), new Vector3(0, 1.0f, -0.4f), 1.2),
+        new("оружие_стоят", "с вещью в руке стоят", с => с.С_вещами(Анимация.Idle), null, new Vector3(0.9f, 1.35f, -4.6f), new Vector3(0, 0.95f, 0), 1.6),
+        new("оружие_сбоку", "стоят, сбоку", с => с.С_вещами(Анимация.Idle), null, new Vector3(4.4f, 1.35f, -2.2f), new Vector3(0.2f, 0.95f, 0), 1.6),
+        new("оружие_идут", "с вещью в руке идут", с => с.С_вещами(Анимация.Walk), null, new Vector3(0.9f, 1.35f, -4.6f), new Vector3(0, 0.95f, 0), 1.9),
+        new("оружие_идут_2", "идут, другая нога", с => с.С_вещами(Анимация.Walk), null, new Vector3(0.9f, 1.35f, -4.6f), new Vector3(0, 0.95f, 0), 2.35),
+        new("оружие_бьют", "бьют и целятся", с => с.С_вещами(Анимация.Attack), null, new Vector3(0.9f, 1.35f, -4.6f), new Vector3(0, 0.95f, 0), 1.6),
+        new("хват_топор", "топор, лом, молоток вблизи", с => с.С_вещами(Анимация.Idle, "Axe", "Crowbar", "Hammer"), null, new Vector3(-0.5f, 1.25f, -2.0f), new Vector3(0, 0.95f, 0), 1.6),
+        new("хват_ружьё", "ружьё, карабин, пистолет вблизи", с => с.С_вещами(Анимация.Idle, "Shotgun", "Rifle", "Pistol"), null, new Vector3(-0.5f, 1.25f, -2.0f), new Vector3(0, 0.95f, 0), 1.6),
+        new("хват_ружьё_идут", "идут: ружьё, карабин, пистолет", с => с.С_вещами(Анимация.Walk, "Shotgun", "Rifle", "Pistol"), null, new Vector3(-0.5f, 1.25f, -2.0f), new Vector3(0, 0.95f, 0), 1.9),
+        new("хват_бьют", "бьют: пистолет, нож, лом", с => с.С_вещами(Анимация.Attack, "Pistol", "Knife", "Crowbar"), null, new Vector3(-0.5f, 1.25f, -2.0f), new Vector3(0, 0.95f, 0), 1.6),
         new("мёрзнет", "кашляет и греет руки", с => с.Человек("лида", Vector3.Zero, 0), (с, t) =>
             {
                 if (с._раз(t, 4.0))
@@ -179,6 +188,18 @@ public partial class Стенд : Node3D
         Сосед3D.Старые_задать(старый ? new[] { id } : System.Array.Empty<string>());
         Человек(id, Vector3.Zero, 0);
         Сосед3D.Герой_где = new Vector3(0, 0, -1.3f);
+    }
+
+    /// <summary>Шестеро в ряд, каждый со своей вещью: как держат соседи (`Хват.СОСЕДА`).</summary>
+    private void С_вещами(Анимация что, params string[] вещи)
+    {
+        if (вещи.Length == 0)
+            вещи = new[] { "Axe", "Crowbar", "Hammer", "Shotgun", "Rifle", "Pistol", "Knife" };
+        for (int i = 0; i < вещи.Length; i++)
+        {
+            var ф = Человек(i % 2 == 0 ? "сергей" : "виктор", new Vector3((i - (вещи.Length - 1) / 2f) * 0.95f, 0, 0), 0);
+            ф.Держать(new Руки(вещи[i], вещи[i], false), new Движение(что, вещи[i]));
+        }
     }
 
     private void Полка(float высота)

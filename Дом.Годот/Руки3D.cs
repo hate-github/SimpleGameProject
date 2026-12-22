@@ -276,6 +276,14 @@ public partial class Руки3D : Node3D
     /// левая рука соседа (`Суставы3D.Левая_цель`); null — держит одной.</summary>
     public Vector3? Цевьё { get; private set; }
 
+    /// <summary>Шейка ружья, которое несут двумя руками, — в мире: туда идёт
+    /// правая (`Суставы3D.Правая_цель`); null — рука, как в клипе.</summary>
+    public Vector3? Шейка { get; private set; }
+
+    /// <summary>Середина между плечами — в мире; ставит `Сосед3D` (кости).</summary>
+    public System.Func<Vector3?>? Плечи { get; set; }
+
+    private float _двумя;                // 0 — в одной руке, 1 — двумя у груди
     private float _в_деле;               // 0 — несёт, 1 — вещь в деле: переход за десятую долю секунды
 
     /// <summary>У соседа вещь ставится каждым кадром: несёт — по телу
@@ -284,6 +292,7 @@ public partial class Руки3D : Node3D
     private void Вещь_у_соседа(float dt)
     {
         Цевьё = null;
+        Шейка = null;
         if (_вещь is null || !IsInstanceValid(_вещь) || _руки.ассет is not string а || тело is null)
             return;
         if (Хват.Соседа(а) is null)
@@ -295,10 +304,32 @@ public partial class Руки3D : Node3D
             return;
         вперёд = вперёд.Normalized();
         var несёт = По_телу(а, вперёд, false) ?? GlobalTransform;
+        // длинный ствол без дела — двумя руками у груди (`Хват.Двумя`): вещь стоит
+        // по плечам, руки идут к ней, а не она за рукой
+        var что = аниматор?.сейчас.что ?? Анимация.Idle;
+        var плечи = Хват.Двумя(а, что) && _в_деле <= 0f ? Плечи?.Invoke() : null;
+        _двумя = Mathf.MoveToward(_двумя, плечи is null ? 0f : 1f, dt * 6f);
+        if ((плечи ?? (_двумя > 0f ? Плечи?.Invoke() : null)) is { } п)
+        {
+            var право = вперёд.Cross(Vector3.Up).Normalized();
+            Vector3 В((float вправо, float вперёд, float вниз) в) => право * в.вправо + вперёд * в.вперёд + Vector3.Down * в.вниз;
+            var ось = В(Хват.У_ГРУДИ_СТВОЛ).Normalized();
+            var вбок = ось.Cross(Vector3.Up).Normalized();
+            var у_груди = new Transform3D(new Basis(вбок, вбок.Cross(ось), -ось).Orthonormalized(), п + В(Хват.У_ГРУДИ));
+            несёт = _двумя >= 1f ? у_груди : несёт.InterpolateWith(у_груди, _двумя);
+        }
+        // за костью кисти она едет вместе с рукой, а у груди — сама
+        _вещь.TopLevel = _двумя > 0f && _в_деле <= 0f;
         var в_деле = По_телу(а, вперёд, true) ?? new Transform3D(GlobalBasis.Orthonormalized(), GlobalPosition);
         _вещь.GlobalTransform = _в_деле <= 0f ? несёт : _в_деле >= 1f ? в_деле : несёт.InterpolateWith(в_деле, _в_деле);
         if (Хват.Цевьё_соседа(а, бьёт) is float z)
             Цевьё = _вещь.GlobalTransform * new Vector3(0, 0, z);
+        else if (плечи is not null && Хват.Героя(а) is { левая_z: float лz } х)
+        {
+            Цевьё = _вещь.GlobalTransform * new Vector3(0, х.левая_y ?? 0f, лz);
+            if (аниматор?.Разовое_идёт != true)
+                Шейка = _вещь.GlobalTransform * new Vector3(х.правая_x, х.правая_y, х.правая_z);
+        }
     }
 
     /// <summary>Место вещи по телу; null — она в деле и идёт за костью.</summary>

@@ -70,6 +70,18 @@ public partial class Сосед3D
         return конец > 5 && int.TryParse(имя[5..конец], out int кв) ? У_двери_рукой?.Invoke(кв, звонит) : null;
     }
 
+    /// <summary>Середина между плечами в мире — по ней несут ружьё (`Руки3D.Плечи`).</summary>
+    private Vector3? Плечи_где()
+    {
+        if (_скелет is not { } с || !IsInstanceValid(с) || !с.IsInsideTree())
+            return null;
+        if (_плечо_л < 0 && ((_плечо_л = с.FindBone("mixamorig_LeftArm")) < 0 || (_плечо_п = с.FindBone("mixamorig_RightArm")) < 0))
+            return null;
+        return с.GlobalTransform * ((с.GetBoneGlobalPose(_плечо_л).Origin + с.GetBoneGlobalPose(_плечо_п).Origin) / 2);
+    }
+
+    private int _плечо_л = -1, _плечо_п = -1;
+
     /// <summary>Последние касания: кто, чем и на сколько мимо, см — пробе.</summary>
     internal static readonly System.Collections.Generic.Queue<string> Касания = new();
     private bool _касание_записано;
@@ -118,6 +130,7 @@ public partial class Сосед3D
         if (_суставы is null)
             return;
         _суставы.Левая_цель = руки.Цевьё;      // ружьё, наведённое вперёд, держат двумя
+        _суставы.Правая_цель = руки.Шейка;     // и несут тоже (23.12)
         if (_цель_руки is not { } цель || _цель_дело is not { } д)
         {
             _суставы.Доля = 0f;
