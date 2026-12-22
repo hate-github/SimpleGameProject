@@ -37,7 +37,7 @@ public static class Хранение
     /// Версия 3 добавила `знания` — что он знает о мире вокруг дома.
     /// Умолчание — ничего: кто не слышал знатоков, тот и не знает.
     /// </summary>
-    public const int ВЕРСИЯ = 3;
+    public const int ВЕРСИЯ = 4;
 
     public static JsonObject Сложить(Наследие н)
     {
@@ -66,6 +66,17 @@ public static class Хранение
                 ["текст"] = о.текст,
             });
 
+        var концы = new JsonArray();
+        foreach (var к in н.концы)
+            концы.Add(new JsonObject
+            {
+                ["жизнь"] = к.жизнь,
+                ["прожито"] = к.прожито,
+                ["причина"] = к.причина,
+                ["рекорд"] = к.рекорд,
+                ["свой"] = к.свой,
+            });
+
         return new JsonObject
         {
             ["версия"] = ВЕРСИЯ,
@@ -80,6 +91,8 @@ public static class Хранение
             ["знания"] = new JsonArray(н.знания.Select(з => (JsonNode?)з).ToArray()),
             ["записи"] = записи,
             ["отголоски"] = отголоски,
+            ["был_в_зале"] = н.был_в_зале,
+            ["концы"] = концы,
         };
     }
 
@@ -100,12 +113,24 @@ public static class Хранение
             нирвана = Поле(о, "нирвана").GetValue<bool>(),
             // версия 1 о слове не знала: значит не видел
             знает_слово = о["знает_слово"]?.GetValue<bool>() ?? false,
+            // до версии 4 зала не было: значит и подарка не брал
+            был_в_зале = о["был_в_зале"]?.GetValue<bool>() ?? false,
         };
 
         // версии 1 и 2 о мире вокруг дома не знали: значит ничего не знает
         if (о["знания"] is JsonArray знания)
             foreach (var з in знания)
                 н.знания.Add(з!.GetValue<string>());
+
+        // до версии 4 концы жизней не писались: глаз о них промолчит
+        if (о["концы"] is JsonArray концы)
+            foreach (var к in концы)
+                н.концы.Add(new КонецЖизни(
+                    Поле(к!.AsObject(), "жизнь").GetValue<int>(),
+                    Поле(к.AsObject(), "прожито").GetValue<int>(),
+                    к["причина"]?.GetValue<string>(),
+                    Поле(к.AsObject(), "рекорд").GetValue<bool>(),
+                    Поле(к.AsObject(), "свой").GetValue<bool>()));
 
         foreach (var п in Поле(о, "уровни").AsObject())
             н.уровни[Enum.Parse<Навык>(п.Key)] = п.Value!.GetValue<int>();
