@@ -28,9 +28,9 @@ public partial class Мир
     }
 
     /// <summary>Поставить модель нулём файла в точку, лицом (+Z файла) по рыску.</summary>
-    private Node3D? Вещь_здания(string файл, Vector3 где, float рыск)
+    private Node3D? Вещь_здания(string файл, Vector3 где, float рыск, string папка = ЗДАНИЯ_GLB)
     {
-        string путь = ЗДАНИЯ_GLB + файл + ".glb";
+        string путь = папка + файл + ".glb";
         if (!ResourceLoader.Exists(путь) || GD.Load<PackedScene>(путь)?.Instantiate() is not Node3D сцена)
         {
             GD.PrintErr($"нет модели {путь}");
