@@ -64,6 +64,145 @@ public partial class КартаПоходаUI : Control
     {
         Visible = false;
         куда = "";
+        листом = false;
+        MouseFilter = MouseFilterEnum.Ignore;
+    }
+
+    // ---------- лист в руках: без дороги, с отметками героя ----------
+
+    private string _квартал_имя = "";
+    private IReadOnlyList<ДомЛиста> _двор = System.Array.Empty<ДомЛиста>();
+    private readonly Dictionary<string, Точка> _кварталы = new(System.StringComparer.Ordinal);
+    private static readonly Color КАРАНДАШ = new("#7b7568"), СТРАНИЦА = new("#e4dcc4");
+    private static readonly Font ПОЧЕРК = new SystemFont { FontNames = new[] { "Segoe Print", "Comic Sans MS" }, FontWeight = 700 };
+
+    /// <summary>Карту держат в руках (взяли из ниши), а не идут по ней.</summary>
+    public bool листом { get; private set; }
+
+    /// <summary>Щёлкнули по отмеченному кварталу.</summary>
+    public System.Action<string>? Выбран { get; set; }
+
+    /// <summary>Развернуть карту из ниши: места, кварталы с отметками и страница одного из них.</summary>
+    public void Показать_лист(IReadOnlyList<(КартаПохода.Место, КартаПохода.Знание)> места, IReadOnlyList<string> кварталы,
+                              string имя, IReadOnlyList<ДомЛиста> двор, string внизу)
+    {
+        листом = true;
+        куда = "";
+        _путь = System.Array.Empty<Точка>();
+        (_места, _квартал_имя, _двор, _слово, _внизу) = (места, имя, двор, "", внизу);
+        _кварталы.Clear();
+        foreach (string к in кварталы)
+            if (КартаПохода.Место_(к) is { } м)
+                _кварталы[к] = м.где;
+        MouseFilter = MouseFilterEnum.Stop;
+        Visible = true;
+        QueueRedraw();
+    }
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (!листом || e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } щ || _м <= 0)
+            return;
+        foreach (var (к, где) in _кварталы)
+            if ((Т(где) - щ.Position).Length() < 8f * _м)
+            {
+                Выбран?.Invoke(к);
+                break;
+            }
+    }
+
+    private const float СТР_X = 93, СТР_Y = 9, СТР_Ш = 63, СТР_В = 92;
+
+    private void Почерком(string текст, float x, float y, float кегль, Color цвет, float ширина = -1)
+        => DrawString(ПОЧЕРК, Т(new Точка(x, y)), текст, HorizontalAlignment.Left, ширина < 0 ? -1 : ширина * _м,
+                      Mathf.Max(8, Mathf.RoundToInt(кегль * _м)), цвет);
+
+    private void Черта(float x0, float y0, float x1, float y1, Color цвет, float толщина = 0.28f)
+        => DrawLine(Т(new Точка(x0, y0)), Т(new Точка(x1, y1)), цвет, толщина * _м, true);
+
+    private void Рамка(float x0, float y0, float x1, float y1, Color цвет, float толщина = 0.28f)
+    {
+        // от руки: углы чуть не сходятся
+        Черта(x0 - 0.3f, y0, x1 + 0.2f, y0 + 0.15f, цвет, толщина);
+        Черта(x1, y0 - 0.2f, x1 + 0.1f, y1 + 0.3f, цвет, толщина);
+        Черта(x1 + 0.3f, y1, x0 - 0.1f, y1 - 0.15f, цвет, толщина);
+        Черта(x0, y1 + 0.2f, x0 + 0.1f, y0 - 0.3f, цвет, толщина);
+    }
+
+    /// <summary>Страница из тетради: двор планом и дома, куда входят, — квартирами.</summary>
+    private void Страница_квартала()
+    {
+        var угол = Т(new Точка(СТР_X, СТР_Y));
+        var размер = new Vector2(СТР_Ш, СТР_В) * _м;
+        DrawRect(new Rect2(угол + Vector2.One * 0.9f * _м, размер), new Color(0, 0, 0, 0.4f));
+        DrawRect(new Rect2(угол, размер), СТРАНИЦА);
+        for (float д = 3.2f; д < СТР_В; д += 3.2f)
+            Черта(СТР_X, СТР_Y + д, СТР_X + СТР_Ш, СТР_Y + д, new Color(0.36f, 0.5f, 0.62f, 0.16f), 0.1f);
+        for (float д = 3.2f; д < СТР_Ш; д += 3.2f)
+            Черта(СТР_X + д, СТР_Y, СТР_X + д, СТР_Y + СТР_В, new Color(0.36f, 0.5f, 0.62f, 0.16f), 0.1f);
+        Почерком(_квартал_имя, СТР_X + 4, СТР_Y + 6.2f, 4.0f, РУЧКА);
+        Черта(СТР_X + 4, СТР_Y + 7.4f, СТР_X + 26, СТР_Y + 7.1f, РУЧКА);
+
+        // двор сверху: первый дом — напротив, вход внизу
+        const float К = 0.72f;
+        float cx = СТР_X + СТР_Ш / 2, cy = СТР_Y + 15;
+        foreach (var м in ПланДвора.Места(_двор.Count))
+        {
+            var с = ПланДвора.След(м);
+            float край = ПланДвора.БОК + ПланДвора.ВГЛУБЬ;
+            var (x0, x1) = (cx + Mathf.Max(с.x0, -край) * К, cx + Mathf.Min(с.x1, край) * К);
+            var (y0, y1) = (cy + с.z0 * К, cy + с.z1 * К);
+            var дом = _двор[м.номер - 1].сам;
+            var цвет = дом.прошлое ? КАРАНДАШ : РУЧКА;
+            Рамка(x0, y0, x1, y1, цвет, 0.34f);
+            var (сx, сy) = ((x0 + x1) / 2, (y0 + y1) / 2);
+            Почерком(м.номер.ToString(System.Globalization.CultureInfo.InvariantCulture), сx - 0.9f, сy + 1.2f, 3.2f, цвет);
+            if (дом.слово.Length == 0)
+                continue;
+            for (float д = 0.12f; д < 1f; д += 0.22f)               // закрыт — заштрихован
+                Черта(x0, y0 + (y1 - y0) * д, x1, Mathf.Max(y0, y0 + (y1 - y0) * д - (x1 - x0) * 0.6f), new Color(цвет, 0.35f), 0.2f);
+            Почерком(дом.слово, м.x < 0 ? x1 + 1 : x0 - 9.5f, сy + 1.0f, 2.3f, цвет);
+        }
+
+        // дома, в которые входят: лицом, квартиры по этажам
+        var входят = _двор.Where(д => д.квартиры.Any(к => !к.Пусто)).ToList();
+        bool раньше = _двор.Any(д => д.сам.прошлое || д.квартиры.Any(к => к.прошлое));
+        float верх = cy + ПланДвора.ДЛИНА * К + 5, ширина = Mathf.Min(27.5f, (СТР_Ш - 6) / Mathf.Max(1, входят.Count) - 2);
+        for (int i = 0; i < входят.Count; i++)
+        {
+            float x = СТР_X + 3 + i * (ширина + 2.5f), ряд = 9.6f, полш = ширина / 2;
+            Почерком($"дом {входят[i].номер}", x, верх - 1, 2.6f, РУЧКА);
+            int этажей = входят[i].квартиры.Count / 2;
+            foreach (var кв in входят[i].квартиры)
+            {
+                int этаж = (кв.номер + 1) / 2;
+                float x0 = x + (кв.номер % 2 == 0 ? полш : 0), y0 = верх + (этажей - этаж) * ряд;
+                var цвет = кв.прошлое ? КАРАНДАШ : РУЧКА;
+                Рамка(x0, y0, x0 + полш, y0 + ряд, new Color(РУЧКА, 0.55f), 0.2f);
+                Почерком(кв.номер.ToString(System.Globalization.CultureInfo.InvariantCulture), x0 + 0.5f, y0 + 2.2f, 1.9f, new Color(РУЧКА, 0.7f));
+                if (кв.обыскано > 0 && кв.обыскано < кв.всего)
+                    Почерком($"{кв.обыскано}/{кв.всего}", x0 + полш - (кв.всего > 9 ? 4.9f : 3.4f), y0 + 2.2f, 1.7f, РУЧКА);
+                if (кв.вычеркнуто)
+                {
+                    Черта(x0 + 1.2f, y0 + 1.4f, x0 + полш - 1.4f, y0 + ряд - 1.1f, КРАСНЫЙ, 0.4f);
+                    Черта(x0 + полш - 1.6f, y0 + 1.2f, x0 + 1.4f, y0 + ряд - 1.4f, КРАСНЫЙ, 0.4f);
+                    continue;
+                }
+                float y = y0 + 4.3f;
+                if (кв.слово.Length > 0)
+                {
+                    Почерком(кв.слово, x0 + 0.8f, y, 2.0f, цвет);
+                    y += 1.9f;
+                }
+                foreach (var (р, v) in кв.лежит.Take(кв.слово.Length > 0 ? 2 : 3))
+                {
+                    Почерком($"{р} {Дом.Ядро.Текст.G(v)}", x0 + 0.8f, y, 1.9f, цвет, полш - 1);
+                    y += 1.85f;
+                }
+            }
+        }
+        if (раньше)
+            Почерком("карандашом — что было раньше", СТР_X + 4, СТР_Y + СТР_В - 1.6f, 1.8f, КАРАНДАШ);
     }
 
     /// <summary>Доля дороги — каждым кадром, пока она идёт.</summary>
@@ -110,7 +249,7 @@ public partial class КартаПоходаUI : Control
 
     public override void _Draw()
     {
-        if (_путь.Count < 2)
+        if (_путь.Count < 2 && !листом)
             return;
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.025f, 0.024f, 0.027f, 0.97f));
         _м = Mathf.Min(Size.X * 0.94f / КартаПохода.ШИРИНА, Size.Y * 0.86f / КартаПохода.ВЫСОТА);
@@ -141,6 +280,16 @@ public partial class КартаПоходаUI : Control
         }
         Обвести(КартаПохода.ДОМ, 4.4f, 3.0f, РУЧКА, 0.4f, 5);
         Слово("дом", "дом", КартаПохода.ДОМ + new Точка(0, -5.2f));
+
+        if (листом)
+        {
+            foreach (var (_, т) in _кварталы)
+                Обвести(т, 6.2f, 4.2f, РУЧКА, 0.45f, 4);
+            if (_двор.Count > 0)
+                Страница_квартала();
+            Посередине(_внизу, _угол.Y + лист.Y + 7.0f * _м, 3.0f, new Color("#a9a290"));
+            return;
+        }
 
         // путь карандашом: впереди — бледно, пройденное — густо; нажим гуляет
         double сейчас = где;

@@ -73,6 +73,24 @@ public partial class Мир
                 }
             _полки.Add(полка);
         }
+        // карта города — сложенная, прислонена к стене за жестянками, на уровне глаз (`ДомУзел.КартаГорода.cs`)
+        if (ResourceLoader.Exists("res://карта/лист.png"))
+        {
+            var карта = new MeshInstance3D
+            {
+                Name = "карта_в_нише",
+                Mesh = new QuadMesh { Size = new Vector2(0.27f, 0.32f) },
+                MaterialOverride = new StandardMaterial3D
+                {
+                    AlbedoTexture = GD.Load<Texture2D>("res://карта/лист.png"), Roughness = 0.95f,
+                    Uv1Scale = new Vector3(0.29f, 0.5f, 1), Uv1Offset = new Vector3(0.36f, 0.3f, 0),
+                    CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                },
+                Position = На_доске(4, 0.72f, 0.14f) + new Vector3(0, 0.155f, 0),
+                RotationDegrees = new Vector3(-13, рыск, 0),
+            };
+            AddChild(карта);
+        }
         // свёрнутое одеяло на верхней доске — чтобы не пустовала
         if (Модель_вещи_запаса("Blanket") is { } одеяло)
         {
