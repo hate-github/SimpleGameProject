@@ -1574,7 +1574,7 @@ public static partial class Проверки
                 ("глазок — одним именем", колесо.Contains("Дело(ГЛАЗОК, ", StringComparison.Ordinal)),
                 ("своя створка заведена на петле", мир.Contains("Своя_створка_завести(узел, в_дом);", StringComparison.Ordinal)),
                 ("номер своей двери — на створке, а не в проёме",
-                    мир.Contains("Табличка(узел, кв, в_дом, лицо);\n                Своя_створка_завести(узел, в_дом);", StringComparison.Ordinal)
+                    мир.Contains("Табличка(узел, кв, в_дом, лицо, Дом.Экран.НомерДвери.ЭМАЛЬ);\n                Своя_створка_завести(узел, в_дом);", StringComparison.Ordinal)
                     && !мир.Contains("Табличка(прицел,", StringComparison.Ordinal)),
                 ("сорванный замок — поверх петли", мир.Contains("Своя_косо(косо);", StringComparison.Ordinal)),
                 ("новый мир — без прежней створки", мир.Contains("_своя_створка = null;", StringComparison.Ordinal)),
