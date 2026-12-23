@@ -180,6 +180,31 @@ public partial class Мир
                           .Select(п => (п.Key, п.Value.GlobalTransform * ((Грани_стекла(п.Value)[0] + Грани_стекла(п.Value)[1] + Грани_стекла(п.Value)[2]) / 3f)))
                           .OrderBy(п => п.Item2.Z).Select(п => ((int, Vector3)?)п).FirstOrDefault();
 
+    /// <summary>Чужие окна: середины кусков стекла по квартирам.</summary>
+    public IEnumerable<(int кв, Vector3 где)> Чужие_окна()
+    {
+        foreach (var (кв, стекло) in _стёкла_квартир)
+        {
+            if (кв == _своя || !GodotObject.IsInstanceValid(стекло) || !стекло.IsInsideTree())
+                continue;
+            var т = стекло.GlobalTransform;
+            var грани = Грани_стекла(стекло);
+            for (int i = 0; i + 2 < грани.Length; i += 3)
+                yield return (кв, т * ((грани[i] + грани[i + 1] + грани[i + 2]) / 3f));
+        }
+    }
+
+    /// <summary>Чужое окно, что ближе всех ко взгляду, и на сколько взгляд мимо (рад).</summary>
+    public (int кв, Vector3 где, float от_взгляда)? Чужое_окно_у_взгляда(Vector3 глаз, Vector3 куда)
+    {
+        (int, Vector3, float)? лучше = null;
+        float меньше = float.MaxValue;
+        foreach (var (кв, где) in Чужие_окна())
+            if (куда.AngleTo(где - глаз) is var угол && угол < меньше)
+                (лучше, меньше) = ((кв, где, угол), угол);
+        return лучше;
+    }
+
     /// <summary>Своя квартира героя в этом мире.</summary>
     public int Своя_квартира => _своя;
 

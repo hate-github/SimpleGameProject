@@ -162,6 +162,9 @@ public partial class Мир
     /// <summary>Мерцает ли сейчас телевизор в окне квартиры (проба).</summary>
     public bool Телевизор(int кв) => _фонари_сеть >= 0.2 && _горят.Contains(кв) && Смотрят_телевизор(кв);
 
+    /// <summary>Стемнело ли так, что по окну видно, горит ли в нём свет.</summary>
+    public bool Вечер_в_окнах => _ночь_окон > 0.3f;
+
     /// <summary>Светится ли окно квартиры сейчас (проба).</summary>
     public bool Окно_горит(int кв)
         => _окна_квартир.TryGetValue(кв, out var м) && м.EmissionEnergyMultiplier > 0.01f;
