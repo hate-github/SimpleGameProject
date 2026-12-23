@@ -70,6 +70,9 @@ public sealed record ВидЕды(string id, string имя, РодЕды род,
     /// <summary>Сколько тепла даёт горячим — в день, когда сготовлено (блюдо).</summary>
     public double греет { get; init; }
 
+    /// <summary>Скоропортящееся: дома лежит в холодильнике, а не на полке.</summary>
+    public bool холод { get; init; }
+
     /// <summary>Модель есть (у еды из доставки её пока нет — ждёт автора).</summary>
     public bool с_моделью => модель.Length > 0;
 
@@ -180,6 +183,7 @@ public sealed class КаталогЕды
                 сырым = п.TryGetProperty("сырым", out var сы) ? сы.GetDouble() : 1.0,
                 воды = п.TryGetProperty("воды", out var во) ? во.GetDouble() : 0.0,
                 греет = п.TryGetProperty("греет", out var гр) ? гр.GetDouble() : 0.0,
+                холод = п.TryGetProperty("холод", out var хо) && хо.GetBoolean(),
                 части = части.Count > 0 ? части : вид.род == РодЕды.ХЛЕБ ? ВидЕды.ЧАСТИ_ХЛЕБА : части,
                 свежий = слова[0],
                 испорчен = слова[1],

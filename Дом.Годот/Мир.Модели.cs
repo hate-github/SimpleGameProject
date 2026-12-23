@@ -53,6 +53,8 @@ public partial class Мир
         ("res://модели/еда/burger.fbx", "full fresh", 0.11f, 0, 0.14f, 1),
         ("res://модели/еда/fries.fbx", "full fresh", 0.14f, 0, 0.14f, 1),
         ("res://модели/еда/soda.fbx", "soda unopen fresh", 0.223f, 0, 0.115f, 2),
+        ("res://модели/еда/ramen.fbx", "full fresh", 0.148f, 0, 0.17f, 2),
+        ("res://модели/еда/eggs.fbx", "ten fresh", 0.244f, 0, 0.27f, 1),
         ("res://модели/еда/soup.fbx", "pot fresh", 0.25f, 0, 0.28f, 1),
         ("res://модели/еда/borscht.fbx", "pot fresh", 0.25f, 0, 0.28f, 1),
         ("res://модели/еда/shchi.fbx", "pot fresh", 0.25f, 0, 0.28f, 1),

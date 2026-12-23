@@ -137,6 +137,14 @@ public partial class Мир
         });
         if (!открыт)
         {
+            // закрытая пачка — та же модель, что в магазине
+            if (МоделиАвтора.Меш("res://модели/еда/ramen.fbx", "full fresh") is not null)
+            {
+                var пачка = Модель_товара("доширак");
+                пачка.Name = "доширак";
+                д.Free();
+                return пачка;
+            }
             д.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.132f, 0.005f, 0.092f) }, MaterialOverride = крышка, Position = new Vector3(0, 0.0525f, 0) });
             return д;
         }

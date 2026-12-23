@@ -358,7 +358,7 @@ public partial class Мир
             {
                 Name = "дома_" + ассеты[i],
                 // вдоль полки (по Z), рядком поперёк неё
-                Position = низ + new Vector3(-0.12f + 0.12f * (i % 3), 0, -0.6f + 0.6f * (i / 3)),
+                Position = низ + new Vector3(-0.12f + 0.12f * (i % 3), 0, 0.1f * (i / 3)),
                 RotationDegrees = new Vector3(90, 0, 0),
             };
             опора.AddChild(вещь);

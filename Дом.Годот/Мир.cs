@@ -1636,8 +1636,8 @@ public partial class Мир : Node3D
             else if (имя.StartsWith("полка", StringComparison.Ordinal))
             {
                 Полка(Материал(new Color("#5a4a36"), 0.9f), с, lx, z, y);
-                Для_мыслей(Дом.Экран.Вещь.ПОЛКА, Точка(с, lx, y + 1.35f, z),
-                           new Vector3(0.45f, 2.0f, 2.25f));
+                Для_мыслей(Дом.Экран.Вещь.ПОЛКА, Точка(с, lx, y + 1.05f, z),
+                           new Vector3(0.45f, 2.05f, 2.25f));
             }
             else if (имя.StartsWith("матрас", StringComparison.Ordinal))
             {
@@ -1790,41 +1790,6 @@ public partial class Мир : Node3D
             };
             AddChild(д);
             _доски.Add(д);
-        }
-    }
-
-    /// <summary>Полка в проходной: по ряду на ресурс, банок столько,
-    /// сколько в шкафу. Еда — моделями автора: хлеб и консервы
-    /// вперемежку; прочее — коробочками своего цвета.</summary>
-    private void Полка(StandardMaterial3D доска, float с, float lx, float z, float y)
-    {
-        _под_полкой = Точка(с, lx, y + 0.03f, z);
-        for (int ряд = 0; ряд < РЕСУРСЫ.Length; ряд++)
-        {
-            float ly = 0.45f + ряд * 0.33f;
-            Меш(доска, new Vector3(0.4f, 0.05f, 2.2f), Точка(с, lx, y + ly, z));
-            var полка = new List<Node3D>();
-            for (int i = 0; i < 8; i++)
-            {
-                if (РЕСУРСЫ[ряд] == "еда")
-                {
-                    _места_еды.Add(Точка(с, lx, y + ly + 0.025f, z - 0.95f + i * 0.27f));
-                    var еда = Еда_на_место(i, Точка(с, lx, y + ly + 0.025f, z - 0.95f + i * 0.27f));
-                    еда.Visible = false;
-                    полка.Add(еда);
-                    continue;
-                }
-                var банка = new MeshInstance3D
-                {
-                    Mesh = new BoxMesh { Size = new Vector3(0.12f, 0.16f, 0.12f) },
-                    MaterialOverride = Материал(РЕСУРС[ряд], 0.6f),
-                    Position = Точка(с, lx, y + ly + 0.105f, z - 0.95f + i * 0.27f),
-                    Visible = false,
-                };
-                AddChild(банка);
-                полка.Add(банка);
-            }
-            _полки.Add(полка);
         }
     }
 

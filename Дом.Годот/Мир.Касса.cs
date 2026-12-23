@@ -37,6 +37,8 @@ public partial class Мир
             ["свёкла"] = ("res://модели/еда/beet.fbx", "single fresh", 0.07f),
             ["капуста"] = ("res://модели/еда/cabbage.fbx", "whole fresh", 0.11f),
             ["колбаса"] = ("res://модели/еда/sausage.fbx", "full fresh", 0.24f),
+            ["доширак"] = ("res://модели/еда/ramen.fbx", "full fresh", 0.148f),
+            ["яйца"] = ("res://модели/еда/eggs.fbx", "ten fresh", 0.244f),
             ["газировка"] = ("res://модели/еда/soda.fbx", "soda unopen fresh", 0.2f),
             ["вода"] = ("Water", "", 0.2f),
             ["молоток"] = ("Hammer", "", 0.2f),

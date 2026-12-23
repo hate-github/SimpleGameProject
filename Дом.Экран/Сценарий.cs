@@ -67,13 +67,15 @@
 //                «строительный» — как «магазин», за гвоздями; «домой» — от ворот
 //                двора в свою квартиру («катсцена с заходом домой, иначе герой
 //                может пойти в магазин ещё раз», правка автора 23.12);
-//                «товар:id» — по залу магазина к выкладке товара (стоит у неё
-//                толпа — за спины толпы)
+//                «товар:id» — по залу магазина к выкладке товара (у неё спорят —
+//                встаёт поодаль)
 //                «бегом»: true — бегом. Шаг пройден, когда дошёл; мысли
 //                по дороге — шагом «по_пути» перед ним
-//   толпа      — у выкладки товара (id) столпились покупатели и гудят (правка
-//                автора 23.12: «слышит шум… видит, что люди столпились возле
-//                тушёнки»); "" — расходятся. Сцену не держит: люди идут сами
+//   спор       — у выкладки товара (id) двое спорят из-за него (автор 24.12);
+//                «стоят»: true — пока только стоят рядом у полки (ставить до входа
+//                в магазин); "" — кончили, взяли своё и пошли дальше по залу
+//   реплика    — слова в этом споре: «кто» — «ж» или «старик», «секунд»; пустая —
+//                столько секунд бранятся неразборчиво
 //   телефон    — герой сам достаёт телефон и открывает чат (чей — строкой: «мама»),
 //                смотрит «секунд» (3); "" — убирает. Под «держать»: сцена (правка
 //                автора 23.12: «приходит сообщение, он открывает телефон, видит,
@@ -181,7 +183,7 @@ public sealed class Сценарий
         // у «логово» он поле, а вид — первый по списку
         "логово", "показать", "раскачать", "выстрел",
         "мысль", "весть", "окно", "ждать", "все", "часы", "заметка", "вычеркнуть", "сообщение",
-        "отношение", "толпа", "телефон", "подходит", "за_дверью", "уходит", "затемнение", "звук", "звонок", "отбой", "вести",
+        "отношение", "спор", "реплика", "телефон", "подходит", "за_дверью", "уходит", "затемнение", "звук", "звонок", "отбой", "вести",
         "отдать", "деньги", "знакомство", "у_окна", "открывает", "провести_время", "конец",
     };
 
@@ -243,7 +245,7 @@ public sealed class Сценарий
 
     /// <summary>На что, кроме соседа, смотрит шаг «смотреть»: «выход» — дверь
     /// подъезда изнутри. Закрытый список, как «вести».</summary>
-    public static readonly IReadOnlySet<string> СМОТРЕТЬ_НА = new HashSet<string>(StringComparer.Ordinal) { "выход", "дым" };
+    public static readonly IReadOnlySet<string> СМОТРЕТЬ_НА = new HashSet<string>(StringComparer.Ordinal) { "выход", "дым", "окно" };
 
     /// <summary>«смотреть: дверь:N» — на дверь квартиры N; иначе null.</summary>
     public static int? Дверь_куда(string на)
@@ -310,7 +312,9 @@ public sealed class Сценарий
     private readonly List<JsonObject> _шаги;
     private readonly Dictionary<string, int> _где = new(StringComparer.Ordinal);
     private readonly HashSet<string> _метки = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _было = new(StringComparer.Ordinal);
+    // что из «все» уже было — по штуке: «в_корзинке:доширак» дважды в списке
+    // значит две пачки (24.12, автор: «доширак пару пачек»)
+    private readonly List<string> _было = new();
     private readonly Dictionary<string, string[]> _нельзя = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _нельзя_сказано = new(StringComparer.Ordinal);
 
@@ -830,8 +834,8 @@ public sealed class Сценарий
                         плохо.Add($"шаг {i}: вычеркнуть «{Строка(ш, "вычеркнуть")}» — такой заметки в файле нет");
                     break;
                 case "сообщение":
-                    if (Строка(ш, "сообщение").Length == 0 || Строка(ш, "от").Length == 0)
-                        плохо.Add($"шаг {i}: «сообщение» без текста или без «от»");
+                    if (Строка(ш, "сообщение").Length == 0 || Строка(ш, "от").Length == 0 == (Строка(ш, "кому").Length == 0))
+                        плохо.Add($"шаг {i}: «сообщение» без текста — или не ясно, чьё: надо одно из «от» и «кому»");
                     break;
                 case "окно":
                     if (Текст(ш).Length == 0)
@@ -893,9 +897,19 @@ public sealed class Сценарий
                     if (ш["телефон"] is not JsonValue тф || !тф.TryGetValue(out string? _))
                         плохо.Add($"шаг {i}: «телефон» — чей чат открыть, строкой (\"\" — убрать)");
                     break;
-                case "толпа":
-                    if (ш["толпа"] is not JsonValue тп || !тп.TryGetValue(out string? _))
-                        плохо.Add($"шаг {i}: «толпа» — id товара строкой (\"\" — разошлись)");
+                case "спор":
+                    if (ш["спор"] is not JsonValue тп || !тп.TryGetValue(out string? _))
+                        плохо.Add($"шаг {i}: «спор» — id товара строкой (\"\" — разошлись)");
+                    if (ш.ContainsKey("стоят") && (ш["стоят"] is not JsonValue ст || !ст.TryGetValue(out bool _)))
+                        плохо.Add($"шаг {i}: «спор» — «стоят» да или нет");
+                    break;
+                case "реплика":
+                    if (ш["реплика"] is not JsonValue рп || !рп.TryGetValue(out string? _))
+                        плохо.Add($"шаг {i}: «реплика» — слова строкой (\"\" — бранятся без слов)");
+                    else if (Строка(ш, "реплика").Length > 0 && !ЗалМагазина.СПОРЯТ.ContainsKey(Строка(ш, "кто")))
+                        плохо.Add($"шаг {i}: «реплика» — «кто» из [{string.Join(", ", ЗалМагазина.СПОРЯТ.Keys)}]");
+                    if (Число(ш, "секунд") <= 0)
+                        плохо.Add($"шаг {i}: «реплика» — «секунд» больше нуля");
                     break;
                 case "мысль" or "весть" or "заметка" or "звук":
                     if (Строка(ш, вид).Length == 0)
@@ -1198,16 +1212,10 @@ public sealed class Сценарий
                 return true;
             case "все":
                 var надо = ((JsonArray)ш["все"]!).Select(н => н!.GetValue<string>()).ToList();
-                bool своё = false;
-                foreach (string н in надо)
-                    if (Подходит(н, что))
-                    {
-                        _было.Add(н);
-                        своё = true;
-                    }
-                if (!своё)
+                if (Осталось(надо).FirstOrDefault(н => Подходит(н, что)) is not { } своё)
                     break;
-                if (!надо.All(_было.Contains))
+                _было.Add(своё);
+                if (_было.Count < надо.Count)
                     return false;
                 Дальше();
                 if (Ждёт_покупки(ш) && Цель_исполнена())
@@ -1231,12 +1239,29 @@ public sealed class Сценарий
         => МЕСТА.Contains(что) || что.StartsWith("в:", StringComparison.Ordinal);
 
     /// <summary>Примет ли шаг «ждать»/«все» это событие.</summary>
-    private static bool Примет(JsonObject ш, string что) => Вид(ш) switch
+    private bool Примет(JsonObject ш, string что) => Вид(ш) switch
     {
         "ждать" => Строка(ш, "ждать") == "дело" ? что == "дело:" + Строка(ш, "дело") : Подходит(Строка(ш, "ждать"), что),
-        "все" => ((JsonArray)ш["все"]!).Any(н => Подходит(н!.GetValue<string>(), что)),
+        // у текущего «все» — только то, чего ещё не было: вторую колбасу не кладут
+        "все" => (ReferenceEquals(ш, номер < _шаги.Count ? _шаги[номер] : null)
+                  ? Осталось(((JsonArray)ш["все"]!).Select(н => н!.GetValue<string>()).ToList())
+                  : ((JsonArray)ш["все"]!).Select(н => н!.GetValue<string>())).Any(н => Подходит(н, что)),
         _ => false,
     };
+
+    /// <summary>Чего из списка «все» ещё не было (одинаковые — по штуке).</summary>
+    private List<string> Осталось(IReadOnlyList<string> надо)
+    {
+        var осталось = надо.ToList();
+        foreach (string б in _было)
+            осталось.Remove(б);
+        return осталось;
+    }
+
+    /// <summary>Чего ждёт текущий «все» и чего ещё не было — подсветке и подсказке.</summary>
+    public IReadOnlyList<string> Осталось_из_всех()
+        => Шаг() is { } ш && Вид(ш) == "все" ? Осталось(((JsonArray)ш["все"]!).Select(н => н!.GetValue<string>()).ToList())
+                                             : Array.Empty<string>();
 
     /// <summary>
     /// Ближайший «ждать» или «все» от текущего шага: мысли, звуки, «смотреть»
@@ -1344,10 +1369,8 @@ public sealed class Сценарий
                 return true;
             case "все":
                 var надо = ((JsonArray)ш["все"]!).Select(н => н!.GetValue<string>()).ToList();
-                foreach (string н in надо)
+                foreach (string н in Осталось(надо))
                 {
-                    if (_было.Contains(н))
-                        continue;
                     int j = _куплено.FindIndex(к => Подходит(н, к));
                     if (j < 0)
                         continue;
@@ -1355,7 +1378,7 @@ public sealed class Сценарий
                     _вспомнено.Enqueue(_куплено[j]);
                     _куплено.RemoveAt(j);
                 }
-                return надо.All(_было.Contains);
+                return _было.Count >= надо.Count;
         }
         return false;
     }
@@ -1380,10 +1403,8 @@ public sealed class Сценарий
                 return true;
             case "все":
                 var надо = ((JsonArray)ш["все"]!).Select(н => н!.GetValue<string>()).ToList();
-                foreach (string н in надо)
+                foreach (string н in Осталось(надо))
                 {
-                    if (_было.Contains(н))
-                        continue;
                     int j = _рано.FindIndex(р => Подходит(н, р));
                     if (j < 0)
                         continue;
@@ -1391,7 +1412,7 @@ public sealed class Сценарий
                     _вспомнено.Enqueue(_рано[j]);
                     _рано.RemoveAt(j);
                 }
-                return надо.All(_было.Contains);
+                return _было.Count >= надо.Count;
         }
         return false;
     }
@@ -1444,7 +1465,7 @@ public sealed class Сценарий
 
     /// <summary>Что на экране вместо работы (поле «экран» у «ноутбук»; правки
     /// автора 23.12): ролик или игра. Рисует `Ноутбук.Кино.cs`.</summary>
-    public static readonly IReadOnlyList<string> ЭКРАНЫ = new[] { "видео", "игра" };
+    public static readonly IReadOnlyList<string> ЭКРАНЫ = new[] { "видео", "игра", "сеть" };
 
     /// <summary>Дело шага — за ноутбуком: сидя на стуле, крышка открыта (критика пролога 03.12).</summary>
     public static bool Ноутбук(JsonObject ш)

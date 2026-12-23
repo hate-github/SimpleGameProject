@@ -15,11 +15,13 @@ public static class Подсветка
 
     /// <summary>Что светится, пока сценарий стоит на этом шаге; ничего — пусто.
     /// <paramref name="есть_корзинка"/> — без неё товар не взять: светится стопка.</summary>
-    public static IReadOnlyList<string> Что(JsonObject? шаг, bool есть_корзинка)
+    /// <paramref name="осталось"/> — чего из «все» ещё не было: взятое не светится.
+    public static IReadOnlyList<string> Что(JsonObject? шаг, bool есть_корзинка, IReadOnlyList<string>? осталось = null)
     {
         if (шаг is null || Сценарий.Вид(шаг) is not ("ждать" or "все"))
             return Array.Empty<string>();
         string ждёт = Сценарий.Вид(шаг) == "ждать" ? Сценарий.Строка(шаг, "ждать")
+                    : осталось is { Count: > 0 } ? осталось[0]
                     : ((JsonArray)шаг["все"]!).FirstOrDefault()?.GetValue<string>() ?? "";
         var ключи = new List<string>();
         void И(string к)

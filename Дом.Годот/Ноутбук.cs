@@ -69,6 +69,12 @@ public partial class Ноутбук : Node3D
     private bool _курсор;
     private Rect2I? _курсор_где;
 
+    /// <summary>Экран не белее комнаты (24.12, автор: «открывается excel таблица,
+    /// у экрана жуткий пересвет»): белый лист таблицы во весь монитор без света
+    /// и теней выжигал полкадра. Лист — серый, ролик и игра — ярче: они темнее сами.</summary>
+    private static readonly Color ЯРКОСТЬ_ТАБЛИЦЫ = new(0.50f, 0.52f, 0.55f), ЯРКОСТЬ_КИНО = new(0.72f, 0.73f, 0.76f);
+    private const float СВЕТ_ЭКРАНА = 0.16f;
+
     /// <summary>Крышка поднята (или поднимается).</summary>
     public bool Открыт { get; private set; }
 
@@ -164,8 +170,8 @@ public partial class Ноутбук : Node3D
 
     private void Экран(bool вкл)
     {
-        _экран.AlbedoColor = вкл ? Colors.White : new Color(0.04f, 0.04f, 0.045f);
-        _свет.LightEnergy = вкл ? 0.35f : 0f;
+        _экран.AlbedoColor = вкл ? (_кино.Length == 0 ? ЯРКОСТЬ_ТАБЛИЦЫ : ЯРКОСТЬ_КИНО) : new Color(0.04f, 0.04f, 0.045f);
+        _свет.LightEnergy = вкл ? СВЕТ_ЭКРАНА : 0f;
         if (_огонёк is not null)
             _огонёк.Emission = вкл ? ОГОНЁК : Colors.Black;   // флаг не трогать — шейдер пересобрался бы
         if (вкл && _кино.Length == 0)

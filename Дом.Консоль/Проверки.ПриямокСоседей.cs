@@ -65,7 +65,16 @@ public static partial class Проверки
             не.Add($"сетка: в `Навигация` не нашлось «{имя}»");
             return float.NaN;
         }
-        float подъём = Сетка("AgentMaxClimb"), радиус = Сетка("AgentRadius"),
+        // радиус — параметром: у дома — тот, что по умолчанию, у зала магазина свой (с корзинкой)
+        float Радиус()
+        {
+            var м = Regex.Match(нав, @"uint слои, float радиус = ([0-9.]+)f\)");
+            if (м.Success && нав.Contains("AgentRadius = радиус,", StringComparison.Ordinal))
+                return float.Parse(м.Groups[1].Value, к);
+            не.Add("сетка: в `Навигация` не нашлось радиуса соседа");
+            return float.NaN;
+        }
+        float подъём = Сетка("AgentMaxClimb"), радиус = Радиус(),
               клетка = Сетка("CellSize"), клетка_в = Сетка("CellHeight");
 
         // сцена: гнёзда спуска и стенки приямка

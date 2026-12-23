@@ -32,11 +32,11 @@ public partial class Навигация : NavigationRegion3D
     /// <summary>Сколько точек у последнего пути — для слежки.</summary>
     public int точек { get; private set; }
 
-    public static Навигация Завести(Node3D мир, Aabb где, uint слои)
+    public static Навигация Завести(Node3D мир, Aabb где, uint слои, float радиус = 0.3f)
     {
         var сетка = new NavigationMesh
         {
-            AgentRadius = 0.3f,
+            AgentRadius = радиус,
             AgentHeight = 1.7f,
             AgentMaxClimb = 0.3f,
             AgentMaxSlope = 50f,
