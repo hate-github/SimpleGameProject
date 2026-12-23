@@ -14,8 +14,9 @@
 
 namespace Дом.Экран;
 
-/// <summary>Одно письмо переписки.</summary>
-public sealed record Письмо(string с_кем, bool моё, int день, double час, string текст, bool доставлено = true);
+/// <summary>Одно письмо переписки; «видео» — вместо слов ролик, который
+/// не грузится (правка автора 23.12).</summary>
+public sealed record Письмо(string с_кем, bool моё, int день, double час, string текст, bool доставлено = true, bool видео = false);
 
 /// <summary>Чат телефона с одним человеком (не `Дом.Ядро.Чат` — общий чат жильцов): письма по времени и сколько из них новых.</summary>
 public sealed record ЧатТелефона(string с_кем, string имя, IReadOnlyList<Письмо> письма, int новых)

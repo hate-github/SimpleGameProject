@@ -168,14 +168,24 @@ public partial class Ноутбук : Node3D
         _свет.LightEnergy = вкл ? 0.35f : 0f;
         if (_огонёк is not null)
             _огонёк.Emission = вкл ? ОГОНЁК : Colors.Black;   // флаг не трогать — шейдер пересобрался бы
-        if (вкл)
+        if (вкл && _кино.Length == 0)
             Страница(_страница);
+        else if (вкл)
+        {
+            Рабочий_стол();
+            _текстура.Update(_рис);
+        }
     }
 
     public override void _Process(double delta)
     {
         if (!Открыт || _свет.LightEnergy <= 0f)
             return;
+        if (_кино.Length > 0)
+        {
+            Кино_кадр(delta);                   // видео или игра (`Ноутбук.Кино.cs`)
+            return;
+        }
         _мигать += delta;
         bool мигнул = false;
         if (_мигать >= 0.45)

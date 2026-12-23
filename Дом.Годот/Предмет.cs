@@ -16,6 +16,15 @@ namespace Дом.Годот;
 
 public partial class Предмет : Area3D
 {
+    private static readonly HashSet<Предмет> _все = new();
+
+    /// <summary>Все предметы в мире — подсветке пролога (`ДомУзел.Подсветка.cs`).</summary>
+    public static IReadOnlyCollection<Предмет> Все => _все;
+
+    public override void _EnterTree() => _все.Add(this);
+
+    public override void _ExitTree() => _все.Remove(this);
+
     /// <summary>Что написать под прицелом.</summary>
     public System.Func<string> Подсказка { get; set; } = () => "";
 

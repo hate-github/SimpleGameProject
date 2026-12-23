@@ -566,6 +566,6 @@ public partial class Мир
     }
 
     /// <summary>Внутри ли зала из файла (с полуметром запаса).</summary>
-    private bool В_зале_магазина(Vector3 где)
+    public bool В_зале_магазина(Vector3 где)
         => Габарит_магазина("точка_зал") is { } з && з.Grow(0.5f).HasPoint(где);
 }

@@ -167,6 +167,13 @@ public partial class ТелефонUI
         Домой();
     }
 
+    /// <summary>Открыть чат самому (шаг сценария «телефон»).</summary>
+    public void Открыть_чат(string к)
+    {
+        _вкладки.CurrentTab = _сообщения_стр.GetIndex();
+        Чат_открыть(к);
+    }
+
     private void Чат_открыть(string к)
     {
         _чат_открыт = к;
@@ -362,7 +369,10 @@ public partial class ТелефонUI
         var шрифт = GetThemeFont("font", "Label");
         float ширина = шрифт.GetStringSize(п.текст, HorizontalAlignment.Left, -1, 13).X + 2;
         слова.CustomMinimumSize = new Vector2(Mathf.Clamp(ширина, 40f, ПУЗЫРЬ_ШИРЕ), 0);
+        if (п.видео)
+            столбик.AddChild(new Крутилка());        // видео вместо слов: крутится и не грузится
         столбик.AddChild(слова);
+        слова.Visible = !п.видео;
         var когда = new Label { Text = Переписка.Подпись(п), HorizontalAlignment = HorizontalAlignment.Right };
         когда.AddThemeFontSizeOverride("font_size", 10);
         когда.AddThemeColorOverride("font_color", new Color(п.моё && !п.доставлено ? "#e0907a" : "#a9a290"));
