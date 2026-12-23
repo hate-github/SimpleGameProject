@@ -80,6 +80,26 @@ if ([string]::IsNullOrEmpty($лог) -or $лог -match "Exception|не найд
   throw "собранная игра не завелась:`n$лог"
 }
 
+# 5. Показ сцен сюжета: ярлык рядом с игрой. Имя exe — звёздочкой: русские
+#    буквы внутри .cmd зависят от кодовой страницы. Проверяется тем же пробным
+#    запуском: список сцен открылся, папка автора не тронута.
+Write-Host "— показ сцен"
+[System.IO.File]::WriteAllText((Join-Path $сборка "Показ концовок.cmd"),
+  "@echo off`r`nfor %%f in (`"%~dp0*.exe`") do start `"`" `"%%f`" -- --pokaz`r`n", [System.Text.Encoding]::ASCII)
+Remove-Item -Force $журнал -ErrorAction SilentlyContinue
+Push-Location $временная
+$ErrorActionPreference = "Continue"
+try {
+  & $exe --headless --quit-after 120 --log-file $журнал "--" "--pokaz" 2>$null | Out-Null
+} finally {
+  $ErrorActionPreference = $было
+  Pop-Location
+}
+$лог = if (Test-Path $журнал) { Get-Content -Raw -Encoding UTF8 $журнал } else { "" }
+if ($лог -match "Exception" -or $лог -notmatch "\[показ\] сцен в списке" -or $лог -notmatch "\[пути\] показ сцен") {
+  throw "показ сцен не завёлся:`n$лог"
+}
+
 Write-Host "готово: $exe  (данных: $сколько json)"
 
 if ($Запустить) { & $exe }

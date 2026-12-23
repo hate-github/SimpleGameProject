@@ -44,7 +44,11 @@ public static class Пути
 
     /// <summary>Игру водит MCP-сервер: в настройках проекта есть его мост.
     /// У игры автора моста нет никогда.</summary>
-    public static bool Песочница => ProjectSettings.HasSetting("autoload/McpBridge");
+    public static bool Песочница => ProjectSettings.HasSetting("autoload/McpBridge") || Показ;
+
+    /// <summary>Игру запустили показать сцены (`Дом.Экран.ПоказСцен`, ярлык «Показ
+    /// концовок»): та же песочница — сохранения автора не трогаются.</summary>
+    public static bool Показ { get; } = System.Array.IndexOf(OS.GetCmdlineUserArgs(), Дом.Экран.ПоказСцен.КЛЮЧ) >= 0;
 
     private static string? _папка;
 
@@ -65,8 +69,17 @@ public static class Пути
             GD.Print($"[пути] песочница MCP: файлы игры — в {user}");
             return user;
         }
-        string запасная = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "опять-здесь-песочница");
+        string запасная = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Показ ? "опять-здесь-показ" : "опять-здесь-песочница");
         System.IO.Directory.CreateDirectory(запасная);
+        if (Показ)
+        {
+            // клавиши и громкость — те, к которым автор привык: файл только читается
+            string свои = System.IO.Path.Combine(user, "настройки.json");
+            if (System.IO.File.Exists(свои))
+                System.IO.File.Copy(свои, System.IO.Path.Combine(запасная, "настройки.json"), overwrite: true);
+            GD.Print($"[пути] показ сцен: файлы игры — в {запасная}");
+            return запасная;
+        }
         GD.PrintErr($"[пути] игру водит MCP, а user:// — папка автора ({user}); файлы игры — в {запасная}");
         return запасная;
     }

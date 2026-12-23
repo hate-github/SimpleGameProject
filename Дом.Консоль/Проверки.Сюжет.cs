@@ -172,6 +172,10 @@ public static partial class Проверки
 
         w($"  сюжет: проговорок {зал.проговорки.Count}, вопросов {зал.вопросы.Count} (врёт на {зал.вопросы.Count(в => в.ответ.Any(ш => ш.ложь))}), "
           + $"лишнего во снах {СныОСмерти.ЛИШНЕЕ.Count}");
+        // ---- показ сцен автору ----
+        using (var файл = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Пути.Данные, "npcs.json"))))
+            Показ_сцен(w, Беда, System.Text.RegularExpressions.Regex.Matches(файл.RootElement.GetRawText(), "\"id\": \"([^\"]+)\"")
+                .Select(м => м.Groups[1].Value).ToHashSet(StringComparer.Ordinal));
         return плохо;
     }
 
