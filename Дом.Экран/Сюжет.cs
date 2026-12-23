@@ -54,6 +54,8 @@ public static class Сюжет
     public static readonly IReadOnlySet<string> ДОЖИЛ = new HashSet<string>(StringComparer.Ordinal)
         { "некоторые", "выстоял", "все", "чума", "один", "тёмная" };
     public const string НИКТО = "никто", НЕ_ВСТАЁТ = "не_встаёт";
+    /// <summary>Двадцать минут ничего не делал, и глаз на это вышел (`Бездействие`).</summary>
+    public const string СТОЯЛ = "стоял";
 
     /// <summary>Сколько разных лишних вещей заметить, чтобы приснилась стена.</summary>
     public const int ЛИШНЕГО_НАДО = 3;

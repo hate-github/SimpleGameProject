@@ -24,6 +24,7 @@ public sealed class Тридцатый
         "рассвет", "солнце", "засветить", "остров", "из_света", "вторая_дверь",
         "картина", "кухня", "звонок", "заело", "титры", "в_меню",
         "тихо", "не_греет", "греет", "слово", "следующий",
+        "на_остров", "бросить",                                                            // глаз на весь экран
     };
 
     public static readonly IReadOnlySet<string> СОБЫТИЯ = new HashSet<string>(StringComparer.Ordinal) { "трубка", "титры", "сказал" };
@@ -40,6 +41,12 @@ public sealed class Тридцатый
     public IReadOnlyList<ШагЗала> снова { get; }
     public IReadOnlyList<ШагЗала> никто { get; }
     public IReadOnlyList<ШагЗала> не_встаёт { get; }
+    /// <summary>Простоял двадцать минут (`Бездействие`): глаз на весь экран — и что потом в зале.</summary>
+    public IReadOnlyList<ШагЗала> живой { get; }
+    public IReadOnlyList<ШагЗала> живой_впервые { get; }
+    public IReadOnlyList<ШагЗала> сломан { get; }
+    public IReadOnlyList<ШагЗала> стоял { get; }
+    public IReadOnlyList<ШагЗала> стоял_впервые { get; }
     public IReadOnlyDictionary<string, ДожилиКак> концовки { get; }
     /// <summary>Слова титров: «дожили», «один», «счёт», «последняя».</summary>
     public IReadOnlyDictionary<string, string> титры { get; }
@@ -55,6 +62,11 @@ public sealed class Тридцатый
         снова = Ш("снова");
         никто = Ш("никто");
         не_встаёт = Ш("не_встаёт");
+        живой = Ш("живой");
+        живой_впервые = Ш("живой_впервые");
+        сломан = Ш("сломан");
+        стоял = Ш("стоял");
+        стоял_впервые = Ш("стоял_впервые");
         концовки = о["концовки"]!.AsObject().ToDictionary(к => к.Key,
             к => new ДожилиКак(new Реплика(к.Value!["глаз"]!.GetValue<string>(), СЛОВА.Лицо(к.Value, "лицо")), СЛОВА.Шаги(к.Value["картина"]!.AsArray())),
             StringComparer.Ordinal);
@@ -73,6 +85,8 @@ public sealed class Тридцатый
         string? конец = Сюжет.Конец(н.знания);
         if (конец == Сюжет.НЕ_ВСТАЁТ)
             return не_встаёт;
+        if (конец == Сюжет.СТОЯЛ)
+            return н.был_в_зале ? стоял : стоял_впервые.Concat(подарок).ToList();
         if (конец is null || !концовки.TryGetValue(конец, out var к))
             return null;
         if (н.знания.Contains(Сюжет.ЖИЛ))
@@ -83,6 +97,10 @@ public sealed class Тридцатый
             шаги = шаги.Concat(впервые).Concat(подарок.Where(ш => ш is not { вид: ВидШагаЗала.ДЕЛО, текст: "дверь" }));
         return шаги.Concat(выбор).ToList();
     }
+
+    /// <summary>Глаз на весь экран: шевельнулся игрок или нет.</summary>
+    public IReadOnlyList<ШагЗала> Заметил(bool шевельнулся, bool впервые)
+        => !шевельнулся ? сломан : впервые ? живой_впервые : живой;
 
     /// <summary>Герой открыл вторую дверь: свет, картина его конца, кухня, титры.</summary>
     public ХодЗала Жить(Наследие н, HashSet<string> метки, string пол)
