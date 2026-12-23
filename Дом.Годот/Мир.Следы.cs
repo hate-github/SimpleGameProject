@@ -24,37 +24,63 @@ public partial class Мир
     public static bool Во_дворе(Vector3 п) => п.Z < -5.5f && п.Z > -45f && Mathf.Abs(п.X) < 45f && п.Y < 1.5f;
     private const double СВЕЖИЙ = 60, ЗАНОСИТ = 180, ЗАНЕСЛО = 300;   // секунды
 
-    private readonly Queue<(MeshInstance3D след, double когда)> _следы = new();
+    private readonly Queue<(MeshInstance3D след, double когда, int нога)> _следы = new();
     private StandardMaterial3D[]? _след_мат;
-    private QuadMesh? _след_меш;
+    private static readonly QuadMesh СЛЕД_МЕШ = new() { Size = new Vector2(Дом.Экран.Подошва.ШИРИНА, Дом.Экран.Подошва.ДЛИНА) };
+    private static readonly ImageTexture?[] _подошвы = new ImageTexture?[2];
     private double _часы_следов;
     private double _следы_проверены;
+
+    /// <summary>Отпечаток подошвы картинкой: носок — к верху (квадрат лежит верхом вперёд).</summary>
+    private static ImageTexture Подошва_картинка(int нога)
+    {
+        if (_подошвы[нога] is { } готова)
+            return готова;
+        const int ш = 24, в = 62, ч = 3;                      // ч × ч проб на точку — край без лесенки
+        var к = Image.CreateEmpty(ш, в, true, Image.Format.Rgba8);
+        for (int y = 0; y < в; y++)
+            for (int x = 0; x < ш; x++)
+            {
+                float с = 0;
+                for (int i = 0; i < ч * ч; i++)
+                    с += Дом.Экран.Подошва.Сила((x + (i % ч + 0.5f) / ч) / ш, 1 - (y + (i / ч + 0.5f) / ч) / в, нога == 0);
+                к.SetPixel(x, y, new Color(1, 1, 1, с / (ч * ч)));
+            }
+        к.GenerateMipmaps();
+        return _подошвы[нога] = ImageTexture.CreateFromImage(к);
+    }
+
+    /// <summary>Вещества следа: возраст (три ступени) × нога.</summary>
+    private static StandardMaterial3D[] По_ногам(System.Func<float, StandardMaterial3D> сделать, params float[] силы)
+        => силы.SelectMany(с => new[] { 0, 1 }.Select(нога =>
+        {
+            var м = сделать(с);
+            м.AlbedoTexture = Подошва_картинка(нога);
+            return м;
+        })).ToArray();
 
     /// <summary>Положить след под ногу.</summary>
     private void След(Vector3 где, float рыск, int нога)
     {
         if (!IsInsideTree())
             return;
-        _след_меш ??= new QuadMesh { Size = new Vector2(0.11f, 0.27f) };
-        _след_мат ??= new[]
-        {
-            Мат_следа(0.42f), Мат_следа(0.26f), Мат_следа(0.12f),
-        };
+        нога &= 1;
+        _след_мат ??= По_ногам(Мат_следа, 0.62f, 0.38f, 0.17f);
         var вбок = new Vector3(Mathf.Cos(рыск), 0, -Mathf.Sin(рыск)) * (нога == 0 ? -0.1f : 0.1f);
         var след = new MeshInstance3D
         {
-            Mesh = _след_меш,
-            MaterialOverride = _след_мат[0],
+            Mesh = СЛЕД_МЕШ,
+            MaterialOverride = _след_мат[нога],
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Position = где + вбок + new Vector3(0, 0.015f, 0),
             RotationDegrees = new Vector3(-90, Mathf.RadToDeg(рыск), 0),
             Name = "след",
         };
         AddChild(след);
-        _следы.Enqueue((след, _часы_следов));
+        _следы.Enqueue((след, _часы_следов, нога));
         while (_следы.Count > СЛЕДОВ)
         {
-            var (старый, _) = _следы.Dequeue();
+            var старый = _следы.Dequeue().след;
             if (IsInstanceValid(старый))
                 старый.QueueFree();
         }
@@ -203,16 +229,16 @@ public partial class Мир
             return;
         while (_следы.Count > 0 && _часы_следов - _следы.Peek().когда > ЗАНЕСЛО)
         {
-            var (старый, _) = _следы.Dequeue();
+            var старый = _следы.Dequeue().след;
             if (IsInstanceValid(старый))
                 старый.QueueFree();
         }
-        foreach (var (след, когда) in _следы)
+        foreach (var (след, когда, нога) in _следы)
         {
             if (!IsInstanceValid(след))
                 continue;
             double возраст = _часы_следов - когда;
-            след.MaterialOverride = возраст < СВЕЖИЙ ? _след_мат[0] : возраст < ЗАНОСИТ ? _след_мат[1] : _след_мат[2];
+            след.MaterialOverride = _след_мат[(возраст < СВЕЖИЙ ? 0 : возраст < ЗАНОСИТ ? 2 : 4) + нога];
         }
     }
 
@@ -228,30 +254,30 @@ public partial class Мир
     /// <summary>Сколько шагов после снега подошвы ещё мокрые.</summary>
     public const int МОКРЫХ_ШАГОВ = 7;
     private const double МОКРЫЙ = 30, ПОДСЫХАЕТ = 60, ВЫСОХ = 90;   // секунды
-    private readonly Queue<(MeshInstance3D след, double когда)> _мокрые = new();
+    private readonly Queue<(MeshInstance3D след, double когда, int нога)> _мокрые = new();
     private StandardMaterial3D[]? _мокрый_мат;
 
     private void Мокрый_след(Vector3 где, float рыск, int нога)
     {
         if (!IsInsideTree() || !В_секции(где) || где.Y > 0.12f || где.Y < -0.12f)
             return;
-        _след_меш ??= new QuadMesh { Size = new Vector2(0.11f, 0.27f) };
-        _мокрый_мат ??= new[] { Мат_мокрого(0.55f), Мат_мокрого(0.32f), Мат_мокрого(0.14f) };
+        нога &= 1;
+        _мокрый_мат ??= По_ногам(Мат_мокрого, 0.7f, 0.42f, 0.18f);
         var вбок = new Vector3(Mathf.Cos(рыск), 0, -Mathf.Sin(рыск)) * (нога == 0 ? -0.1f : 0.1f);
         var след = new MeshInstance3D
         {
-            Mesh = _след_меш,
-            MaterialOverride = _мокрый_мат[0],
+            Mesh = СЛЕД_МЕШ,
+            MaterialOverride = _мокрый_мат[нога],
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Position = new Vector3(где.X, 0.006f, где.Z) + вбок,
             RotationDegrees = new Vector3(-90, Mathf.RadToDeg(рыск), 0),
             Name = "мокрый_след",
         };
         AddChild(след);
-        _мокрые.Enqueue((след, _часы_следов));
+        _мокрые.Enqueue((след, _часы_следов, нога));
         while (_мокрые.Count > 80)
         {
-            var (старый, _) = _мокрые.Dequeue();
+            var старый = _мокрые.Dequeue().след;
             if (IsInstanceValid(старый))
                 старый.QueueFree();
         }
@@ -272,16 +298,16 @@ public partial class Мир
             return;
         while (_мокрые.Count > 0 && _часы_следов - _мокрые.Peek().когда > ВЫСОХ)
         {
-            var (старый, _) = _мокрые.Dequeue();
+            var старый = _мокрые.Dequeue().след;
             if (IsInstanceValid(старый))
                 старый.QueueFree();
         }
-        foreach (var (след, когда) in _мокрые)
+        foreach (var (след, когда, нога) in _мокрые)
         {
             if (!IsInstanceValid(след))
                 continue;
             double возраст = _часы_следов - когда;
-            след.MaterialOverride = возраст < МОКРЫЙ ? _мокрый_мат[0] : возраст < ПОДСЫХАЕТ ? _мокрый_мат[1] : _мокрый_мат[2];
+            след.MaterialOverride = _мокрый_мат[(возраст < МОКРЫЙ ? 0 : возраст < ПОДСЫХАЕТ ? 2 : 4) + нога];
         }
     }
 
