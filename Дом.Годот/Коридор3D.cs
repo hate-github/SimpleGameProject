@@ -2,7 +2,8 @@
 // двери дерматином, и на всех — двенадцать. Клетки ставятся вокруг героя
 // и убираются за ним; какие где стены, знает `Дом.Экран.Коридор`.
 //
-// Глаза здесь не видно: он смотрит в дверные глазки — все сразу. Ключ на гвозде
+// Глаз смотрит в дверные глазки — все сразу; а за ключом приходит сам: срывает
+// потолок и заглядывает сверху (`Коридор3D.Потолок.cs`). Ключ на гвозде
 // и клавиатура за стеной — у одной двери: на стук и выходишь.
 
 using Godot;
@@ -23,6 +24,7 @@ public partial class Коридор3D : Место3D
         public required Node3D узел;
         public required OmniLight3D свет;
         public required MeshInstance3D лампа;
+        public MeshInstance3D? потолок;            // сорвали — null
         public float мигает;                        // сколько ещё дрожит, гаснув
         public bool горит = true;
         public readonly List<Предмет> двери = new();
@@ -163,7 +165,8 @@ public partial class Коридор3D : Место3D
                     Повесить(узел, вперёд * П, -вперёд, -вбок);
             }
         }
-        foreach (var (что, м) in new[] { (стены, _обои), (плинтус, _плинтус), (пол, _пол), (потолок, _потолок) })
+        узел.AddChild(клетка.потолок = new MeshInstance3D { Mesh = потолок.Commit(), MaterialOverride = _потолок });
+        foreach (var (что, м) in new[] { (стены, _обои), (плинтус, _плинтус), (пол, _пол) })
             узел.AddChild(new MeshInstance3D { Mesh = что.Commit(), MaterialOverride = м });
         Твердь(узел, Поверхность.БЕТОН, твёрдо.ToArray());
         _клетки[к] = клетка;
@@ -320,6 +323,7 @@ public partial class Коридор3D : Место3D
     public void Бежать()
     {
         // свет снова отступает подальше — и опять бежит следом
+        Глаз_убрать();
         _бежит = true;
         _гаснет = 0;
         foreach (var к in _клетки.Values)
@@ -329,6 +333,7 @@ public partial class Коридор3D : Место3D
     public void Темно()
     {
         _темно = true;
+        Глаз_убрать();
         foreach (var к in _клетки.Values)
             Гореть(к, false);
         _гул?.Stop();
@@ -360,6 +365,7 @@ public partial class Коридор3D : Место3D
     public override void Кадр(float dt, Герой герой)
     {
         _t += dt;
+        Глаз_кадр(dt, герой);
         var от = герой.GlobalPosition - GlobalPosition;
         var тут = Коридор.Клетка(от.X, от.Z);
         if (_был.Add(тут) || _клетки.Count == 0)
