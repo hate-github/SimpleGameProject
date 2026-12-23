@@ -1872,7 +1872,7 @@ public static partial class Проверки
                 ("ведомый скован", узел.Contains("|| _герой.Ведут       // шаг сценария «вести»", StringComparison.Ordinal)),
                 ("ведомому экраны не открываются", узел.Contains("if (_герой.Ведут)\n            return \"\";", StringComparison.Ordinal)),
                 ("ведомому колесо не открывается", колесо.Contains("if (_герой.Ведут)\n            return;", StringComparison.Ordinal)),
-                ("дорога ведомого не спрашивает взгляд", узел.Contains("смотреть: !ведут, держать: ведут);", StringComparison.Ordinal)),
+                ("дорога ведомого не спрашивает взгляд", Файл("ДомУзел.КартаПохода.cs").Contains("               смотреть: false, держать: держать);", StringComparison.Ordinal)),
                 ("герой идёт телом, пока экран не открыт", герой.Contains("else if (_ведут is not null && Свободен)", StringComparison.Ordinal)),
                 ("застрял — тянется дальше по пути",
                     герой.Contains("_ведут_s = Mathf.Min(_ведут_s + ВЕДУТ_ПРОПУСК, ход.длина);\n\t\t\t_ведут_i = ПутьВедомого.Отрезок(ход, _ведут_s);", StringComparison.Ordinal)),

@@ -156,8 +156,8 @@ public sealed class Летопись
     /// <summary>Кто из жильцов что знает о мире и рассказывает по ступеням.</summary>
     public IReadOnlyList<Знаток> знатоки => _знатоки;
 
-    /// <summary>Бункер: сколько часов искать и шанс найти, пока видно.</summary>
-    public (double часов, double найти) бункер { get; private set; }
+    /// <summary>Бункер: сколько часов ждёт на пустыре тот, кто входа не знает, — для «успеешь ли до ночи».</summary>
+    public double бункер_искать { get; private set; }
 
     /// <summary>Что внутри бункера (`Бункер`) — или null: внутрь не ходят.</summary>
     public ДанныеБункера? убежище { get; private set; }
@@ -423,7 +423,7 @@ public sealed class Летопись
                         с.TryGetProperty("снегоступы", out var с2) && с2.GetBoolean())).ToList()));
         if (корень.TryGetProperty("бункер", out var бн))
         {
-            л.бункер = (бн.GetProperty("часов").GetDouble(), бн.GetProperty("найти").GetDouble());
+            л.бункер_искать = бн.GetProperty("часов").GetDouble();
             if (бн.TryGetProperty("дверь", out _))
                 л.убежище = ДанныеБункера.Прочитать(бн);
         }

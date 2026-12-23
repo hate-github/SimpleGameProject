@@ -403,7 +403,7 @@ public static partial class Проверки
             ("держит — колесо не открывается и отложенным",
                 открыть_колесо.Contains("        if (Сценарий_держит)\n            return;", StringComparison.Ordinal)),
             ("дорога, куда довёл сценарий, — дело сцены",
-                узел.Contains("смотреть: !ведут, держать: ведут);", StringComparison.Ordinal)
+                узел.Contains("               держать: ведут);       // довёл сценарий", StringComparison.Ordinal)
                 && узел.Contains("                                держать: держать),", StringComparison.Ordinal)),
             ("дело сцены не бросают ни клавишей действия, ни Esc",
                 открыть_колесо.Contains("        if (_дело.занят)\n        {\n            if (_дело.Можно_бросить)\n                _дело.Прервать();\n            return;\n        }", StringComparison.Ordinal)
