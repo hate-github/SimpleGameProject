@@ -73,6 +73,7 @@ public partial class ДомУзел
             case "сон": Приснилось(СныОСмерти.О_СТЕНЕ); break;
             case "поле": В_место(new Поле3D()); break;
             case "коридор": В_коридор(false); break;
+            case "врата": На_остров(); break;
             case "колония": В_колонию(); break;
         }
     }

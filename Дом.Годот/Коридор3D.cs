@@ -240,25 +240,43 @@ public partial class Коридор3D : Место3D
         var у = new Node3D { Position = где + вбок * 0.68f + Vector3.Up * 1.42f, Rotation = new(0, Mathf.Atan2(лицо.X, лицо.Z), 0) };
         узел.AddChild(у);
         var сталь = Краска("#b9bdb4", шерох: 0.35f);
-        var латунь = Краска("#c9a24a", 0.12f, 0.35f);
         Брус(new(0.008f, 0.008f, 0.07f), new(0, 0.05f, 0.035f), сталь, у).RotationDegrees = new(-14, 0, 0);
         Брус(new(0.02f, 0.02f, 0.006f), new(0, 0.058f, 0.07f), сталь, у);
         // ключ висит на кольце: головка, стержень, бородка; бирка фанерная
-        var к = new Node3D { Position = new(0, 0.046f, 0.05f), RotationDegrees = new(0, 0, 7) };
+        var к = Ключ_с_биркой();
+        к.Position = new(0, 0.046f, 0.05f);
+        к.RotationDegrees = new(0, 0, 7);
         у.AddChild(к);
-        к.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.016f, OuterRadius = 0.021f, Rings = 14, RingSegments = 6 }, RotationDegrees = new(90, 0, 0), Position = new(0, -0.02f, 0), MaterialOverride = сталь });
-        к.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.012f, OuterRadius = 0.022f, Rings = 14, RingSegments = 6 }, RotationDegrees = new(90, 0, 0), Position = new(0, -0.058f, 0), MaterialOverride = латунь });
-        Брус(new(0.009f, 0.085f, 0.007f), new(0, -0.118f, 0), латунь, к);
-        Брус(new(0.024f, 0.010f, 0.006f), new(0.014f, -0.150f, 0), латунь, к);
-        Брус(new(0.018f, 0.008f, 0.006f), new(0.011f, -0.134f, 0), латунь, к);
-        var бирка = Брус(new(0.055f, 0.075f, 0.006f), new(-0.036f, -0.085f, 0.004f), Краска("#d9b98a"), к);
-        бирка.RotationDegrees = new(0, 0, -16);
-        бирка.AddChild(new Label3D { Text = "12", FontSize = 64, PixelSize = 0.0006f, Position = new(0, -0.006f, 0.004f), Modulate = new Color("#2c2430"), OutlineSize = 0, DoubleSided = false });
         _ключ_вещь = у;
         Ключ = Предмет.Вокруг(у, new Aabb(new(-0.07f, -0.14f, 0), new(0.14f, 0.2f, 0.08f)), 0.12f, "ключ_12");
         Ключ.Подсказка = () => Подсказка_ключа();
         _предметы.Add(Ключ);
         _печатает = Точка("клавиатура", где - лицо * 0.5f + Vector3.Up * 1.0f, -5f, 1.6f, 13f, true, узел);
+    }
+
+    /// <summary>Ключ с биркой «12» — на гвозде и на острове среди найденного: кольцом
+    /// к нулю, вниз по −Y, лицом к +Z.</summary>
+    internal static Node3D Ключ_с_биркой()
+    {
+        var сталь = Краска("#b9bdb4", шерох: 0.35f);
+        var латунь = Краска("#c9a24a", 0.12f, 0.35f);
+        var к = new Node3D { Name = "ключ_12" };
+        к.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.016f, OuterRadius = 0.021f, Rings = 14, RingSegments = 6 }, RotationDegrees = new(90, 0, 0), Position = new(0, -0.02f, 0), MaterialOverride = сталь });
+        к.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.012f, OuterRadius = 0.022f, Rings = 14, RingSegments = 6 }, RotationDegrees = new(90, 0, 0), Position = new(0, -0.058f, 0), MaterialOverride = латунь });
+        Брусок(new(0.009f, 0.085f, 0.007f), new(0, -0.118f, 0), латунь, к);
+        Брусок(new(0.024f, 0.010f, 0.006f), new(0.014f, -0.150f, 0), латунь, к);
+        Брусок(new(0.018f, 0.008f, 0.006f), new(0.011f, -0.134f, 0), латунь, к);
+        var бирка = Брусок(new(0.055f, 0.075f, 0.006f), new(-0.036f, -0.085f, 0.004f), Краска("#d9b98a"), к);
+        бирка.RotationDegrees = new(0, 0, -16);
+        бирка.AddChild(new Label3D { Text = "12", FontSize = 64, PixelSize = 0.0006f, Position = new(0, -0.006f, 0.004f), Modulate = new Color("#2c2430"), OutlineSize = 0, DoubleSided = false });
+        return к;
+
+        static MeshInstance3D Брусок(Vector3 размер, Vector3 где, Material м, Node3D куда)
+        {
+            var б = new MeshInstance3D { Mesh = new BoxMesh { Size = размер }, Position = где, MaterialOverride = м };
+            куда.AddChild(б);
+            return б;
+        }
     }
 
     /// <summary>Ключа на гвозде больше нет — и печатать за стеной перестали.</summary>

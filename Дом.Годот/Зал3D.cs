@@ -73,7 +73,8 @@ public partial class Зал3D : Node3D
 
     public Зал3D() => Name = "зал";
 
-    public void Построить(Зал данные)
+    /// <summary><paramref name="врата"/> — остров среди жизни (`Остров3D`): двери №12 на нём нет.</summary>
+    public void Построить(Зал данные, bool врата = false)
     {
         Position = ГДЕ;
         Воздух = new Godot.Environment
@@ -91,8 +92,10 @@ public partial class Зал3D : Node3D
         Остров_построить();
         foreach (var ч in данные.чаши)
             Чаша(ч);
-        Дверь_построить();
+        if (!врата)
+            Дверь_построить();
         Вторая_построить();
+        Вторая.Активен = !врата;
         Глаз_построить();
         Пепел_построить();
         Коробок_построить();
@@ -760,6 +763,7 @@ void fragment() {
     {
         float зал = dt * Время;
         _часы += зал;
+        Врата_кадр(dt);
         foreach (var о in _огни)
         {
             о.уровень = Mathf.MoveToward(о.уровень, о.цель, зал * 0.75f);
