@@ -537,7 +537,7 @@ public static partial class Проверки
             if (!п.Contains("_погорельцы_будили = null;", StringComparison.Ordinal))
                 плохо.Add("сторож: день, когда погорельцы подняли распорядок, переживает жизнь — в новой они его не поднимут");
             string мир = Узел("Мир.cs");
-            if (!мир.Contains("(!Подъезд_держать && герой.DistanceTo(порог) < за)", StringComparison.Ordinal))
+            if (!мир.Contains("(!Подъезд_держать && !Прогулка_держит && герой.DistanceTo(порог) < за)", StringComparison.Ordinal))
                 плохо.Add("сторож: дверь подъезда открывается герою, пока стучат погорельцы");
             string округа = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Ядро", "Петля", "Округа.cs"));
             if (!округа.Contains("о.погорельцы.Слушать(h, герой, летопись, зерно);", StringComparison.Ordinal))

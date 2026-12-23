@@ -116,7 +116,7 @@ public partial class ПиксельUI : ColorRect
         м.SetShaderParameter("levels", (float)System.Math.Max(0, Оттенков));
         м.SetShaderParameter("comic", Комиксом);
         м.SetShaderParameter("dither", System.Math.Clamp(Дизеринг, 0f, 1f));
-        Visible = !_заслонён && (Комиксом || Строк > 0 || Оттенков > 0 || _тело);
+        Visible = !_заслонён && (Комиксом || Строк > 0 || Оттенков > 0 || _тело || _безумие);
         if (Мира && IsInsideTree())
             Доля_мира(GetViewport());
     }
@@ -125,6 +125,24 @@ public partial class ПиксельUI : ColorRect
     private bool _заслонён;
 
     // ---- тело на экране (вечер 10.12, `Дом.Экран.Ощущения`) ----
+
+    private static readonly StringName БЕЗУМИЕ = "mad";
+    private bool _безумие;
+
+    /// <summary>Безумие в цвете мира (`Дом.Экран.Безумие.сила`): всё уходит в охру
+    /// и серое, красное остаётся, у краёв картинка плывёт. Ноль — как не было.</summary>
+    public static void Безумие(float сила)
+    {
+        if (_мира is not { } ф || !IsInstanceValid(ф) || ф.Material is not ShaderMaterial м)
+            return;
+        м.SetShaderParameter(БЕЗУМИЕ, сила);
+        bool есть = сила > 0.001f;
+        if (есть != ф._безумие)
+        {
+            ф._безумие = есть;
+            ф.Обновить();
+        }
+    }
 
     /// <summary>Тело видно в кадре: фильтр нужен и без зерна.</summary>
     private bool _тело;
@@ -223,6 +241,7 @@ public partial class ПиксельUI : ColorRect
         uniform float cold = 0.0;
         uniform float chroma = 0.0;
         uniform float doubled = 0.0;
+        uniform float mad = 0.0;            // `Дом.Экран.Безумие`
 
         const float BAYER[16] = float[16](
             0.0, 8.0, 2.0, 10.0,
@@ -283,7 +302,20 @@ public partial class ПиксельUI : ColorRect
             float px = lines > 0.0 ? max(1.0, floor(size.y / lines + 0.5)) : 1.0;
             vec2 cell = floor(FRAGCOORD.xy / px);
             vec2 uv = comic ? SCREEN_UV : (cell + 0.5) * px / size;
+            if (mad > 0.001) {
+                float far = smoothstep(0.18, 0.62, length(uv - 0.5));
+                uv += vec2(sin(uv.y * 13.0 + TIME * 1.1), cos(uv.x * 11.0 + TIME * 0.9)) * 0.0055 * mad * far;
+                uv = clamp(uv, vec2(0.001), vec2(0.999));
+            }
             vec3 c = texture(screen, uv).rgb;
+            if (mad > 0.001) {
+                // everything drains to ochre and grey, red stays red
+                float l = dot(c, vec3(0.299, 0.587, 0.114));
+                float red = clamp((c.r - max(c.g, c.b)) * 3.2 - 0.25, 0.0, 1.0);
+                vec3 dry = l * vec3(1.10, 0.97, 0.70);
+                dry = mix(dry, dry * 0.86, smoothstep(0.2, 0.7, length(uv - 0.5)));
+                c = mix(c, mix(dry, c * vec3(1.12, 0.8, 0.8), red), 0.82 * mad);
+            }
             // цвета расходятся от середины: красный наружу, синий внутрь
             if (chroma > 0.001) {
                 vec2 d = (uv - vec2(0.5)) * chroma * 0.02;

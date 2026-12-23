@@ -39,7 +39,7 @@ public partial class Коридор3D : Место3D
     private ((int x, int z) где, int сторона)? _ключ;
     private Node3D? _ключ_вещь;
     private AudioStreamPlayer? _гул;
-    private AudioStreamPlayer3D? _печатает;
+    private AudioStreamPlayer3D? _печатает, _звенит;
     private readonly Queue<(double когда, Vector3 где)> _эхо = new();
     private double _t, _гаснет = -1;
     private bool _бежит, _темно;
@@ -52,6 +52,8 @@ public partial class Коридор3D : Место3D
     public System.Func<string> Подсказка_ключа { get; set; } = () => "";
     public System.Func<string> Подсказка_двери { get; set; } = () => "";
     public int Клеток_обошёл => _был.Count;
+    /// <summary>Сколько до ключа, м; не повешен или снят — null.</summary>
+    public float? До_ключа { get; private set; }
     /// <summary>Слышно ли отсюда клавиатуру.</summary>
     public bool Слышно_клавиатуру { get; private set; }
     public double Секунд => _t;
@@ -251,6 +253,9 @@ public partial class Коридор3D : Место3D
         Ключ = Предмет.Вокруг(у, new Aabb(new(-0.07f, -0.14f, 0), new(0.14f, 0.2f, 0.08f)), 0.12f, "ключ_12");
         Ключ.Подсказка = () => Подсказка_ключа();
         _предметы.Add(Ключ);
+        // слышно за три-четыре поворота: по звуку и находят (автор 24.12: «ходил довольно
+        // долго, пока ключ не нашёл»)
+        _звенит = Точка("ключ_звенит", у.Position + лицо * 0.1f, -3f, 3.2f, 34f, true, узел);
         _печатает = Точка("клавиатура", где - лицо * 0.5f + Vector3.Up * 1.0f, -5f, 1.6f, 13f, true, узел);
     }
 
@@ -292,6 +297,9 @@ public partial class Коридор3D : Место3D
         if (IsInstanceValid(_печатает))
             _печатает!.Stop();
         _печатает = null;
+        if (IsInstanceValid(_звенит))
+            _звенит!.Stop();
+        _звенит = null;
         _ключ = null;
     }
 
@@ -393,6 +401,8 @@ public partial class Коридор3D : Место3D
             Обставить(тут);
         if (_ключ is null && !_снят && _гаснет < 0 && _был.Count >= Коридор.ОБОЙТИ)
             Повесить_где_нибудь(тут);
+        До_ключа = Ключ is not null && IsInstanceValid(_ключ_вещь)
+            ? _ключ_вещь!.GlobalPosition.DistanceTo(герой.глаза.GlobalPosition) : null;
         Слышно_клавиатуру = IsInstanceValid(_печатает) && _печатает!.GlobalPosition.DistanceTo(герой.GlobalPosition) < 4.5f;
         if (_гаснет >= 0 && !_темно)
         {

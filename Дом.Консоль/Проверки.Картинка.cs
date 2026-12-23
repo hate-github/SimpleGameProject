@@ -97,7 +97,7 @@ public static partial class Проверки
         if (!фильтр.Contains("        if (Мира)\n        {\n            _мира = this;\n            GetViewport().SizeChanged += Окно_изменилось;", StringComparison.Ordinal)
             || !фильтр.Contains("private void Окно_изменилось() => Доля_мира(GetViewport());", StringComparison.Ordinal))
             Беда("фильтр мира не пересчитывает долю, когда меняется окно");
-        if (!фильтр.Contains("        Visible = !_заслонён && (Комиксом || Строк > 0 || Оттенков > 0 || _тело);\n        if (Мира && IsInsideTree())\n            Доля_мира(GetViewport());", StringComparison.Ordinal))
+        if (!фильтр.Contains("        Visible = !_заслонён && (Комиксом || Строк > 0 || Оттенков > 0 || _тело || _безумие);\n        if (Мира && IsInsideTree())\n            Доля_мира(GetViewport());", StringComparison.Ordinal))
             Беда("фильтр, меняя строки или видимость, не пересчитывает долю мира");
         if (!фильтр.Contains("            ф._тело = есть;\n            ф.Обновить();", StringComparison.Ordinal))
             Беда("тело на экране меняет видимость фильтра мимо `Обновить` — доля мира не пересчитывается");
@@ -192,7 +192,7 @@ public static partial class Проверки
             Беда("шейдер краёв или инея считает не по числам правила");
         // строки и окна — над инеем и краснотой, веки — над всем
         string узел_слоёв = Файл("ДомУзел.cs");
-        if (!узел_слоёв.Contains("        _панели.MoveChild(_подача, _пиксели.GetIndex() + 1);\n        _подача.Веки_поверх(_панели, _переход.GetIndex());", StringComparison.Ordinal))
+        if (!узел_слоёв.Contains("        _панели.MoveChild(_подача, _пиксели.GetIndex() + 1);\n        _подача.Веки_поверх(_панели, _переход);", StringComparison.Ordinal))
             Беда("иней и краснота ложатся поверх строк — текста не прочесть");
         // имя параметра шейдера — из кэша (ночь 09.12, Б11): дыхание краёв ставится каждый
         // кадр, а строка там, где движок ждёт StringName, — новый объект с финализатором
@@ -217,7 +217,7 @@ public static partial class Проверки
         if (!подача.Contains("        ((ShaderMaterial)_иней.Material).SetShaderParameter(\"pattern\", _узор.GetTexture());\n        Узор_по_окну();", StringComparison.Ordinal)
             || !подача.Contains("        var окно = GetWindow().Size;", StringComparison.Ordinal)
             || !подача.Contains("        _узор.Size = размер;\n        _узор_краска.Position = Vector2.Zero;\n        _узор_краска.Size = размер;\n        _узор.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;", StringComparison.Ordinal)
-            || !подача.Contains("            _веки.Size = Size;\n        }\n        Узор_по_окну();\n    }", StringComparison.Ordinal)
+            || !подача.Contains("            _веки.Size = Size;\n            _безумие.Position = Vector2.Zero;\n            _безумие.Size = Size;\n        }\n        Узор_по_окну();\n    }", StringComparison.Ordinal)
             || Сколько(подача, "UpdateMode.Always") != 0)
             Беда("окошко узора инея не по размеру окна, не пересчитывается с окном или рисует каждый кадр");
         // в коде шейдеров (без примечаний) — ни буквы кириллицы

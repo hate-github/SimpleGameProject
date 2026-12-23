@@ -32,6 +32,7 @@ public partial class ПодачаUI : Control
 {
     private ColorRect _края = null!;
     private ColorRect _иней = null!;            // морозный узор у краёв (вечер 02.12)
+    private ColorRect _безумие = null!;         // чернота с глазами (24.12, `Дом.Экран.Безумие`)
     private ColorRect _веки = null!;            // веки и туннель (вечер 10.12, `Дом.Экран.Ощущения`)
     private SubViewport? _узор;                 // узор инея — раз на размер окна (ночь 09.12, А4б)
     private ColorRect? _узор_краска;
@@ -82,6 +83,13 @@ public partial class ПодачаUI : Control
         // ---- веки и туннель: хочет спать — моргает и проваливается; страх —
         // края темнеют в такт сердцу (вечер 10.12). Поверх всего: веки
         // закрывают и интерфейс, как настоящие ----
+        // ---- безумие: чернота у краёв, глаза и тень в ней ----
+        _безумие = Слой(БЕЗУМИЕ_ШЕЙДЕР);
+        _безумие.Visible = false;
+        Ставить(_безумие, "edge", Дом.Экран.Безумие.КРАЙ);
+        Ставить(_безумие, "wave", Дом.Экран.Безумие.ВОЛНА);
+        Ставить(_безумие, "reach", Дом.Экран.Безумие.РУКА);
+        Ставить(_безумие, "dense", Дом.Экран.Безумие.ГУЩЕ);
         _веки = Слой(ВЕКИ_ШЕЙДЕР);
         _веки.Visible = false;
         // сколько закрывают края — числами правила: по ним консоль сверяет, что
@@ -99,11 +107,15 @@ public partial class ПодачаUI : Control
     /// <summary>Веки — поверх интерфейса, прочее — под ним (23.12.2026, автор:
     /// «даже текст не видно»): иней и краснота легли на мир, а строки, окна
     /// и телефон — над ними.</summary>
-    public void Веки_поверх(Control где, int место)
+    public void Веки_поверх(Control где, Node под)
     {
+        // безумие — рядом, а не внутри: за миром панели спрятаны, а оно там и нужно
+        RemoveChild(_безумие);
+        где.AddChild(_безумие);
+        где.MoveChild(_безумие, GetIndex() + 1);
         RemoveChild(_веки);
         где.AddChild(_веки);
-        где.MoveChild(_веки, место);
+        где.MoveChild(_веки, под.GetIndex());
         По_окну();
     }
 
@@ -121,6 +133,8 @@ public partial class ПодачаUI : Control
         {
             _веки.Position = Vector2.Zero;
             _веки.Size = Size;
+            _безумие.Position = Vector2.Zero;
+            _безумие.Size = Size;
         }
         Узор_по_окну();
     }
@@ -216,6 +230,7 @@ public partial class ПодачаUI : Control
         _тает_быстро = false;
         Иней_ставить(0f);
         Веки(0, 0);
+        _безумие.Visible = false;
         Обновить(ЧИСТО);
     }
 
@@ -232,6 +247,24 @@ public partial class ПодачаUI : Control
         Ставить(_веки, "tunnel", туннель);
         _веки.Visible = закрыто > 0.001f || туннель > 0.001f;
         Закрыто = закрыто;
+    }
+
+    private static readonly StringName ГЛАЗА_ИМЯ = "eyes", ТЕНЬ_ИМЯ = "figure";
+    private readonly Vector4[] _глаза = new Vector4[Дом.Экран.Безумие.ГЛАЗ];
+
+    /// <summary>Безумие: чернота по силе, глаза и тень — где велит правило.
+    /// При нуле слой не рисуется.</summary>
+    public void Безумие(Дом.Экран.Безумие б)
+    {
+        _безумие.Visible = б.сила > 0.001;
+        if (!_безумие.Visible)
+            return;
+        Ставить(_безумие, "mad", б.сила);
+        for (int i = 0; i < _глаза.Length; i++)
+            _глаза[i] = new Vector4(б.глаза[i].x, б.глаза[i].y, б.глаза[i].открыты, б.глаза[i].размер);
+        var м = (ShaderMaterial)_безумие.Material;
+        м.SetShaderParameter(ГЛАЗА_ИМЯ, _глаза);
+        м.SetShaderParameter(ТЕНЬ_ИМЯ, new Vector2(б.тень.сторона, б.тень.вышла));
     }
 
     /// <summary>Насколько закрыты глаза сейчас (проба).</summary>
@@ -384,6 +417,70 @@ public partial class ПодачаUI : Control
                 a = max(a, tunnel * smoothstep(0.62 - 0.32 * tunnel, 0.95, r * 1.25));
             }
             COLOR = vec4(0.05, 0.018, 0.014, clamp(a, 0.0, 1.0));
+        }
+        """;
+
+    /// <summary>
+    /// Чернота ползёт от краёв: ровная кромка, волна и редкие тонкие «руки».
+    /// В ней открываются бледные глаза, сбоку — длинная тень. Середина чиста:
+    /// границу держат числа `Дом.Экран.Безумие`.
+    /// </summary>
+    private const string БЕЗУМИЕ_ШЕЙДЕР = """
+        shader_type canvas_item;
+        uniform float mad = 0.0;
+        uniform float edge = 0.05;
+        uniform float wave = 0.07;
+        uniform float reach = 0.13;
+        uniform float dense = 0.94;
+        uniform vec4 eyes[3];               // x, y, open, size
+        uniform vec2 figure = vec2(0.0);    // side, how far out
+
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p) {
+            vec2 i = floor(p); vec2 f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+        }
+
+        void fragment() {
+            vec2 uv = SCREEN_UV;
+            float ax = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
+            vec2 p = (uv - 0.5) * vec2(ax, 1.0);
+            float d = min(min(uv.x, 1.0 - uv.x) * ax, min(uv.y, 1.0 - uv.y));
+            vec2 dir = normalize(p + vec2(0.0001));
+            float n = noise(dir * 4.0 + vec2(TIME * 0.16, 3.0));
+            // fingers: thin ridges of noise, each breathes on its own
+            float ridge = 1.0 - abs(noise(dir * 13.0 + vec2(5.0, TIME * 0.10)) * 2.0 - 1.0);
+            float finger = pow(ridge, 7.0) * noise(dir * 6.0 + vec2(TIME * 0.3, 9.0));
+            float lim = mad * (edge + wave * n + reach * finger);
+            float a = (1.0 - smoothstep(lim * 0.35, lim, d)) * dense;
+            // tall figure by the side
+            if (figure.y > 0.001) {
+                float sx = figure.x < 0.0 ? uv.x * ax : (1.0 - uv.x) * ax;
+                float out_ = figure.y * 0.17;
+                float y = uv.y;
+                float sway = 0.006 * sin(TIME * 1.3 + y * 5.0);
+                vec2 h = vec2(sx - out_ + 0.055 + sway, (y - 0.30) * 0.82);
+                float head = 1.0 - smoothstep(0.024, 0.031, length(h));
+                float w = 0.017 + 0.05 * smoothstep(0.37, 0.46, y) - 0.022 * smoothstep(0.5, 0.95, y);
+                float body = (1.0 - smoothstep(w, w + 0.012, abs(sx - out_ + 0.055 + sway * 0.6))) * smoothstep(0.32, 0.35, y);
+                float arm = (1.0 - smoothstep(0.006, 0.013, abs(sx - out_ + 0.055 - 0.066 - 0.02 * sin(y * 9.0)))) * smoothstep(0.40, 0.44, y) * (1.0 - smoothstep(0.86, 0.93, y));
+                a = max(a, max(max(head, body), arm) * 0.86 * figure.y);
+            }
+            vec3 c = vec3(0.012, 0.010, 0.012);
+            for (int i = 0; i < 3; i++) {
+                if (eyes[i].z <= 0.01) { continue; }
+                vec2 q = (uv - eyes[i].xy) * vec2(ax, 1.0) / eyes[i].w;
+                // darkness behind, so they never hang on a lit wall
+                a = max(a, (1.0 - smoothstep(1.2, 3.4, length(q * vec2(0.8, 1.15)))) * dense * min(1.0, eyes[i].z * 1.6));
+                q.x = abs(q.x) - 0.72;
+                q.y += q.x * 0.22;
+                float e = length(vec2(q.x, q.y / max(0.08, eyes[i].z * 0.62)));
+                float eye = 1.0 - smoothstep(0.34, 0.46, e);
+                float pupil = 1.0 - smoothstep(0.05, 0.11, length(q));
+                c = mix(c, vec3(0.93, 0.90, 0.80), eye * (1.0 - pupil));
+            }
+            COLOR = vec4(c, clamp(a, 0.0, 1.0));
         }
         """;
 
