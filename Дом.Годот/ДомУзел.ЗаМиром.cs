@@ -39,6 +39,7 @@ public partial class ДомУзел
         _мир.ProcessMode = ProcessModeEnum.Disabled;
         _звук.ProcessMode = ProcessModeEnum.Disabled;
         _воздух.Visible = false;
+        Фон_стих();
         Спрятать_экран();
     }
 
