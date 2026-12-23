@@ -149,6 +149,7 @@ public static partial class Проверки
             // летопись: поход без здания, здание без похода, место не из «места»
             string папка = Path.Combine(Path.GetTempPath(), $"дом_здания_{Environment.ProcessId}");
             Directory.CreateDirectory(папка);
+            File.Copy(Path.Combine(Пути.Данные, "город.json"), Path.Combine(папка, "город.json"), true);
             try
             {
                 string Ошибка_мира(Action<JsonNode> поправить)

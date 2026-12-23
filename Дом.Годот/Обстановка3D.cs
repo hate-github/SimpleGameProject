@@ -296,6 +296,8 @@ public partial class Обстановка3D : Node3D
 	private float _пелена = 0.15f;      // 0 — чистое небо, 1 — метель стеной
 	private float _облака = 0.55f;      // сколько неба закрыто облаками
 	private float _ночь;                // 0 — день, 1 — ночь
+	/// <summary>Насколько за окном ночь: 0 — день, 1 — ночь.</summary>
+	public float Ночь => _ночь;
 	private float _час = 12f;
 	private float _солнце = 0.18f;      // ровный свет дня — к ночи гаснет
 	private Color _цвет_тумана = new("#4a5058");   // днём; ночью — темнее

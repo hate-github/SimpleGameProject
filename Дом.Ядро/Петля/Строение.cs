@@ -313,7 +313,7 @@ public sealed class Строение
         }
     }
 
-    private static Словарь<string, double> В_тару(House h, NPC я, Словарь<string, double> нашёл, РучкиПетли ручки)
+    internal static Словарь<string, double> В_тару(House h, NPC я, Словарь<string, double> нашёл, РучкиПетли ручки)
     {
         if (нашёл.Ключи.Count == 0)
             return Словари.Числа();

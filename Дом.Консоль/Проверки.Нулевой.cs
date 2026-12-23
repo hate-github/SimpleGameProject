@@ -92,6 +92,7 @@ public static partial class Проверки
             var файл = JsonNode.Parse(File.ReadAllText(Path.Combine(Пути.Данные, "мир.json")))!;
             string папка = Path.Combine(Path.GetTempPath(), $"дом_нулевой_{Environment.ProcessId}");
             Directory.CreateDirectory(папка);
+            File.Copy(Path.Combine(Пути.Данные, "город.json"), Path.Combine(папка, "город.json"), true);
             try
             {
                 string Ошибка(Action<JsonNode> поправить)

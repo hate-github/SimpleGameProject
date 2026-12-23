@@ -169,6 +169,9 @@ public sealed class Летопись
     /// похода с видом «здание»; у каждого такого похода здание есть, у каждого
     /// здания — поход.</summary>
     public IReadOnlyDictionary<string, ДанныеСтроения> здания => _здания;
+
+    /// <summary>Город от зерна (`data/город.json`) — или null, если его нет.</summary>
+    public ДанныеГорода? город { get; private set; }
     private readonly SortedDictionary<string, ДанныеСтроения> _здания = new(StringComparer.Ordinal);
 
     /// <summary>Погорельцы из горящего соседнего подъезда (`Погорельцы`) — или
@@ -393,8 +396,8 @@ public sealed class Летопись
                                   x.GetProperty("улица").GetString()!, x.GetProperty("часы").GetDouble(),
                                   x.GetProperty("вид").GetString()!,
                                   x.TryGetProperty("знать", out var з) ? з.GetString() : null);
-                if (п.часы <= 0 || п.вид is not ("магазин" or "строительный" or "промзона" or "бункер" or "участок" or "здание"))
-                    throw new InvalidDataException($"мир.json: поход «{п.id}» — часы больше нуля, вид — магазин, строительный, промзона, бункер, участок или здание");
+                if (п.часы <= 0 || п.вид is not ("магазин" or "строительный" or "промзона" or "бункер" or "участок" or "здание" or "квартал"))
+                    throw new InvalidDataException($"мир.json: поход «{п.id}» — часы больше нуля, вид — магазин, строительный, промзона, бункер, участок, здание или квартал");
                 л._походы.Add(п);
             }
         if (корень.TryGetProperty("участок", out var уч))
@@ -440,6 +443,13 @@ public sealed class Летопись
         foreach (var п in л._походы.Where(п => п.вид == "здание"))
             if (!л._здания.ContainsKey(п.id))
                 throw new InvalidDataException($"мир.json: поход «{п.id}» — здание, а в «здания» его нет");
+        л.город = ДанныеГорода.Прочитать(каталог);
+        foreach (var п in л._походы.Where(п => п.вид == "квартал"))
+            if (л.город?.кварталы.ContainsKey(п.id) != true)
+                throw new InvalidDataException($"мир.json: поход «{п.id}» — квартал, а в город.json его нет");
+        foreach (var id in л.город?.кварталы.Keys ?? Enumerable.Empty<string>())
+            if (!л._походы.Any(п => п.вид == "квартал" && п.id == id))
+                throw new InvalidDataException($"город.json: к кварталу «{id}» нет похода с видом «квартал»");
         foreach (var id in л._здания.Keys)
             if (!л._походы.Any(п => п.вид == "здание" && п.id == id))
                 throw new InvalidDataException($"мир.json: к зданию «{id}» нет похода с видом «здание»");

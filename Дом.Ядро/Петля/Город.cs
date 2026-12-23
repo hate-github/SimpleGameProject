@@ -1,0 +1,369 @@
+// Город от зерна (24.12.2026, план вылазок, этап Э2; автор: «чтобы игрок ходил
+// на вылазки… дома, в которые можно зайти, лут конечный»).
+//
+// Квартал — поход с видом «квартал» (`мир.json`), дома и квартиры в нём — чистая
+// функция от данных (`data/город.json`) и зерна: `Построить`. Зерно у игры одно
+// на все жизни, значит, и город тот же: где была запертая дверь, там она и будет,
+// а содержимое с новой жизнью снова полное (автор, 24.12). В сохранении — только
+// то, что герой изменил: какие двери сломал и что где осталось.
+//
+// Добыча конечная: вещь обыскали — она пуста; не влезло в тару — лежит там же.
+// Считается содержимое, когда понадобилось, и бросок у него от зерна и от самой
+// вещи, а не от дня: пришёл позже — там то же самое.
+//
+// Чужую запертую дверь ломают (автор: «только в метель и только в отчаянии» —
+// в первой жизни; со второй отчаяние не нужно): `Можно_ломать`.
+
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Дом.Ядро;
+
+/// <summary>Дверь чужой квартиры: распахнута, на замке, за ней живут, заварена.</summary>
+public enum ДверьГорода { ОТКРЫТА, ЗАМОК, ЖИВУТ, ЗАВАРЕНА }
+
+/// <summary>Комната планировки: прямоугольник в метрах от лестницы (x) и от фасада (z).</summary>
+public sealed record КомнатаПлана(string id, string вид, double x0, double z0, double x1, double z1);
+
+/// <summary>Планировка квартиры: комнаты без щелей и середины проёмов на общих стенах.</summary>
+public sealed record Планировка(string id, IReadOnlyList<КомнатаПлана> комнаты, IReadOnlyList<(double x, double z)> проёмы);
+
+/// <summary>Вещь, которую обыскивают: имя, часы, что в ней бывает.</summary>
+public sealed record ВещьГорода(string id, string имя, double часов, IReadOnlyDictionary<string, (int от, int до)> находка);
+
+/// <summary>Квартал: что видно, когда пришёл, с какого дня туда есть зачем идти.</summary>
+public sealed record ДанныеКвартала(string id, string приход, int с_дня, string рано, int домов);
+
+/// <summary>Квартира дома: номер, этаж, сторона площадки (−1 слева, 1 справа),
+/// планировка, дверь и кто тут жил.</summary>
+public sealed record КвартираГорода(int номер, int этаж, int сторона, string план, ДверьГорода дверь, string уклад);
+
+/// <summary>Дом квартала — один подъезд, по две квартиры на этаж.</summary>
+public sealed record ДомГорода(int номер, int этажей, IReadOnlyList<КвартираГорода> квартиры);
+
+/// <summary>Что вышло из обыска вещи: сколько там было, что унёс и что лежит дальше.</summary>
+public sealed record ОбыскВещи(ВещьГорода вещь, Словарь<string, double> нашёл, Словарь<string, double> унёс,
+                               Словарь<string, double> осталось);
+
+/// <summary>Данные города (`data/город.json`).</summary>
+public sealed class ДанныеГорода
+{
+    /// <summary>Квартира снаружи внутрь: от лестницы и от фасада, метры.</summary>
+    public const double ГЛУБИНА = 7.0, ШИРИНА = 6.0;
+
+    /// <summary>Середина двери с площадки — от фасада.</summary>
+    public const double ВХОД_Z = 1.0;
+
+    public required IReadOnlyDictionary<string, ДанныеКвартала> кварталы { get; init; }
+    public required int этажей { get; init; }
+    public required IReadOnlyDictionary<ДверьГорода, int> двери { get; init; }
+    public required IReadOnlyDictionary<string, int> уклады { get; init; }
+    public required IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>> множители { get; init; }
+    public required IReadOnlyDictionary<string, ВещьГорода> вещи { get; init; }
+    public required IReadOnlyDictionary<string, Планировка> планировки { get; init; }
+    public required IReadOnlyDictionary<string, IReadOnlyList<string>> обстановка { get; init; }
+
+    private static Exception Беда(string что) => new InvalidDataException("город.json: " + что);
+
+    /// <summary>Прочитать; файла нет — города нет (null).</summary>
+    public static ДанныеГорода? Прочитать(string каталог)
+    {
+        string путь = Path.Combine(каталог, "город.json");
+        if (!File.Exists(путь))
+            return null;
+        using var док = JsonDocument.Parse(File.ReadAllText(путь));
+        return Разобрать(док.RootElement);
+    }
+
+    public static ДанныеГорода Разобрать(JsonElement к)
+    {
+        static IEnumerable<JsonProperty> Поля(JsonElement о) => о.EnumerateObject().Where(п => !п.Name.StartsWith('_'));
+        static void Ресурс(string р, string где)
+        {
+            if (!Ресурсы.ВСЕ.Contains(р, StringComparer.Ordinal))
+                throw Беда($"{где}: «{р}» — такого ресурса в доме нет");
+        }
+        var кварталы = new SortedDictionary<string, ДанныеКвартала>(StringComparer.Ordinal);
+        foreach (var x in Поля(к.GetProperty("кварталы")))
+        {
+            кварталы[x.Name] = new ДанныеКвартала(x.Name, x.Value.GetProperty("приход").GetString()!,
+                x.Value.GetProperty("с_дня").GetInt32(), x.Value.GetProperty("рано").GetString()!, x.Value.GetProperty("домов").GetInt32());
+            if (кварталы[x.Name].домов < 1)
+                throw Беда($"квартал «{x.Name}» — домов хотя бы один");
+        }
+        var дом = к.GetProperty("дом");
+        int этажей = дом.GetProperty("этажей").GetInt32();
+        var двери = new SortedDictionary<ДверьГорода, int>();
+        foreach (var x in Поля(дом.GetProperty("двери")))
+            двери[Enum.Parse<ДверьГорода>(x.Name.ToUpperInvariant())] = x.Value.GetInt32();
+        if (этажей < 1 || двери.Values.Sum() != этажей * 2)
+            throw Беда("«двери» — на каждую квартиру дома ровно одна");
+        if (двери.GetValueOrDefault(ДверьГорода.ОТКРЫТА) < 1)
+            throw Беда("в доме должна быть хоть одна открытая квартира — иначе идти незачем");
+        var множители = new SortedDictionary<string, IReadOnlyDictionary<string, double>>(StringComparer.Ordinal);
+        foreach (var x in Поля(к.GetProperty("уклады")))
+        {
+            var м = new SortedDictionary<string, double>(StringComparer.Ordinal);
+            foreach (var р in Поля(x.Value))
+            {
+                Ресурс(р.Name, $"уклад «{x.Name}»");
+                м[р.Name] = р.Value.GetDouble();
+            }
+            множители[x.Name] = м;
+        }
+        var уклады = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var x in Поля(дом.GetProperty("уклады")))
+            уклады[x.Name] = множители.ContainsKey(x.Name) && x.Value.GetInt32() > 0 ? x.Value.GetInt32()
+                : throw Беда($"дом: уклада «{x.Name}» нет в «уклады» или вес не больше нуля");
+        var вещи = new SortedDictionary<string, ВещьГорода>(StringComparer.Ordinal);
+        foreach (var x in Поля(к.GetProperty("вещи")))
+        {
+            var т = new SortedDictionary<string, (int, int)>(StringComparer.Ordinal);
+            foreach (var р in Поля(x.Value.GetProperty("находка")))
+            {
+                Ресурс(р.Name, $"вещь «{x.Name}»");
+                var п = р.Value.EnumerateArray().Select(v => v.GetInt32()).ToList();
+                if (п.Count != 2 || п[0] < 0 || п[1] < п[0])
+                    throw Беда($"вещь «{x.Name}», «{р.Name}» — от и до, не меньше нуля");
+                т[р.Name] = (п[0], п[1]);
+            }
+            double часов = x.Value.GetProperty("часов").GetDouble();
+            if (часов <= 0)
+                throw Беда($"вещь «{x.Name}» — часы больше нуля");
+            вещи[x.Name] = new ВещьГорода(x.Name, x.Value.GetProperty("имя").GetString()!, часов, т);
+        }
+        var обстановка = new SortedDictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (var x in Поля(к.GetProperty("обстановка")))
+            обстановка[x.Name] = x.Value.EnumerateArray().Select(v => v.GetString()!).ToList();
+        foreach (var id in вещи.Keys.Where(id => !обстановка.Values.Any(о => о.Contains(id, StringComparer.Ordinal))))
+            throw Беда($"вещь «{id}» не стоит ни в одной комнате");
+        var планировки = new SortedDictionary<string, Планировка>(StringComparer.Ordinal);
+        foreach (var x in Поля(к.GetProperty("планировки")))
+        {
+            var комнаты = x.Value.GetProperty("комнаты").EnumerateArray().Select(о =>
+            {
+                var г = о.GetProperty("где").EnumerateArray().Select(v => v.GetDouble()).ToList();
+                return new КомнатаПлана(о.GetProperty("id").GetString()!, о.GetProperty("вид").GetString()!, г[0], г[1], г[2], г[3]);
+            }).ToList();
+            foreach (var о in комнаты.Where(о => !обстановка.ContainsKey(о.вид)))
+                throw Беда($"планировка «{x.Name}»: комнаты вида «{о.вид}» нет в «обстановка»");
+            if (комнаты.Select(о => о.id).Distinct(StringComparer.Ordinal).Count() != комнаты.Count)
+                throw Беда($"планировка «{x.Name}»: комнаты с одним именем");
+            планировки[x.Name] = new Планировка(x.Name, комнаты, x.Value.GetProperty("проёмы").EnumerateArray().Select(о =>
+            {
+                var г = о.EnumerateArray().Select(v => v.GetDouble()).ToList();
+                return (г[0], г[1]);
+            }).ToList());
+        }
+        if (планировки.Count == 0)
+            throw Беда("планировок нет");
+        return new ДанныеГорода
+        {
+            кварталы = кварталы, этажей = этажей, двери = двери, уклады = уклады, множители = множители,
+            вещи = вещи, планировки = планировки, обстановка = обстановка,
+        };
+    }
+}
+
+/// <summary>Город этой жизни: что построено от зерна и что в нём сделал герой.</summary>
+public sealed class Город
+{
+    /// <summary>Каким замком заперты квартиры (`инструменты.json`, «замки»).</summary>
+    public const string ЗАМОК = "дверной";
+
+    public ДанныеГорода данные { get; }
+    private readonly long _зерно;
+    private readonly Dictionary<string, IReadOnlyList<ДомГорода>> _построено = new(StringComparer.Ordinal);
+    private readonly SortedSet<string> _сломаны = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, int> _попыток = new(StringComparer.Ordinal);
+    // обысканная вещь → что в ней осталось (пусто — ничего)
+    private readonly SortedDictionary<string, Словарь<string, double>> _обысканы = new(StringComparer.Ordinal);
+
+    public Город(ДанныеГорода д, long зерно)
+    {
+        данные = д;
+        _зерно = зерно;
+    }
+
+    public static string Ключ(string квартал, int дом, int квартира) => $"{квартал}/{дом}/{квартира}";
+    public static string Ключ(string квартал, int дом, int квартира, string комната, string вещь)
+        => $"{Ключ(квартал, дом, квартира)}/{комната}/{вещь}";
+
+    /// <summary>Дома квартала — от данных и зерна, и больше ни от чего.</summary>
+    public static IReadOnlyList<ДомГорода> Построить(ДанныеГорода д, string квартал, long зерно)
+    {
+        double Б(string повод) => Округа.Бросок(зерно, "город_" + повод, квартал, 0);
+        var дома = new List<ДомГорода>();
+        var планы = д.планировки.Keys.ToList();
+        for (int н = 1; н <= д.кварталы[квартал].домов; н++)
+        {
+            int всего = д.этажей * 2;
+            // дверей каждого рода — сколько сказано, а какая где — перетасовкой
+            var двери = д.двери.SelectMany(п => Enumerable.Repeat(п.Key, п.Value))
+                         .Select((дверь, i) => (дверь, б: Б($"дверь_{н}_{i}"))).OrderBy(п => п.б).Select(п => п.дверь).ToList();
+            // планировки идут по кругу со случайного места: рядом две одинаковые не стоят
+            int с = (int)(Б($"план_{н}") * планы.Count);
+            int шаг = 1 + (int)(Б($"шаг_{н}") * Math.Max(1, планы.Count - 1));
+            while (планы.Count > 1 && НОД(шаг, планы.Count) != 1)
+                шаг++;
+            var квартиры = new List<КвартираГорода>();
+            for (int i = 0; i < всего; i++)
+            {
+                double вес = Б($"уклад_{н}_{i}") * д.уклады.Values.Sum();
+                string уклад = д.уклады.Keys.Last();
+                foreach (var (кто, в) in д.уклады)
+                {
+                    if (вес < в)
+                    {
+                        уклад = кто;
+                        break;
+                    }
+                    вес -= в;
+                }
+                квартиры.Add(new КвартираГорода(i + 1, i / 2 + 1, i % 2 == 0 ? -1 : 1, планы[(с + i * шаг) % планы.Count], двери[i], уклад));
+            }
+            дома.Add(new ДомГорода(н, д.этажей, квартиры));
+        }
+        return дома;
+    }
+
+    private static int НОД(int а, int б) => б == 0 ? а : НОД(б, а % б);
+
+    public IReadOnlyList<ДомГорода> Дома(string квартал)
+        => _построено.TryGetValue(квартал, out var д) ? д : _построено[квартал] = Построить(данные, квартал, _зерно);
+
+    public КвартираГорода? Квартира(string квартал, int дом, int номер)
+        => данные.кварталы.ContainsKey(квартал) ? Дома(квартал).FirstOrDefault(x => x.номер == дом)?.квартиры.FirstOrDefault(x => x.номер == номер) : null;
+
+    /// <summary>Почему в квартал ещё незачем: до своего дня там живут.</summary>
+    public string? Нельзя(string квартал, int день)
+        => данные.кварталы.TryGetValue(квартал, out var к) && день < к.с_дня ? к.рано : null;
+
+    /// <summary>Можно ли войти: распахнута — или герой сломал замок.</summary>
+    public bool Открыта(string квартал, int дом, int номер)
+        => Квартира(квартал, дом, номер) is { } кв
+           && (кв.дверь == ДверьГорода.ОТКРЫТА || _сломаны.Contains(Ключ(квартал, дом, номер)));
+
+    /// <summary>Сломал ли замок герой — в этой жизни.</summary>
+    public bool Сломана(string квартал, int дом, int номер) => _сломаны.Contains(Ключ(квартал, дом, номер));
+
+    /// <summary>
+    /// Станет ли герой ломать чужую дверь. До метели — никогда; в первой жизни —
+    /// только в отчаянии (`NPC.desperation`, ручка «город_отчаяние»); со второй —
+    /// в любой день метели.
+    /// </summary>
+    public static bool Можно_ломать(House h, NPC я, int прожито, РучкиПетли ручки)
+        => h.day >= 1 && (прожито > 0 || я.desperation() >= ручки["город_отчаяние"]);
+
+    /// <summary>Сколько часов на попытку этим приёмом.</summary>
+    public static double Часов_ломать(House h, Приём п) => h.B["кладовая_вскрытие_часы"] * п.часы;
+
+    /// <summary>
+    /// Попытка у замка: часы уже ушли делом. Шанс — мерка взлома дома
+    /// (`Взлом.шанс`), помноженная на то, как сыграл (`качество`, половина — как
+    /// обычно). Бросок — от зерна, двери и счёта попыток. Удалось — дверь
+    /// открыта до конца жизни.
+    /// </summary>
+    public bool Ломать(House h, NPC я, string квартал, int дом, int номер, Приём п, РучкиПетли ручки, double качество = 0.5)
+    {
+        if (Квартира(квартал, дом, номер) is not { дверь: ДверьГорода.ЗАМОК })
+            return false;
+        string к = Ключ(квартал, дом, номер);
+        if (_сломаны.Contains(к))
+            return true;
+        int раз = _попыток[к] = _попыток.GetValueOrDefault(к) + 1;
+        double шанс = Util.Clamp(Взлом.шанс(h, я, ручки, п) * (0.5 + Math.Clamp(качество, 0.0, 1.0)), 0.05, 0.95);
+        if (Округа.Бросок(_зерно, $"город_замок_{к}_{раз}", я.id, h.day) >= шанс)
+            return false;
+        _сломаны.Add(к);
+        return true;
+    }
+
+    /// <summary>Что лежит в вещи нетронутой квартиры — от зерна и от того, кто жил.</summary>
+    private Словарь<string, double> Лежало(КвартираГорода кв, string ключ, ВещьГорода вещь)
+    {
+        var @out = Словари.Числа();
+        foreach (var (что, (от, до)) in вещь.находка)
+        {
+            double сколько = от + Math.Floor(Округа.Бросок(_зерно, $"город_{ключ}_{что}", "вещь", 0) * (до - от + 1));
+            сколько = Math.Round(сколько * данные.множители[кв.уклад].GetValueOrDefault(что, 1.0), MidpointRounding.AwayFromZero);
+            if (сколько > 0)
+                @out[что] = сколько;
+        }
+        return @out;
+    }
+
+    /// <summary>Обыскана ли вещь; что в ней осталось — `Осталось`.</summary>
+    public bool Обыскана(string ключ) => _обысканы.ContainsKey(ключ);
+
+    /// <summary>Что герой не унёс из обысканной вещи; не обыскивал — пусто: он не знает.</summary>
+    public Словарь<string, double> Осталось(string ключ)
+    {
+        var @out = Словари.Числа();
+        if (_обысканы.TryGetValue(ключ, out var о))
+            foreach (var р in о.Ключи)
+                @out[р] = о[р];
+        return @out;
+    }
+
+    /// <summary>
+    /// Обыскать вещь (часы уже ушли делом) — или забрать из неё оставленное.
+    /// Что не влезло в тару, лежит там же. В закрытой квартире — null.
+    /// </summary>
+    public ОбыскВещи? Обыскать(House h, NPC я, string квартал, int дом, int номер, string комната, string вещь, РучкиПетли ручки)
+    {
+        if (!Открыта(квартал, дом, номер) || Квартира(квартал, дом, номер) is not { } кв
+            || !данные.вещи.TryGetValue(вещь, out var в)
+            || данные.планировки[кв.план].комнаты.FirstOrDefault(к => к.id == комната) is not { } где
+            || !данные.обстановка[где.вид].Contains(вещь, StringComparer.Ordinal))
+            return null;
+        string ключ = Ключ(квартал, дом, номер, комната, вещь);
+        var было = Обыскана(ключ) ? Осталось(ключ) : Лежало(кв, ключ, в);
+        var унёс = Строение.В_тару(h, я, было, ручки);
+        var осталось = Словари.Числа();
+        foreach (var р in было.Ключи)
+            if (было[р] - унёс.Взять(р, 0.0) is > 1e-9 and var лишнее)
+                осталось[р] = лишнее;
+        _обысканы[ключ] = осталось;
+        return new ОбыскВещи(в, было, унёс, Осталось(ключ));
+    }
+
+    /// <summary>Сколько вещей квартиры герой обыскал.</summary>
+    public int Обыскано(string квартал, int дом, int номер)
+        => _обысканы.Keys.Count(к => к.StartsWith(Ключ(квартал, дом, номер) + "/", StringComparison.Ordinal));
+
+    // ------------------------------------------------------------ сохранение игры
+
+    public JsonObject Сложить()
+    {
+        var обысканы = new JsonObject();
+        foreach (var (к, о) in _обысканы)
+            обысканы[к] = Карман.Числа_в(о.Ключи.Select(р => new KeyValuePair<string, double>(р, о[р])));
+        return new JsonObject
+        {
+            ["сломаны"] = new JsonArray(_сломаны.Select(к => (JsonNode?)к).ToArray()),
+            ["попыток"] = new JsonObject(_попыток.Select(п => KeyValuePair.Create(п.Key, (JsonNode?)п.Value))),
+            ["обысканы"] = обысканы,
+        };
+    }
+
+    /// <summary>В сейве до города его нет — город нетронут.</summary>
+    public void Разложить(JsonObject? о)
+    {
+        _сломаны.Clear();
+        _попыток.Clear();
+        _обысканы.Clear();
+        foreach (var x in о?["сломаны"]?.AsArray() ?? new JsonArray())
+            _сломаны.Add(x!.GetValue<string>());
+        foreach (var (к, раз) in о?["попыток"]?.AsObject() ?? new JsonObject())
+            _попыток[к] = раз!.GetValue<int>();
+        foreach (var (к, куча) in о?["обысканы"]?.AsObject() ?? new JsonObject())
+        {
+            var числа = Словари.Числа();
+            foreach (var (р, v) in куча?.AsObject() ?? new JsonObject())
+                if (v!.GetValue<double>() > 1e-9)
+                    числа[р] = v.GetValue<double>();
+            _обысканы[к] = числа;
+        }
+    }
+}
