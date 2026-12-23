@@ -413,6 +413,15 @@ public partial class Стол3D : SubViewportContainer
 
     /// <summary>Брус: середина, размер (по осям доски до поворота), поворот вокруг z доски
     /// (против часовой при y вверх — то есть по часовой на поле с y вниз).</summary>
+    /// <summary>Брус, лежащий поперёк оси (толщина — Z размера — вдоль неё): ломоть на лету.</summary>
+    public void Плоский(Vector3 ц, Vector3 ось, Vector3 размер, Color цвет)
+    {
+        var o = ось.Normalized();
+        var a = (Mathf.Abs(o.X) < 0.9f ? Vector3.Right : Vector3.Up);
+        a = (a - o * a.Dot(o)).Normalized();
+        Взять(БРУС, цвет, 0f, false).Transform = new Transform3D(new Basis(a, o.Cross(a), o) * Basis.FromScale(размер), ц);
+    }
+
     public void Брус(Vector3 ц, Vector3 размер, Color цвет, float поворот = 0f, float свет = 0f, bool металл = false)
         => Взять(БРУС, цвет, свет, металл).Transform = new Transform3D(
             new Basis(Vector3.Back, поворот) * Basis.FromScale(размер), ц);
@@ -485,11 +494,11 @@ public partial class Стол3D : SubViewportContainer
 
     private StandardMaterial3D Штукатурка() => _штукатурка ??= Текстура(
         new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.Perlin, Frequency = 0.3f, FractalOctaves = 2, Seed = 11 },
-        new Vector3(4f, 4f, 1f), 0.86f, 1.0f, 0.92f);      // мелкое зерно, не пятна: пятна под сеткой оттенков шли камуфляжем
+        new Vector3(4f, 4f, 1f), 0.95f, 1.0f, 0.95f, 0.5f);      // мелкое зерно, не пятна: пятна под сеткой оттенков шли камуфляжем
 
     /// <summary>Шум — в светлоту (тон кладётся цветом материала), тот же шум —
     /// в рельеф: лампа сбоку показывает волокно и неровности.</summary>
-    private static StandardMaterial3D Текстура(FastNoiseLite шум, Vector3 растяжка, float от, float до, float шершавость)
+    private static StandardMaterial3D Текстура(FastNoiseLite шум, Vector3 растяжка, float от, float до, float шершавость, float рельеф = 3f)
     {
         var цвет = new Gradient();
         цвет.SetColor(0, new Color(от, от, от));
@@ -498,7 +507,7 @@ public partial class Стол3D : SubViewportContainer
         {
             AlbedoTexture = new NoiseTexture2D { Noise = шум, Width = 256, Height = 256, Seamless = true, ColorRamp = цвет },
             NormalEnabled = true,
-            NormalTexture = new NoiseTexture2D { Noise = шум, Width = 256, Height = 256, Seamless = true, AsNormalMap = true, BumpStrength = 3f },
+            NormalTexture = new NoiseTexture2D { Noise = шум, Width = 256, Height = 256, Seamless = true, AsNormalMap = true, BumpStrength = рельеф },
             Uv1Scale = растяжка,
             Roughness = шершавость,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
@@ -535,10 +544,10 @@ public partial class Стол3D : SubViewportContainer
                 Частицы.ИСКРЫ => (new Color(1f, 0.78f, 0.35f), 0.004f, 1.6f, 0.9f, 0.35f, 3.0f, true),
                 Частицы.ЩЕПКИ => (new Color("#b98a52"), 0.01f, 0.9f, 0.8f, 0.7f, 3.2f, false),
                 Частицы.БРЫЗГИ => (new Color(0.98f, 0.85f, 0.42f), 0.005f, 0.9f, 1.0f, 0.45f, 3.0f, false),
-                Частицы.ПАР => (new Color(0.92f, 0.92f, 0.9f, 0.55f), 0.03f, 0.12f, 1.0f, 1.2f, -0.12f, false),
+                Частицы.ПАР => (new Color(0.92f, 0.92f, 0.9f, 0.16f), 0.02f, 0.12f, 1.0f, 1.0f, -0.2f, false),
                 Частицы.ПЫЛЬ => (new Color(0.78f, 0.72f, 0.62f, 0.75f), 0.006f, 0.35f, 0.5f, 0.8f, 0.6f, false),
                 Частицы.СКОРЛУПА => (new Color("#f1ead6"), 0.007f, 0.6f, 0.7f, 0.6f, 3.0f, false),
-                Частицы.ДЫМ => (new Color(0.32f, 0.31f, 0.3f, 0.6f), 0.022f, 0.08f, 1.0f, 1.6f, -0.18f, false),
+                Частицы.ДЫМ => (new Color(0.3f, 0.29f, 0.28f, 0.34f), 0.018f, 0.08f, 1.0f, 1.3f, -0.22f, false),
                 // снег из щели рамы (ночь 11.12): вылетает к зрителю и оседает по стене
                 Частицы.СНЕГ => (new Color(0.95f, 0.97f, 1f, 0.9f), 0.0045f, 0.25f, 0.9f, 1.1f, 0.35f, false),
                 _ => (Colors.White, 0.005f, 0.4f, 0.5f, 0.5f, 1f, false),
