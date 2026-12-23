@@ -213,7 +213,7 @@ public sealed class Сценарий
     /// <summary>Куда шаг «вести» ведёт героя — закрытый список: к двери
     /// подъезда изнутри и к воротам двора, а оттуда в магазин.</summary>
     public static readonly IReadOnlySet<string> ВЕСТИ = new HashSet<string>(StringComparer.Ordinal)
-        { "у_выхода", "магазин", "своя_дверь", "строительный", "домой" };
+        { "у_выхода", "магазин", "своя_дверь", "от_двери", "строительный", "домой", "окно" };
 
     /// <summary>«Вести» и «смотреть» к выкладке товара в зале магазина: «товар:говядина».</summary>
     public const string К_ТОВАРУ = "товар:";
@@ -243,7 +243,11 @@ public sealed class Сценарий
 
     /// <summary>На что, кроме соседа, смотрит шаг «смотреть»: «выход» — дверь
     /// подъезда изнутри. Закрытый список, как «вести».</summary>
-    public static readonly IReadOnlySet<string> СМОТРЕТЬ_НА = new HashSet<string>(StringComparer.Ordinal) { "выход" };
+    public static readonly IReadOnlySet<string> СМОТРЕТЬ_НА = new HashSet<string>(StringComparer.Ordinal) { "выход", "дым" };
+
+    /// <summary>«смотреть: дверь:N» — на дверь квартиры N; иначе null.</summary>
+    public static int? Дверь_куда(string на)
+        => на.StartsWith("дверь:", StringComparison.Ordinal) && int.TryParse(на.AsSpan(6), out int кв) ? кв : null;
 
     /// <summary>Событие мира, а не игрока: случается само, пока героя держат
     /// (`держать`), — его можно ждать и под ним.</summary>
@@ -457,6 +461,8 @@ public sealed class Сценарий
                 стол = "покупки";
             else if (стол == "покупки" && дело.Contains("доширак", StringComparison.Ordinal))
                 стол = "ужин";
+            else if (стол == "ужин" && Строка(ш, "экран") == "видео")
+                стол = "съедено";                       // поел за компьютером (24.12)
         }
         return стол;
     }

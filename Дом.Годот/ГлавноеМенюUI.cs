@@ -38,6 +38,10 @@ public partial class ГлавноеМенюUI : PanelContainer
     /// (заметки 02.12.2026), со своими сохранениями.</summary>
     public System.Action Сценарий { get; set; } = () => { };
 
+    /// <summary>«Стенд» — мини-игры и механики по одной, на временных сохранениях
+    /// (`ДомУзел.Стенд.cs`).</summary>
+    public System.Action Стенд { get; set; } = () => { };
+
     /// <summary>Что о герое известно до имени (`Герой.Шаблон`).</summary>
     public (int квартира, int этаж, int возраст, string роль)? Шаблон { get; set; }
 
@@ -109,6 +113,7 @@ public partial class ГлавноеМенюUI : PanelContainer
         var о_сценарии = Тихо("пробный пролог автора — свои сохранения, игра не тронется");
         о_сценарии.HorizontalAlignment = HorizontalAlignment.Center;
         _меню.AddChild(о_сценарии);
+        _меню.AddChild(Кнопка("Стенд: мини-игры и механики", () => Стенд()));
         _меню.AddChild(Кнопка("Настройки", () => Настройки()));
         _меню.AddChild(Кнопка("Выход", () => GetTree().Quit()));
 

@@ -415,7 +415,22 @@ public static partial class Проверки
                 дело.Contains("_как_бросить.Text = дело.держать ? как.TrimEnd(' ', '·')", StringComparison.Ordinal)),
             ("держит — герой скован: ни шага, ни поворота мышью",
                 Тело20(узел, "    private void Мышь()").Contains("|| Сценарий_держит && !_герой.Связан", StringComparison.Ordinal)
-                && сц.Contains("    private bool Сценарий_держит => _сценарий is { кончен: false, держит: true } && _партия is not null;", StringComparison.Ordinal)),
+                && сц.Contains("    private bool Сценарий_держит => _сценарий is { кончен: false, держит: true } && _партия is not null || Дочитывает;", StringComparison.Ordinal)),
+            // 24.12: «держать: false» приходит вместе с мыслью перед ним — читали её уже свободным
+            ("мысль, сказанная под «держать», держит, пока её читают",
+                сц.Contains("    private bool Дочитывает => _мысль_под_держать && _сценарий_пауза > 0 &&", StringComparison.Ordinal)
+                && Случай20(сц, "                case \"мысль\":").IndexOf("_мысль_под_держать = с.держит;", StringComparison.Ordinal) is >= 0 and var под
+                && Случай20(сц, "                case \"мысль\":").IndexOf("с.Дальше();", StringComparison.Ordinal) > под),
+            ("дым в окне — у самого стекла, своей камерой",
+                Код("Дом.Годот", "ДомУзел.Выглянуть.cs") is var стекло
+                && стекло.Contains("_смотрит == \"дым\" && !_герой.Ведут", StringComparison.Ordinal)
+                && стекло.Contains("глаза.Current = true;", StringComparison.Ordinal)
+                && стекло.Contains("_у_стекла.Current = true;", StringComparison.Ordinal)
+                && узел.Contains("        Выглянуть_кадр(delta);", StringComparison.Ordinal)),
+            ("в прологе о снах молчит, а страница мыслей — о деле сценария",
+                Код("Дом.Годот", "ДомУзел.Сон.cs").Contains("_сон_текст = _пролог is null && _сценарий is not { кончен: false }", StringComparison.Ordinal)
+                && Код("Дом.Годот", "ДомУзел.Телефон.cs").Contains("=> _сценарий is not { кончен: false } с ? null", StringComparison.Ordinal)
+                && Код("Дом.Годот", "ТелефонUI.cs").Contains("        _мысли_вместо = Мысли_вместо?.Invoke();\n        if (_мысли_вместо is string одна)", StringComparison.Ordinal)),
             ("шаг ждёт игрока, а героя держат — узел отпускает",
                 кадр.Contains("if (с.держит && с.Шаг() is { } ждёт_игрока && Сценарий.Ждёт_игрока(ждёт_игрока))\n        {\n            с.Не_держать();", StringComparison.Ordinal)),
             ("«подошёл:id» — когда его ждут: дошёл, срок вышел или подходить некому",
@@ -431,7 +446,7 @@ public static partial class Проверки
             ("взгляд держится каждый кадр, и в паузе после мысли — тоже",
                 смотрит_в_кадре >= 0 && пауза_в_кадре > смотрит_в_кадре),
             ("взгляд — только пока держат и не ведут, с пределом скорости",
-                смотреть_кадр.Contains("if (!с.держит)\n            _смотрит = null;", StringComparison.Ordinal)
+                смотреть_кадр.Contains("if (!с.держит && !Дочитывает)\n            _смотрит = null;", StringComparison.Ordinal)
                 && смотреть_кадр.Contains("if (_смотрит is string на && !_герой.Ведут && Куда_смотреть(на) is Vector3 точка)", StringComparison.Ordinal)
                 && смотреть_кадр.Contains("_герой.Глядеть_предел = ВЗГЛЯД_ПРЕДЕЛ;\n            _герой.Глядеть_доля = Поворот.ДОЛЯ_СЦЕНЫ;", StringComparison.Ordinal)
                 && Тело20(сц, "    private void Не_смотреть()").Contains("_герой.Глядеть_на = null;\n        _герой.Глядеть_предел = 0f;\n        _герой.Глядеть_доля = 0f;", StringComparison.Ordinal)),

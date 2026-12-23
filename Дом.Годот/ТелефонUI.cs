@@ -78,6 +78,7 @@ public partial class ТелефонUI : PanelContainer
     /// <summary>Написать в чат: тема (`ЧатГероя.ТЕМЫ`) и, у подозрения, кого.</summary>
     public System.Action<string, string?>? Написать { get; set; }
     private RichTextLabel _заметки = null!;
+    private VBoxContainer _увиденное = null!;   // видел сам, можно записать
     private RichTextLabel _новости = null!;
     private int _новостей = -1;             // сколько новостей нарисовано
     // сообщения — чатами (08.12): поля в `ТелефонUI.Переписка.cs`
@@ -169,6 +170,10 @@ public partial class ТелефонUI : PanelContainer
 
     /// <summary>Письма переписки (`Дом.Экран.Переписка`): мамины, свои, от сценария — по времени.</summary>
     public System.Func<IReadOnlyList<Письмо>>? Сообщения_дай { get; set; }
+
+    /// <summary>Что показать на странице мыслей вместо дел дома; null — дела дома.</summary>
+    public System.Func<string?>? Мысли_вместо { get; set; }
+    private string? _мысли_вместо;
 
     /// <summary>Сел ли телефон: тогда остаются только мысли — это голова
     /// героя, а не приложение.</summary>
@@ -273,7 +278,7 @@ public partial class ТелефонUI : PanelContainer
         Главный_экран();
         Мысли_страница();
         Чат_страница();
-        _заметки = Страница("заметки");
+        Заметки_страница();
         Сервисы_страница();
         _новости = Страница("новости");
         _дневник = Страница("дневник");      // мысли героя этой жизни (вечер 02.12)
@@ -357,6 +362,52 @@ public partial class ТелефонUI : PanelContainer
 
     /// <summary>Дневник — мысли героя этой жизни строками (вечер 02.12). Ставится корневым узлом.</summary>
     public System.Func<IReadOnlyList<string>>? Дневник_дай { get; set; }
+
+    /// <summary>Что герой видел сам и ещё не записал: строка и дело по нажатию.</summary>
+    public System.Func<IReadOnlyList<(string строка, System.Action записать)>>? Увиденное_дай { get; set; }
+
+    /// <summary>Страница заметок: сверху — увиденное, что можно записать, под ним — записанное.</summary>
+    private void Заметки_страница()
+    {
+        _заметки = Страница("заметки");
+        var прокрутка = _заметки.GetParent();
+        var столбец = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        столбец.AddThemeConstantOverride("separation", 10);
+        прокрутка.AddChild(столбец);
+        _увиденное = new VBoxContainer { Visible = false };
+        столбец.AddChild(_увиденное);
+        _заметки.Reparent(столбец);
+    }
+
+    private void Увиденное_обновить()
+    {
+        var видел = Увиденное_дай?.Invoke() ?? System.Array.Empty<(string, System.Action)>();
+        foreach (var к in _увиденное.GetChildren())
+        {
+            _увиденное.RemoveChild(к);
+            к.QueueFree();
+        }
+        _увиденное.Visible = видел.Count > 0;
+        if (видел.Count == 0)
+            return;
+        var шапка = new Label { Text = "видел сам — записать?" };
+        шапка.AddThemeColorOverride("font_color", new Color("#8f8872"));
+        шапка.AddThemeFontSizeOverride("font_size", 13);
+        _увиденное.AddChild(шапка);
+        foreach (var (строка, записать) in видел)
+        {
+            var кнопка = new Button
+            {
+                Text = $"✎  {строка}", Alignment = HorizontalAlignment.Left, FocusMode = Control.FocusModeEnum.None,
+            };
+            кнопка.Pressed += () =>
+            {
+                Звуки.Сыграть(this, "телефон_тап", -16f);
+                записать();
+            };
+            _увиденное.AddChild(кнопка);
+        }
+    }
 
     /// <summary>Заметки этой жизни: когда, что, сделано ли (`ДомУзел.Заметки.cs`).
     /// В приложении «заметки» — над записями прежних жизней.</summary>
@@ -604,6 +655,14 @@ public partial class ТелефонUI : PanelContainer
             узел.QueueFree();
         }
         _как.Text = "";
+        // под сценарием пролога мысль одна — чем занят сейчас (24.12: в день метели
+        // уже предлагалась вылазка)
+        _мысли_вместо = Мысли_вместо?.Invoke();
+        if (_мысли_вместо is string одна)
+        {
+            _мысли_шапка.Text = одна;
+            return;
+        }
         if (в is null)
         {
             _мысли_шапка.Text = "время идёт — мысли придут, когда будет пора решать";
@@ -950,7 +1009,7 @@ public partial class ТелефонUI : PanelContainer
     /// </summary>
     private void Дорисовать()
     {
-        if (_мысли_ждут)
+        if (_мысли_ждут || Мысли_вместо?.Invoke() != _мысли_вместо)
             Мысли(_вопрос, _подсказки);
         if (_сервисы_ждут && _сервисы is not null)
         {
@@ -1261,6 +1320,7 @@ public partial class ТелефонUI : PanelContainer
         // и незаметно. Их две сотни, и рисуются они не каждый кадр,
         // а когда дом задал вопрос
         // свои — сверху: записанное в этой жизни, сделанное зачёркнуто
+        Увиденное_обновить();
         var свои = Заметки_дай?.Invoke() ?? System.Array.Empty<(string когда, string текст, bool сделано)>();
         string подпись = $"{Наследие?.записи.Count ?? -1}|{свои.Count}|{свои.Count(з => з.сделано)}|{свои.LastOrDefault().текст}";   // заметку о соседе дописывают (`ДомУзел.Расписание.cs`)
         if (подпись != _заметки_подпись)

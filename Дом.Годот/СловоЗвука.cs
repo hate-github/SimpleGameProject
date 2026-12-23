@@ -20,6 +20,13 @@ public partial class СловоЗвука : Label3D
     /// <summary>Проба: слово не тает, пока его снимают.</summary>
     public static bool Держать { get; set; }
 
+    /// <summary>Где рисовать слово звука: у своей двери — с той стороны, где герой;
+    /// за стеной — нигде, null (автор 24.12: «надписи видны сквозь стены»). Ставит узел.</summary>
+    public static System.Func<Vector3, Vector3, Vector3?>? Место { get; set; }
+
+    /// <summary>Видно ли точку глазам: слово гаснет, как только его закрыла стена.</summary>
+    public static System.Func<Vector3, Vector3, bool>? Не_за_стеной { get; set; }
+
     private float _t;
     private float _размер;
 
@@ -30,6 +37,12 @@ public partial class СловоЗвука : Label3D
             || источник.GetViewport()?.GetCamera3D() is not { } глаза)
             return;
         var где = источник.GlobalPosition;
+        if (Место is { } место)
+        {
+            if (место(глаза.GlobalPosition, где) is not Vector3 тут)
+                return;
+            где = тут;
+        }
         var к = где - глаза.GlobalPosition;
         float по_полу = new Vector2(к.X, к.Z).Length();
         if (!Звукопись.Видно(по_полу, к.Y, дб))
@@ -72,6 +85,8 @@ public partial class СловоЗвука : Label3D
             QueueFree();
             return;
         }
+        if (Не_за_стеной is { } видно && GetViewport()?.GetCamera3D() is { } глаза)
+            Visible = видно(глаза.GlobalPosition, GlobalPosition);
         Scale = Vector3.One * Mathf.Max(0.01f, _размер * Звукопись.Размах(_t));
         float а = Звукопись.Видность(_t);
         Modulate = Modulate with { A = а };

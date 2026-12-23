@@ -23,7 +23,7 @@ public partial class Мир
     /// <summary>Пар над дошираком — столько секунд после того, как заварили.</summary>
     public const float ПАР_СЕКУНД = 70f;
 
-    /// <summary>Что сейчас на столе: «покупки», «ужин» или «пусто» — пробе.</summary>
+    /// <summary>Что сейчас на столе: «покупки», «ужин», «съедено» или «пусто» — пробе.</summary>
     public string Стол_виден => _стол_что + (_пар_доширака is { } п && IsInstanceValid(п) && п.Emitting ? ", пар" : "");
 
     /// <summary>Середина того, что на столе (между доской и тарелкой), — пробе: встать и смотреть.</summary>
@@ -63,11 +63,12 @@ public partial class Мир
         if (Посуда("cutting_board") is { } доска)
         {
             _на_доске = На_посуду(доска, "на_доске", 1f, out float длина, out float ширина);
+            // съедено: на доске горбушка, в тарелке — пустое корытце
             // батон — настоящей длины, вдоль доски у её края (замечание автора 11.12:
             // модель магазина в 17 см на доске была «скорее пирожок, чем хлеб»);
             // банка и бутерброд — рядом, по другую сторону ширины
             var батон = Модель_товара("батон");
-            батон.Scale = Vector3.One * (Mathf.Min(БАТОН_ДЛИНА, длина - 0.06f) / БАТОН_МОДЕЛЬ);
+            батон.Scale = Vector3.One * (Mathf.Min(БАТОН_ДЛИНА, длина - 0.06f) / БАТОН_МОДЕЛЬ) * new Vector3(что == "съедено" ? 0.55f : 1f, 1f, 1f);
             батон.Position = new Vector3(0, 0, -ширина * 0.2f);
             _на_доске.AddChild(батон);
             if (что == "ужин")
@@ -77,7 +78,7 @@ public partial class Мир
                 б.RotationDegrees = new Vector3(0, 12, 0);
                 _на_доске.AddChild(б);
             }
-            else
+            else if (что == "покупки")
             {
                 var банка = Модель_товара("свинина");
                 банка.Position = new Vector3(длина * 0.24f, 0, ширина * 0.27f);
@@ -87,7 +88,7 @@ public partial class Мир
         if (Посуда("plate") is { } тарелка)
         {
             _на_тарелке = На_посуду(тарелка, "на_тарелке", 0.35f, out _, out _);     // в тарелке — ниже края
-            _на_тарелке.AddChild(Доширак(что == "ужин"));
+            _на_тарелке.AddChild(Доширак(что != "покупки", съеден: что == "съедено"));
             if (что == "ужин" && свежий)
             {
                 _пар_доширака = Пар_доширака();
@@ -124,7 +125,7 @@ public partial class Мир
 
     /// <summary>Доширак: красное корытце; закрыт — жёлтая крышка, открыт — лапша
     /// вровень с краем и крышка, отогнутая назад.</summary>
-    private static Node3D Доширак(bool открыт)
+    private static Node3D Доширак(bool открыт, bool съеден = false)
     {
         var д = new Node3D { Name = открыт ? "доширак_открыт" : "доширак" };
         var крышка = new StandardMaterial3D { AlbedoColor = new Color("#e8c23a"), Roughness = 0.5f };
@@ -142,8 +143,9 @@ public partial class Мир
         д.AddChild(new MeshInstance3D
         {
             Mesh = new BoxMesh { Size = new Vector3(0.12f, 0.004f, 0.08f) },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#d9b46a"), Roughness = 0.3f },
-            Position = new Vector3(0, 0.047f, 0),
+            // съеден — на дне тёмный остаток бульона, лапши нет
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(съеден ? "#5a2417" : "#d9b46a"), Roughness = 0.3f },
+            Position = new Vector3(0, съеден ? 0.0502f : 0.047f, 0),
         });
         var петля = new Node3D { Position = new Vector3(0, 0.052f, -0.045f), RotationDegrees = new Vector3(-110, 0, 0) };
         петля.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.132f, 0.003f, 0.092f) }, MaterialOverride = крышка, Position = new Vector3(0, 0, 0.046f) });
