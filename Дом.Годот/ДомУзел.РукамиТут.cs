@@ -43,6 +43,7 @@ public partial class ДомУзел
             Мышь();
             return;
         }
+        Ролик_дела(ключ);
         готово(1.0, null);
     }
 

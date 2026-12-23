@@ -92,6 +92,8 @@ public abstract partial class Хранилище : Node3D
     /// <summary>В каком виде герой — снимок на последнем вопросе.</summary>
     public System.Func<Положение> Как_герой { get; set; } = () => Положение.НОРМА;
     public System.Action<string> Сказать { get; set; } = _ => { };
+    /// <summary>Взлом пошёл сам, без сценки (`ДомУзел.Ролик_дела`).</summary>
+    public System.Action Само { get; set; } = () => { };
     public System.Action<Долгое, Предмет> Начать { get; set; } = (_, _) => { };
 
     /// <summary>Шла ли в деле мини-игра и как сыграно (`ДелоUI`).</summary>
@@ -273,6 +275,8 @@ public abstract partial class Хранилище : Node3D
             };
         if (сцена is not null)
             секунд = сцена.срок + 0.2;
+        if (!играть)
+            Само();
         Начать(new Долгое(сцена?.слово ?? инструмент.имя, секунд,
                           готово: () => { Скрежет(false); Кусок_взлома(ручки, инструмент, приём, кусков, кусков); },
                           прервано: () =>

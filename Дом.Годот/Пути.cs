@@ -138,6 +138,10 @@ public static class Пути
     /// начинает их заново.</summary>
     public static string Советы => System.IO.Path.Combine(Петли, "советы.json");
 
+    /// <summary>Чьи цифры в роликах дел уже сказаны (`Дом.Экран.Ролики`): раз за игру,
+    /// по зерну, как советы.</summary>
+    public static string Ролики => System.IO.Path.Combine(Петли, "ролики.json");
+
     public static bool ЕстьИгра => System.IO.File.Exists(Игра);
 
     /// <summary>
