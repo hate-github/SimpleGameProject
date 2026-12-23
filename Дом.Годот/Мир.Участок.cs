@@ -92,12 +92,6 @@ public partial class Мир
 
         // камера в дальнем углу: стена справа, спереди — прутья; коробки фасада без вида
         Коробка(бетон, new Vector3(0.2f, УЧ_В, 3.5f), О(-2.5f, УЧ_В / 2, -г + 1.75f));
-        StaticBody3D Незримо(Vector3 размер, Vector3 где)
-        {
-            var т = Коробка(бетон, размер, где);
-            т.GetChild<MeshInstance3D>(0).Visible = false;
-            return т;
-        }
         Незримо(new Vector3(1.2f, УЧ_В, 0.12f), О(-5.4f, УЧ_В / 2, -1.0f));
         Незримо(new Vector3(1.3f, УЧ_В, 0.12f), О(-3.15f, УЧ_В / 2, -1.0f));
         Незримо(new Vector3(1.0f, УЧ_В - 2.1f, 0.12f), О(-4.3f, 2.1f + (УЧ_В - 2.1f) / 2, -1.0f));
@@ -168,47 +162,64 @@ public partial class Мир
         AddChild(new OmniLight3D { Position = О(-4.3f, УЧ_В - СВЕТ_ПОД_ПОТОЛКОМ, -2.8f), LightColor = new Color("#d8b888"), LightEnergy = 0.55f, OmniRange = 4.5f });
     }
 
-    /// <summary>Стены крашены до полутора метров, выше побелка, между ними — черта.</summary>
+    /// <summary>Твёрдая коробка без вида: вид — модель на том же месте.</summary>
+    private StaticBody3D Незримо(Vector3 размер, Vector3 где)
+    {
+        var т = Коробка(_незримый, размер, где);
+        т.GetChild<MeshInstance3D>(0).Visible = false;
+        return т;
+    }
+
+    private static readonly StandardMaterial3D _незримый = new();
+
     private void Участок_стены(Func<float, float, float, Vector3> О)
     {
-        const float Т = 0.008f, ВП = Отделение.ПАНЕЛЬ_В, ЧЕРТА = 0.035f;
-        float ш = Отделение.Ш, г = Отделение.Г;
-        List<(Vector3, Vector3)> краска = new(), черта = new();
-        // стена вдоль X (z — её лицо, сторона — куда смотрит) и вдоль Z
-        void ВдольX(float x0, float x1, float z, float куда)
+        const float ш = Отделение.Ш, г = Отделение.Г;
+        Панели(О, Отделение.ПАНЕЛЬ_В, new Color("#a9c6cf"), new Color("#22303a"), new[]
         {
-            краска.Add((new Vector3(x1 - x0, ВП, Т), О((x0 + x1) / 2, ВП / 2, z + куда * Т / 2)));
-            черта.Add((new Vector3(x1 - x0, ЧЕРТА, Т), О((x0 + x1) / 2, ВП + ЧЕРТА / 2, z + куда * Т / 2)));
-        }
-        void ВдольZ(float z0, float z1, float x, float куда)
-        {
-            краска.Add((new Vector3(Т, ВП, z1 - z0), О(x + куда * Т / 2, ВП / 2, (z0 + z1) / 2)));
-            черта.Add((new Vector3(Т, ЧЕРТА, z1 - z0), О(x + куда * Т / 2, ВП + ЧЕРТА / 2, (z0 + z1) / 2)));
-        }
-        ВдольX(-ш, -2.6f, -г, 1);          // камера
-        ВдольX(-2.4f, ш, -г, 1);
-        ВдольX(-ш, -0.6f, г, -1);
-        ВдольX(0.6f, ш, г, -1);
-        ВдольX(-2.6f, -2.4f, -1.0f, 1);    // торец стены камеры
-        ВдольZ(-г, г, -ш, 1);
-        ВдольZ(-г, г, ш, -1);
-        ВдольZ(-г, -1.0f, -2.6f, -1);
-        ВдольZ(-г, -1.0f, -2.4f, 1);
-        var масло = Триплан("res://модели/мебель/panel_panel_paint.jpg", 0.9f, 0.55f);
-        масло.AlbedoColor = new Color("#a9c6cf");
-        Слить(масло, краска);
-        Слить(Материал(new Color("#22303a"), 0.7f), черта);
+            (true, -ш, -2.6f, -г, 1f),         // камера
+            (true, -2.4f, ш, -г, 1f),
+            (true, -ш, -0.6f, г, -1f),
+            (true, 0.6f, ш, г, -1f),
+            (true, -2.6f, -2.4f, -1.0f, 1f),   // торец стены камеры
+            (false, -г, г, -ш, 1f),
+            (false, -г, г, ш, -1f),
+            (false, -г, -1.0f, -2.6f, -1f),
+            (false, -г, -1.0f, -2.4f, 1f),
+        });
     }
+
+    /// <summary>Стены крашены маслом до высоты `верх`, выше побелка, между ними — черта.
+    /// Стена: вдоль X ли, от и до, где её лицо и куда смотрит (+1 или −1).</summary>
+    private void Панели(Func<float, float, float, Vector3> О, float верх, Color краска, Color черта,
+                        (bool вдоль_x, float от, float до, float лицо, float куда)[] стены)
+    {
+        const float Т = 0.008f, ЧЕРТА = 0.035f;
+        List<(Vector3, Vector3)> низ = new(), полосы = new();
+        foreach (var (вдоль_x, от, до, лицо, куда) in стены)
+        {
+            Vector3 Р(float высота) => вдоль_x ? new Vector3(до - от, высота, Т) : new Vector3(Т, высота, до - от);
+            Vector3 Где(float y) => вдоль_x ? О((от + до) / 2, y, лицо + куда * Т / 2) : О(лицо + куда * Т / 2, y, (от + до) / 2);
+            низ.Add((Р(верх), Где(верх / 2)));
+            полосы.Add((Р(ЧЕРТА), Где(верх + ЧЕРТА / 2)));
+        }
+        var масло = Триплан("res://модели/мебель/panel_panel_paint.jpg", 0.9f, 0.55f);
+        масло.AlbedoColor = краска;
+        Слить(масло, низ);
+        Слить(Материал(черта, 0.7f), полосы);
+    }
+
+    /// <summary>Слова на стене или на вещи; `рост` — высота прописной буквы в метрах.</summary>
+    private void Надпись(string текст, Vector3 где, float рыск, float рост, Color цвет)
+        => AddChild(new Label3D
+        {
+            Text = текст, FontSize = 72, PixelSize = рост / (72 * 0.72f), OutlineSize = 0, Modulate = цвет,
+            Position = где, RotationDegrees = new Vector3(0, рыск, 0), Shaded = false, DoubleSided = false,
+        });
 
     /// <summary>Надписи, стенд, зарубки — и папка на столе: на них смотрят.</summary>
     private void Участок_надписи(Func<float, float, float, Vector3> О)
     {
-        void Надпись(string текст, Vector3 где, float рыск, float рост, Color цвет)
-            => AddChild(new Label3D
-            {
-                Text = текст, FontSize = 72, PixelSize = рост / (72 * 0.72f), OutlineSize = 0, Modulate = цвет,
-                Position = где, RotationDegrees = new Vector3(0, рыск, 0), Shaded = false, DoubleSided = false,
-            });
         Надпись("ПОЛИЦИЯ", О(0, УЧ_В - 0.4f, УЧ_Г / 2 - 0.02f), 180, 0.2f, new Color("#3c5566"));
         Надпись("ДЕЖУРНАЯ ЧАСТЬ", О(2.8f, 2.165f, 0.05f + 0.052f), 0, 0.13f, new Color("#d8d2b8"));
         Надпись("ОРУЖЕЙНАЯ", О(5.68f - 0.318f, 1.53f, 0.5f), -90, 0.07f, new Color("#5c2018"));

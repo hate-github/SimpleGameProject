@@ -8,9 +8,9 @@
 
 namespace Дом.Экран;
 
-/// <summary>Вещь участка: файл, где стоит, рыск (лицо модели — её +Z) и твёрдые коробки
+/// <summary>Вещь комнаты за воротами (участок, строительный): файл, где стоит, рыск (лицо модели — её +Z) и твёрдые коробки
 /// в осях модели (середина и размер).</summary>
-public sealed record ВещьУчастка(string файл, float x, float y, float z, float рыск,
+public sealed record ВещьКомнаты(string файл, float x, float y, float z, float рыск,
     params (float x, float y, float z, float ш, float в, float г)[] твёрдо);
 
 public static class Отделение
@@ -32,7 +32,7 @@ public static class Отделение
     /// <summary>Зарубки — в камере, на той же стене с другой стороны.</summary>
     public const float ЗАРУБКИ_X = -2.6f, ЗАРУБКИ_Y = 1.25f, ЗАРУБКИ_Z = -2.9f, ЗАРУБКИ_Ш = 1.4f, ЗАРУБКИ_В = 0.7f;
 
-    public static readonly ВещьУчастка[] ВЕЩИ =
+    public static readonly ВещьКомнаты[] ВЕЩИ =
     {
         new("CellBars", КАМЕРА_X, 0, КАМЕРА_Z, 0),                      // твёрдость — коробками мира
         new("CellBench", -5.5f, 0, -2.8f, 0, (0, 0.225f, 0, 0.8f, 0.45f, 2.0f)),
