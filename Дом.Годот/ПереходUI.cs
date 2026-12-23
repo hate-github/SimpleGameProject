@@ -69,6 +69,7 @@ public partial class ПереходUI : PanelContainer
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
+        Стиль.Заголовком(_заголовок, 34);
         _заголовок.AddThemeColorOverride("font_color", new Color("#e8e2d0"));
         _столбец.AddChild(_заголовок);
 

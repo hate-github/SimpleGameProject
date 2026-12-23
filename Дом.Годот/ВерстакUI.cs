@@ -47,7 +47,7 @@ public partial class ВерстакUI : PanelContainer
             Text = "ВЕРСТАК",
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        заголовок.AddThemeFontSizeOverride("font_size", 26);
+        Стиль.Заголовком(заголовок, 30);
         заголовок.AddThemeColorOverride("font_color", new Color("#e8e2d0"));
         столбец.AddChild(заголовок);
 

@@ -119,7 +119,7 @@ public partial class ВопросUI : PanelContainer
         ряд.AddChild(столбец);
 
         _заголовок = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _заголовок.AddThemeFontSizeOverride("font_size", 20);
+        Стиль.Заголовком(_заголовок, 24);
         _заголовок.AddThemeColorOverride("font_color", new Color("#e8e2d0"));
         столбец.AddChild(_заголовок);
 

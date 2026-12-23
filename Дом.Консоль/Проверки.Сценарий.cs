@@ -695,7 +695,7 @@ public static partial class Проверки
                 нет.Add("выход из сценария не возвращает петлю автора");
             if (!узел.Contains("    private void В_меню(string весть = \"\")\n    {\n        Из_сценария();", StringComparison.Ordinal))
                 нет.Add("меню не выходит из сценария");
-            if (!меню.Contains("_меню.AddChild(Кнопка(\"Пролог по сценарию\", () => Сценарий()));", StringComparison.Ordinal)
+            if (!меню.Contains("_сбоку.AddChild(Мелко(\"Пролог по сценарию\", () => Сценарий()));", StringComparison.Ordinal)
                 || !узел.Contains("Сценарий = Начать_сценарий,", StringComparison.Ordinal))
                 нет.Add("нет кнопки «Пролог по сценарию»");
             if (!узел.Contains("        if (_сценарий is null)\n            Мама_кадр();", StringComparison.Ordinal)

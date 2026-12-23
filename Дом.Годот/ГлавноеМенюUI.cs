@@ -45,13 +45,18 @@ public partial class ГлавноеМенюUI : PanelContainer
     /// <summary>Что о герое известно до имени (`Герой.Шаблон`).</summary>
     public (int квартира, int этаж, int возраст, string роль)? Шаблон { get; set; }
 
+    /// <summary>Сколько жизней прожито — столько зарубок под названием.</summary>
+    public int Жизней { get; set; }
+
     public bool открыт => Visible;
 
-    private static readonly Color СВЕТЛО = new("#e8e2d0");
-    private static readonly Color ТИХО = new("#8a8474");
+    private static readonly Color СВЕТЛО = Стиль.СВЕТЛО;
+    private static readonly Color ТИХО = Стиль.ТИХО;
     private static readonly Color БЕДА = new("#c86a5a");
 
     private VBoxContainer _меню = null!;
+    private VBoxContainer _сбоку = null!;
+    private Зарубки _зарубки = null!;
     private VBoxContainer _человек = null!;
     private Button _продолжить = null!;
     private Label _что_продолжить = null!;
@@ -73,66 +78,90 @@ public partial class ГлавноеМенюUI : PanelContainer
         // за меню — ночная хрущёвка в метель (`ФонМенюUI`, один шейдер)
         AddChild(new ФонМенюUI { Name = "фон" });
 
-        var середина = new CenterContainer();
-        середина.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(середина);
-        // подложка под кнопками: сцена за ними живая, а читать надо буквы
-        var подложка = new PanelContainer();
-        подложка.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        // слева темнее: меню стоит на ночи, а не в коробке посреди неё
+        AddChild(new TextureRect
         {
-            BgColor = new Color(0.025f, 0.025f, 0.03f, 0.74f),
-            BorderColor = new Color(0.55f, 0.52f, 0.46f, 0.35f),
-            BorderWidthTop = 1, BorderWidthBottom = 1, BorderWidthLeft = 1, BorderWidthRight = 1,
-            ContentMarginLeft = 32, ContentMarginRight = 32, ContentMarginTop = 26, ContentMarginBottom = 26,
+            Texture = new GradientTexture2D
+            {
+                Width = 256, Height = 4,
+                Gradient = new Gradient
+                {
+                    Offsets = new[] { 0f, 0.44f, 0.8f },
+                    Colors = new[] { new Color(0.02f, 0.02f, 0.03f, 0.94f), new Color(0.02f, 0.02f, 0.03f, 0.78f), new Color(0.02f, 0.02f, 0.03f, 0f) },
+                },
+            },
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            MouseFilter = MouseFilterEnum.Ignore,
         });
-        середина.AddChild(подложка);
-        var оба = new VBoxContainer();
-        подложка.AddChild(оба);
+        var поля = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+        поля.AddThemeConstantOverride("margin_left", 76);
+        поля.AddThemeConstantOverride("margin_right", 44);
+        поля.AddThemeConstantOverride("margin_top", 40);
+        поля.AddThemeConstantOverride("margin_bottom", 34);
+        AddChild(поля);
+        var оба = new VBoxContainer
+        {
+            Alignment = BoxContainer.AlignmentMode.Center,
+            SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        поля.AddChild(оба);
 
         // ---- меню ----
-        _меню = new VBoxContainer { CustomMinimumSize = new Vector2(420, 0) };
-        _меню.AddThemeConstantOverride("separation", 10);
+        _меню = new VBoxContainer { CustomMinimumSize = new Vector2(460, 0), MouseFilter = MouseFilterEnum.Ignore };
+        _меню.AddThemeConstantOverride("separation", 2);
         оба.AddChild(_меню);
 
-        var имя_игры = new Label { Text = "ОПЯТЬ ЗДЕСЬ", HorizontalAlignment = HorizontalAlignment.Center };
-        имя_игры.AddThemeFontSizeOverride("font_size", 44);
+        var имя_игры = new Label { Text = "ОПЯТЬ\nЗДЕСЬ" };
+        Стиль.Заголовком(имя_игры, 132);
         имя_игры.AddThemeColorOverride("font_color", СВЕТЛО);
+        имя_игры.AddThemeColorOverride("font_shadow_color", Стиль.КРАСНОЕ);
+        имя_игры.AddThemeConstantOverride("shadow_offset_x", 6);
+        имя_игры.AddThemeConstantOverride("shadow_offset_y", 5);
+        имя_игры.AddThemeConstantOverride("line_spacing", -34);
         _меню.AddChild(имя_игры);
-        var под = Тихо("подъезд на пятнадцать соседей, метель на тридцать дней");
-        под.HorizontalAlignment = HorizontalAlignment.Center;
-        _меню.AddChild(под);
-        _меню.AddChild(new Control { CustomMinimumSize = new Vector2(0, 24) });
+        _зарубки = new Зарубки();
+        _меню.AddChild(_зарубки);
+        _меню.AddChild(new Control { CustomMinimumSize = new Vector2(0, 26) });
 
         _продолжить = Кнопка("Продолжить", () => Продолжить());
         _меню.AddChild(_продолжить);
         _что_продолжить = Тихо("");
-        _что_продолжить.HorizontalAlignment = HorizontalAlignment.Center;
-        _меню.AddChild(_что_продолжить);
+        // под словом, а не под краем плашки
+        var под = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+        под.AddThemeConstantOverride("margin_left", 16);
+        под.AddThemeConstantOverride("margin_bottom", 10);
+        под.AddChild(_что_продолжить);
+        _меню.AddChild(под);
         _меню.AddChild(Кнопка("Новая игра", К_человеку));
-        _меню.AddChild(Кнопка("Пролог по сценарию", () => Сценарий()));
-        var о_сценарии = Тихо("пробный пролог автора — свои сохранения, игра не тронется");
-        о_сценарии.HorizontalAlignment = HorizontalAlignment.Center;
-        _меню.AddChild(о_сценарии);
-        _меню.AddChild(Кнопка("Стенд: мини-игры и механики", () => Стенд()));
         _меню.AddChild(Кнопка("Настройки", () => Настройки()));
         _меню.AddChild(Кнопка("Выход", () => GetTree().Quit()));
 
         _весть = new Label
         {
-            HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             CustomMinimumSize = new Vector2(0, 26),
         };
         _весть.AddThemeColorOverride("font_color", БЕДА);
         _меню.AddChild(_весть);
 
+        // мастерская автора — в углу: игроку это не меню
+        _сбоку = new VBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ShrinkEnd, SizeFlagsVertical = SizeFlags.ShrinkEnd,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        поля.AddChild(_сбоку);
+        _сбоку.AddChild(Мелко("Пролог по сценарию", () => Сценарий()));
+        _сбоку.AddChild(Мелко("Стенд: мини-игры и механики", () => Стенд()));
+
         // ---- новый человек ----
         _человек = new VBoxContainer { CustomMinimumSize = new Vector2(640, 0), Visible = false };
         _человек.AddThemeConstantOverride("separation", 10);
         оба.AddChild(_человек);
 
-        var заголовок = new Label { Text = "НОВЫЙ ЧЕЛОВЕК", HorizontalAlignment = HorizontalAlignment.Center };
-        заголовок.AddThemeFontSizeOverride("font_size", 30);
+        var заголовок = new Label { Text = "НОВЫЙ ЧЕЛОВЕК" };
+        Стиль.Заголовком(заголовок, 56);
         заголовок.AddThemeColorOverride("font_color", СВЕТЛО);
         _человек.AddChild(заголовок);
         _человек.AddChild(new Control { CustomMinimumSize = new Vector2(0, 12) });
@@ -167,13 +196,12 @@ public partial class ГлавноеМенюUI : PanelContainer
 
         _не_годится = new Label
         {
-            HorizontalAlignment = HorizontalAlignment.Center,
             CustomMinimumSize = new Vector2(0, 24),
         };
         _не_годится.AddThemeColorOverride("font_color", БЕДА);
         _человек.AddChild(_не_годится);
 
-        var низ = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        var низ = new HBoxContainer();
         низ.AddThemeConstantOverride("separation", 16);
         _человек.AddChild(низ);
         низ.AddChild(Кнопка("Начать", Готово));
@@ -192,6 +220,7 @@ public partial class ГлавноеМенюUI : PanelContainer
         _забудется.Text = забудется is null ? "" : $"Прошлая петля забудется: {забудется}.";
         _забудется.Visible = забудется is not null;
         _весть.Text = весть;
+        _зарубки.Поставить(Жизней);
         К_меню();
         Visible = true;
     }
@@ -220,12 +249,14 @@ public partial class ГлавноеМенюUI : PanelContainer
     {
         _человек.Visible = false;
         _меню.Visible = true;
+        _сбоку.Visible = true;
     }
 
     private void К_человеку()
     {
         _весть.Text = "";
         _меню.Visible = false;
+        _сбоку.Visible = false;
         _человек.Visible = true;
         foreach (var узел in _о_нём.GetChildren())
             узел.QueueFree();
@@ -263,9 +294,19 @@ public partial class ГлавноеМенюUI : PanelContainer
         {
             Text = текст,
             FocusMode = FocusModeEnum.None,
-            CustomMinimumSize = new Vector2(260, 40),
+            SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
         };
+        Стиль.Словом(к, 38);
         к.Pressed += что;
+        return к;
+    }
+
+    private static Button Мелко(string текст, System.Action что)
+    {
+        var к = Кнопка(текст, что);
+        Стиль.Словом(к, 17);
+        к.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        к.AddThemeColorOverride("font_color", ТИХО);
         return к;
     }
 

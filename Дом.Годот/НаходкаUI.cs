@@ -53,7 +53,7 @@ public partial class НаходкаUI : PanelContainer
         AddChild(столбец);
 
         _заголовок = new Label { Text = "В КОРОБКЕ", HorizontalAlignment = HorizontalAlignment.Center };
-        _заголовок.AddThemeFontSizeOverride("font_size", 20);
+        Стиль.Заголовком(_заголовок, 24);
         _заголовок.AddThemeColorOverride("font_color", СВЕТЛО);
         столбец.AddChild(_заголовок);
 

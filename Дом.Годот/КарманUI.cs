@@ -127,7 +127,7 @@ public partial class КарманUI : PanelContainer
 
         _заголовок = new Label { HorizontalAlignment = HorizontalAlignment.Center };
         _заголовок.AddThemeColorOverride("font_color", new Color("#e8e2d0"));
-        _заголовок.AddThemeFontSizeOverride("font_size", 18);
+        Стиль.Заголовком(_заголовок, 22);
         столбец.AddChild(_заголовок);
 
         _где = new Label

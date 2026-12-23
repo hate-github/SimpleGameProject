@@ -164,7 +164,7 @@ public partial class ПоходUI : PanelContainer
         центр.AddChild(_столбец);
 
         _заголовок = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        _заголовок.AddThemeFontSizeOverride("font_size", 26);
+        Стиль.Заголовком(_заголовок, 26);
         _заголовок.AddThemeColorOverride("font_color", new Color("#e8e2d0"));
         _столбец.AddChild(_заголовок);
 
@@ -268,7 +268,7 @@ public partial class ПоходUI : PanelContainer
     public void Показать(string заголовок, System.Func<string> текст,
                          System.Func<IReadOnlyList<СтрокаОкна>> строки, string? лицо = null,
                          bool без_выхода = false, bool разговором = false, string? голос = null,
-                         float знаков = 0f)
+                         float знаков = 0f, Control? лист = null)
     {
         _голос = голос ?? Голос_дай?.Invoke(лицо) ?? "";
         _высота = Голоса.Высота(лицо ?? заголовок);
@@ -283,8 +283,25 @@ public partial class ПоходUI : PanelContainer
         bool с_лицом = _портрет.Показать(лицо);
         _левый.Visible = с_лицом;
         Разговором(с_лицом || разговором);
+        На_листе(лист);
         Visible = true;
         Разложить();
+    }
+
+    private Control? _лист;                   // итог дня рисованным листом (`ЛистДняUI`)
+
+    /// <summary>Вместо заголовка и текста — рисованный лист; null — прежний убрать.</summary>
+    private void На_листе(Control? лист)
+    {
+        _лист?.QueueFree();
+        _лист = лист;
+        _заголовок.Visible = лист is null;
+        if (лист is null)
+            return;
+        _текст.Visible = false;
+        _закрыть.Visible = false;               // лист закрывает «дальше», E и Esc
+        _столбец.AddChild(лист);
+        _столбец.MoveChild(лист, 0);
     }
 
     /// <summary>Плашка строки ответа: еле видный фон и черта слева.</summary>

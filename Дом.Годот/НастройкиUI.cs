@@ -98,7 +98,7 @@ public partial class НастройкиUI : PanelContainer
             Text = "НАСТРОЙКИ",
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        заголовок.AddThemeFontSizeOverride("font_size", 26);
+        Стиль.Заголовком(заголовок, 30);
         заголовок.AddThemeColorOverride("font_color", СВЕТЛО);
         столбец.AddChild(заголовок);
 
