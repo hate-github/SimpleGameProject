@@ -67,7 +67,7 @@ public partial class Конец3D : Диорама
         _t = 0f;
         _было.Clear();
         _голова = Vector2.Zero;
-        _глаза.Fov = 72;
+        (_глаза.Fov, _глаза.Far) = (72, 60);
         _сцена = new Node3D { Name = "картина" };
         _вид.AddChild(_сцена);
         Построить();
@@ -87,6 +87,7 @@ public partial class Конец3D : Диорама
         _звонок = null;
         _звонит = false;
         _светает = _снял = -1f;
+        Не_заело();
         _люди.Clear();
         Стихло();
     }
@@ -124,6 +125,7 @@ public partial class Конец3D : Диорама
         float dt = Mathf.Min((float)delta, 0.05f);
         _t += dt;
         Движется(dt);
+        Заело_кадр(dt);
         // стоит живой человек: дышит и чуть переступает
         _глаза.Position = _стоит + new Vector3(0.012f * Mathf.Sin(_t * 0.7f), 0.010f * Mathf.Sin(_t * 1.5f), 0);
         _глаза.RotationDegrees = new(_тангаж + _голова.Y + 0.35f * Mathf.Sin(_t * 0.9f), _рыск + _голова.X, 0.3f * Mathf.Sin(_t * 0.53f));
@@ -143,6 +145,7 @@ public partial class Конец3D : Диорама
         {
             case РАССВЕТ: Своё_окно(); break;
             case КУХНЯ: Кухня(); break;
+            case ОКРАИНА: За_дверью(); break;
             case "некоторые" or "выстоял": Двор(); Лавка(); break;
             case "все": Двор(); Качели(); break;
             case "чума": Двор(); Белые(); break;
@@ -157,6 +160,7 @@ public partial class Конец3D : Диорама
         {
             case РАССВЕТ: Рассветает(dt); break;
             case КУХНЯ: Кухня_живёт(dt); break;
+            case ОКРАИНА: Выходит(dt); break;
             case "некоторые" or "выстоял" or "все": Двор_живёт(); break;
             case "чума": Белые_работают(); break;
             case "один": Стучит(); break;
@@ -808,5 +812,5 @@ public partial class Конец3D : Диорама
 
     /// <summary>Проба: что на экране.</summary>
     public string Сейчас()
-        => $"картина «{_что}», t {_t:0.0}, людей {_люди.Count}: {string.Join(", ", _люди.Select(ф => $"{ф.клип}@{ф.где.Position}"))}";
+        => $"картина «{_что}», t {_t:0.0}{(Заела ? ", заело" : "")}, людей {_люди.Count}: {string.Join(", ", _люди.Select(ф => $"{ф.клип}@{ф.где.Position}"))}";
 }
