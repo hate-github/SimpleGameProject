@@ -1,6 +1,8 @@
-// Карта вместо полоски дороги (правка автора 23.12.2026). Лист от руки: улицы,
-// железка, река, дома штрихом; места, о которых герой знает; путь — пунктиром
-// по улицам, пройденное — чернилами погуще, и метка идёт по нему. Что где лежит —
+// Карта вместо полоски дороги (правка автора 23.12.2026). Лист — печатный план
+// района, старый и сложенный вчетверо (`карта/лист.png`, рисует
+// `конвейер/карта_кодом.py`; 24.12: «антуражней, под стать игре»); поверх — рука
+// героя: подписи мест, о которых он знает, путь красным карандашом по улицам,
+// пройденное — гуще, и канцелярская кнопка идёт по нему. Что где лежит —
 // `Дом.Экран.КартаПохода`; доля дороги — у шкалы дела (`ДелоUI.доля`), сама шкала
 // под картой не видна.
 
@@ -12,8 +14,16 @@ namespace Дом.Годот;
 
 public partial class КартаПоходаUI : Control
 {
-    private static readonly Color БУМАГА = new("#d9cba6"), СГИБ = new("#b7a67c"), ТУШЬ = new("#2b2620"),
-                                  УЛИЦА = new("#efe6cb"), ДОМА = new("#b9a981"), ВОДА = new("#8fa3a3"), КРАСНЫЙ = new("#a3271d");
+    private const string ПАПКА = "res://карта/";
+    private static readonly Color ТУШЬ = new("#2b2620"), КРАСНЫЙ = new("#a3271d"), РУЧКА = new("#22284a");
+    private static readonly Dictionary<string, Texture2D?> _листы = new(System.StringComparer.Ordinal);
+
+    private static Texture2D? Лист(string имя)
+    {
+        if (!_листы.TryGetValue(имя, out var т))
+            _листы[имя] = т = ResourceLoader.Exists(ПАПКА + имя + ".png") ? GD.Load<Texture2D>(ПАПКА + имя + ".png") : null;
+        return т;
+    }
 
     private IReadOnlyList<Точка> _путь = System.Array.Empty<Точка>();
     private IReadOnlyList<(Точка от, Точка до, double доля)> _штрихи = System.Array.Empty<(Точка, Точка, double)>();
@@ -70,85 +80,90 @@ public partial class КартаПоходаUI : Control
 
     private Vector2 Т(Точка т) => _угол + new Vector2(т.x, т.y) * _м;
 
-    private void Линия(IReadOnlyList<Точка> л, Color цвет, float толщина)
+    /// <summary>Точек листа-картинки на единицу карты (`К` конвейера).</summary>
+    private const float ТОЧЕК = 12f;
+
+    /// <summary>Подпись рукой: картинка серединой в точке; нет файла — шрифтом.</summary>
+    private void Слово(string имя, string запасное, Точка где)
     {
-        var т = new Vector2[л.Count];
-        for (int i = 0; i < т.Length; i++)
-            т[i] = Т(л[i]);
-        DrawPolyline(т, цвет, толщина * _м, true);
-        foreach (var у in т[1..^1])
-            DrawCircle(у, толщина * _м / 2, цвет);
+        if (Лист(имя) is { } т)
+        {
+            var р = т.GetSize() / ТОЧЕК * _м;
+            DrawTextureRect(т, new Rect2(Т(где) - р / 2, р), false);
+            return;
+        }
+        int к = Mathf.Max(8, Mathf.RoundToInt(3.4f * _м));
+        DrawString(ThemeDB.FallbackFont, Т(где) - new Vector2(20 * _м, -1.2f * _м), запасное, HorizontalAlignment.Center, 40 * _м, к, ТУШЬ);
     }
 
-    private void Слово(string текст, Vector2 где, float кегль, Color цвет, float поворот = 0)
+    /// <summary>Обведено от руки: полтора оборота, второй мимо первого.</summary>
+    private void Обвести(Точка где, float ш, float в, Color цвет, float толщина, int зерно)
     {
-        int к = Mathf.Max(8, Mathf.RoundToInt(кегль * _м));
-        DrawSetTransform(где, поворот);
-        DrawString(ThemeDB.FallbackFont, Vector2.Zero, текст, HorizontalAlignment.Left, -1, к, цвет);
-        DrawSetTransform(Vector2.Zero);
+        var т = new Vector2[52];
+        for (int i = 0; i < т.Length; i++)
+        {
+            float у = зерно * 1.3f + i * 0.18f, д = 1f + 0.06f * Mathf.Sin(у * 2.3f + зерно) + 0.05f * i / т.Length;
+            т[i] = Т(где) + new Vector2(Mathf.Cos(у) * ш * д, Mathf.Sin(у) * в * д) * _м;
+        }
+        DrawPolyline(т, цвет, толщина * _м, true);
     }
 
     public override void _Draw()
     {
         if (_путь.Count < 2)
             return;
-        DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.03f, 0.03f, 0.035f, 0.94f));
-        _м = Mathf.Min(Size.X * 0.92f / КартаПохода.ШИРИНА, Size.Y * 0.84f / КартаПохода.ВЫСОТА);
+        DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.025f, 0.024f, 0.027f, 0.97f));
+        _м = Mathf.Min(Size.X * 0.94f / КартаПохода.ШИРИНА, Size.Y * 0.86f / КартаПохода.ВЫСОТА);
         var лист = new Vector2(КартаПохода.ШИРИНА, КартаПохода.ВЫСОТА) * _м;
-        _угол = new Vector2((Size.X - лист.X) / 2, (Size.Y - лист.Y) * 0.4f);
-        DrawRect(new Rect2(_угол + Vector2.One * _м, лист), new Color(0, 0, 0, 0.5f));
-        DrawRect(new Rect2(_угол, лист), БУМАГА);
-        // сложенный вчетверо лист: сгибы, потёртый край
-        foreach (float x in new[] { 0.25f, 0.5f, 0.75f })
-            DrawLine(_угол + new Vector2(лист.X * x, 0), _угол + new Vector2(лист.X * x, лист.Y), СГИБ, 0.35f * _м, true);
-        DrawLine(_угол + new Vector2(0, лист.Y / 2), _угол + new Vector2(лист.X, лист.Y / 2), СГИБ, 0.35f * _м, true);
-
-        // дома вдоль улиц — штрихом, без броска: место решает номер
-        Кварталы();
-        Линия(КартаПохода.РЕКА, ВОДА, 5f);
-        foreach (var (_, линия) in КартаПохода.УЛИЦЫ)
-            Линия(линия, ТУШЬ, 3.0f);
-        foreach (var (_, линия) in КартаПохода.УЛИЦЫ)
-            Линия(линия, УЛИЦА, 2.3f);
-        Железка();
-        Слово("ул. Заречная", Т(new(100, 75.5f)), 3.0f, ТУШЬ, 0.02f);
-        Слово("ул. Садовая", Т(new(56.6f, 40)), 3.0f, ТУШЬ, -1.52f);
+        _угол = new Vector2((Size.X - лист.X) / 2, (Size.Y - лист.Y) * 0.32f);
+        if (Лист("лист") is { } план)
+        {
+            DrawTextureRect(план, new Rect2(_угол + Vector2.One * 1.2f * _м, лист), false, new Color(0, 0, 0, 0.55f));
+            DrawTextureRect(план, new Rect2(_угол, лист), false);
+        }
 
         // места: чего герой не знает, того на листе нет
         foreach (var (м, знание) in _места)
         {
-            if (знание == КартаПохода.Знание.НЕТ)
+            if (!КартаПохода.Подписано(м.id, знание, куда))
                 continue;
             if (КартаПохода.Круг(знание) is > 0 and var круг)
             {
-                for (int i = 0; i < 26; i += 2)
-                    DrawArc(Т(м.где), круг * _м, i * Mathf.Tau / 26, (i + 1.1f) * Mathf.Tau / 26, 6, КРАСНЫЙ, 0.45f * _м, true);
-                Слово("?", Т(м.где + new Точка(-1.6f, 2.6f)), 8f, КРАСНЫЙ);
-                Слово("бункер — где-то тут", Т(м.где + new Точка(-13, -круг - 1.5f)), 3.2f, ТУШЬ);
+                Обвести(м.где, круг, круг * 0.85f, new Color(КРАСНЫЙ, 0.8f), 0.4f, 3);
+                Слово("бункер_где", "бункер где-то тут", м.где);
                 continue;
             }
-            Дом_на_листе(Т(м.где), м.id == куда ? КРАСНЫЙ : ТУШЬ, 1.5f);
-            Слово(м.подпись, Т(м.где + м.подпись_где), 3.4f, ТУШЬ);
+            if (м.id == куда)
+                Обвести(м.где, 5.6f, 3.6f, new Color(КРАСНЫЙ, 0.9f), 0.5f, м.id.Length);
+            else if (м.id == "бункер")
+                Обвести(м.где, 2.2f, 1.8f, РУЧКА, 0.35f, 2);
+            Слово(м.id, м.подпись, м.где + м.подпись_где);
         }
-        // свой дом — крупнее и подписан
-        Дом_на_листе(Т(КартаПохода.ДОМ), КРАСНЫЙ, 2.2f);
-        Слово("дом", Т(КартаПохода.ДОМ + new Точка(-3.2f, -4.2f)), 3.8f, ТУШЬ);
+        Обвести(КартаПохода.ДОМ, 4.4f, 3.0f, РУЧКА, 0.4f, 5);
+        Слово("дом", "дом", КартаПохода.ДОМ + new Точка(0, -5.2f));
 
-        // путь: впереди — бледно, пройденное — густо, метка — где он сейчас
+        // путь карандашом: впереди — бледно, пройденное — густо; нажим гуляет
         double сейчас = где;
+        int н = 0;
         foreach (var (от, до, доля) in _штрихи)
         {
-            bool прошёл = _до >= _от ? доля <= сейчас : доля >= сейчас;
-            DrawLine(Т(от), Т(до), прошёл ? КРАСНЫЙ : new Color(КРАСНЫЙ, 0.42f), (прошёл ? 1.0f : 0.7f) * _м, true);
+            bool прошёл = КартаПохода.Прошёл(доля, сейчас, _от, _до);
+            float нажим = 1f + 0.22f * Mathf.Sin(н * 2.1f) + 0.12f * Mathf.Sin(н * 5.3f);
+            var вбок = new Vector2(Mathf.Sin(н * 1.7f), Mathf.Cos(н++ * 2.9f)) * 0.14f * _м;
+            DrawLine(Т(от) + вбок, Т(до) - вбок, прошёл ? КРАСНЫЙ : new Color(КРАСНЫЙ, 0.45f), (прошёл ? 0.95f : 0.62f) * нажим * _м, true);
         }
-        var метка = Т(КартаПохода.На(_путь, сейчас));
-        float скок = Mathf.Abs(Mathf.Sin((float)_качка * 6f)) * 0.8f * _м;
-        DrawCircle(метка, 1.2f * _м, new Color(0, 0, 0, 0.25f));
-        DrawCircle(метка - new Vector2(0, 3.4f * _м + скок), 1.7f * _м, ТУШЬ);
-        DrawColoredPolygon(new[] { метка - new Vector2(1.4f * _м, 2.6f * _м + скок), метка - new Vector2(-1.4f * _м, 2.6f * _м + скок), метка - new Vector2(0, скок) }, ТУШЬ);
-        DrawCircle(метка - new Vector2(0, 3.4f * _м + скок), 0.7f * _м, БУМАГА);
 
-        Посередине(_слово, _угол.Y + лист.Y + 5.2f * _м, 4.0f, new Color("#e8e2d0"));
+        // канцелярская кнопка — где он сейчас; на ходу чуть подпрыгивает
+        var метка = Т(КартаПохода.На(_путь, сейчас));
+        float скок = Mathf.Abs(Mathf.Sin((float)_качка * 5f)) * 0.7f * _м;
+        DrawCircle(метка + new Vector2(0.8f * _м + скок * 0.6f, 0.9f * _м + скок * 0.6f), 1.8f * _м, new Color(0, 0, 0, 0.35f));
+        var верх = метка - new Vector2(0, скок);
+        DrawCircle(верх, 1.95f * _м, ТУШЬ);
+        DrawCircle(верх, 1.62f * _м, new Color("#c23a2a"));
+        DrawCircle(верх - new Vector2(0.2f, 0.25f) * _м, 0.95f * _м, new Color("#d9604a"));
+        DrawCircle(верх - new Vector2(0.55f, 0.6f) * _м, 0.35f * _м, new Color("#f3d9c8"));
+
+        Посередине(_слово, _угол.Y + лист.Y + 5.4f * _м, 4.0f, new Color("#e8e2d0"));
         Посередине(_внизу, _угол.Y + лист.Y + 9.8f * _м, 3.0f, new Color("#a9a290"));
     }
 
@@ -158,50 +173,5 @@ public partial class КартаПоходаUI : Control
             return;
         int к = Mathf.Max(10, Mathf.RoundToInt(кегль * _м));
         DrawString(ThemeDB.FallbackFont, new Vector2(0, y), текст, HorizontalAlignment.Center, Size.X, к, цвет);
-    }
-
-    private void Дом_на_листе(Vector2 где, Color цвет, float размер)
-    {
-        float р = размер * _м;
-        DrawRect(new Rect2(где - new Vector2(р, р * 0.8f), new Vector2(р * 2, р * 1.6f)), цвет);
-        DrawRect(new Rect2(где - new Vector2(р, р * 0.8f) * 0.55f, new Vector2(р * 2, р * 1.6f) * 0.55f), БУМАГА);
-    }
-
-    private void Кварталы()
-    {
-        foreach (var (_, л) in КартаПохода.УЛИЦЫ)
-            for (int i = 0; i + 1 < л.Count; i++)
-            {
-                var ход = л[i + 1] - л[i];
-                int n = (int)(ход.Длина / 8f);
-                var вбок = new Точка(-ход.y, ход.x) * (1f / ход.Длина);
-                for (int к = 0; к < n; к++)
-                    foreach (int сторона in new[] { -1, 1 })
-                    {
-                        int номер = i * 31 + к * 7 + (сторона > 0 ? 3 : 0);
-                        if (номер % 4 == 1)
-                            continue;
-                        var т = л[i] + ход * ((к + 0.5f) / n) + вбок * (сторона * (4.6f + номер % 3));
-                        if (т.x < 4 || т.y < 4 || т.x > КартаПохода.ШИРИНА - 4 || т.y > КартаПохода.ВЫСОТА - 4)
-                            continue;
-                        DrawSetTransform(Т(т), Mathf.Atan2(ход.y, ход.x));
-                        DrawRect(new Rect2(-2.6f * _м, -1.1f * _м, (4f + номер % 3) * _м, 2.2f * _м), ДОМА);
-                        DrawSetTransform(Vector2.Zero);
-                    }
-            }
-    }
-
-    private void Железка()
-    {
-        var л = КартаПохода.ЖЕЛЕЗКА;
-        Линия(л, ТУШЬ, 0.5f);
-        float всего = КартаПохода.Длина(л);
-        for (float s = 1; s < всего; s += 2.4f)
-        {
-            var (а, б) = (КартаПохода.На(л, (s - 0.2f) / всего), КартаПохода.На(л, (s + 0.2f) / всего));
-            var ход = б - а;
-            var вбок = new Точка(-ход.y, ход.x) * (1.4f / MathF.Max(1e-4f, ход.Длина));
-            DrawLine(Т(а + вбок), Т(а - вбок), ТУШЬ, 0.4f * _м, true);
-        }
     }
 }
