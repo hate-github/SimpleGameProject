@@ -1048,6 +1048,18 @@ public partial class ДомУзел
         ход.TweenCallback(Callable.From(() => _затемнение.Visible = false));
     }
 
+    /// <summary>Экран чёрный в тот же кадр, на нём слова; держится <paramref name="держать"/> с
+    /// и светлеет — тогда же <paramref name="после"/> (арест: где герой, видно уже потом).</summary>
+    private void Из_темноты(string строка, double держать, System.Action после)
+    {
+        Затемнить(строка, 0, сразу: true);
+        var ход = _затемнение_ход = CreateTween();
+        ход.TweenInterval(держать);
+        ход.TweenCallback(Callable.From(после));
+        ход.TweenProperty(_затемнение, "modulate:a", 0f, ЗАТЕМНЕНИЕ_СЕКУНД);
+        ход.TweenCallback(Callable.From(() => _затемнение!.Visible = false));
+    }
+
     /// <summary>Проба (только песочница): где сценарий и что под прицелом.</summary>
     public string Проба_сценарий()
     {
