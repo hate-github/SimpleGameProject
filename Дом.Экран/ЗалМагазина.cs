@@ -113,9 +113,13 @@ public static class ЗалМагазина
     /// несут все. С метели — как выпало по имени и дню.</summary>
     public static readonly string[] ДО_МЕТЕЛИ_БЕРУТ = { "говядина", "свинина" };
 
+    /// <summary>Чего покупатели не берут: газировки на полке стоит столько,
+    /// сколько видно (три бутылки, правка автора к № 61), — и убирает их только герой.</summary>
+    public static readonly string[] НЕ_БЕРУТ = { "газировка" };
+
     private static IReadOnlyList<string> План_дня(string id, int день, IReadOnlyList<string> товары)
     {
-        var разные = товары.Distinct(StringComparer.Ordinal).ToList();
+        var разные = товары.Distinct(StringComparer.Ordinal).Where(т => !НЕ_БЕРУТ.Contains(т, StringComparer.Ordinal)).ToList();
         if (разные.Count == 0)
             return Array.Empty<string>();
         uint х = Хэш($"{id}:{день}");
