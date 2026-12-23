@@ -256,6 +256,11 @@ public partial class Руки3D : Node3D
     /// блок 14). Хват — в кисти, сама вещь — вниз, развёрнута лицом, как тело.</summary>
     public static readonly IReadOnlySet<string> ВИСЯТ = new HashSet<string>(System.StringComparer.Ordinal) { "Bag", "Water", "Basket" };
 
+    /// <summary>Висит ли в этой руке то, что носят на опущенной (`ВИСЯТ`).</summary>
+    public bool Висит_в(bool левой)
+        => _вещь is not null && _руки.ассет is string а && ВИСЯТ.Contains(а)
+           && левой == (В_ЛЕВОЙ.Contains(а) && Левая is { } л && IsInstanceValid(л));
+
     public override void _Process(double delta)
     {
         if (_обвязка is not null)

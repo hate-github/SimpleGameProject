@@ -58,7 +58,23 @@ public static partial class Проверки
         foreach (string к in new[] { тихо, холодно, сидя_, ждёт_ })
             if (Анимации.Кругов_варианта(к) * 250 / 30.0 is < 20 or > 45)
                 плохо.Add($"«{к}»: поза держится {Анимации.Кругов_варианта(к) * 250 / 30.0:0} с — на видео слушают, не меняя её, 20–40 с");
-        foreach (string к in new[] { "Talk", "Talk_Nervous", "Argue", "Idle", "Idle_Old" })
+        // старик и безумец: кисть ни в одной позе не за телом и не дальше предела вперёд —
+        // между клипами руки едут прямой, и поза за спиной вела их сквозь живот (автор 24.12)
+        foreach (var (имя, предел) in new[] { ("Old Man Standing", 0.28), ("Talk Old", 0.28), ("Stand Mad", 0.25), ("Talk Mad", 0.25), ("Talk Mad Whisper", 0.25) })
+        {
+            int к0 = код.IndexOf($"    '{имя}': dict(", StringComparison.Ordinal), к1 = к0 < 0 ? -1 : код.IndexOf("корпус=[", к0, StringComparison.Ordinal);
+            var позы = к1 < 0 ? new() : Regex.Matches(код[к0..к1], @"[\(,] ?([А-ЯЁ][А-ЯЁ_]+)\b(?!\()").Select(м => м.Groups[1].Value).Where(с => с.Length > 2).Distinct().ToList();
+            if (позы.Count < 2)
+                плохо.Add($"клип «{имя}»: в конвейере его поз не нашлось");
+            foreach (string поза in позы)
+            {
+                var м = Regex.Match(код, $@"^{поза} = (?:жест\(|Поза\(\()(-?[0-9.]+),", RegexOptions.Multiline);
+                double вперёд = м.Success ? double.Parse(м.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : -1;
+                if (вперёд < 0.08 || вперёд > предел)
+                    плохо.Add($"клип «{имя}», поза {поза}: кисть на {вперёд} м вперёд (ждём 0.08–{предел}) — за спиной руки едут сквозь тело, дальше — в камеру собеседника");
+            }
+        }
+        foreach (string к in new[] { "Talk", "Talk_Nervous", "Argue", "Idle", "Idle_Old", "Talk_Old", "Idle_Mad", "Talk_Mad" })
             if (Анимации.Кругов_варианта(к) != 1)
                 плохо.Add($"«{к}»: один и тот же клип {Анимации.Кругов_варианта(к)} круга подряд");
         if (id_соседей.Select(i => Анимации.Вариант(Анимации.Вариантов(тихо), i, 0)).Distinct().Count() < Анимации.Вариантов(тихо))

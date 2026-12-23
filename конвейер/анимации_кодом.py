@@ -15,9 +15,8 @@
 #                     тремя движениями, левая висит, голова кивает в такт.
 #   Calm Talking 2  — руки сложены у живота, пальцы-кисти чуть ходят; одна
 #                     рука раз отходит в жест; кивает.
-#   Old Man Standing — старик: чуть сутулый, шея вперёд, голова поднята —
-#                     смотрит перед собой; руки за спиной; колени мягкие;
-#                     медленно поводит головой.
+#   (Old Man Standing с 24.12 — в `общение_кодом.py`: руки за спиной ехали к животу
+#   сквозь тело, теперь стоит, сложив их спереди)
 #
 # Запуск без окна:
 #   blender -b --factory-startup -P анимации_кодом.py -- <Idle.fbx> <куда> [имя…]
@@ -252,93 +251,6 @@ def спокойно(имя, вариант):
     выгрузить(sc, а, имя, кадров)
 
 
-# ---------------------------------------------------------------- старик
-
-def старик(имя):
-    sc, а = загрузить()
-    sc.render.fps = ФПС
-    кадров = 250
-    поза = основа_по_кадрам(sc, а, кадров)
-    сек = кадров / ФПС
-
-    def правка(i, кость):
-        t = i / ФПС
-        пов = []
-        дыхание = 0.012 * math.sin(t * math.tau / 4.2)
-        if кость == 'Spine':
-            пов.append((L, math.radians(6)))
-        if кость == 'Spine1':
-            пов.append((L, math.radians(7) + дыхание))
-        if кость == 'Spine2':
-            пов.append((L, math.radians(6)))
-        if кость == 'Neck':
-            пов.append((L, math.radians(14)))
-        if кость == 'Head':
-            # голова поднята — смотрит перед собой; медленно поводит
-            пов.append((L, math.radians(-17)))
-            пов.append((U, math.radians(9) * math.sin(t * math.tau / сек + 0.6)))
-        сдвиг = None
-        if кость == 'Hips':
-            сдвиг = U * (-0.025 * M) + F * (-0.02 * M)
-        return пов, сдвиг
-
-    записать_основу(sc, а, поза, кадров, правка)
-    # ступни — где стоят в основе; колени вперёд
-    ст_л, ст_п = пустышка(а, 'ступня_л'), пустышка(а, 'ступня_п')
-    кол_л, кол_п = пустышка(а, 'колено_л'), пустышка(а, 'колено_п')
-    ik(а, 'LeftLeg', ст_л, кол_л, math.radians(90))
-    ik(а, 'RightLeg', ст_п, кол_п, math.radians(90))
-    # кисти — за спиной у крестца, правая поверх левой
-    кр, кл = пустышка(а, 'кисть_п'), пустышка(а, 'кисть_л')
-    пр, пл = пустышка(а, 'локоть_п'), пустышка(а, 'локоть_л')
-    ik(а, 'RightForeArm', кр, пр, math.radians(-90))
-    ik(а, 'LeftForeArm', кл, пл, math.radians(-90))
-    for i in range(кадров):
-        f = i + 1
-        sc.frame_set(f)
-        бёдра = голова_кости(а, 'Hips')
-        ст_л.location = поза_ступни(а, поза, i, 'Left')
-        ст_п.location = поза_ступни(а, поза, i, 'Right')
-        for е in (ст_л, ст_п):
-            е.keyframe_insert('location', frame=f)
-        for е, сторона in ((кол_л, 1), (кол_п, -1)):
-            е.location = бёдра + U * (-0.45 * M) + F * (0.6 * M) + L * (сторона * 0.12 * M)
-            е.keyframe_insert('location', frame=f)
-        кл.location = бёдра + U * (0.06 * M) + F * (-0.21 * M) + L * (0.05 * M)
-        кр.location = бёдра + U * (0.09 * M) + F * (-0.23 * M) + L * (-0.03 * M)
-        пл.location = бёдра + U * (0.25 * M) + F * (-0.55 * M) + L * (0.5 * M)
-        пр.location = бёдра + U * (0.25 * M) + F * (-0.55 * M) + L * (-0.5 * M)
-        for е in (кл, кр, пл, пр):
-            е.keyframe_insert('location', frame=f)
-    запечь(sc, а, кадров, имя)
-    выгрузить(sc, а, имя, кадров)
-
-
-_ступни = {}
-
-
-def поза_ступни(а, поза, i, сторона):
-    """Где голова ступни в основе на кадре i (до правок) — запоминается при первом
-    запросе прогоном основы."""
-    if not _ступни:
-        sc = bpy.context.scene
-        рабочее = а.animation_data.action
-        # основа — первое действие файла
-        основа = next(д for д in bpy.data.actions if д is not рабочее and д.name != 'работа')
-        а.animation_data.action = основа
-        if hasattr(а.animation_data, 'action_slot') and основа.slots:
-            а.animation_data.action_slot = основа.slots[0]
-        f0, f1 = int(основа.frame_range[0]), int(основа.frame_range[1])
-        for k in range(250):
-            sc.frame_set(f0 + (k % (f1 - f0)))
-            for с in ('Left', 'Right'):
-                _ступни[(с, k)] = а.pose.bones[К + с + 'Foot'].head.copy()
-        а.animation_data.action = рабочее
-        if hasattr(а.animation_data, 'action_slot') and рабочее.slots:
-            а.animation_data.action_slot = рабочее.slots[0]
-    return _ступни[(сторона, i)]
-
-
 # ---------------------------------------------------------------- взять с полки
 
 def с_полки(имя):
@@ -451,9 +363,6 @@ if not ТОЛЬКО or 'Calm Talking' in ТОЛЬКО:
     спокойно('Calm Talking', 1)
 if not ТОЛЬКО or 'Calm Talking 2' in ТОЛЬКО:
     спокойно('Calm Talking 2', 2)
-if not ТОЛЬКО or 'Old Man Standing' in ТОЛЬКО:
-    _ступни.clear()
-    старик('Old Man Standing')
 if not ТОЛЬКО or 'Shelf Pick' in ТОЛЬКО:
     с_полки('Shelf Pick')
 if not ТОЛЬКО or 'Knock On Door' in ТОЛЬКО:

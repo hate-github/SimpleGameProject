@@ -66,7 +66,7 @@ mesh = SubResource("nos")
 surface_material_override/0 = SubResource("tochka")
 
 [node name="подходит_аркадий" type="Marker3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.09, 0, -3.84)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.93, 0, -4.75)
 gizmo_extents = 0.5
 
 [node name="_человек" type="MeshInstance3D" parent="подходит_аркадий"]

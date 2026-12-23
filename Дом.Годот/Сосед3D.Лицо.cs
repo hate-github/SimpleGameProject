@@ -11,14 +11,19 @@ namespace Дом.Годот;
 public partial class Сосед3D
 {
     private static readonly Dictionary<string, Черты> _черты_всех = new(System.StringComparer.Ordinal);
+    private static readonly Dictionary<string, (string? пол, int возраст)> _вид_всех = new(System.StringComparer.Ordinal);
     private static int _черты_версия_всех;
 
     /// <summary>Пол и возраст жильцов — раз на жизнь, как `Старые_задать`.</summary>
     internal static void Черты_задать(IEnumerable<(string id, string? пол, int возраст)> кто)
     {
         _черты_всех.Clear();
+        _вид_всех.Clear();
         foreach (var (id, пол, возраст) in кто)
+        {
             _черты_всех[id] = Черты.Для(id, пол, возраст);
+            _вид_всех[id] = (пол, возраст);
+        }
         _черты_версия_всех++;
     }
 
@@ -36,6 +41,7 @@ public partial class Сосед3D
     public void Облик(string пол, int возраст)
     {
         _сам_вид = Черты.Для(id, пол, возраст);
+        (_пол_вид, _возраст_вид) = (пол, возраст);
         _сам_старый = возраст >= Голоса.СТАРЫЙ_С;
         _черты_версия = _старый_версия = -1;
     }
@@ -48,6 +54,9 @@ public partial class Сосед3D
         {
             _черты_версия = _черты_версия_всех;
             _черты_свои = _сам_вид ?? (_черты_всех.TryGetValue(id, out var ч) ? ч : Черты.Для(id, null, 35));
+            if (_сам_вид is null)
+                (_пол_вид, _возраст_вид) = _вид_всех.TryGetValue(id, out var в) ? в : (null, 35);
+            Причесать();
         }
         var лицо = _злой || _ссорится > 0f ? _черты_свои.Злясь() : _сторонится ? _черты_свои.Боясь() : _черты_свои;
         bool рот = _речь > 0f;

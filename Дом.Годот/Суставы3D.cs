@@ -49,6 +49,13 @@ public partial class Суставы3D : SkeletonModifier3D
     /// <summary>То же правой (шейка ружья, которое несут двумя); дело рукой
     /// (`Доля`) важнее.</summary>
     public Vector3? Правая_цель { get; set; }
+    /// <summary>В правой, в левой висит тяжёлое (пакет, корзинка): рука — вниз вдоль
+    /// бока и с шагом почти не ходит (24.12: корзинка моталась, как пустая рука).</summary>
+    public bool Висит_справа { get; set; }
+    public bool Висит_слева { get; set; }
+    /// <summary>Сколько от размаха клипа остаётся у руки с ношей.</summary>
+    public const float НОША_МАШЕТ = 0.22f;
+    private readonly float[] _висит = new float[2];
     private float _правая_доля;
     private Vector3 _правая_где;
     private float _левая_доля;
@@ -244,6 +251,10 @@ public partial class Суставы3D : SkeletonModifier3D
                     стала = была.Согнуть(Ч_(Г(была.кисть).Lerp(куда, _левая_доля)));
                 }
             }
+            bool висит = i == 0 ? Висит_справа && !тянется && Правая_цель is null : Висит_слева && Левая_цель is null;
+            _висит[i] = Mathf.MoveToward(_висит[i], висит ? 1f : 0f, 5f * dt);
+            if (_висит[i] > 0f)
+                стала = была.Согнуть(Ч_(Г(стала.кисть).Lerp(Вдоль_бока(была, скелет, мир, i), _висит[i] * (1f - НОША_МАШЕТ))));
             if (i == 0)
                 Было_в_теле = стала.Задевает(_сейчас);
             else
@@ -271,6 +282,15 @@ public partial class Суставы3D : SkeletonModifier3D
             if (стала != была)
                 Поставить(скелет, мир, р, была, стала);
         }
+    }
+
+    /// <summary>Где кисть у руки, опущенной с ношей: под плечом, чуть наружу.</summary>
+    private Vector3 Вдоль_бока(РукаТела рука, Skeleton3D скелет, Transform3D мир, int i)
+    {
+        Vector3 п = Г(рука.плечо), л = Г(рука.локоть), к = Г(рука.кисть);
+        var наружу = ((п - Место_г(скелет, мир, _руки[1 - i].плечо)) with { Y = 0 }).Normalized();
+        float длина = (п.DistanceTo(л) + л.DistanceTo(к)) * 0.97f;
+        return п + (Vector3.Down + наружу * 0.16f).Normalized() * длина;
     }
 
     private void Тело_сейчас(Skeleton3D скелет, Transform3D мир)
