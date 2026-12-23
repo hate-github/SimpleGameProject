@@ -284,18 +284,25 @@ public partial class Мир
             _штабеля[(здание, номер)] = Штабель(центр + new Vector3(1.9f, 0, 2.35f));
             AddChild(new OmniLight3D
             {
-                Position = центр + new Vector3(0, 2.3f, -2.3f),
+                Position = центр + new Vector3(0, пепелище ? 2.0f : 2.3f, пепелище ? -0.6f : -2.3f),
                 LightColor = больница ? new Color("#bccac4") : new Color("#b4c2d2"),
-                LightEnergy = 0.75f,
-                OmniRange = 6.5f,
+                LightEnergy = пепелище ? 1.7f : 0.75f,     // стёкол нет — снег светит прямо в комнату
+                OmniRange = пепелище ? 8.0f : 6.5f,
             });
+            if (к.обстановка == "пепел")    // огонь выбил стёкла, и под окна намело: снег с гарью
+                foreach (float сторона in new[] { -1.4f, 1.4f })
+                {
+                    var намело = Меш(Материал(new Color("#6f757b"), 1.0f), Vector3.One, центр + new Vector3(сторона, -0.02f, -2.75f));
+                    намело.Mesh = new SphereMesh { Radius = 0.5f, Height = 1f, RadialSegments = 12, Rings = 6 };
+                    намело.Scale = new Vector3(1.7f, 0.55f + 0.14f * ((i + (сторона > 0 ? 1 : 0)) % 3), 1.2f);
+                }
         }
         for (int i = -1; i <= 1; i++)        // коридор: свет из кабинетов и окон
             AddChild(new OmniLight3D
             {
                 Position = О(i * ш / 2, 2.6f, перёд / 2),
                 LightColor = new Color("#9aa6b2"),
-                LightEnergy = 0.35f,
+                LightEnergy = пепелище ? 0.8f : 0.35f,
                 OmniRange = 7.0f,
             });
         _внутри_строений[здание] = new Aabb(О(-ш - 0.2f, -1.0f, зад - 0.2f),
@@ -638,7 +645,7 @@ public partial class Мир
     }
 
     /// <summary>Сажа: цвет материала и свечение окна темнее (пепелище).</summary>
-    private static void Закоптить(StandardMaterial3D м, float сажа = 0.72f)
+    private static void Закоптить(StandardMaterial3D м, float сажа = 0.55f)
     {
         м.AlbedoColor = м.AlbedoColor.Darkened(сажа);
         if (м.EmissionEnabled)
