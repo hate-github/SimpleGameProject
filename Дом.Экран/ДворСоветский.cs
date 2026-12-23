@@ -1,11 +1,9 @@
 // Советский двор (23.12.2026; автор: «для остального мира должен быть сеттинг
 // пост советского пространства») — правила без движка: какой высоты снег у вала
 // вокруг двора (`ВалСнега`), где у дальнего дома окна, балконы и какие из окон
-// горят (`Панелька`), что видно в вещах двора и что слышно в трубке таксофона
-// (`ДворВещи`, слова — `data/двор.json`). Ставит всё это `Мир.ДворСоветский.cs`
-// и `Мир.События.cs`.
+// горят (`Панелька`), какие вещи двора зовутся как (`ДворВещи`). Ставит всё это
+// `Мир.ДворСоветский.cs` и `Мир.События.cs`.
 
-using System.Text.Json.Nodes;
 using Дом.Ядро;
 
 namespace Дом.Экран;
@@ -110,58 +108,17 @@ public static class Панелька
     }
 }
 
-/// <summary>Слова о вещах двора и таксофон.</summary>
-public sealed class ДворВещи
+/// <summary>Вещи двора: ключ — начало гнезда «двор_…» и имя под прицелом. Что герой
+/// о них думает — `data/голос.json`, повод «двор_…». Заборы, трубы и столбы —
+/// декорация: о них он не говорит.</summary>
+public static class ДворВещи
 {
-    public const string ФАЙЛ = "двор.json";
-
-    /// <summary>Вещи двора: ключ — начало гнезда «двор_…», у каждой свои слова.
-    /// Заборы, трубы и столбы — декорация: о них герой не говорит.</summary>
-    public static readonly IReadOnlyList<string> ВЕЩИ = new[]
-        { "ракета", "песочница", "ковровыбивалка", "верёвки", "покрышки", "мусорка", "таксофон", "голубятня" };
-
-    public sealed record Слова(string имя, IReadOnlyList<string> до, IReadOnlyList<string> метель, IReadOnlyList<string> помнит);
-
-    private readonly Dictionary<string, Слова> _вещи = new(StringComparer.Ordinal);
-    public IReadOnlyDictionary<string, string> трубка { get; }
-
-    public ДворВещи(JsonObject о)
+    public static readonly IReadOnlyDictionary<string, string> ИМЕНА = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        IReadOnlyList<string> Строки(JsonNode? у) => у is null ? Array.Empty<string>() : у.AsArray().Select(x => x!.GetValue<string>()).ToList();
-        IReadOnlyDictionary<string, string> Словарь(string к)
-            => о[к]!.AsObject().ToDictionary(п => п.Key, п => п.Value!.GetValue<string>(), StringComparer.Ordinal);
-        foreach (string в in ВЕЩИ)
-        {
-            var у = о["вещи"]![в]!.AsObject();
-            _вещи[в] = new Слова(у["имя"]!.GetValue<string>(), Строки(у["до"]), Строки(у["метель"]), Строки(у["помнит"]));
-        }
-        трубка = Словарь("трубка");
-    }
+        ["ракета"] = "ракета", ["песочница"] = "песочница с грибком", ["ковровыбивалка"] = "ковровыбивалка",
+        ["верёвки"] = "бельевые верёвки", ["покрышки"] = "клумба из покрышек", ["мусорка"] = "мусорные баки",
+        ["голубятня"] = "голубятня",
+    };
 
-    public static ДворВещи Прочитать(string папка)
-        => new(JsonNode.Parse(File.ReadAllText(Path.Combine(папка, ФАЙЛ)))!.AsObject());
-
-    public Слова Вещь(string в) => _вещи[в];
-
-    /// <summary>Слов о вещи нет: стоит себе, и говорить о ней нечего.</summary>
-    public bool Молчит(string в) => _вещи[в].до.Count == 0;
-
-    /// <summary>Что думается у вещи в <paramref name="раз"/>-й раз: в метель — своё,
-    /// до неё — обычное, а помнящему метель к обычному прибавляется то, что знает он один.
-    /// Нет своего на метель — то же, что всегда.</summary>
-    public string Посмотреть(string вещь, bool до_метели, bool помнит, int раз)
-    {
-        var с = _вещи[вещь];
-        var строки = !до_метели && с.метель.Count > 0 ? с.метель : !до_метели ? с.до : помнит ? с.помнит.Concat(с.до).ToList() : с.до;
-        return строки[раз % строки.Count];
-    }
-
-    /// <summary>
-    /// Что в трубке таксофона: до метели — гудок (линия жива), в метель — тишина;
-    /// кто знает правду об этом месте, тот в метель слышит, что на том конце пишут.
-    /// </summary>
-    public (string слова, bool гудок) Снять_трубку(bool до_метели, bool правда, int раз)
-        => до_метели ? (раз % 2 == 0 ? трубка["гудок"] : трубка["гудок_ещё"], true)
-         : правда ? (трубка["правда"], false)
-         : (раз % 2 == 0 ? трубка["тихо"] : трубка["тихо_ещё"], false);
+    public static string Повод(string вещь) => "двор_" + вещь;
 }

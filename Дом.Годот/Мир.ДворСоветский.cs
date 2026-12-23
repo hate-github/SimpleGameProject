@@ -35,7 +35,6 @@ public partial class Мир
             (new Vector3(-2.5f, 1.03f, 0), new Vector3(0.14f, 2.06f, 0.14f)), (new Vector3(2.5f, 1.03f, 0), new Vector3(0.14f, 2.06f, 0.14f)),
         }, new Vector3(5.2f, 2.1f, 1.6f)),
         ["покрышки"] = new("Tires", new[] { (new Vector3(0, 0.19f, 0), new Vector3(4.72f, 0.38f, 0.26f)) }, new Vector3(4.8f, 0.6f, 0.5f)),
-        ["таксофон"] = new("PhoneBooth", new[] { (new Vector3(0, 1.12f, 0), new Vector3(0.94f, 2.24f, 0.94f)) }, new Vector3(1.0f, 2.2f, 1.0f)),
         ["голубятня"] = new("Dovecote", new[] { (new Vector3(-0.09f, 1.9f, -0.13f), new Vector3(2.0f, 3.8f, 1.8f)) }, new Vector3(2.2f, 3.8f, 2.2f)),
         ["забор"] = new("FencePanel", Array.Empty<(Vector3, Vector3)>(), null),
         ["теплотрасса"] = new("HeatPipe", Array.Empty<(Vector3, Vector3)>(), null),
