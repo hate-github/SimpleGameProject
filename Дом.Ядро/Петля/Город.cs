@@ -31,8 +31,15 @@ public sealed record Планировка(string id, IReadOnlyList<Комнат�
 /// <summary>Вещь, которую обыскивают: имя, часы, что в ней бывает.</summary>
 public sealed record ВещьГорода(string id, string имя, double часов, IReadOnlyDictionary<string, (int от, int до)> находка);
 
-/// <summary>Квартал: что видно, когда пришёл, с какого дня туда есть зачем идти.</summary>
-public sealed record ДанныеКвартала(string id, string приход, int с_дня, string рано, int домов);
+/// <summary>Почему в дом войти нельзя — или можно: видно снаружи, у самого подъезда.</summary>
+public enum СостояниеДома { ВХОД, СГОРЕЛ, РУХНУЛ, ЗАВАРЕН, ЖИВУТ }
+
+/// <summary>Квартал: что видно, когда пришёл, с какого дня туда есть зачем идти,
+/// сколько домов вокруг двора и во сколько из них войти.</summary>
+public sealed record ДанныеКвартала(string id, string имя, string приход, int с_дня, string рано, int участков, int домов);
+
+/// <summary>Дом у двора: номер — и по нему его зовут, и по нему он стоит.</summary>
+public sealed record УчастокГорода(int номер, СостояниеДома дом);
 
 /// <summary>Квартира дома: номер, этаж, сторона площадки (−1 слева, 1 справа),
 /// планировка, дверь и кто тут жил.</summary>
@@ -63,6 +70,9 @@ public sealed class ДанныеГорода
     public required IReadOnlyDictionary<string, Планировка> планировки { get; init; }
     public required IReadOnlyDictionary<string, IReadOnlyList<string>> обстановка { get; init; }
 
+    /// <summary>Что видно у подъезда, в который не войти.</summary>
+    public required IReadOnlyDictionary<СостояниеДома, string> закрыты { get; init; }
+
     private static Exception Беда(string что) => new InvalidDataException("город.json: " + что);
 
     /// <summary>Прочитать; файла нет — города нет (null).</summary>
@@ -86,11 +96,18 @@ public sealed class ДанныеГорода
         var кварталы = new SortedDictionary<string, ДанныеКвартала>(StringComparer.Ordinal);
         foreach (var x in Поля(к.GetProperty("кварталы")))
         {
-            кварталы[x.Name] = new ДанныеКвартала(x.Name, x.Value.GetProperty("приход").GetString()!,
-                x.Value.GetProperty("с_дня").GetInt32(), x.Value.GetProperty("рано").GetString()!, x.Value.GetProperty("домов").GetInt32());
-            if (кварталы[x.Name].домов < 1)
-                throw Беда($"квартал «{x.Name}» — домов хотя бы один");
+            кварталы[x.Name] = new ДанныеКвартала(x.Name, x.Value.GetProperty("имя").GetString()!, x.Value.GetProperty("приход").GetString()!,
+                x.Value.GetProperty("с_дня").GetInt32(), x.Value.GetProperty("рано").GetString()!,
+                x.Value.GetProperty("участков").GetInt32(), x.Value.GetProperty("домов").GetInt32());
+            if (кварталы[x.Name].домов < 1 || кварталы[x.Name].участков < кварталы[x.Name].домов)
+                throw Беда($"квартал «{x.Name}» — войти хотя бы в один дом, а домов у двора не меньше, чем в которые входят");
         }
+        var закрыты = new SortedDictionary<СостояниеДома, string>();
+        foreach (var x in Поля(к.GetProperty("закрыты")))
+            закрыты[Enum.Parse<СостояниеДома>(x.Name.ToUpperInvariant())] = x.Value.GetString() is { Length: > 0 } с ? с
+                : throw Беда($"закрыты: у «{x.Name}» нет слов");
+        if (закрыты.Count != Enum.GetValues<СостояниеДома>().Length - 1 || закрыты.ContainsKey(СостояниеДома.ВХОД))
+            throw Беда("«закрыты» — слова на каждую причину и только на причину");
         var дом = к.GetProperty("дом");
         int этажей = дом.GetProperty("этажей").GetInt32();
         var двери = new SortedDictionary<ДверьГорода, int>();
@@ -160,7 +177,7 @@ public sealed class ДанныеГорода
         return new ДанныеГорода
         {
             кварталы = кварталы, этажей = этажей, двери = двери, уклады = уклады, множители = множители,
-            вещи = вещи, планировки = планировки, обстановка = обстановка,
+            вещи = вещи, планировки = планировки, обстановка = обстановка, закрыты = закрыты,
         };
     }
 }
@@ -189,13 +206,28 @@ public sealed class Город
     public static string Ключ(string квартал, int дом, int квартира, string комната, string вещь)
         => $"{Ключ(квартал, дом, квартира)}/{комната}/{вещь}";
 
-    /// <summary>Дома квартала — от данных и зерна, и больше ни от чего.</summary>
+    /// <summary>Дома у двора: в первый — тот, что напротив входа во двор, — войти можно
+    /// всегда, прочие — от зерна; причины у закрытых идут по кругу, пока не кончатся.</summary>
+    public static IReadOnlyList<УчастокГорода> Участки(ДанныеГорода д, string квартал, long зерно)
+    {
+        var кв = д.кварталы[квартал];
+        var по_жребию = Enumerable.Range(2, кв.участков - 1).OrderBy(н => Округа.Бросок(зерно, $"город_участок_{н}", квартал, 0)).ToList();
+        var входят = по_жребию.Take(кв.домов - 1).Append(1).ToHashSet();
+        var причины = д.закрыты.Keys.OrderBy(п => Округа.Бросок(зерно, $"город_причина_{п}", квартал, 0)).ToList();
+        int i = 0;
+        return Enumerable.Range(1, кв.участков)
+            .Select(н => new УчастокГорода(н, входят.Contains(н) ? СостояниеДома.ВХОД : причины[i++ % причины.Count])).ToList();
+    }
+
+    public IReadOnlyList<УчастокГорода> Участки(string квартал) => Участки(данные, квартал, _зерно);
+
+    /// <summary>Дома квартала, в которые входят, — от данных и зерна, и больше ни от чего.</summary>
     public static IReadOnlyList<ДомГорода> Построить(ДанныеГорода д, string квартал, long зерно)
     {
         double Б(string повод) => Округа.Бросок(зерно, "город_" + повод, квартал, 0);
         var дома = new List<ДомГорода>();
         var планы = д.планировки.Keys.ToList();
-        for (int н = 1; н <= д.кварталы[квартал].домов; н++)
+        foreach (int н in Участки(д, квартал, зерно).Where(у => у.дом == СостояниеДома.ВХОД).Select(у => у.номер))
         {
             int всего = д.этажей * 2;
             // дверей каждого рода — сколько сказано, а какая где — перетасовкой
