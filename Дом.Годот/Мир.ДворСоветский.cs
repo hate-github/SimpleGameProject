@@ -203,13 +203,13 @@ public partial class Мир
         var г = _дом?.Гнездо("выход_в_город")?.Origin ?? new Vector3(-1, 0, -21.5f);
         var ст = new SurfaceTool();
         ст.Begin(Mesh.PrimitiveType.Triangles);
-        Полоса(ст, 0.55f, 0.8f, new Vector3(-0.4f, 0, -7.9f), new Vector3(-0.1f, 0, -11f), new Vector3(-0.8f, 0, -15.5f), г, г + new Vector3(0, 0, -6f));
-        Полоса(ст, 0.35f, 0.55f, new Vector3(-0.3f, 0, -12f), new Vector3(2.2f, 0, -13.2f), new Vector3(5.4f, 0, -13.6f));
+        Полоса(ст, 0.55f, 0.8f, false, new Vector3(-0.4f, 0, -7.9f), new Vector3(-0.1f, 0, -11f), new Vector3(-0.8f, 0, -15.5f), г, г + new Vector3(0, 0, -6f));
+        Полоса(ст, 0.35f, 0.55f, false, new Vector3(-0.3f, 0, -12f), new Vector3(2.2f, 0, -13.2f), new Vector3(5.4f, 0, -13.6f));
         if (_гаражи.Count > 0)
-            Полоса(ст, 0.35f, 0.55f, new Vector3(-0.4f, 0, -10.6f), new Vector3(-6f, 0, -10.7f), _гаражи[0].Position with { Y = 0, Z = -11.4f });
+            Полоса(ст, 0.35f, 0.55f, false, new Vector3(-0.4f, 0, -10.6f), new Vector3(-6f, 0, -10.7f), _гаражи[0].Position with { Y = 0, Z = -11.4f });
         if (_машина_где is { } м)
             foreach (float с in new[] { -0.72f, 0.72f })
-                Полоса(ст, 0.16f, 0.7f, г + new Vector3(-0.6f + с, 0, -5f), г + new Vector3(-0.9f + с, 0, 0.6f), new Vector3(-6f, 0, -19.6f + с * 0.8f),
+                Полоса(ст, 0.12f, 0.6f, true, г + new Vector3(-0.6f + с, 0, -5f), г + new Vector3(-0.9f + с, 0, 0.6f), new Vector3(-6f, 0, -19.6f + с * 0.8f),
                        new Vector3(-12f, 0, -19.6f + с * 0.8f), new Vector3(м.X + 0.6f + с, 0, м.Z - 4.2f), new Vector3(м.X + с, 0, м.Z - 1.2f));
         var меш = new MeshInstance3D
         {
@@ -231,41 +231,26 @@ public partial class Мир
     }
 
     private static ImageTexture? _натоптано;
+    private const float ТРОПА_ДО = 0.8f;
 
-    /// <summary>Картинка натоптанного снега: вмятины шагов внахлёст, рваный край.
-    /// U — поперёк тропинки (0…1), V — вдоль, картинка на 1.6 м.</summary>
+    /// <summary>Картинка натоптанного снега — следы сапог внахлёст (`Дом.Экран.Подошва.Тропа`).
+    /// U — поперёк: до `ТРОПА_ДО` тропинка, дальше колея; V — вдоль, картинка на `ТРОПА_ДЛИНА`.</summary>
     private static ImageTexture Натоптано()
     {
         if (_натоптано is not null)
             return _натоптано;
-        const int ш = 48, в = 64;
-        var густо = new float[ш, в];
-        var кость = new System.Random(2312);
-        for (int i = 0; i < 46; i++)
-        {
-            // к середине гуще: там ходят чаще
-            float x = ш * (0.5f + 0.42f * (float)((кость.NextDouble() + кость.NextDouble()) - 1)), y = в * (float)кость.NextDouble();
-            float тон = 0.35f + 0.45f * (float)кость.NextDouble();
-            for (int dy = -6; dy <= 6; dy++)
-                for (int dx = -3; dx <= 3; dx++)
-                {
-                    if (dx * dx / 7f + dy * dy / 32f > 1)
-                        continue;
-                    int px = (int)x + dx, py = (((int)y + dy) % в + в) % в;
-                    if (px >= 0 && px < ш)
-                        густо[px, py] = Math.Min(1f, густо[px, py] * 0.5f + тон);
-                }
-        }
-        var к = Image.CreateEmpty(ш, в, true, Image.Format.Rgba8);
+        const int ш = 160, вся = (int)(ш / ТРОПА_ДО), в = 256;
+        var густо = Дом.Экран.Подошва.Тропа(ш, в);
+        var к = Image.CreateEmpty(вся, в, true, Image.Format.Rgba8);
         for (int y = 0; y < в; y++)
-            for (int x = 0; x < ш; x++)
-                к.SetPixel(x, y, new Color(1, 1, 1, густо[x, y]));
+            for (int x = 0; x < вся; x++)
+                к.SetPixel(x, y, new Color(1, 1, 1, x < ш ? густо[x, y] : Дом.Экран.Подошва.Колея((x - ш + 0.5f) / (вся - ш), (y + 0.5f) / в)));
         к.GenerateMipmaps();
         return _натоптано = ImageTexture.CreateFromImage(к);
     }
 
     /// <summary>Полоса по ломаной, сглаженной сплайном; вмятины и рваный край — картинкой (`Натоптано`).</summary>
-    private static void Полоса(SurfaceTool ст, float пол_ширины, float плотно, params Vector3[] точки)
+    private static void Полоса(SurfaceTool ст, float пол_ширины, float плотно, bool колея, params Vector3[] точки)
     {
         var к = new Curve3D();
         for (int i = 0; i < точки.Length; i++)
@@ -275,17 +260,19 @@ public partial class Мир
         }
         float длина = к.GetBakedLength();
         int n = Math.Max(2, (int)(длина / 0.5f));
-        var ряды = new List<(Vector3 л, Vector3 п, float плотно, float v)>();
+        var ряды = new List<(Vector3 л, Vector3 п, float плотно, float v, float u0, float u1)>();
         for (int i = 0; i <= n; i++)
         {
             float s = длина * i / n;
             var т = к.SampleBaked(s);
             var д = (к.SampleBaked(Math.Min(длина, s + 0.2f)) - к.SampleBaked(Math.Max(0, s - 0.2f))) with { Y = 0 };
             var вбок = д.Normalized().Cross(Vector3.Up);
-            float ш = пол_ширины * (1 + 0.22f * Mathf.Sin(2.3f * s + т.X) + 0.1f * Mathf.Sin(5.1f * s));
+            float ш = колея ? пол_ширины : пол_ширины * (1 + 0.22f * Mathf.Sin(2.3f * s + т.X) + 0.1f * Mathf.Sin(5.1f * s));
+            float u = Mathf.Min(0.5f, ш / Дом.Экран.Подошва.ТРОПА_ШИРИНА);        // след — в свой размер на любой ширине
+            var (u0, u1) = колея ? (ТРОПА_ДО, 1f) : (ТРОПА_ДО * (0.5f - u), ТРОПА_ДО * (0.5f + u));
             float конец = Mathf.Clamp(Math.Min(s, длина - s) / 1.2f, 0, 1);
             // чуть над снегом: земля двора — на сантиметр ниже нуля
-            ряды.Add((т - вбок * ш + Vector3.Up * 0.005f, т + вбок * ш + Vector3.Up * 0.005f, плотно * конец, s / 1.6f));
+            ряды.Add((т - вбок * ш + Vector3.Up * 0.005f, т + вбок * ш + Vector3.Up * 0.005f, плотно * конец, s / Дом.Экран.Подошва.ТРОПА_ДЛИНА, u0, u1));
         }
         void В(Vector3 т, float u, float v, float a)
         {
@@ -297,8 +284,8 @@ public partial class Мир
         for (int i = 0; i < n; i++)
         {
             var (а, б) = (ряды[i], ряды[i + 1]);
-            В(а.л, 0, а.v, а.плотно); В(б.л, 0, б.v, б.плотно); В(б.п, 1, б.v, б.плотно);
-            В(а.л, 0, а.v, а.плотно); В(б.п, 1, б.v, б.плотно); В(а.п, 1, а.v, а.плотно);
+            В(а.л, а.u0, а.v, а.плотно); В(б.л, б.u0, б.v, б.плотно); В(б.п, б.u1, б.v, б.плотно);
+            В(а.л, а.u0, а.v, а.плотно); В(б.п, б.u1, б.v, б.плотно); В(а.п, а.u1, а.v, а.плотно);
         }
     }
 
