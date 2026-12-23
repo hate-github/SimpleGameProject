@@ -175,6 +175,9 @@ public static partial class Конфликт
             }
             return moved;
         }
+        // герой налегке: при нём ничего нет, а шкаф его — дома (`Ходка`)
+        if (string.Equals(Округа.У(h)?.герой, victim.id, StringComparison.Ordinal))
+            return moved;
         foreach (string res in НЕСУТ)
         {
             if (left <= 0)

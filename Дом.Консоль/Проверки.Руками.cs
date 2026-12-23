@@ -50,7 +50,7 @@ public static partial class Проверки
             ("ковёр", typeof(Гвозди), false), ("камера", typeof(Гайки), false),
             ("ловушка", typeof(Проволока), false),
             // укрепления квартиры героя (`ДомУзел.Укрепления.cs`)
-            ("засов", typeof(Гайки), false), ("распорка", typeof(Пила), false),
+            ("засов", typeof(Гайки), false), ("смена_замка", typeof(Гайки), false), ("распорка", typeof(Пила), false),
             ("доски_на_окне", typeof(Гвозди), false), ("решётка", typeof(Гайки), false),
             ("лист_на_стене", typeof(Гвозди), true), ("второй_лист", typeof(Гвозди), true),
             ("доски_на_полу", typeof(Гвозди), false), ("лист_на_полу", typeof(Гвозди), true),

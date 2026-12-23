@@ -47,9 +47,9 @@ public static class ВылазкиКоманда
     {
         public string игрок = "", причина = "";
         public long зерно;
-        public int дней, походов, налётов, краж, отъёмов, засад;
+        public int дней, походов, налётов, краж, отъёмов, засад, видели;
         public double принёс;
-        public readonly Dictionary<int, (double еда, double топливо, double думают)> срез = new();
+        public readonly Dictionary<int, (double еда, double топливо, double думают, double думают_топливо)> срез = new();
     }
 
     public static int Играть(Ключи к)
@@ -86,13 +86,13 @@ public static class ВылазкиКоманда
         Console.WriteLine($"{и.имя}: дожили {жизни.Count(ж => ж.причина.Length == 0)} из {жизни.Count}; день — в среднем {Ч(Ср(ж => ж.дней))}, "
                           + $"посередине {дни[дни.Count / 2]}, раньше всех {дни[0]}");
         Console.WriteLine($"  на жизнь: походов {Ч(Ср(ж => ж.походов))}, принёс {Ч(Ср(ж => ж.принёс))}, налётов {Ч(Ср(ж => ж.налётов))}, "
-                          + $"краж {Ч(Ср(ж => ж.краж))}, отъёмов {Ч(Ср(ж => ж.отъёмов))}, ждали на площадке {Ч(Ср(ж => ж.засад))}");
+                          + $"краж {Ч(Ср(ж => ж.краж))}, отъёмов {Ч(Ср(ж => ж.отъёмов))}, ждали на площадке {Ч(Ср(ж => ж.засад))}, видели с ношей {Ч(Ср(ж => ж.видели))}");
         foreach (int д in СРЕЗЫ.Where(д => д <= дней))
         {
             var живы = жизни.Where(ж => ж.срез.ContainsKey(д)).Select(ж => ж.срез[д]).ToList();
             if (живы.Count > 0)
                 Console.WriteLine($"  день {д}: живы {живы.Count}, еды {Ч(живы.Average(с => с.еда))}, топлива {Ч(живы.Average(с => с.топливо))}, "
-                                  + $"соседи думают, что еды {Ч(живы.Average(с => с.думают))}");
+                                  + $"соседи думают, что еды {Ч(живы.Average(с => с.думают))}, топлива {Ч(живы.Average(с => с.думают_топливо))}");
         }
         foreach (var г in жизни.Where(ж => ж.причина.Length > 0).GroupBy(ж => ж.причина).OrderByDescending(г => г.Count()).ThenBy(г => г.Key, StringComparer.Ordinal))
             Console.WriteLine($"  {г.Count()} × {г.Key}");
@@ -119,7 +119,8 @@ public static class ВылазкиКоманда
             ж.дней = дом.day;
             if (СРЕЗЫ.Contains(дом.day))
                 ж.срез[дом.day] = (я.stock.Взять("еда", 0.0), я.stock.Взять("топливо", 0.0),
-                                   дом.others(я).Where(p => p.здесь()).Select(p => p.believed(я.id, "еда")).DefaultIfEmpty(0).Average());
+                                   дом.others(я).Where(p => p.здесь()).Select(p => p.believed(я.id, "еда")).DefaultIfEmpty(0).Average(),
+                                   дом.others(я).Where(p => p.здесь()).Select(p => p.believed(я.id, "топливо")).DefaultIfEmpty(0).Average());
         });
         прогон.run();
         ж.причина = я.alive ? "" : я.cause ?? "умер";
@@ -265,10 +266,13 @@ public static class ВылазкиКоманда
             var п = _поход!;
             _поход = null;
             _шаги.Clear();
-            if (h.сутки.караулят.Есть(я.id))
-                _ж.засад++;                 // на площадке ждали — дождались ли, решает `Вернулся`
             я.away = я.вне_дома = false;
-            о.Вернулся(h, я, п);
+            _ж.видели += о.Вернулся(h, я, п, _ручки).Count;
+            if (о.ходка.Подошёл(h.day))
+            {
+                _ж.засад++;                 // на площадке ждали и дождались
+                о.ходка.Разобрать(h, я);
+            }
             if (я.ноша is { пусто: false } н && я.alive)
             {
                 _ж.принёс += н.занято;
