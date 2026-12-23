@@ -22,29 +22,21 @@ public partial class Мир
 
     public static readonly IReadOnlyDictionary<string, Вещь_двора> ВЕЩИ_ДВОРА = new Dictionary<string, Вещь_двора>(StringComparer.Ordinal)
     {
-        ["ракета"] = new("Rocket", new[] { (new Vector3(0, 1.8f, 0), new Vector3(1.3f, 3.6f, 1.3f)) }, new Vector3(1.6f, 2.6f, 1.6f)),
+        ["ракета"] = new("Rocket", new[] { (new Vector3(0, 1.6f, 0), new Vector3(1.3f, 3.2f, 1.3f)) }, new Vector3(1.6f, 2.6f, 1.6f)),
         ["песочница"] = new("Sandbox", new[]
         {
-            (new Vector3(0, 0.17f, -1.1f), new Vector3(2.28f, 0.34f, 0.3f)), (new Vector3(0, 0.17f, 1.1f), new Vector3(2.28f, 0.34f, 0.3f)),
-            (new Vector3(-1.1f, 0.17f, 0), new Vector3(0.3f, 0.34f, 2.28f)), (new Vector3(1.1f, 0.17f, 0), new Vector3(0.3f, 0.34f, 2.28f)),
-            (new Vector3(0, 1f, 0), new Vector3(0.2f, 2f, 0.2f)),
+            // бортов уцелело два: дальний и левый
+            (new Vector3(-0.07f, 0.14f, -1.07f), new Vector3(2.2f, 0.28f, 0.1f)), (new Vector3(-1.17f, 0.12f, -0.05f), new Vector3(0.1f, 0.24f, 2.0f)),
+            (new Vector3(0.05f, 1f, 0), new Vector3(0.3f, 2f, 0.25f)),
         }, new Vector3(2.4f, 2.3f, 2.4f)),
         ["ковровыбивалка"] = new("CarpetBar", new[] { (new Vector3(0, 0.95f, 0), new Vector3(2.75f, 1.9f, 0.16f)) }, new Vector3(2.9f, 1.9f, 0.5f)),
         ["верёвки"] = new("DryingLines", new[]
         {
             (new Vector3(-2.5f, 1.03f, 0), new Vector3(0.14f, 2.06f, 0.14f)), (new Vector3(2.5f, 1.03f, 0), new Vector3(0.14f, 2.06f, 0.14f)),
-            (new Vector3(-1.05f, 1.25f, 0.68f), new Vector3(1.4f, 1.26f, 0.06f)),
         }, new Vector3(5.2f, 2.1f, 1.6f)),
         ["покрышки"] = new("Tires", new[] { (new Vector3(0, 0.19f, 0), new Vector3(4.72f, 0.38f, 0.26f)) }, new Vector3(4.8f, 0.6f, 0.5f)),
-        ["мусорка"] = new("Dumpsters", new[]
-        {
-            (new Vector3(0, 0.68f, -0.67f), new Vector3(3.4f, 1.36f, 0.12f)),
-            (new Vector3(-1.65f, 0.68f, -0.06f), new Vector3(0.12f, 1.36f, 1.12f)), (new Vector3(1.65f, 0.68f, -0.06f), new Vector3(0.12f, 1.36f, 1.12f)),
-            (new Vector3(-0.78f, 0.52f, -0.02f), new Vector3(1.26f, 1.04f, 0.84f)), (new Vector3(0.74f, 0.52f, -0.02f), new Vector3(1.26f, 1.04f, 0.84f)),
-        }, new Vector3(3.5f, 1.7f, 1.5f)),
         ["таксофон"] = new("PhoneBooth", new[] { (new Vector3(0, 1.12f, 0), new Vector3(0.94f, 2.24f, 0.94f)) }, new Vector3(1.0f, 2.2f, 1.0f)),
-        ["голубятня"] = new("Dovecote", new[] { (new Vector3(0, 1.9f, -0.0f), new Vector3(2.0f, 3.8f, 1.8f)) }, new Vector3(2.2f, 3.8f, 2.2f)),
-        ["указатель"] = new("TownSign", new[] { (new Vector3(0, 1.2f, 0), new Vector3(0.1f, 2.4f, 0.1f)) }, null),
+        ["голубятня"] = new("Dovecote", new[] { (new Vector3(-0.09f, 1.9f, -0.13f), new Vector3(2.0f, 3.8f, 1.8f)) }, new Vector3(2.2f, 3.8f, 2.2f)),
         ["забор"] = new("FencePanel", Array.Empty<(Vector3, Vector3)>(), null),
         ["теплотрасса"] = new("HeatPipe", Array.Empty<(Vector3, Vector3)>(), null),
         ["арка"] = new("HeatArch", Array.Empty<(Vector3, Vector3)>(), null),
@@ -64,6 +56,10 @@ public partial class Мир
     {
         Двор_предметы.Clear();
         _двор_вещи.Clear();
+        // мусорка — те баки, что стояли всегда (`Двор_вещи`, гнёзда «урна…»)
+        foreach (var (полная, _) in _урны)
+            Двор_предметы.Add(("мусорка", Предмет.Вокруг(this, new Aabb(полная.GlobalPosition with { Y = 0 } + new Vector3(-0.35f, 0, -0.35f), new Vector3(0.7f, 0.95f, 0.7f)),
+                                                         0.05f, $"двор_мусорка{Двор_предметы.Count}")));
         foreach (var (имя, где) in Гнёзда("двор_"))
         {
             string вещь = имя["двор_".Length..].TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
@@ -92,8 +88,6 @@ public partial class Мир
                     Двор_предметы.Add((вещь, Предмет.Вокруг(опора, new Aabb(new Vector3(-о.X / 2, 0, -о.Z / 2), о), 0.05f, $"двор_{вещь}{Двор_предметы.Count}")));
                 if (вещь == "столбы")
                     Провода(опора);
-                if (вещь == "указатель")
-                    Надпись_указателя(опора);
             }
         }
         Вал_слепить();
@@ -127,19 +121,6 @@ public partial class Мир
         Поверхность.Пометить(тело, Поверхность.БЕТОН);
         опора.AddChild(тело);
     }
-
-    /// <summary>Слово на щите указателя: щит — стрелой, поэтому на нём одно слово.</summary>
-    private static void Надпись_указателя(Node3D опора)
-        => опора.AddChild(new Label3D
-        {
-            Text = "ГОРОД",
-            FontSize = 72,
-            PixelSize = 0.0036f,
-            Modulate = new Color("#e8e6dc"),
-            OutlineSize = 0,
-            Position = new Vector3(-0.06f, 2.18f, 0.072f),
-            Shaded = true,
-        });
 
     // ------------------------------------------------------------ вал
 

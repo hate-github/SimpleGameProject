@@ -124,7 +124,6 @@ public sealed class ДворВещи
 
     private readonly Dictionary<string, Слова> _вещи = new(StringComparer.Ordinal);
     public IReadOnlyDictionary<string, string> трубка { get; }
-    public IReadOnlyDictionary<string, string> ковёр { get; }
 
     public ДворВещи(JsonObject о)
     {
@@ -137,7 +136,6 @@ public sealed class ДворВещи
             _вещи[в] = new Слова(у["имя"]!.GetValue<string>(), Строки(у["до"]), Строки(у["метель"]), Строки(у["помнит"]));
         }
         трубка = Словарь("трубка");
-        ковёр = Словарь("ковёр");
     }
 
     public static ДворВещи Прочитать(string папка)
@@ -145,12 +143,16 @@ public sealed class ДворВещи
 
     public Слова Вещь(string в) => _вещи[в];
 
+    /// <summary>Слов о вещи нет: стоит себе, и говорить о ней нечего.</summary>
+    public bool Молчит(string в) => _вещи[в].до.Count == 0;
+
     /// <summary>Что думается у вещи в <paramref name="раз"/>-й раз: в метель — своё,
-    /// до неё — обычное, а помнящему метель к обычному прибавляется то, что знает он один.</summary>
+    /// до неё — обычное, а помнящему метель к обычному прибавляется то, что знает он один.
+    /// Нет своего на метель — то же, что всегда.</summary>
     public string Посмотреть(string вещь, bool до_метели, bool помнит, int раз)
     {
         var с = _вещи[вещь];
-        var строки = !до_метели ? с.метель : помнит ? с.помнит.Concat(с.до).ToList() : с.до;
+        var строки = !до_метели && с.метель.Count > 0 ? с.метель : !до_метели ? с.до : помнит ? с.помнит.Concat(с.до).ToList() : с.до;
         return строки[раз % строки.Count];
     }
 
