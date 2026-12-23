@@ -185,9 +185,9 @@ public static partial class Проверки
                 плохо.Add("колесо: присесть — не у стула и табурета, или сидя думается не быстрее");
             var голос = Дом.Экран.ГолосГероя.Прочитать(Пути.Данные);
             var присел = new[] { (0.0, true, false), (0.6, false, false), (0.0, false, true), (0.0, false, false), (0.0, true, true) }
-                .Select(х => голос.Подходят("присел", new Дом.Экран.КтоГоворит(х.Item3, 0, Порог.ОБЫЧНО, null, "ж", Дом.Экран.Тишина.Присел(х.Item1, х.Item2, х.Item3)))[0]).ToArray();
-            if (!присел[0].Contains("холодно", StringComparison.Ordinal) || !присел[1].Contains("Ноги", StringComparison.Ordinal)
-                || присел[2] == присел[3] || присел[4].Contains("холодно", StringComparison.Ordinal))
+                .Select(х => голос.Подходят("присел", new Дом.Экран.КтоГоворит(х.Item3, 0, Порог.ОБЫЧНО, null, Дом.Экран.Тишина.Присел(х.Item1, х.Item2, х.Item3)))[0]).ToArray();
+            if (!присел[0].Contains("ледяной", StringComparison.Ordinal) || !присел[1].Contains("Ноги", StringComparison.Ordinal)
+                || присел[2] == присел[3] || присел[4].Contains("ледяной", StringComparison.Ordinal))
                 плохо.Add($"колесо: мысль, когда присел, — не по усталости и холоду: {string.Join(" / ", присел)}");
             string тишина = Узел("ДомУзел.Тишина.cs"), герой = Узел("Герой.cs"), мир_дров = Узел("Мир.Дрова.cs");
             if (!тишина.Contains("if (Тишина.СЕСТЬ_НА.Contains(id) && !_герой.Сидит)", StringComparison.Ordinal)

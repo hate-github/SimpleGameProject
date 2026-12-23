@@ -93,7 +93,7 @@ public static partial class Проверки
                     плохо.Add($"тишина: день {день}, {час} ч, помнит {помнит} — «{тиш}», ждём «{ключ}»");
             }
             if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs")).Contains("Тишина_кадр(delta);", StringComparison.Ordinal)
-                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Тишина.cs")).Contains("_в_тишине) is not string мысль)", StringComparison.Ordinal))
+                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Тишина.cs")).Contains("_в_тишине)) is not string мысль)", StringComparison.Ordinal))
                 плохо.Add("тишина: узел не думает в тишине или повторяет одну мысль");
             // ответить маме (вечер 02.12): до метели она отвечает, в метель — не доставлено
             foreach (var (ключ, слова) in Дом.Экран.Мама.ОТВЕТЫ)
