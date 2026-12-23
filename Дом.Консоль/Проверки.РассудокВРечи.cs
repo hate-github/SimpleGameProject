@@ -67,6 +67,17 @@ public static partial class Проверки
                 || !узел_о.Contains("Рассудок.Отголоски_ярче(_наследие.рассудок, _ручки)", StringComparison.Ordinal)
                 || !узел_о.Contains("TakeLast(Рассудок.Отголосков_в_монологе(_наследие.рассудок, _ручки))", StringComparison.Ordinal))
                 плохо.Add("рассудок: зарубки на косяках и монолог не знают о тревоге");
+            // насечки ножом на стене, а не светящаяся палочка в воздухе (автор, 23.12: «белый прямоугольник»)
+            string касания = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.Касания.cs")).Replace("\r\n", "\n");
+            мир = мир.Replace("\r\n", "\n");
+            int с = мир.IndexOf("private MeshInstance3D Зарубка(", StringComparison.Ordinal), по = с < 0 ? -1 : мир.IndexOf("return м;", с, StringComparison.Ordinal);
+            string з = по < 0 ? "" : мир[с..по];
+            if (з.Contains("Unshaded", StringComparison.Ordinal) || !з.Contains("TransparencyEnum.AlphaScissor", StringComparison.Ordinal)
+                || !File.Exists(Path.Combine(Пути.Корень, "Дом.Годот", "модели", "подъезд", "notches.png")))
+                плохо.Add("рассудок: зарубка — светящийся прямоугольник, а не насечки ножом");
+            if (!мир.Contains("        Зарубки_на_стену();\n", StringComparison.Ordinal)
+                || !касания.Contains("д.зарубка.Position = new Vector3(д.перед.X - д.в_дом * (ДО_СТЕНЫ - 0.004f), д.перед.Y + ЗАРУБКА_ВЫСОТА,\n                                             д.перед.Z + К_середине(д) * ЗВОНОК_ВБОК);", StringComparison.Ordinal))
+                плохо.Add("рассудок: зарубка не на стене над звонком");
         }
 
         // ---- 3. что держит: телефон ----

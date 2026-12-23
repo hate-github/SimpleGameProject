@@ -316,6 +316,7 @@ public partial class Мир : Node3D
         Строения_построить();                   // `Мир.Строения.cs`
         Плакаты_развесить();                    // `Мир.Плакаты.cs`
         Звонки_повесить();                      // `Мир.Касания.cs`
+        Зарубки_на_стену();
         Коврики();                              // `Мир.Коврики.cs`
 
         // Сетка ходьбы соседей: своя секция от подвала до крыши, задний
@@ -907,11 +908,11 @@ public partial class Мир : Node3D
             // своя — своей моделью (`door.glb`), если она есть
             if (!своя_автора)
                 Створка_дверью(узел.GetChildOrNull<MeshInstance3D>(0), new Vector3(0.14f, 2.1f, 0.95f), краска);
-            // своя створка стоит глубже гнезда (в середине стены): щель и зарубка — от неё
+            // своя створка стоит глубже гнезда (в середине стены): щель — от неё
             var лицо_двери = кв == _своя ? узел.Position : место;
             _двери.Add(new ДверьКвартиры(
                 кв, узел, new Vector3(место.X + в_дом * 0.9f, y, z),
-                в_дом, краска, Щель(лицо_двери, в_дом), Зарубка(лицо_двери, в_дом), лицо));
+                в_дом, краска, Щель(лицо_двери, в_дом), Зарубка(кв, в_дом), лицо));
         }
         Двери_соседей_одеть();              // `Мир.ДвериСоседей.cs`
     }
@@ -1940,23 +1941,30 @@ public partial class Мир : Node3D
     /// <summary>
     /// Зарубка на косяке — отголосок прошлой жизни (ГДД 10).
     ///
+    /// Насечки ножом по штукатурке у косяка, со стороны площадки — над
+    /// звонком (23.12.2026: прежде это была светящаяся палочка в 15 см от стены,
+    /// автор видел «белый прямоугольник»).
+    ///
     /// Игра не объясняет, что это. Царапина у двери, и всё; что именно
     /// здесь однажды было, скажет подсказка, если подойти и посмотреть.
     /// Это и есть разница между «показать игроку память» и «дать ему
     /// на неё наткнуться».
     /// </summary>
-    private MeshInstance3D Зарубка(Vector3 дверь, float в_дом)
+    private MeshInstance3D Зарубка(int кв, float в_дом)
     {
+        const string КАРТИНКА = "res://модели/подъезд/notches.png";
         var м = new MeshInstance3D
         {
-            Mesh = new BoxMesh { Size = new Vector3(0.03f, 0.16f, 0.02f) },
+            Name = $"зарубка{кв}",
+            Mesh = new QuadMesh { Size = new Vector2(0.14f, 0.18f) },
             MaterialOverride = new StandardMaterial3D
             {
-                AlbedoColor = ЗАРУБКА,
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                AlbedoColor = ЗАРУБКА, Roughness = 0.95f,
+                AlbedoTexture = ResourceLoader.Exists(КАРТИНКА) ? GD.Load<Texture2D>(КАРТИНКА) : null,
+                Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
             },
-            Position = дверь + new Vector3(в_дом * 0.08f, 0.30f, 0.52f),
-            Visible = false,
+            RotationDegrees = new Vector3(0, в_дом > 0 ? 90 : -90, 0),
+            Visible = false,            // место — `Зарубки_на_стену`, когда двери расставлены
         };
         AddChild(м);
         return м;
@@ -3270,12 +3278,12 @@ public partial class Мир : Node3D
             д.зарубка.Visible = квартиры.Contains(д.квартира);
             if (д.зарубка.MaterialOverride is StandardMaterial3D м)
                 м.AlbedoColor = ярче ? ЗАРУБКА_ЯРКО : ЗАРУБКА;
-            д.зарубка.Scale = ярче ? new Vector3(1.6f, 1.8f, 1.0f) : Vector3.One;
+            д.зарубка.Scale = Vector3.One * (ярче ? 1.35f : 1f);
         }
     }
 
-    private static readonly Color ЗАРУБКА = new("#9aa0b8");
-    private static readonly Color ЗАРУБКА_ЯРКО = new("#eef0ff");
+    private static readonly Color ЗАРУБКА = new("#b9b2a2");
+    private static readonly Color ЗАРУБКА_ЯРКО = new("#ffffff");
 
     private static readonly Color ДЕРЕВО = new("#6b4a2c");
     private static readonly Color ПУСТО = new("#40301f");
