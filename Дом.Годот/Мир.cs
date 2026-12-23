@@ -208,7 +208,6 @@ public partial class Мир : Node3D
         _качели.Clear();
         _толчок.Clear();
         Качели_предметы.Clear();
-        Снеговик_предмет = null;
         _деревья.Clear();
         _снеговики_героя.Clear();
         _без_головы.Clear();
