@@ -51,9 +51,9 @@ public partial class Обстановка3D : Node3D
 		// ровный свет без солнца: в метель теней не бывает
 		_небо = new DirectionalLight3D
 		{
-			LightColor = new Color("#8a94a0"),
+			LightColor = СВЕТ_МЕТЕЛИ,
 			LightEnergy = 0.18f,
-			RotationDegrees = new Vector3(-62, 34, 0),
+			RotationDegrees = ТЕНЕЙ_НЕТ,
 			ShadowEnabled = false,
 		};
 		AddChild(_небо);
@@ -132,6 +132,57 @@ public partial class Обстановка3D : Node3D
 
 	/// <summary>Мир встал — хлопья не летят: вместо них висящие (`Мир.Замер.cs`).</summary>
 	public void Снег_виден(bool да) => _снег.Visible = да;
+
+	private (float пелена, float облака, float туман, float свет, float солнце, float час)? _до_сна;
+
+	/// <summary>Снится, что метель кончилась (`ДомУзел.СонНаяву.cs`): ясное небо и низкое
+	/// солнце прямо в окно, что смотрит в сторону <paramref name="наружу"/>; null — проснулся,
+	/// всё как было.</summary>
+	public void Солнце_во_сне(Vector3? наружу)
+	{
+		if (наружу is not { } н)
+		{
+			if (_до_сна is not { } было)
+				return;
+			(_пелена, _облака, _туман, _свет, _солнце, _час) = было;
+			_до_сна = null;
+			_небо.RotationDegrees = ТЕНЕЙ_НЕТ;
+			_небо.LightColor = СВЕТ_МЕТЕЛИ;
+			_небо.ShadowEnabled = false;
+			_небо_вещество.SetShaderParameter("dream", 0f);
+			_снег.Visible = true;
+			_воздух.AmbientLightEnergy = _свет * (_улица ? 1.6f : 1.0f);
+			_воздух.FogSkyAffect = 0.2f + 0.8f * _пелена;
+			Плотность_тумана();
+			float час = _час;
+			_час = -9f;                 // ночь пересчитать заново
+			Час(час);
+			return;
+		}
+		_до_сна ??= (_пелена, _облака, _туман, _свет, _солнце, _час);
+		_снег.Visible = false;
+		(_пелена, _облака, _туман, _свет) = (0f, 0.16f, 0.0015f, 0.42f);
+		Час(12);
+		_солнце = 2.6f;
+		_воздух.AmbientLightEnergy = _свет;
+		_воздух.FogSkyAffect = 0.05f;
+		Плотность_тумана();
+		Небо_заново();
+		var к_солнцу = К_солнцу_сна(н);
+		_небо_вещество.SetShaderParameter("sun_dir", к_солнцу);
+		_небо_вещество.SetShaderParameter("dream", 1f);
+		_небо.LookAtFromPosition(Vector3.Zero, -к_солнцу, Vector3.Up);
+		_небо.LightColor = new Color("#ffe2b0");
+		_небо.ShadowEnabled = true;
+	}
+
+	/// <summary>Где во сне солнце: чуть сбоку от окна и над крышей дома напротив
+	/// (до неё от третьего этажа градусов двадцать два).</summary>
+	public static Vector3 К_солнцу_сна(Vector3 наружу)
+		=> (наружу.Rotated(Vector3.Up, Mathf.DegToRad(3f)) + Vector3.Up * Mathf.Tan(Mathf.DegToRad(25f))).Normalized();
+
+	private static readonly Vector3 ТЕНЕЙ_НЕТ = new(-62, 34, 0);
+	private static readonly Color СВЕТ_МЕТЕЛИ = new("#8a94a0");
 
 	private readonly List<GpuParticlesCollisionBox3D> _крыши = new();
 
@@ -320,6 +371,7 @@ uniform float cover = 0.55;
 uniform float veil = 0.15;
 uniform float night = 0.0;
 uniform float dusk = 0.0;
+uniform float dream = 0.0;      // снится, что метель кончилась: небо синее, солнце в полную силу
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float hash3(vec3 p) {
@@ -364,6 +416,13 @@ void sky() {
 		col = mix(col, cc, clouds);
 	}
 
+	if (dream > 0.0) {
+		vec3 blue = mix(vec3(0.21, 0.37, 0.53), vec3(0.06, 0.19, 0.45), smoothstep(0.0, 0.7, h));
+		blue = mix(blue, vec3(0.62, 0.66, 0.68), clouds * 0.7);
+		blue += vec3(1.0, 0.90, 0.66) * (pow(s, 60.0) * 0.12 + pow(s, 500.0) * 0.45);
+		blue = mix(blue, vec3(1.6, 1.5, 1.25), smoothstep(0.9985, 0.9990, s));
+		col = mix(col, blue, dream);
+	}
 	col = mix(col, mix(horizon, fog_color, 0.5), veil);
 	col *= mix(1.0, 0.07, night);
 	col += vec3(0.01, 0.015, 0.035) * night;

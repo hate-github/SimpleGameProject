@@ -553,7 +553,7 @@ public static partial class Проверки
                 плохо.Add("сторож: гарь от горящего подъезда не доходит до тумана");
             string воздух = Узел("Обстановка3D.cs");
             if (System.Text.RegularExpressions.Regex.Matches(воздух, @"_воздух\.FogDensity = ").Count != 1
-                || System.Text.RegularExpressions.Regex.Matches(воздух, @"Плотность_тумана\(\);").Count != 3)
+                || System.Text.RegularExpressions.Regex.Matches(воздух, @"Плотность_тумана\(\);").Count != 5)     // погода, улица, гарь и сон наяву туда-обратно
                 плохо.Add("сторож: плотность тумана пишется мимо одного правила — гарь затрётся погодой или улицей");
         }
 

@@ -391,7 +391,8 @@ public partial class Мир
     /// <summary>Есть ли в своей комнате шторы.</summary>
     public bool Шторы_есть => _занавески.Count > 0;
 
-    private void Занавески_кадр(double delta)
+    /// <summary>Шторы едут к своему месту; зовёт кадр дома, а пока снится — сон.</summary>
+    public void Занавески_кадр(double delta)
     {
         float цель = Шторы_задёрнуты ? 1f : 0f;
         if (_занавески_было < 0)
@@ -411,6 +412,48 @@ public partial class Мир
     }
     private bool _занавески_задано, _занавески_вдоль_z;
 
+    /// <summary>Шторы — сразу, без езды (сон: пока глаза закрыты).</summary>
+    public void Шторы_сразу(bool задёрнуты)
+    {
+        Шторы_задёрнуты = задёрнуты;
+        _занавески_было = задёрнуты ? 1f : 0f;
+        _занавески_задано = false;
+        Занавески_кадр(0);
+    }
+
+    private readonly List<Node3D> _во_сне_спрятал = new();
+    private bool _до_сна_ток;
+
+    /// <summary>Во сне окно чистое: плёнка, одеяло, доски и тряпки у <paramref name="окно"/>
+    /// прячутся (`ДомУзел.СонНаяву.cs`), и само стекло — на нём лежали бы отблеск
+    /// и иней; лампа не горит. Проснулся — на месте всё, что было видно.</summary>
+    public void Окно_во_сне(bool да, Vector3 окно)
+    {
+        if (!да)
+        {
+            foreach (var что in _во_сне_спрятал)
+                if (IsInstanceValid(что))
+                    что.Visible = true;
+            _во_сне_спрятал.Clear();
+            Абажур_свет(_до_сна_ток);
+            return;
+        }
+        _до_сна_ток = _ток_в_комнате;
+        Абажур_свет(false);
+        foreach (var что in _построено.Select(п => п.что).Concat(_тряпки.Select(т => (Node3D)т.кусок))
+                     .Concat(FindChildren("*glass*", "MeshInstance3D", true, false).OfType<Node3D>()))
+            if (IsInstanceValid(что) && что.Visible && В_окне(что, окно))
+            {
+                что.Visible = false;
+                _во_сне_спрятал.Add(что);
+            }
+    }
+
+    /// <summary>Вещь стоит в окне: её рамка (или сама точка) — у его середины.</summary>
+    private static bool В_окне(Node3D что, Vector3 окно)
+        => (что is VisualInstance3D в ? new[] { в } : что.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>())
+            .Any(в => (в.GlobalTransform * в.GetAabb()).Grow(0.25f).HasPoint(окно));
+
     /// <summary>Проба: откуда смотреть на окно с занавесками — середина окна
     /// и точка в комнате в двух метрах от него (к лампе).</summary>
     public (Vector3 окно, Vector3 откуда)? Занавески_вид()
@@ -424,6 +467,11 @@ public partial class Мир
         var к = (_лампочка.Position - ц) with { Y = 0 };
         return (ц, ц + к.Normalized() * 2.2f);
     }
+
+    /// <summary>Куда смотрит окно со шторами — поперёк их карниза, на улицу.</summary>
+    public Vector3 Занавески_наружу()
+        => Занавески_вид() is not var (окно, откуда) ? Vector3.Forward
+         : _занавески_вдоль_z ? new Vector3(Mathf.Sign(окно.X - откуда.X), 0, 0) : new Vector3(0, 0, Mathf.Sign(окно.Z - откуда.Z));
 
     /// <summary>Задёрнуты ли занавески, доля (проба).</summary>
     public float Занавески_доля => _занавески_было;
