@@ -606,7 +606,22 @@ public static partial class Действия
             // слабый отдаёт по правилу, остальные — монетой, как и было
             bool scared = victim.t01("храбрость") * 3.0 + victim.power() * 1.2
                           < npc.power() * 2.6;
-            bool отдал = scared
+            // героя спрашивают шире (`Стычка`): отдать часть, позвать, ствол
+            var стычка = Округа.У(h) is { } о_героя && string.Equals(о_героя.герой, victim.id, StringComparison.Ordinal)
+                ? о_героя.стычка.На_лестнице(h, npc, victim, ждал: false) : (ИсходСтычки?)null;
+            if (!npc.alive)
+                return null;
+            if (стычка == ИсходСтычки.РАЗОШЛИСЬ)
+            {
+                h.journal.line($"{npc.@short} {Util.Vb(npc.sex, "полез")} к {victim.form("dat")} на лестнице. Разошлись.", 2);
+                Социальное.встретились(h, npc, victim);
+                Социальное.обидели(h, victim, npc, b["обида_за_отъём"]);
+                Социальное.adjust(victim, npc.id, trust: -5.0, hate: b["ненависть_за_налёт"] * 0.8, aware: 15);
+                Социальное.register_incident(h, "отъём", null);
+                return null;
+            }
+            bool часть = стычка == ИсходСтычки.ЧАСТЬ;
+            bool отдал = стычка is { } вышло ? вышло != ИсходСтычки.ДРАКА : scared
                 ? Решение.по_правилу(h, victim, Вопрос.ОТДАТЬ_НА_ЛЕСТНИЦЕ,
                                      "отдать", "упереться", 1.0,
                                      с_кем: npc, суть: new Суть("разбой"))
@@ -615,7 +630,7 @@ public static partial class Действия
                                  с_кем: npc, суть: new Суть("разбой"));
             if (отдал)
             {
-                var moved = Конфликт.take_carried(h, victim, npc, limit: b["отъём_максимум"]);
+                var moved = Конфликт.take_carried(h, victim, npc, limit: b["отъём_максимум"] * (часть ? 0.5 : 1.0));
                 h.journal.line($"{npc.@short} {Util.Vb(npc.sex, "зажал")} "
                     + $"{victim.form("acc")} на лестнице и {Util.Vb(npc.sex, "забрал")} "
                     + $"{Конфликт._fmt(moved)}.", 2);
@@ -639,7 +654,7 @@ public static partial class Действия
                 }
             }
             // заодно вытряхивают карманы: ключи стоят дороже банки тушёнки
-            if (victim.guests.Count == 0 && string.IsNullOrEmpty(victim.living_with)
+            if (!часть && victim.guests.Count == 0 && string.IsNullOrEmpty(victim.living_with)
                 && Конфликт.хочу_его_квартиру(h, npc, victim) > 0
                 && h.rng.Chance(b["ключи_шанс"]))
             {
@@ -662,7 +677,7 @@ public static partial class Действия
             }
             // и нож из кармана. За оружием на лестницу и ходят: у того, кто
             // зажал соседа, оно обычно уже есть, а у того, кто пришёл за ним, — нет
-            var отнял = Конфликт.отнять_оружие(h, victim, npc, b["оружие_при_отъёме"]);
+            var отнял = часть ? null : Конфликт.отнять_оружие(h, victim, npc, b["оружие_при_отъёме"]);
             if (отнял is not null)
                 h.journal.line($"   И "
                     + $"{(Таблицы.ОРУЖИЕ_ВИН.TryGetValue(отнял.Value, out var о) ? о : отнял.Value.Текст())} "

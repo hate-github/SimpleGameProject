@@ -33,7 +33,7 @@ namespace Дом.Ядро;
 /// <summary>Чем кончилась встреча на площадке: кто ждал, исход, что отнял
 /// и забрал ли ключ от квартиры.</summary>
 public sealed record Подстерёг(string кто, Конфликт.ИсходЗасады исход,
-                                 IReadOnlyDictionary<string, double> отнял, bool ключ);
+                                 IReadOnlyDictionary<string, double> отнял, bool ключ, ИтогСтычки? стычка = null);
 
 public sealed class Ходка
 {
@@ -182,7 +182,8 @@ public sealed class Ходка
         foreach (var (р, сколько) in было)
             if (сколько - (я.ноша?.Сколько(р) ?? 0.0) is var ушло and > 1e-9)
                 отнял[р] = ушло;
-        _итог = new Подстерёг(кто, исход, отнял, !ключ && ждущий.ключи.Contains(я.apt));
+        _итог = new Подстерёг(кто, исход, отнял, !ключ && ждущий.ключи.Contains(я.apt),
+                              Округа.У(h)?.стычка.Итог());
     }
 
     /// <summary>Чем кончилось — экрану, один раз.</summary>

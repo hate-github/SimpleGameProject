@@ -427,7 +427,19 @@ public static partial class Конфликт
 
         // ---- стадия 2: дверь ----
         // угроза оружием часто ценнее выстрела (GDD 17)
-        var armed = defenders.Where(d => Таблицы.ОГНЕСТРЕЛ.Contains(d.weapon)
+        // герою это — выбор: показать, в воздух, в человека (`Стычка.У_двери`);
+        // сам собой его ствол никого больше не пугает
+        var о_героя = Округа.У(h) is { } о_г && string.Equals(о_г.герой, target.id, StringComparison.Ordinal) ? о_г : null;
+        if (о_героя is not null && о_героя.стычка.У_двери(h, crew.OrderBy(p => ReferenceEquals(p, leader) ? 0 : 1).ToList(), target))
+        {
+            h.journal.line($"{target.@short} {Util.Vb(target.sex, "вышел")} на площадку со стволом. Разошлись без слова.", 2);
+            foreach (var p in crew.Where(p => p.alive))
+                p.panic = Util.Clamp(p.panic + 8);
+            h.bump("исход_отбился");
+            return ИсходОсады.ОТБИЛСЯ;
+        }
+        var armed = defenders.Where(d => !(о_героя is not null && ReferenceEquals(d, target))
+                                         && Таблицы.ОГНЕСТРЕЛ.Contains(d.weapon)
                                          && d.stock.Взять("патроны", 0.0) > 0).ToList();
         if (armed.Count > 0)
         {

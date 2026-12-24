@@ -232,10 +232,13 @@ public partial class Мир
         return GetWorld3D().DirectSpaceState.IntersectRay(луч).Count == 0;
     }
 
+    /// <summary>Слой того, сквозь что проходят, но не видят: распахнутая чужая дверь.</summary>
+    public const uint СЛОЙ_ЗАСЛОНЯЕТ = 1u << 7;
+
     /// <summary>Видно ли лицо собеседника: стены и двери заслоняют, люди — нет.</summary>
     public bool Лицо_видно(Vector3 глаза, Vector3 лицо)
     {
-        var луч = PhysicsRayQueryParameters3D.Create(глаза, лицо, 1u | СЛОЙ_ДВЕРЕЙ);
+        var луч = PhysicsRayQueryParameters3D.Create(глаза, лицо, 1u | СЛОЙ_ДВЕРЕЙ | СЛОЙ_ЗАСЛОНЯЕТ);
         return GetWorld3D().DirectSpaceState.IntersectRay(луч).Count == 0;
     }
 
