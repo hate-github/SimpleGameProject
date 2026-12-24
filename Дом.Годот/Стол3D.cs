@@ -614,7 +614,7 @@ void fragment() {
 
     /// <summary>Брусок картошки: длинной осью вдоль X места; у каждой стороны (−Z и +Z)
     /// свой прожар. По рёбрам и концам рыжеет раньше.</summary>
-    public void Бруском(int какой, Transform3D место, float длина, float толщина, double низ, double верх)
+    public void Бруском(int какой, Transform3D место, float длина, float толщина, double низ, double верх, float гниль = 0f)
     {
         if (!_готов)
             return;
@@ -635,6 +635,7 @@ void fragment() {
         узел.Transform = место * new Transform3D(Basis.FromScale(new Vector3(длина / 2, толщина / 2, толщина / 2)), Vector3.Zero);
         м.SetShaderParameter(П_НИЗ, (float)низ);
         м.SetShaderParameter(П_ВЕРХ, (float)верх);
+        м.SetShaderParameter(П_ГНИЛЬ, гниль);
         м.SetShaderParameter(П_НОМЕР, (float)какой);
         м.SetShaderParameter(П_ПОЛУОСИ, new Vector3(длина / 2, толщина / 2, толщина / 2));
     }
@@ -683,6 +684,7 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform float heat_low = 0.0;
 uniform float heat_high = 0.0;
+uniform float rotten = 0.0;
 uniform float seed = 0.0;
 uniform vec3 half_size = vec3(0.1, 0.017, 0.017);
 varying vec3 at;
@@ -710,6 +712,9 @@ void fragment() {
     float burnt = smoothstep(0.98, 1.45, heat + (n - 0.5) * 0.3 + rim * 0.12);
     vec3 c = mix(raw, gold, fried);
     c = mix(c, rust, brown * 0.88);
+    // a rotten chip: dark wet blotches the crust does not hide
+    float bad = smoothstep(0.38, 0.55, noise(metre * 34.0 + vec3(seed * 3.1)) + 0.12) * rotten;
+    c = mix(c, vec3(0.085, 0.062, 0.028) * (0.7 + 0.7 * fine), bad * 0.9);
     ALBEDO = mix(c, coal, burnt);
     ROUGHNESS = mix(mix(0.42, 0.30, fried), 0.85, burnt);
     SPECULAR = 0.55;
