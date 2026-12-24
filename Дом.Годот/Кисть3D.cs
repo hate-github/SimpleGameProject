@@ -130,6 +130,43 @@ public partial class Кисть3D : Node3D
             _скелет.SetBonePoseRotation(_полуманжета, покой * Quaternion.Identity.Slerp(к, 0.5f));
     }
 
+    // ---- по кисть ----
+
+    private ShaderMaterial? _тает;
+    private static Shader? _шейдер;
+    private const string ТАЕТ = @"
+shader_type spatial;
+render_mode depth_draw_always, cull_disabled;
+uniform sampler2D tint : source_color, filter_linear_mipmap;
+void fragment() {
+    ALBEDO = texture(tint, UV).rgb;
+    ROUGHNESS = 0.88;
+    if (!FRONT_FACING && UV2.x > 0.30) discard;
+    ALPHA = 1.0 - smoothstep(0.35, 0.95, UV2.x);
+    if (ALPHA < 0.03) discard;      // невидимое тоже пишет глубину и прятало бы донышко
+}";
+
+    /// <summary>Рука без рукава (мини-игры): манжета к концу тает, а не обрывается обрубком.</summary>
+    public void По_кисть()
+    {
+        if (_тает is not null || Сетка(_модель) is not { } сетка)
+            return;
+        _тает = new ShaderMaterial { Shader = _шейдер ??= new Shader { Code = ТАЕТ } };
+        if (сетка.GetActiveMaterial(0) is BaseMaterial3D { AlbedoTexture: { } краска })
+            _тает.SetShaderParameter("tint", краска);
+        сетка.MaterialOverride = _тает;
+    }
+
+    private static MeshInstance3D? Сетка(Node у)
+    {
+        if (у is MeshInstance3D { Mesh: not null } м)
+            return м;
+        foreach (var р in у.GetChildren())
+            if (Сетка(р) is { } найдена)
+                return найдена;
+        return null;
+    }
+
     private static Vector3 В(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
 
     /// <summary>Запястье — в осях родителя узла: сюда приходит рукав.</summary>

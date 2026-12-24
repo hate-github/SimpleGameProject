@@ -205,9 +205,15 @@ public static partial class Проверки
                     отец[Корень((int)углы[t])] = Корень((int)углы[t + 1]);
                     отец[Корень((int)углы[t + 1])] = Корень((int)углы[t + 2]);
                 }
-                int кусков = Enumerable.Range(0, вершин).Select(Корень).Distinct().Count();
-                if (кусков != 1)
-                    плохо.Add($"кисть: `{файл}` из {кусков} кусков — видно, что рука собрана из частей");
+                // второй кусок — донышко манжеты: без него в перчатку, растаявшую у запястья, видно насквозь
+                var куски = Enumerable.Range(0, вершин).GroupBy(Корень).OrderByDescending(к => к.Count()).ToList();
+                if (куски.Count != 2 || куски[1].Any(i => Math.Abs(мест[i * 3 + 2] - 0.0132f) > 0.0005f))
+                    плохо.Add($"кисть: `{файл}` из {куски.Count} кусков, а не из тела и донышка — видно, что рука собрана из частей");
+                // по второй развёртке рука тает в мини-играх: 0 — запястье, 1 — конец манжеты
+                if (атр["TEXCOORD_1"] is not { } тает)
+                    плохо.Add($"кисть: у `{файл}` нет второй развёртки — в мини-играх рука кончается обрубком");
+                else if (Числа(тает.GetValue<int>(), 2) is var т2 && Enumerable.Range(0, вершин).Any(i => Math.Abs(т2[i * 2] - мест[i * 3 + 2] / 0.044f) > 0.01f))
+                    плохо.Add($"кисть: `{файл}` тает не к концу манжеты");
             }
         }
         if (!File.Exists(Path.Combine(руки_п, "Sleeve.glb")) || Glb_части(Path.Combine(руки_п, "Sleeve.glb")) is not { } гр || Рамка_glb(гр, null) is not { } рр)
@@ -218,7 +224,7 @@ public static partial class Проверки
         if (скелеты.TryGetValue(false, out var пр))
         {
             // ---- 2. хват касается рукояти ----
-            foreach (float r in new[] { 0.006f, 0.010f, 0.014f, 0.016f, 0.018f, 0.020f, 0.022f, 0.025f, 0.028f, 0.032f, 0.036f })
+            foreach (float r in new[] { 0.006f, 0.010f, 0.014f, 0.016f, 0.018f, 0.020f, 0.022f, 0.025f, 0.028f, 0.032f, 0.036f, 0.050f, 0.070f })
             {
                 var п = Кисть.Хват(r);
                 for (int f = 0; f < 4; f++)
@@ -231,11 +237,12 @@ public static partial class Проверки
                 var б = пр.Палец(4, п, false);
                 double больш = Просвет(пр, 4, п, false) - r;
                 // на тонкой он лежит поверх сомкнутых пальцев — отсюда просвет
-                if (больш < -0.006 || больш > (r < 0.012f ? 0.019 : 0.012))
+                // (в самом толстом кости не хватает: он лежит на боку банки и входит в неё на толщину кожи)
+                if (больш < (r < 0.06f ? -0.006 : -0.009) || больш > (r < 0.012f ? 0.019 : 0.012))
                     плохо.Add($"кисть: на рукояти в {r * 1000:0} мм большой палец " + (больш < 0 ? "внутри неё" : "отставлен") + $" ({больш * 1000:0.0} мм)");
-                // толстую он обхватывает сбоку: до пальцев не достаёт
-                if (б[3].Z > (r < 0.02f ? -r * 0.2f : r * 0.9f))
-                    плохо.Add($"кисть: на рукояти в {r * 1000:0} мм большой не обхватывает её — кончик с той же стороны, что ладонь");
+                // толстую он обхватывает сбоку: до пальцев не достаёт; банку — со стороны запястья
+                if (r < 0.04f && б[3].Z > (r < 0.02f ? -r * 0.2f : r * 0.9f))
+                    плохо.Add($"кисть: на рукояти в {r * 1000:0} мм большой не обхватывает её — кончик с той же стороны, что ладонь ({б[3].Z * 1000:0} мм)");
                 // кулак по длине рукояти: указательный — у большого (+Y), мизинец — ниже
                 var ряд = Enumerable.Range(0, 4).Select(f => пр.Палец(f, п, false)[1].Y).ToList();
                 if (!(ряд[0] > ряд[1] && ряд[1] > ряд[2] && ряд[2] > ряд[3]) || ряд[0] - ряд[3] is < 0.04f or > 0.09f)
@@ -348,11 +355,9 @@ public static partial class Проверки
         return плохо;
     }
 
-    /// <summary>Толщина модели по X и Z на высотах <paramref name="от"/>…<paramref name="до"/>:
-    /// рёбра треугольников режутся плоскостями, так что сечение есть и там, где вершин нет.</summary>
-    private static (double x, double z)? Вершины_сечения((JsonNode j, byte[] б, int данные) г, double от, double до)
+    /// <summary>Вершины и углы треугольников всех сеток модели.</summary>
+    private static IEnumerable<(float[] мест, int[] углы)> Треугольники_glb((JsonNode j, byte[] б, int данные) г)
     {
-        double x0 = 9, x1 = -9, z0 = 9, z1 = -9;
         foreach (var м in Сетки_glb(г.j, null))
             foreach (var п in м["primitives"]?.AsArray() ?? new JsonArray())
             {
@@ -373,21 +378,29 @@ public static partial class Проверки
                     }
                     return ч;
                 }
-                var (мест, углы) = (В(п["attributes"]!["POSITION"]!.GetValue<int>(), 3), В(ин.GetValue<int>(), 1));
-                for (int t = 0; t + 2 < углы.Length; t += 3)
-                    for (int e = 0; e < 3; e++)
-                    {
-                        int a = (int)углы[t + e] * 3, b = (int)углы[t + (e + 1) % 3] * 3;
-                        for (int s = 0; s <= 4; s++)
-                        {
-                            double y = от + (до - от) * s / 4, ya = мест[a + 1], yb = мест[b + 1];
-                            if (Math.Abs(ya - yb) < 1e-9 || (ya - y) * (yb - y) > 0)
-                                continue;
-                            double д = (y - ya) / (yb - ya), x = мест[a] + (мест[b] - мест[a]) * д, z = мест[a + 2] + (мест[b + 2] - мест[a + 2]) * д;
-                            (x0, x1, z0, z1) = (Math.Min(x0, x), Math.Max(x1, x), Math.Min(z0, z), Math.Max(z1, z));
-                        }
-                    }
+                yield return (В(п["attributes"]!["POSITION"]!.GetValue<int>(), 3), Array.ConvertAll(В(ин.GetValue<int>(), 1), ч => (int)ч));
             }
+    }
+
+    /// <summary>Толщина модели по X и Z на высотах <paramref name="от"/>…<paramref name="до"/>:
+    /// рёбра треугольников режутся плоскостями, так что сечение есть и там, где вершин нет.</summary>
+    private static (double x, double z)? Вершины_сечения((JsonNode j, byte[] б, int данные) г, double от, double до)
+    {
+        double x0 = 9, x1 = -9, z0 = 9, z1 = -9;
+        foreach (var (мест, углы) in Треугольники_glb(г))
+            for (int t = 0; t + 2 < углы.Length; t += 3)
+                for (int e = 0; e < 3; e++)
+                {
+                    int a = углы[t + e] * 3, b = углы[t + (e + 1) % 3] * 3;
+                    for (int s = 0; s <= 4; s++)
+                    {
+                        double y = от + (до - от) * s / 4, ya = мест[a + 1], yb = мест[b + 1];
+                        if (Math.Abs(ya - yb) < 1e-9 || (ya - y) * (yb - y) > 0)
+                            continue;
+                        double д = (y - ya) / (yb - ya), x = мест[a] + (мест[b] - мест[a]) * д, z = мест[a + 2] + (мест[b + 2] - мест[a + 2]) * д;
+                        (x0, x1, z0, z1) = (Math.Min(x0, x), Math.Max(x1, x), Math.Min(z0, z), Math.Max(z1, z));
+                    }
+                }
         return x1 < x0 ? null : (x1 - x0, z1 - z0);
     }
 }

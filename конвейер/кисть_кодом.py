@@ -284,13 +284,35 @@ def затенено(p, n):
     for h, k in ((0.003, 0.9), (0.007, 0.7), (0.013, 0.45)):
         d = np.minimum(*поле(p + n * h))
         а -= k * np.clip((h - d) / h, 0, 1) * 0.5
-    return np.clip(а, 0.35, 1.0)
+    внутри = np.minimum(*поле(p)) < -0.0012   # донышко манжеты
+    return np.where(внутри, 0.8, np.clip(а, 0.35, 1.0))
 
 
 # ---------------------------------------------------------------- сборка
 
+ДНО_ГДЕ, ДНО_ТОЧЕК = 0.30, 28   # где в манжете донышко (доля её длины) и сколько у него углов
+
 def уйти(vec):
     return tuple(float(x) for x in vec)
+
+
+def донышко():
+    """Диск поперёк манжеты: в мини-играх конец её тает, и без него в перчатку видно насквозь."""
+    y, ц = МАНЖЕТА * ДНО_ГДЕ, np.array([0.0005, 0.0, 0.0005])
+    ц[1] = y
+    верш = [ц]
+    for k in range(ДНО_ТОЧЕК):
+        у = 2 * math.pi * k / ДНО_ТОЧЕК
+        куда_ = np.array([math.cos(у), 0.0, math.sin(у)])
+        r = np.arange(0.004, 0.05, 0.0002)
+        f = np.minimum(*поле(ц + куда_ * r[:, None]))
+        верш.append(ц + куда_ * (r[np.argmax(f > -0.0005)]))
+    # лицом — к локтю
+    грани = [(0, 1 + k, 1 + (k + 1) % ДНО_ТОЧЕК) for k in range(ДНО_ТОЧЕК)]
+    a, b, c = (верш[i] for i in грани[0])
+    if np.cross(b - a, c - a)[1] > 0:
+        грани = [г[::-1] for г in грани]
+    return верш, грани
 
 
 def построить():
@@ -315,6 +337,21 @@ def построить():
         p = p - наклон(p) * np.minimum(*поле(p))[:, None] * 0.9
     me.vertices.foreach_set("co", p.ravel())
     me.update()
+    import bmesh
+    б = bmesh.new()
+    б.from_mesh(me)
+    верш, грани = донышко()
+    новые = [б.verts.new(уйти(v)) for v in верш]
+    for г in грани:
+        б.faces.new([новые[i] for i in г])
+    # первым в списке: прозрачная манжета рисуется поверх него, а не вместо
+    б.faces.index_update()
+    всего = len(б.faces)
+    for г in б.faces:
+        г.index = (г.index + len(грани)) % всего
+    б.faces.sort()
+    б.to_mesh(me)
+    б.free()
     # развёртка
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
@@ -325,6 +362,7 @@ def построить():
     me.vertices.foreach_get("co", p)
     p = p.reshape(-1, 3)
     n = наклон(p)
+    n[-1 - ДНО_ТОЧЕК:] = (0.0, -1.0, 0.0)
     me.shade_smooth()
     me.normals_split_custom_set_from_vertices([уйти(x) for x in n])
     print("[кисть] после прореживания", len(me.vertices), "вершин", len(me.polygons), "граней")
@@ -423,7 +461,14 @@ def выгрузить(о, p, левая):
         q = p * np.array([-1.0, 1.0, 1.0])
         о.data.vertices.foreach_set("co", q.ravel())
         о.data.flip_normals()
-        о.data.normals_split_custom_set_from_vertices([уйти(x) for x in наклон(p) * np.array([-1.0, 1.0, 1.0])])
+        о.data.normals_split_custom_set_from_vertices([уйти(x) for x in n * np.array([-1.0, 1.0, 1.0])])
+    # вторая развёртка — далеко ли точка от запястья к концу манжеты (0…1): по ней рука тает в мини-играх
+    if "cuff" not in о.data.uv_layers:
+        тает = о.data.uv_layers.new(name="cuff", do_init=False)
+        кто = np.empty(len(о.data.loops), int)
+        о.data.loops.foreach_get("vertex_index", кто)
+        тает.data.foreach_set("uv", np.stack([p[кто, 1] / МАНЖЕТА, np.zeros(len(кто))], 1).ravel())
+        о.data.uv_layers.active_index = 0
     а = скелет(левая)
     for г in list(о.vertex_groups):
         о.vertex_groups.remove(г)

@@ -200,6 +200,7 @@ public partial class Стол3D : SubViewportContainer
             _масло.Visible = false;
         foreach (var м in _модели.Values)
             м.занято = 0;
+        _правых = _левых = 0;
     }
 
     /// <summary>Кончить кадр: что не поставлено в этом кадре — спрятать.</summary>
@@ -223,6 +224,50 @@ public partial class Стол3D : SubViewportContainer
         for (int i = _брусков; i < _бруски.Count; i++)
             _бруски[i].узел.Visible = false;
         Стволы_кончить();
+        for (int i = _правых; i < _правые.Count; i++)
+            _правые[i].узел.Visible = false;
+        for (int i = _левых; i < _левые.Count; i++)
+            _левые[i].узел.Visible = false;
+    }
+
+    // ---- руки ----
+
+    private sealed class Рука3D
+    {
+        public Кисть3D узел = null!;
+        public ПозаКисти поза;
+    }
+
+    private readonly List<Рука3D> _правые = new(), _левые = new();
+    private int _правых, _левых;
+    /// <summary>За сколько секунд пальцы переходят из хвата в хват.</summary>
+    private const float ПАЛЬЦЫ_С = 0.07f;
+
+    /// <summary>Кисть героя на доске (`РукаСценки`): появилась — сразу в позе, меняет хват —
+    /// пальцы переходят, а не скачут; держит — чуть живёт. Рукава за ней нет.</summary>
+    public void Рукой(Transform3D т, in ПозаКисти поза, bool левая, Vector3 к_локтю)
+    {
+        if (!_готов)
+            return;
+        var пул = левая ? _левые : _правые;
+        int i = левая ? _левых++ : _правых++;
+        if (i == пул.Count)
+        {
+            if (Кисть3D.Создать(левая, поза) is not { } новая)
+                return;
+            новая.Visible = false;
+            новая.По_кисть();
+            _доска.AddChild(новая);
+            пул.Add(new Рука3D { узел = новая, поза = поза });
+        }
+        else if (i > пул.Count)
+            return;
+        var р = пул[i];
+        р.поза = р.узел.Visible ? ПозаКисти.Между(р.поза, поза, 1f - Mathf.Exp(-(float)GetProcessDeltaTime() / ПАЛЬЦЫ_С)) : поза;
+        р.узел.Visible = true;
+        р.узел.Transform = т;
+        р.узел.Поставить(Кисть.Живая(р.поза, Time.GetTicksMsec() * 0.001f));
+        р.узел.Локоть(к_локтю);
     }
 
     // ---- модели ----
