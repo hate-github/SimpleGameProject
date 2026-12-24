@@ -111,7 +111,7 @@ public static partial class Проверки
         // квартиру отсутствующего не осаждают
         {
             var (h, я, о) = Жизнь();
-            var налётчик = h.others(я).Where(p => p.здесь()).OrderBy(p => p.id, StringComparer.Ordinal).First();
+            var налётчик = h.others(я).Where(p => p.здесь() && Открывает_(h, p)).OrderBy(p => p.id, StringComparer.Ordinal).First();
             налётчик.normalcy = 0;
             налётчик.panic = 100;
             налётчик.stock["еда"] = 0;
@@ -136,7 +136,7 @@ public static partial class Проверки
         {
             var (h, я, о) = Жизнь();
             о.участок!.Пришёл(я);
-            var вор = h.others(я).Where(p => p.здесь()).OrderBy(p => p.id, StringComparer.Ordinal).First();
+            var вор = h.others(я).Where(p => p.здесь() && Открывает_(h, p)).OrderBy(p => p.id, StringComparer.Ordinal).First();
             я.shelter["дверь"] = 3;
             я.weapon = Оружие.ПИСТОЛЕТ;
             я.stock["патроны"] = 5;

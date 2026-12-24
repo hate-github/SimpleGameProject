@@ -47,7 +47,7 @@ public static partial class Проверки
             if (Знакомство.Знает(h, я, с))
                 плохо.Add($"новый человек уже знает, как зовут {с.id}");
         var она = чужие.First(p => p.sex == "ж");
-        var он = чужие.First(p => p.sex == "м");
+        var он = чужие.First(p => p.sex == "м" && Открывает_(h, p));
         var падежи = new (NPC кто, string падеж, string ждём)[]
         {
             (она, "short", $"соседка из кв.{она.apt}"),

@@ -57,6 +57,9 @@ public static partial class Конфликт
         var b = h.B;
         double p = theft_chance(h, thief, target);
         var пусто = Словари.Строкой<double>();
+        // к затворнику не влезть, и сам он никуда не лезет (только в игре, `Затворник`)
+        if (Затворник.Отрезан(h, thief, target))
+            return (ИсходКражи.ОТПУГНУЛИ, пусто);
 
         thief.bump("попыток_кражи");
         h.bump("попыток_кражи");

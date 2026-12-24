@@ -48,7 +48,7 @@ public static partial class Проверки
         var (прогон, сеанс) = Дом_героя(3);
         var h = прогон.h;
         var я = h.people[Герой.ID];
-        var чужие = h.others(я).Where(p => p.здесь() && string.IsNullOrEmpty(p.living_with) && p.guests.Count == 0)
+        var чужие = h.others(я).Where(p => p.здесь() && Открывает_(h, p) && string.IsNullOrEmpty(p.living_with) && p.guests.Count == 0)
                      .OrderBy(p => p.apt).ToList();
         int было = сеанс.СтрокВЛенте;
         List<СтрокаЛенты> Новые()

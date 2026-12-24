@@ -41,6 +41,9 @@ public static partial class Площадка
         var ждут = ждут_приговора(h);
         foreach (var p in h.others(npc))
         {
+            // затворника (только в игре, `Затворник`) из-за двери не вытащить
+            if (Округа.У(h)?.Затворник(p.id) == true)
+                continue;
             double w = 0.0;
             if (p.раскрыт)
                 w += 3.0;

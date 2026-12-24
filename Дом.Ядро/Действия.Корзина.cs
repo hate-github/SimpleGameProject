@@ -61,6 +61,7 @@ public sealed class Корзина
 {
     private readonly House h;
     private readonly NPC npc;
+    private readonly bool _взаперти;          // сам затворник (только в игре)
     private readonly Баланс b;
     private readonly Словарь<string, double> lim_day;
     private readonly Словарь<string, double> lim_pair;
@@ -90,6 +91,7 @@ public sealed class Корзина
         lim_day = b.Таблица("лимит_в_день");
         lim_pair = b.Таблица("лимит_на_пару_в_день");
         this.с = с;
+        _взаперти = Округа.У(h)?.Затворник(npc.id) == true;
         разбирать = (npc.решающий as Решающий)?.разбирает ?? false;
     }
 
@@ -117,6 +119,15 @@ public sealed class Корзина
                     string? мерка = null, object? детали_ = null)
     {
         string м = мерка ?? key;
+        // запертая дверь затворника (только в игре, `Затворник`): к нему не
+        // собираются, а он не собирается за порог
+        if (_взаперти && Каталог.ВЫХОД_НА_ПЛОЩАДКУ.Contains(key)
+            || _взаперти && string.Equals(key, "уйти", StringComparison.Ordinal)
+            || target is NPC к_кому && Затворник.Отрезан(h, npc, к_кому))
+        {
+            _отказ(key, target, "заперто");
+            return;
+        }
         // характер: личные пунктики и собственная мерка этого поступка.
         // Запрет и склонность входят по-разному, и это не украшение.
         // «Не терплю воровство» обязано уметь остановить руку — значит,

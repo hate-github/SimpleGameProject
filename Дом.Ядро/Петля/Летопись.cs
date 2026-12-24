@@ -151,6 +151,11 @@ public sealed class Летопись
     /// нарастает (ГДД 4). Нет — пусто.</summary>
     public string? Новости(int день) => _новости.TryGetValue(день, out var н) ? н : null;
 
+    private readonly List<string> _затворники = new();
+
+    /// <summary>Кто сидит за своей дверью с начала каждой жизни (`Затворник`).</summary>
+    public IReadOnlyList<string> затворники => _затворники;
+
     private readonly List<Знаток> _знатоки = new();
 
     /// <summary>Кто из жильцов что знает о мире и рассказывает по ступеням.</summary>
@@ -417,6 +422,14 @@ public sealed class Летопись
         if (корень.TryGetProperty("новости", out var нв))
             foreach (var x in нв.EnumerateObject())
                 л._новости[int.Parse(x.Name, System.Globalization.CultureInfo.InvariantCulture)] = x.Value.GetString()!;
+        if (корень.TryGetProperty("затворники", out var зт))
+            foreach (var x in зт.EnumerateArray())
+            {
+                string кто = x.GetString()!;
+                if (кто.Length == 0 || л._затворники.Contains(кто))
+                    throw new InvalidDataException("мир.json: «затворники» — id жильцов, каждый по разу");
+                л._затворники.Add(кто);
+            }
         if (корень.TryGetProperty("знатоки", out var зн))
             foreach (var x in зн.EnumerateArray())
                 л._знатоки.Add(new Знаток(x.GetProperty("кто").GetString()!,
