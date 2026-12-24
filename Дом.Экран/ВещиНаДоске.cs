@@ -306,6 +306,35 @@ public static class ВещиНаДоске
         return б with { начало = П(x, y, h) - б.Точка((р.мин + р.макс) / 2) };
     }
 
+    /// <summary>
+    /// Рука с рукавом (24.12, пересмотр мини-игр, правило 6: «руки держат инструмент»):
+    /// тот же кулак вокруг оси (<paramref name="dx"/>, <paramref name="dy"/>), но запястье —
+    /// к игроку, в сторону (<paramref name="кx"/>, <paramref name="кy"/>) поля и вверх, —
+    /// у `Кулак` оно смотрело в глаза обрубком. Рукав — от запястья (`Запястье_руки`).
+    /// </summary>
+    public static Место? Рукой(Рамка р, float x, float y, float h, float dx, float dy, float длина, float кx, float кy)
+    {
+        var d = Д(dx, dy);
+        if (р.размер.Y < 1e-4f || d.LengthSquared() < 1e-10f)
+            return null;
+        d = Vector3.Normalize(d);
+        var к = Д(кx, кy) is { } пол && пол.LengthSquared() > 1e-10f ? Vector3.Normalize(пол) + Vector3.UnitZ * ПОДЪЁМ_РУКИ : Vector3.UnitZ;
+        к -= d * Vector3.Dot(к, d);                                    // запястье поперёк того, что держат
+        if (к.LengthSquared() < 1e-6f)
+            return null;
+        к = Vector3.Normalize(к);
+        float м = длина / р.размер.Y;
+        var б = new Место(Vector3.Cross(d, к) * м, d * м, к * м, Vector3.Zero);
+        return б with { начало = П(x, y, h) - б.Точка((р.мин + р.макс) / 2) };
+    }
+
+    /// <summary>Насколько рука поднимается от доски к плечу (на единицу к игроку).</summary>
+    public const float ПОДЪЁМ_РУКИ = 0.45f;
+
+    /// <summary>Запястье руки, поставленной `Рукой`, и куда от него рукав.</summary>
+    public static (Vector3 где, Vector3 куда) Запястье_руки(Рамка р, Место м)
+        => (м.Точка(new Vector3(Хват.ЗАПЯСТЬЕ.x, (р.мин.Y + р.макс.Y) / 2, р.макс.Z)), Vector3.Normalize(м.Z));
+
     /// <summary>Ножовка боком: середина зубьев — в (x, y) поля (в пропиле зубья
     /// там, где пилят, — у руки), полотно — по x поля, рукоять вправо, зубья вниз;
     /// полотно длиной `НОЖОВКА_ДЛИНА`, на высоте <paramref name="h"/>.</summary>

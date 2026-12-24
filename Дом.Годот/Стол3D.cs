@@ -92,7 +92,7 @@ public partial class Стол3D : SubViewportContainer
     private readonly Dictionary<string, Модели> _модели = new(System.StringComparer.Ordinal);
 
     /// <summary>Фигур в кадре — сколько поставлено (проба).</summary>
-    public int Фигур => _занято[0] + _занято[1] + _занято[2] + _занято[3] + _тел + _ломоть;
+    public int Фигур => _занято[0] + _занято[1] + _занято[2] + _занято[3] + _тел + _ломоть + _клубней;
 
     /// <summary>Моделей в кадре — по файлу (проба).</summary>
     public string Моделей()
@@ -185,6 +185,7 @@ public partial class Стол3D : SubViewportContainer
         System.Array.Clear(_занято);
         _тел = 0;
         _ломоть = 0;
+        _клубней = 0;
         foreach (var м in _модели.Values)
             м.занято = 0;
     }
@@ -205,6 +206,8 @@ public partial class Стол3D : SubViewportContainer
             _телом[i].Visible = false;
         for (int i = _ломоть; i < _ломти.Count; i++)
             _ломти[i].узел.Visible = false;
+        for (int i = _клубней; i < _клубни.Count; i++)
+            _клубни[i].узел.Visible = false;
     }
 
     // ---- модели ----
@@ -446,6 +449,243 @@ void fragment() {
             };
         }
         return м;
+    }
+
+    // ---- клубень, который чистят (24.12, пересмотр мини-игр 2.1) ----
+
+    /// <summary>Каков клубень сейчас: сколько снято с каждой полосы от её начала, где
+    /// островки, гнилой ли и вырезано ли пятно; <paramref name="номер"/> — своя форма.</summary>
+    public readonly record struct Клубень(int номер, Vector3 полуоси, float[] снято, float[] островки, bool гнилой, bool вырезан, Color кожура, Color мякоть);
+
+    private readonly List<(MeshInstance3D узел, ShaderMaterial м)> _клубни = new();
+    private readonly Dictionary<int, ArrayMesh> _клубнем = new();
+    private Shader? _чищеный;
+    private int _клубней;
+    private static readonly StringName П_ПОЛОС = "cut", П_ОСТРОВ = "weak", П_ГНИЛЬ = "rotten", П_ДЫРА = "hole", П_КОЖА = "skin_col", П_МЯКОТЬ = "flesh_col",
+                                       П_ПОЛУОСИ = "half_size", П_НОМЕР = "seed";
+
+    /// <summary>Клубень длинной осью вдоль Y места: кожура с глазками, снятые полосы —
+    /// плоскими гранями, как после ножа, с рваным краем.</summary>
+    public void Клубнем(Клубень к, Transform3D место)
+    {
+        if (!_готов)
+            return;
+        if (!_клубнем.TryGetValue(к.номер, out var сетка))
+            _клубнем[к.номер] = сетка = Клубнем_сеткой(к.номер);
+        if (_клубней == _клубни.Count)
+        {
+            _чищеный ??= new Shader { Code = ЧИЩЕНЫЙ };
+            var н = new MeshInstance3D();
+            var м_ = new ShaderMaterial { Shader = _чищеный };
+            н.MaterialOverride = м_;
+            _доска.AddChild(н);
+            _клубни.Add((н, м_));
+        }
+        var (узел, м) = _клубни[_клубней++];
+        узел.Visible = true;
+        узел.Mesh = сетка;
+        узел.Transform = место * new Transform3D(Basis.Identity.Scaled(к.полуоси), Vector3.Zero);
+        м.SetShaderParameter(П_ПОЛОС, к.снято);
+        м.SetShaderParameter(П_ОСТРОВ, к.островки);
+        м.SetShaderParameter(П_ГНИЛЬ, к.гнилой ? 1f : 0f);
+        м.SetShaderParameter(П_ДЫРА, к.вырезан ? 1f : 0f);
+        м.SetShaderParameter(П_КОЖА, к.кожура);
+        м.SetShaderParameter(П_МЯКОТЬ, к.мякоть);
+        м.SetShaderParameter(П_ПОЛУОСИ, к.полуоси);
+        м.SetShaderParameter(П_НОМЕР, (float)к.номер);
+    }
+
+    /// <summary>Шар радиусом 1 с буграми: у каждого номера свои.</summary>
+    private static ArrayMesh Клубнем_сеткой(int номер)
+    {
+        const int КРУГОМ = 48, ВДОЛЬ = 32;
+        Vector3 Точка(int i, int k)
+        {
+            float ш = Mathf.Pi * i / ВДОЛЬ, а = Mathf.Tau * (k % КРУГОМ) / КРУГОМ;
+            var н = new Vector3(Mathf.Sin(ш) * Mathf.Sin(а), Mathf.Cos(ш), Mathf.Sin(ш) * Mathf.Cos(а));
+            float бугор = 0.05f * Mathf.Sin(2.1f * н.X + 3.3f * н.Y + номер * 1.9f) + 0.035f * Mathf.Sin(4.2f * н.Z - 2.7f * н.Y + номер * 3.1f);
+            float тоньше = 1f - 0.07f * н.Y * Mathf.Sin(номер * 2.3f + 1f);      // один конец чуть уже
+            return new Vector3(н.X * тоньше, н.Y, н.Z * тоньше) * (1f + бугор * Mathf.Sin(ш));
+        }
+        var ст = new SurfaceTool();
+        ст.Begin(Mesh.PrimitiveType.Triangles);
+        ст.SetSmoothGroup(0);
+        for (int i = 0; i < ВДОЛЬ; i++)
+            for (int k = 0; k < КРУГОМ; k++)
+                foreach (var (ii, kk) in new[] { (i, k), (i, k + 1), (i + 1, k + 1), (i, k), (i + 1, k + 1), (i + 1, k) })
+                    ст.AddVertex(Точка(ii, kk));
+        ст.GenerateNormals();
+        return ст.Commit();
+    }
+
+    // полоса k смотрит вверх, когда клубень повёрнут на k шестых вокруг длинной оси;
+    // полосы 3…5 чистят с другого конца (клубень перевёрнут). Гниль — на полосе 3:
+    // её чистят последней и держат к себе.
+    private const string ЧИЩЕНЫЙ = @"
+shader_type spatial;
+render_mode cull_disabled;
+uniform float cut[6];
+uniform float weak[6];
+uniform float rotten = 0.0;
+uniform float hole = 0.0;
+uniform vec3 skin_col : source_color;
+uniform vec3 flesh_col : source_color;
+uniform vec3 half_size = vec3(0.19, 0.27, 0.17);
+uniform float seed = 0.0;
+varying vec3 at;
+
+float hash(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72)) + seed) * 43758.55); }
+float noise(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+void vertex() { at = VERTEX; }
+void fragment() {
+    vec3 p = floor(at * 46.0) / 46.0;
+    float n = noise(p * 5.0), fine = noise(p * 17.0);
+    float turn = atan(p.x, p.z) + (n - 0.5) * 0.16;
+    float strip = mod(floor(-turn / 1.0472 + 0.5), 6.0);
+    int k = int(strip);
+    float along = 0.5 - 0.5 * p.y;
+    if (k > 2) { along = 1.0 - along; }
+    along += (fine - 0.5) * 0.05;
+    float bare = cut[k] > 0.002 && along < cut[k] ? 1.0 : 0.0;
+    if (weak[k] > 0.5 && noise(p * vec3(9.0, 5.0, 9.0) + 3.0) > 0.52) { bare = 1.0; }
+
+    // peel: dusty, speckled, with eyes
+    vec3 skin = skin_col * (0.72 + 0.5 * n) * (0.9 + 0.2 * fine);
+    float speck = step(0.8, hash(floor(at * 30.0)));
+    skin = mix(skin, skin_col * 0.55, speck * 0.6);
+    float eye = smoothstep(0.80, 0.86, noise(at * vec3(3.1, 4.3, 3.1) + 11.0));
+    skin = mix(skin, skin_col * 0.35, eye);
+    // flesh: planed by the knife, faint streaks along the cut
+    vec3 flesh = flesh_col * (0.93 + 0.09 * noise(p * vec3(14.0, 2.5, 14.0)));
+    float edge = abs(fract(-turn / 1.0472 + 0.5) - 0.5) * 2.0;
+    flesh *= 1.0 - 0.22 * smoothstep(0.80, 1.0, edge);
+    flesh = mix(flesh, skin_col * 0.6, eye * 0.55);
+
+    // rot: a soft brown patch on the strip peeled last, and grey bruises over the peel
+    vec3 d = (at - vec3(0.0, -0.11, -0.97)) * vec3(1.0, 0.85, 0.5);
+    float far = length(d) + (n - 0.5) * 0.16;
+    float bad = rotten * (1.0 - smoothstep(0.30, 0.42, far));
+    float deep = rotten * (1.0 - smoothstep(0.10, 0.30, far));
+    float bruise = rotten * smoothstep(0.50, 0.66, noise(at * 2.6 + 5.0));
+    skin = mix(skin, vec3(0.13, 0.11, 0.09), max(bad * 0.85, bruise * 0.6));
+    flesh = mix(flesh, vec3(0.42, 0.29, 0.14), bruise * 0.25);
+    vec3 rot = mix(vec3(0.36, 0.22, 0.10), vec3(0.07, 0.05, 0.04), deep);
+    rot = mix(rot, vec3(0.42, 0.45, 0.38), deep * step(0.72, fine));
+    if (hole > 0.5) {
+        float rim = smoothstep(0.30, 0.34, far) * (1.0 - smoothstep(0.38, 0.44, far));
+        rot = flesh_col * mix(0.62, 0.86, smoothstep(0.0, 0.36, far));
+        flesh = mix(flesh, flesh_col * 1.04, rim);
+    }
+    flesh = mix(flesh, rot, bad);
+
+    ALBEDO = mix(skin, flesh, bare);
+    ROUGHNESS = mix(0.95, 0.5, bare);
+    SPECULAR = mix(0.15, 0.45, bare);
+    if (bare > 0.5) {
+        // a planed facet: flat across the strip, bent along the tuber
+        float mid = -strip * 1.0472;
+        vec3 flat_n = vec3(sin(mid) * 0.95, p.y * 0.55, cos(mid) * 0.95);
+        if (hole > 0.5 && bad > 0.4) { flat_n -= vec3(d.x, d.y, 0.0) * 2.4; }
+        vec3 seen = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(flat_n / half_size, 0.0)).xyz);
+        NORMAL = normalize(mix(NORMAL, seen, 0.9));
+    }
+}";
+
+    /// <summary>Лента кожуры кольцом: <paramref name="доля"/> длины полной полосы;
+    /// начало — в нуле места, вьётся вокруг +X, уходя вдоль неё. Снаружи — кожура
+    /// с крапинами, изнутри — мякоть. Сетки — по двенадцатым долям, строятся раз.</summary>
+    public void Лентой(int какая, float доля, Transform3D место, Color снаружи, Color изнутри)
+    {
+        int n = Mathf.Clamp(Mathf.CeilToInt(доля * 12f), 0, 12);
+        if (!_готов || n == 0)
+            return;
+        string имя = System.FormattableString.Invariant($"лента|{какая % 4}|{n}");
+        if (!_тела.TryGetValue(имя, out var сетка))
+            _тела[имя] = сетка = Лентой_сеткой(какая % 4, n / 12f);
+        if (_тел == _телом.Count)
+        {
+            var н = new MeshInstance3D();
+            _доска.AddChild(н);
+            _телом.Add(н);
+        }
+        var м = _телом[_тел++];
+        м.Visible = true;
+        м.Mesh = сетка;
+        м.Transform = место;
+        м.SetSurfaceOverrideMaterial(0, Лентой_цвет(снаружи, true));
+        м.SetSurfaceOverrideMaterial(1, Лентой_цвет(изнутри, false));
+    }
+
+    /// <summary>Кожура — с крапинами; изнанка чуть светится сама: внутри завитка
+    /// темно, и жёлтое выходило болотным (проба).</summary>
+    private StandardMaterial3D Лентой_цвет(Color ц, bool кожура)
+    {
+        string к = (кожура ? "лента" : "изнанка") + ц_ключ(ц);
+        if (_срезы.TryGetValue(к, out var м))
+            return м;
+        м = new StandardMaterial3D { AlbedoColor = ц, Roughness = 0.85f, CullMode = BaseMaterial3D.CullModeEnum.Back };
+        if (кожура)
+        {
+            var и = Image.CreateEmpty(48, 16, false, Image.Format.Rgb8);
+            for (int x = 0; x < 48; x++)
+                for (int y = 0; y < 16; y++)
+                {
+                    uint ш = unchecked((uint)(x * 73856093 ^ y * 19349663) * 2654435761u) >> 24;
+                    и.SetPixel(x, y, Colors.White * (ш > 236 ? 0.45f : 0.82f + 0.18f * (ш % 7) / 6f));
+                }
+            м.AlbedoTexture = ImageTexture.CreateFromImage(и);
+            м.TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest;
+        }
+        else
+        {
+            м.EmissionEnabled = true;
+            м.Emission = ц;
+            м.EmissionEnergyMultiplier = 0.35f;
+        }
+        return _срезы[к] = м;
+    }
+
+    private static ArrayMesh Лентой_сеткой(int какая, float доля)
+    {
+        const int ЗВЕНЬЕВ = 48;
+        const float ТОЛСТА = 0.004f;
+        (Vector3 где, Vector3 вбок, Vector3 нар) Звено(float s)
+        {
+            float а = s * Mathf.Tau * (1.05f + 0.13f * какая), r = 0.068f - 0.016f * s - 0.004f * какая;
+            var где = new Vector3((0.05f + 0.02f * какая) * s, r * Mathf.Sin(а), r * (1f - Mathf.Cos(а)));
+            var нар = new Vector3(0, Mathf.Sin(а), -Mathf.Cos(а));
+            float шир = (0.030f + 0.005f * Mathf.Sin(s * 19f + какая * 2f)) * Mathf.Min(1f, 0.25f + 7f * Mathf.Min(s, доля - s));
+            return (где, new Vector3(шир, 0, 0), нар);
+        }
+        var сетка = new ArrayMesh();
+        foreach (float сторона in new[] { 1f, -1f })
+        {
+            var ст = new SurfaceTool();
+            ст.Begin(Mesh.PrimitiveType.Triangles);
+            for (int i = 0; i < ЗВЕНЬЕВ; i++)
+            {
+                float s0 = доля * i / ЗВЕНЬЕВ, s1 = доля * (i + 1) / ЗВЕНЬЕВ;
+                var (а, ав, ан) = Звено(s0);
+                var (б, бв, бн) = Звено(s1);
+                var (ас, бс) = (а + ан * ТОЛСТА / 2 * сторона, б + бн * ТОЛСТА / 2 * сторона);
+                var четыре = new[] { (ас - ав, ан, s0, 0f), (ас + ав, ан, s0, 1f), (бс + бв, бн, s1, 1f), (бс - бв, бн, s1, 0f) };
+                // лицо — по часовой: снаружи в одну сторону, изнутри в другую
+                foreach (int k in сторона > 0 ? new[] { 0, 1, 2, 0, 2, 3 } : new[] { 0, 2, 1, 0, 3, 2 })
+                {
+                    var (т, н, u, v) = четыре[k];
+                    ст.SetNormal(н * сторона);
+                    ст.SetUV(new Vector2(u * 2f, v));
+                    ст.AddVertex(т);
+                }
+            }
+            ст.Commit(сетка);
+        }
+        return сетка;
     }
 
     // ---- ломтик на сковороде (24.12, пересмотр мини-игр 2.4; автор: «игра не должна
