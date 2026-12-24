@@ -80,7 +80,9 @@ public partial class Мир
     private StaticBody3D Г_твёрдо(Material м, Vector3 размер, Vector3 где, bool видно = true)
     {
         var т = new StaticBody3D { Position = где };
-        if (видно)
+        if (видно && _слои is not null)
+            Г_слой(м, размер, где);
+        else if (видно)
             т.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = размер }, MaterialOverride = м });
         т.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = размер } });
         _г_куда!.AddChild(т);
@@ -139,17 +141,24 @@ public partial class Мир
             _г_куда = узел;
             _снаружи_города.Clear();
             var участок = участки[м.номер - 1];
-            if (город.Дома(квартал).FirstOrDefault(д => д.номер == м.номер) is { } дом)
+            if (город.Дома(квартал).FirstOrDefault(д => д.номер == м.номер) is { } от_зерна)
             {
+                var дом = город.Сегодня(квартал, от_зерна);          // двери — какими их застал
                 _дома_города[м.номер] = узел.Transform;
                 Подъезд_города(дом, О, м.номер == 1 ? Г_КРЫЛО : 0);
                 foreach (var кв in дом.квартиры)
+                {
                     Квартира_города(город.данные, квартал, дом, кв, О);
+                    if (город.Обчистили(квартал, дом.номер, кв.номер))
+                        Раскидано(город.данные.планировки[кв.план], кв, дом.номер, О);
+                }
+                if (город.Натоптано(квартал, дом.номер))
+                    Натоптать(м);
                 _внутри_строений["город" + м.номер] = узел.Transform
                     * new Aabb(О(-ПланДвора.ПОЛДОМА, -0.5f, ПланДвора.ВГЛУБЬ), new Vector3(2 * ПланДвора.ПОЛДОМА, дом.этажей * Г_ЭТАЖ + 0.5f, ПланДвора.ВГЛУБЬ + 0.25f));
             }
             else
-                Закрытый_дом(м.номер, участок.дом, город.данные.этажей, О);
+                Закрытый_дом(м.номер, участок.дом, город.данные.этажей, (float)город.Огни(), О);
             Адрес_дома(город.данные.кварталы[квартал].имя, м.номер, О);
             Снаружи_сплавить(узел);
         }
@@ -170,6 +179,80 @@ public partial class Мир
             ст.Begin(Mesh.PrimitiveType.Triangles);
         }
         Короб(ст, где, размер);
+    }
+
+    // Нутро — тоже: узлами в квартире было под двести сеток, и видеокарта принимала
+    // двор секундами. Слой — вещество в клетке три на три с половиной метра: одной сеткой
+    // на квартиру нельзя, к сетке движок пускает не больше восьми ламп.
+    private Dictionary<(int, int, Material), Слой>? _слои;
+    private readonly Dictionary<(Color, float, float), Material> _гладкие = new();
+
+    /// <summary>Коробки одного вещества: вершины копятся здесь и уходят движку разом
+    /// (`SurfaceTool.AppendFrom` на каждую коробку спрашивает её сетку у видеокарты).</summary>
+    private sealed class Слой
+    {
+        private readonly List<Vector3> _вершины = new(), _нормали = new();
+        private readonly List<int> _порядок = new();
+
+        public void Короб(Basis поворот, Vector3 размер, Vector3 где)
+        {
+            var п = размер / 2;
+            for (int ось = 0; ось < 3; ось++)
+                foreach (int бок in new[] { -1, 1 })
+                {
+                    var (н, а, б) = (Vector3.Zero, Vector3.Zero, Vector3.Zero);
+                    н[ось] = бок;
+                    а[(ось + 1) % 3] = п[(ось + 1) % 3] * бок;          // обход — по часовой, глядя снаружи
+                    б[(ось + 2) % 3] = п[(ось + 2) % 3];
+                    int с = _вершины.Count;
+                    var лицо = н * п[ось];
+                    foreach (var угол in new[] { лицо - а - б, лицо - а + б, лицо + а + б, лицо + а - б })
+                    {
+                        _вершины.Add(где + поворот * угол);
+                        _нормали.Add(поворот * н);
+                    }
+                    _порядок.AddRange(new[] { с, с + 1, с + 2, с, с + 2, с + 3 });
+                }
+        }
+
+        public ArrayMesh Сетка()
+        {
+            var части = new Godot.Collections.Array();
+            части.Resize((int)Mesh.ArrayType.Max);
+            части[(int)Mesh.ArrayType.Vertex] = _вершины.ToArray();
+            части[(int)Mesh.ArrayType.Normal] = _нормали.ToArray();
+            части[(int)Mesh.ArrayType.Index] = _порядок.ToArray();
+            var сетка = new ArrayMesh();
+            сетка.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, части);
+            return сетка;
+        }
+    }
+
+    /// <summary>Гладкое вещество — одно на цвет: у каждого окна своя «рама» значила бы свою сетку.</summary>
+    private Material Гладкое(Material м)
+        => м is StandardMaterial3D { AlbedoTexture: null, EmissionEnabled: false, Transparency: BaseMaterial3D.TransparencyEnum.Disabled } с
+            ? _гладкие.TryGetValue((с.AlbedoColor, с.Roughness, с.Metallic), out var г) ? г : _гладкие[(с.AlbedoColor, с.Roughness, с.Metallic)] = м
+            : м;
+
+    /// <summary>Коробка без своего узла: ляжет в общую сетку (`Слои_положить`).</summary>
+    private void Г_слой(Material м, Vector3 размер, Vector3 где, float рыск = 0)
+    {
+        if (_слои is null || м == _окно_города)                      // на окне — картинка по развёртке
+        {
+            Г_вид(м, размер, где).RotationDegrees = new Vector3(0, рыск, 0);
+            return;
+        }
+        var к = (Mathf.RoundToInt(где.X / 3.5f), Mathf.RoundToInt(где.Z / 3f), Гладкое(м));
+        if (!_слои.TryGetValue(к, out var слой))
+            _слои[к] = слой = new Слой();
+        слой.Короб(new Basis(Vector3.Up, Mathf.DegToRad(рыск)), размер, где);
+    }
+
+    private static void Слои_положить(Node3D куда, Dictionary<(int, int, Material), Слой> слои)
+    {
+        foreach (var ((_, _, м), слой) in слои)
+            куда.AddChild(new MeshInstance3D { Name = "слой", Mesh = слой.Сетка(), MaterialOverride = м });
+        слои.Clear();
     }
 
     private void Снаружи_сплавить(Node3D дом)
@@ -284,7 +367,7 @@ public partial class Мир
 
     /// <summary>Глухой дом: тело, окна и подъезд, по которому видно, почему нет хода:
     /// выгорел, вход завалило, дверь заварена — или внутри живут.</summary>
-    private void Закрытый_дом(int номер, СостояниеДома дом, int этажей, Func<float, float, float, Vector3> О)
+    private void Закрытый_дом(int номер, СостояниеДома дом, int этажей, float огни, Func<float, float, float, Vector3> О)
     {
         var ж = new System.Random(номер * 37 + (int)дом);
         float ш = ПланДвора.ПОЛДОМА, верх = этажей * Г_ЭТАЖ;
@@ -305,7 +388,8 @@ public partial class Мир
                 float y = э * Г_ЭТАЖ + ПланКвартиры.ОКНО_НИЗ + ПланКвартиры.ОКНО_ВЫСОТА / 2;
                 if (!горел)
                 {
-                    bool свет = дом == СостояниеДома.ЖИВУТ && ж.Next(3) == 0;
+                    // к концу метели огней меньше, но одно окно горит, пока живут
+                    bool свет = дом == СостояниеДома.ЖИВУТ && (ж.NextDouble() < 0.4 * огни || э == 1 && x is > 2f and < 3f);
                     Окно_снаружи(О, x, y, false, свет);
                     continue;
                 }
@@ -602,6 +686,7 @@ public partial class Мир
         корпус.AddChild(нутро);
         _нутро_города[ключ] = нутро;
         _г_куда = нутро;
+        var слои = _слои = new Dictionary<(int, int, Material), Слой>();
         try
         {
             var жребий = new System.Random(дом.номер * 100 + кв.номер * 7 + кв.план.Length * 31 + кв.уклад.Length);
@@ -616,9 +701,9 @@ public partial class Мир
                 float в = Г_ПОТОЛОК - ПланКвартиры.ПРОЁМ_ВЫСОТА, т = ПланКвартиры.СТЕНА, пр = ПланКвартиры.ПРОЁМ;
                 Г_твёрдо(стена, поперёк ? new Vector3(т, в, пр) : new Vector3(пр, в, т), К((float)x, ПланКвартиры.ПРОЁМ_ВЫСОТА + в / 2, (float)z));
                 foreach (float к in new[] { -1f, 1f })                // косяки
-                    Г_вид(плинтус, поперёк ? new Vector3(т + 0.05f, ПланКвартиры.ПРОЁМ_ВЫСОТА, 0.05f) : new Vector3(0.05f, ПланКвартиры.ПРОЁМ_ВЫСОТА, т + 0.05f),
+                    Г_слой(плинтус, поперёк ? new Vector3(т + 0.05f, ПланКвартиры.ПРОЁМ_ВЫСОТА, 0.05f) : new Vector3(0.05f, ПланКвартиры.ПРОЁМ_ВЫСОТА, т + 0.05f),
                           К((float)x + (поперёк ? 0 : к * пр / 2), ПланКвартиры.ПРОЁМ_ВЫСОТА / 2, (float)z + (поперёк ? к * пр / 2 : 0)));
-                Г_вид(плинтус, поперёк ? new Vector3(т + 0.05f, 0.05f, пр + 0.05f) : new Vector3(пр + 0.05f, 0.05f, т + 0.05f),
+                Г_слой(плинтус, поперёк ? new Vector3(т + 0.05f, 0.05f, пр + 0.05f) : new Vector3(пр + 0.05f, 0.05f, т + 0.05f),
                       К((float)x, ПланКвартиры.ПРОЁМ_ВЫСОТА, (float)z));
             }
             var окна = ПланКвартиры.Окна(п);
@@ -626,8 +711,8 @@ public partial class Мир
             {
                 var (обои, пол, плитка_пола) = Отделка_города(кв.уклад, к.вид, жребий);
                 float ш = (float)(к.x1 - к.x0), г = (float)(к.z1 - к.z0), cx = (float)(к.x0 + к.x1) / 2, cz = (float)(к.z0 + к.z1) / 2;
-                Г_вид(Г_краска(пол, плитка_пола), new Vector3(ш, 0.012f, г), К(cx, 0.006f, cz));
-                Г_вид(побелка, new Vector3(ш, 0.012f, г), К(cx, Г_ПОТОЛОК - 0.006f, cz));
+                Г_слой(Г_краска(пол, плитка_пола), new Vector3(ш, 0.012f, г), К(cx, 0.006f, cz));
+                Г_слой(побелка, new Vector3(ш, 0.012f, г), К(cx, Г_ПОТОЛОК - 0.006f, cz));
                 foreach (var сторона in Enum.GetValues<ПланКвартиры.Сторона>())
                     foreach (var о in ПланКвартиры.Куски(п, к, сторона))
                     {
@@ -642,13 +727,13 @@ public partial class Мир
                         float дл = о.до - о.от, сер = (о.от + о.до) / 2;
                         bool панель = к.вид == "санузел";
                         float низ = панель ? 1.5f : Г_ПОТОЛОК;
-                        Г_вид(Г_краска(обои, панель ? 0.6f : 1.1f), поперёк ? new Vector3(0.008f, низ, дл) : new Vector3(дл, низ, 0.008f),
+                        Г_слой(Г_краска(обои, панель ? 0.6f : 1.1f), поперёк ? new Vector3(0.008f, низ, дл) : new Vector3(дл, низ, 0.008f),
                               К(поперёк ? ось : сер, низ / 2, поперёк ? сер : ось));
                         if (панель)
-                            Г_вид(побелка, поперёк ? new Vector3(0.008f, Г_ПОТОЛОК - низ, дл) : new Vector3(дл, Г_ПОТОЛОК - низ, 0.008f),
+                            Г_слой(побелка, поперёк ? new Vector3(0.008f, Г_ПОТОЛОК - низ, дл) : new Vector3(дл, Г_ПОТОЛОК - низ, 0.008f),
                                   К(поперёк ? ось : сер, (Г_ПОТОЛОК + низ) / 2, поперёк ? сер : ось));
                         else
-                            Г_вид(плинтус, поперёк ? new Vector3(0.024f, 0.07f, дл) : new Vector3(дл, 0.07f, 0.024f),
+                            Г_слой(плинтус, поперёк ? new Vector3(0.024f, 0.07f, дл) : new Vector3(дл, 0.07f, 0.024f),
                                   К(поперёк ? ось : сер, 0.035f, поперёк ? сер : ось));
                     }
                 // над проёмами обои продолжаются
@@ -659,7 +744,7 @@ public partial class Мир
                         continue;
                     float внутрь = поперёк ? Math.Abs(к.x0 - x) < 1e-6 ? 1 : -1 : Math.Abs(к.z0 - z) < 1e-6 ? 1 : -1;
                     float в = Г_ПОТОЛОК - ПланКвартиры.ПРОЁМ_ВЫСОТА, пр = ПланКвартиры.ПРОЁМ, о = внутрь * (Г_КРАЙ + 0.004f);
-                    Г_вид(к.вид == "санузел" ? побелка : Г_краска(обои, 1.1f), поперёк ? new Vector3(0.008f, в, пр) : new Vector3(пр, в, 0.008f),
+                    Г_слой(к.вид == "санузел" ? побелка : Г_краска(обои, 1.1f), поперёк ? new Vector3(0.008f, в, пр) : new Vector3(пр, в, 0.008f),
                           К((float)x + (поперёк ? о : 0), ПланКвартиры.ПРОЁМ_ВЫСОТА + в / 2, (float)z + (поперёк ? 0 : о)));
                 }
                 foreach (var о in окна.Where(о => о.комната == к.id))
@@ -697,9 +782,11 @@ public partial class Мир
                 }
             }
             Мелочь_города(К, п, кв, жребий, с);
+            Слои_положить(нутро, слои);
         }
         finally
         {
+            _слои = null;
             _г_куда = корпус;
         }
     }
@@ -732,24 +819,24 @@ public partial class Мир
         float z = о.зад ? (float)ДанныеГорода.ШИРИНА - Г_КРАЙ - 0.02f : Г_КРАЙ + 0.02f, внутрь = о.зад ? -1 : 1;
         float y = ПланКвартиры.ОКНО_НИЗ + ПланКвартиры.ОКНО_ВЫСОТА / 2, ш = ПланКвартиры.ОКНО, в = ПланКвартиры.ОКНО_ВЫСОТА;
         var рама = Материал(new Color("#d6d6cc"), 0.8f);
-        Г_вид(_окно_города!, new Vector3(ш, в, 0.03f), К(о.x, y, z));
+        Г_слой(_окно_города!, new Vector3(ш, в, 0.03f), К(о.x, y, z));
         foreach (float к in new[] { -1f, 1f })
         {
-            Г_вид(рама, new Vector3(0.07f, в + 0.14f, 0.06f), К(о.x + к * (ш / 2 + 0.03f), y, z + внутрь * 0.01f));
-            Г_вид(рама, new Vector3(ш + 0.13f, 0.07f, 0.06f), К(о.x, y + к * (в / 2 + 0.03f), z + внутрь * 0.01f));
+            Г_слой(рама, new Vector3(0.07f, в + 0.14f, 0.06f), К(о.x + к * (ш / 2 + 0.03f), y, z + внутрь * 0.01f));
+            Г_слой(рама, new Vector3(ш + 0.13f, 0.07f, 0.06f), К(о.x, y + к * (в / 2 + 0.03f), z + внутрь * 0.01f));
         }
-        Г_вид(рама, new Vector3(0.06f, в, 0.05f), К(о.x + 0.18f, y, z + внутрь * 0.01f));
-        Г_вид(рама, new Vector3(ш + 0.3f, 0.04f, 0.2f), К(о.x, ПланКвартиры.ОКНО_НИЗ - 0.05f, z + внутрь * 0.09f));       // подоконник
+        Г_слой(рама, new Vector3(0.06f, в, 0.05f), К(о.x + 0.18f, y, z + внутрь * 0.01f));
+        Г_слой(рама, new Vector3(ш + 0.3f, 0.04f, 0.2f), К(о.x, ПланКвартиры.ОКНО_НИЗ - 0.05f, z + внутрь * 0.09f));       // подоконник
         // батарея — ниже подоконника
         for (int i = 0; i < 7; i++)
-            Г_вид(рама, new Vector3(0.07f, 0.5f, 0.07f), К(о.x - 0.33f + i * 0.11f, 0.4f, z + внутрь * 0.06f));
+            Г_слой(рама, new Vector3(0.07f, 0.5f, 0.07f), К(о.x - 0.33f + i * 0.11f, 0.4f, z + внутрь * 0.06f));
         if (уклад is "съехали" or "ремонт")
             return;
         var штора = Материал(new Color(new[] { "#7a4a3a", "#5a6a4a", "#8a7a4a", "#6a5a72" }[ж.Next(4)]), 1.0f);
-        Г_вид(Г_краска(Г_ДОМ + "handrail", 0.8f), new Vector3(ш + 0.7f, 0.04f, 0.04f), К(о.x, 2.36f, z + внутрь * 0.12f));
+        Г_слой(Г_краска(Г_ДОМ + "handrail", 0.8f), new Vector3(ш + 0.7f, 0.04f, 0.04f), К(о.x, 2.36f, z + внутрь * 0.12f));
         foreach (float к in new[] { -1f, 1f })
             for (int i = 0; i < 3; i++)                             // складками
-                Г_вид(штора, new Vector3(0.11f, 1.62f, 0.05f), К(о.x + к * (ш / 2 + 0.24f - i * 0.1f), 1.53f, z + внутрь * (0.11f + (i % 2) * 0.025f)));
+                Г_слой(штора, new Vector3(0.11f, 1.62f, 0.05f), К(о.x + к * (ш / 2 + 0.24f - i * 0.1f), 1.53f, z + внутрь * (0.11f + (i % 2) * 0.025f)));
     }
 
     // ---------- дверь квартиры ----------
@@ -857,7 +944,10 @@ public partial class Мир
         if (!в.На_стене)
             Твёрдо(куда, new Vector3(ш, вы, г), new Vector3(0, вы / 2, 0));
         var дверцы = new List<(Node3D, Vector3, Vector3)>();
-        void Б(Material м, float sx, float sy, float sz, float x, float y, float z) => Брусок(куда, new Vector3(sx, sy, sz), new Vector3(x, y, z), м);
+        // неподвижное у вещи — тоже слоями, в её осях
+        var (квартира, вещь) = (_слои, new Dictionary<(int, int, Material), Слой>());
+        _слои = вещь;
+        void Б(Material м, float sx, float sy, float sz, float x, float y, float z) => Г_слой(м, new Vector3(sx, sy, sz), new Vector3(x, y, z));
         // посуда — точёная: кружка, ваза, кастрюля
         void Точёное(string цвет, float r, float h, float x, float y, float z, float верх = 1f)
             => куда.AddChild(new MeshInstance3D
@@ -1004,6 +1094,8 @@ public partial class Мир
                 Унитаз(куда);
                 break;
         }
+        Слои_положить(куда, вещь);
+        _слои = квартира;
         if (дверцы.Count > 0)
             _дверцы_города[ключ] = дверцы;
     }
@@ -1060,15 +1152,97 @@ public partial class Мир
             {
                 float кш = Mathf.Min(2.2f, ш - 1.6f), кг = Mathf.Min(1.5f, г - 1.4f);
                 if (кш > 0.6f && кг > 0.5f)
-                    Г_вид(Г_краска(Г_ОТДЕЛКА + (кв.уклад == "старики" ? "room_runner" : "room_linoleum"), кв.уклад == "старики" ? 1.0f : 0.7f),
+                    Г_слой(Г_краска(Г_ОТДЕЛКА + (кв.уклад == "старики" ? "room_runner" : "room_linoleum"), кв.уклад == "старики" ? 1.0f : 0.7f),
                           new Vector3(кш, 0.01f, кг), К(cx, 0.018f, cz));
                 if (кв.уклад == "запасливые" && п.комнаты.FirstOrDefault(к => к.вид == "прихожая") is { } пр)
                     for (int i = 0; i < 6; i++)                       // пустые банки вдоль стены
-                        Г_вид(new StandardMaterial3D { AlbedoColor = new Color(0.62f, 0.72f, 0.62f, 0.45f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.15f },
+                        Г_слой(new StandardMaterial3D { AlbedoColor = new Color(0.62f, 0.72f, 0.62f, 0.45f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.15f },
                               new Vector3(0.11f, 0.2f, 0.11f), К((float)пр.x0 + 1.1f + (i % 3) * 0.15f, 0.11f, 0.16f + i / 3 * 0.15f));
                 break;
             }
         }
+    }
+
+    // ---------- чужие руки ----------
+
+    /// <summary>В обчищенной квартире на полу то, что вытряхнули из шкафов: бумаги, тряпьё, коробки.</summary>
+    private void Раскидано(Планировка п, КвартираГорода кв, int дом, Func<float, float, float, Vector3> О)
+    {
+        var ж = new System.Random(дом * 1000 + кв.номер * 13);
+        var бумага = Материал(new Color("#c9c3b0"), 1f);
+        var тряпьё = new[] { "#5a4a44", "#46525c", "#6b5a3c" }.Select(ц => Материал(new Color(ц), 1f)).ToArray();
+        var картон = Материал(new Color("#9a7b52"), 1f);
+        var корпус = _г_куда;
+        _г_куда = _нутро_города[(дом, кв.номер)];
+        var слои = _слои = new Dictionary<(int, int, Material), Слой>();
+        foreach (var к in п.комнаты)
+        {
+            float ш = (float)(к.x1 - к.x0) - 0.9f, г = (float)(к.z1 - к.z0) - 0.9f;
+            if (ш <= 0 || г <= 0)
+                continue;
+            for (int i = 0; i < 7; i++)
+            {
+                float x = (float)к.x0 + 0.45f + (float)ж.NextDouble() * ш, z = (float)к.z0 + 0.45f + (float)ж.NextDouble() * г;
+                var (м, размер) = i switch
+                {
+                    < 4 => (бумага, new Vector3(0.21f, 0.004f, 0.29f)),
+                    < 6 => (тряпьё[ж.Next(тряпьё.Length)], new Vector3(0.34f + 0.2f * (float)ж.NextDouble(), 0.05f, 0.26f)),
+                    _ => (картон, new Vector3(0.36f, 0.012f, 0.3f)),
+                };
+                Г_слой(м, размер, О(кв.сторона * (Г_ОСЬ + x), (кв.этаж - 1) * Г_ЭТАЖ + 0.024f + размер.Y / 2 + i * 0.001f, z), ж.Next(180));
+            }
+        }
+        Слои_положить(_г_куда, слои);
+        _слои = null;
+        _г_куда = корпус;
+    }
+
+    /// <summary>Следы от входа во двор к подъезду и назад — двое ходили не раз.</summary>
+    private void Натоптать(ПланДвора.Место м)
+    {
+        _след_мат ??= По_ногам(Мат_следа, 0.62f, 0.38f, 0.17f);
+        var ж = new System.Random(м.номер * 71);
+        var (дx, дz) = м.Точка(0, 0.9f);
+        var путь = м.номер == 1 ? new[] { new Vector2(0.3f, Г_ДВОР - 2.5f), new Vector2(дx, дz) }
+            : new[] { new Vector2(0.3f, Г_ДВОР - 2.5f), new Vector2(0.2f, Mathf.Min(дz + 2.5f, Г_ДВОР - 3)), new Vector2(дx, дz) };
+        var сетки = new[] { new SurfaceTool(), new SurfaceTool() };
+        foreach (var с in сетки)
+            с.Begin(Mesh.PrimitiveType.Triangles);
+        for (int ходка = 0; ходка < 4; ходка++)
+        {
+            float вбок = -0.55f + ходка * 0.36f;
+            bool назад = ходка % 2 == 1;
+            int нога = 0;
+            for (int i = 1; i < путь.Length; i++)
+            {
+                var (а, б) = (путь[i - 1], путь[i]);
+                var ход = (б - а).Normalized();
+                var бок = new Vector2(-ход.Y, ход.X);
+                for (float д = 0; д < (б - а).Length(); д += 0.62f, нога ^= 1)
+                {
+                    var где = а + ход * (д + 0.1f * (float)ж.NextDouble()) + бок * (вбок + (нога == 0 ? -0.1f : 0.1f) + 0.05f * (float)ж.NextDouble());
+                    var лицо = назад ? -ход : ход;
+                    var поворот = new Basis(Vector3.Up, Mathf.Atan2(-лицо.X, -лицо.Y)) * new Basis(Vector3.Right, -Mathf.Pi / 2);
+                    сетки[нога].AppendFrom(СЛЕД_МЕШ, 0, new Transform3D(поворот, САДОВАЯ + new Vector3(где.X, 0.014f + 0.0005f * ходка, где.Y)));
+                }
+            }
+        }
+        for (int нога = 0; нога < 2; нога++)
+            _город!.AddChild(new MeshInstance3D
+            {
+                Mesh = сетки[нога].Commit(), MaterialOverride = _след_мат[2 + нога],
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Name = $"город_следы{м.номер}_{нога}",
+            });
+    }
+
+    /// <summary>Проба: сколько видимых сеток у каждого дома квартала и у остального мира.</summary>
+    public string Город_сеток()
+    {
+        static int Видно(Node у) => (у is MeshInstance3D { Visible: true } ? 1 : 0)
+            + у.GetChildren().Where(д => д is not Node3D { Visible: false }).Sum(Видно);
+        return _город is not { } г ? "квартала нет"
+            : string.Join(", ", г.GetChildren().OfType<Node3D>().GroupBy(у => у.Name.ToString().StartsWith("город_дом", StringComparison.Ordinal) ? у.Name.ToString() : "двор")
+                              .Select(в => $"{в.Key} {в.Sum(Видно)}")) + $", прочий мир {GetChildren().Where(у => у != г && у is not Node3D { Visible: false }).Sum(Видно)}";
     }
 
     // ---------- кадр ----------
