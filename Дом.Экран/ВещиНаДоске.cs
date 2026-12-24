@@ -51,10 +51,12 @@ public static class ВещиНаДоске
     public const string СРЕЗ_ЛУКА = "модели/еда/onion_2.png", СРЕЗ_КОЛБАСЫ = "модели/сценки/срез_колбаса.png",
                         КОЛБАСА_РУМЯНАЯ = "модели/сценки/колбаса_румяная.png", КОЛБАСА_ГОРЕЛАЯ = "модели/сценки/колбаса_горелая.png",
                         ПЯТНА_ЖАРА = "модели/сценки/жар_пятна.png";
+    /// <summary>Консервный нож (24.12, по снимкам автора): остриё клюва в нуле, ручка по +X, верх +Y.</summary>
+    public const string ОТКРЫВАШКА = "модели/сценки/CanOpener.glb";
     public const string ПЕРЧАТКА = "модели/в_руках/код/Glove.glb";
 
     public static readonly string[] ВСЕ = { НОЖ, ДОСКА, СКОВОРОДА, ТАРЕЛКА, МОЛОТОК, МОНТИРОВКА, ТОПОР, КАСТРЮЛЯ, БАНКА, КЛЮЧ, НОЖОВКА, ЗАМОК, ВЕНТИЛЬ,
-                                            БОЛТОРЕЗ_А, БОЛТОРЕЗ_Б, ПЕРЧАТКА };
+                                            БОЛТОРЕЗ_А, БОЛТОРЕЗ_Б, ОТКРЫВАШКА, ПЕРЧАТКА };
 
     /// <summary>Числа `конвейер/посуда_кодом.py`: радиус внутренней стенки
     /// кастрюли (`ВНУТРИ`), радиус крышки банки внутри шва (`КРЫШКА`) и на
@@ -234,20 +236,39 @@ public static class ВещиНаДоске
     public static float Кастрюли_верх(Рамка р, float r) => р.размер.Y * r / КАСТРЮЛЯ_ВНУТРИ;
 
     /// <summary>Банка: середина дна — в (x, y), край крышки внутри шва (по нему
-    /// ведут нож) — по радиусу <paramref name="r"/>.</summary>
-    public static Место? Банка(Рамка р, float x, float y, float r)
-        => Посудой(р, x, y, r / БАНКА_КРЫШКА);
+    /// ведут нож) — по радиусу <paramref name="r"/>; <paramref name="угол"/> — провёрнута
+    /// вокруг своей оси (рад, против часовой по доске).</summary>
+    public static Место? Банка(Рамка р, float x, float y, float r, float угол = 0f)
+        => Посудой(р, x, y, r / БАНКА_КРЫШКА, угол);
+
+    /// <summary>Консервный нож: клюв остриём в (x, y) на высоте <paramref name="h"/>, рукоять
+    /// вправо вдоль края банки, поднята на <paramref name="наклон"/> (рад).</summary>
+    public static Место? Открывашка(Рамка р, float x, float y, float h, float наклон)
+    {
+        if (р.размер.X < 1e-4f)
+            return null;
+        float c = MathF.Cos(наклон) * ОТКРЫВАШКА_М, s = MathF.Sin(наклон) * ОТКРЫВАШКА_М;
+        return new Место(new Vector3(c, 0, s), new Vector3(-s, 0, c), new Vector3(0, -ОТКРЫВАШКА_М, 0), П(x, y, h));
+    }
+    /// <summary>Во сколько раз нож крупнее настоящего (банка — впятеро) и где на нём рука:
+    /// метры модели от острия вдоль ручки и вверх (`ОТКРЫВАШКА_ОСЬ` конвейера).</summary>
+    public const float ОТКРЫВАШКА_М = 3.6f, ОТКРЫВАШКА_ХВАТ = 0.112f, ОТКРЫВАШКА_ОСЬ = 0.026f;
+    /// <summary>Где кулак на ручке ножа, стоящего так же.</summary>
+    public static Vector3 Открывашки_хват(float x, float y, float h, float наклон)
+        => П(x, y, h) + ОТКРЫВАШКА_М * (ОТКРЫВАШКА_ХВАТ * new Vector3(MathF.Cos(наклон), 0, MathF.Sin(наклон))
+                                        + ОТКРЫВАШКА_ОСЬ * new Vector3(-MathF.Sin(наклон), 0, MathF.Cos(наклон)));
 
     /// <summary>Высота крышки банки при радиусе <paramref name="r"/>.</summary>
     public static float Банки_крышка(Рамка р, float r) => (р.размер.Y - БАНКА_КРЫШКА_НИЖЕ) * r / БАНКА_КРЫШКА;
 
     /// <summary>Посуда стоймя (Y модели — к зрителю, X — по x поля, лицо +Z —
     /// вниз по доске), середина дна по рамке — в (x, y), масштаб <paramref name="м"/>.</summary>
-    private static Место? Посудой(Рамка р, float x, float y, float м)
+    private static Место? Посудой(Рамка р, float x, float y, float м, float угол = 0f)
     {
         if (р.размер.Y < 1e-4f || !(м > 0) || float.IsInfinity(м))
             return null;
-        var б = new Место(Vector3.UnitX * м, Vector3.UnitZ * м, -Vector3.UnitY * м, Vector3.Zero);
+        float c = MathF.Cos(угол) * м, s = MathF.Sin(угол) * м;     // вокруг своей оси, против часовой по доске
+        var б = new Место(new Vector3(c, s, 0), Vector3.UnitZ * м, new Vector3(s, -c, 0), Vector3.Zero);
         var дно = new Vector3((р.мин.X + р.макс.X) / 2, р.мин.Y, (р.мин.Z + р.макс.Z) / 2);
         return б with { начало = П(x, y, 0f) - б.Точка(дно) };
     }
