@@ -26,9 +26,10 @@ using System.Text.Json.Nodes;
 
 namespace Дом.Ядро;
 
-/// <summary>Распил комнаты: что разбирают (словами), сколько раз, часов
-/// за раз, что даёт раз (от и до — бросок, потом качество пилы).</summary>
-public sealed record Распил(string что, int раз, double часов, IReadOnlyDictionary<string, (int от, int до)> даёт);
+/// <summary>Разбор комнаты: что ломают (словами) и каким видом мебели это сыграть
+/// (`Дом.Экран.Ломаемое.ВИДЫ`), сколько раз, часов за раз голыми руками (молотком и топором —
+/// доля от них, `Дрова.Доля_часов`), что даёт раз (от и до — бросок, потом — целы ли доски).</summary>
+public sealed record Распил(string что, string вид, int раз, double часов, IReadOnlyDictionary<string, (int от, int до)> даёт);
 
 /// <summary>Комната здания: номер, что за комната, часы обыска, опасна ли,
 /// что видно у двери, находка, записка и что из неё узнаёшь, разбор;
@@ -89,7 +90,7 @@ public sealed record ДанныеСтроения(string id, string имя, stri
             Распил? разбор = null;
             if (к.TryGetProperty("разбор", out var р))
             {
-                разбор = new Распил(р.GetProperty("что").GetString()!,
+                разбор = new Распил(р.GetProperty("что").GetString()!, р.GetProperty("вид").GetString()!,
                                     р.GetProperty("раз").GetInt32(), р.GetProperty("часов").GetDouble(),
                                     Таблица(р.GetProperty("даёт"), id, "разбор даёт"));
                 if (разбор.раз < 1 || разбор.часов <= 0 || разбор.даёт.Count == 0
@@ -289,7 +290,7 @@ public sealed class Строение
     }
 
     /// <summary>Забрать сложенное у стены — сколько влезет в тару; часов
-    /// не стоит (всё уже напилено).</summary>
+    /// не стоит (всё уже наломано).</summary>
     public РазборКомнаты Забрать(House h, NPC я, int номер, РучкиПетли ручки)
     {
         var к = Комната_(номер) ?? throw new ArgumentException($"комнаты {номер} в «{данные.id}» нет");

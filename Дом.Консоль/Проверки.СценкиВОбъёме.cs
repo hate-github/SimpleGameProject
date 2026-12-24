@@ -217,7 +217,7 @@ public static partial class Проверки
             string Код8(string ф) => File.ReadAllText(Path.Combine(Пути.Корень, ф)).Replace("\r\n", "\n");
             // у каждого события, что сценки сообщают, — отдача в таблице, и лишних нет
             var события = new SortedSet<string>(StringComparer.Ordinal);
-            foreach (var ф in new[] { "Дом.Экран/Кухня.cs", "Дом.Экран/Руками.cs", "Дом.Экран/Прибить.cs", "Дом.Экран/Замки.cs" })
+            foreach (var ф in new[] { "Дом.Экран/Кухня.cs", "Дом.Экран/Руками.cs", "Дом.Экран/Прибить.cs", "Дом.Экран/Ломать.cs", "Дом.Экран/Замки.cs" })
             {
                 string код = Код8(ф);
                 foreach (System.Text.RegularExpressions.Match м in System.Text.RegularExpressions.Regex.Matches(код, @"\bЗвук\(""([^""]+)""\)"))

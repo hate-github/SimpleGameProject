@@ -49,7 +49,12 @@ public sealed class Ролики
     }
 
     /// <summary>Ролик к сценке <paramref name="ключ"/> — или его нет.</summary>
-    public РоликДела? Для(string? ключ) => ключ is null ? null : дела.FirstOrDefault(д => д.ключи.Contains(ключ));
+    public РоликДела? Для(string? ключ)
+    {
+        if (ключ is not null && Ломаемое.Из_ключа(ключ) is not null)
+            ключ = "разбор";                           // что ни ломают и чем — съёмка одна
+        return ключ is null ? null : дела.FirstOrDefault(д => д.ключи.Contains(ключ));
+    }
 
     /// <summary>Показать ли: <paramref name="бросок"/> — от нуля до единицы.</summary>
     public bool Выпал(double бросок) => бросок < шанс;
