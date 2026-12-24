@@ -404,6 +404,7 @@ public partial class Коридор3D : Место3D
         До_ключа = Ключ is not null && IsInstanceValid(_ключ_вещь)
             ? _ключ_вещь!.GlobalPosition.DistanceTo(герой.глаза.GlobalPosition) : null;
         Слышно_клавиатуру = IsInstanceValid(_печатает) && _печатает!.GlobalPosition.DistanceTo(герой.GlobalPosition) < 4.5f;
+        Рык_кадр(dt, от);
         if (_гаснет >= 0 && !_темно)
         {
             _гаснет += dt;
