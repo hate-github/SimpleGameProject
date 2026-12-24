@@ -134,9 +134,13 @@ public static partial class Конфликт
                                                           IReadOnlyList<NPC> crew, double доля)
     {
         var moved = Словари.Строкой<double>();
-        foreach (var p in crew)
+        // у героя выносят всё, ходками до утра (автор, 24.12): делят поровну,
+        // последний забирает остаток. Без игрока округи нет — доля прежняя
+        bool всё = string.Equals(Округа.У(h)?.герой, victim.id, StringComparison.Ordinal);
+        for (int i = 0; i < crew.Count; i++)
         {
-            var m = take_household(h, victim, p, greed: доля / Math.Max(1, crew.Count));
+            var p = crew[i];
+            var m = take_household(h, victim, p, greed: всё ? 1.0 / (crew.Count - i) : доля / Math.Max(1, crew.Count));
             foreach (var k in m.Ключи)
                 moved[k] = moved.Взять(k, 0.0) + m.Взять(k, 0.0);
         }

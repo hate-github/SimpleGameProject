@@ -177,6 +177,9 @@ public static partial class Ночью
             // не осаждают, её обкрадывают
             if (t.нет_в_доме())
                 continue;
+            // у героя только что вынесли всё, пока его не было (`ПустойНалёт`)
+            if (ПустойНалёт.Отдых(h, t))
+                continue;
             double hate = npc.hate.Взять(t.id, 0.0);
             double aware = npc.сведения_о(t.id).aware;
             if (hate < b["налёт_порог_ненависти"]
