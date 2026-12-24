@@ -5,22 +5,21 @@
 // показывает строки, которые ему дали, и зовёт то, что ему дали. Как
 // верстак: закрывается клавишей действия или Esc.
 //
-// **Разговор** (просьба автора 01.10.2026: «при диалоге — окно, как на
-// скриншоте, но в стиле игры»). Окно с собеседником — беседа у двери,
-// рассказ знатока, прилавок с продавщицей — показывается не столбцом
-// посреди затемнённого экрана, а полосой внизу: слева лицо в рамке
-// (`ПортретUI`), справа кто, что сказал и ответы, сверху тонкая полоса
-// цвета вести. Экран почти не темнеет — сосед в дверях остаётся виден.
-// Надписи и строки те же самые: они переставляются из столбца в полосу
-// и обратно. Лица нет — окно прежнее.
+// **Разговор** (24.12.2026; прежнюю чёрную полосу с фотографией автор
+// не принял и выбрал «пузырь у головы»). Окно с собеседником — беседа
+// у двери, рассказ знатока, прилавок с продавщицей — стоит поверх мира без
+// плашек: что он сказал — в пузыре у его головы (`ПузырьUI`), ответы — словами
+// героя слева внизу, над ними — что герой видит и думает. Что вслух, а что нет,
+// решает `Дом.Экран.Пузырь`. Собеседника не видно (трубка, дверь) — пузырь
+// без хвоста и подписан.
 //
 // **Голос и печать** (заметки автора 03.12.2026: «текст плавно появлялся»,
 // «добавь звук для разговоров»). Пока печатается строка собеседника, под неё
 // бубнит голос (`Дом.Экран.Голоса`: чей — по лицу или словом шага сценария;
 // ремарка и слова героя — молча). Ответы встают, когда реплика допечатана:
 // сперва слушают, потом отвечают; клавиша действия — допечатать сразу.
-// Полосой бывает и окно без лица (`разговором`): голос в трубке, продавец
-// без портрета — тот же разговор, только слева никого.
+// Разговором бывает и окно без лица (`разговором`): голос в трубке, выбор
+// в сценарии.
 
 using System.Linq;
 using Godot;
@@ -28,15 +27,13 @@ using Дом.Экран;
 
 namespace Дом.Годот;
 
-/// <summary>Строка окна: что написано, можно ли нажать и что при нажатии.</summary>
-public sealed record СтрокаОкна(string текст, bool можно, System.Action? сделать);
+/// <summary>Строка окна: что написано, можно ли нажать и что при нажатии;
+/// <paramref name="уйти"/> — этим ответом уходят (в разговоре он тише прочих).</summary>
+public sealed record СтрокаОкна(string текст, bool можно, System.Action? сделать, bool уйти = false);
 
 public partial class ПоходUI : PanelContainer
 {
     private Label _заголовок = null!, _текст = null!, _весть = null!;
-    // в разговоре текст — лентой в цвете (вечер 02.12): герой — приглушённо-голубым,
-    // ремарка — серым курсивом, сосед — тёплым; печатается по буквам так же
-    private RichTextLabel _лента = null!;
     private VBoxContainer _строки = null!;
     private Button _закрыть = null!;
     private bool _без_выхода;      // окно ждёт ответа: не отойти ни кнопкой, ни E, ни Esc
@@ -46,21 +43,17 @@ public partial class ПоходUI : PanelContainer
     // посередине: прокрутка со столбцом
     private Control _середина = null!;
     private VBoxContainer _столбец = null!;
-    // разговор: полоса внизу, слева лицо
+    // разговор: пузырь у головы и слева внизу — что видно, ответы, весть
     private Control _низ_слой = null!;
-    private PanelContainer _низ = null!;
-    private VBoxContainer _низ_столбец = null!;
+    private VBoxContainer _низ = null!;
     private ScrollContainer _низ_строки = null!;
-    private ПортретUI _портрет = null!;
-    private VBoxContainer _левый = null!;       // лицо и подпись под ним; без лица — не видно
-    private Label _под_портретом = null!;      // кто он герою и как смотрит (`ПортретUI.Подпись`)
-    private HBoxContainer _шапка = null!;     // имя и «отойти» — одной строкой: полоса ниже
-    private ColorRect _черта = null!;          // тонкая черта под именем
+    private ПузырьUI _пузырь = null!;
+    private Label _рядом = null!;              // что герой видит и думает — над ответами
+    private Button _отойти = null!;            // нет среди ответов своего «отойти» — вот оно
+    private bool _уйти_есть;
+    private IReadOnlyList<Кусок> _куски = System.Array.Empty<Кусок>();
     private string? _лицо;
     private StyleBoxFlat _фон = null!;
-    // ответы в разговоре — строками с чертой слева, а не серыми кнопками
-    // (замечание автора 02.12: окно после колеса «скудно, неинтересно»)
-    private StyleBoxFlat _ответ = null!, _ответ_наведён = null!, _ответ_нажат = null!, _ответ_нельзя = null!;
     private bool _разговор;
     private readonly List<Button> _ответы = new();   // кнопки по номерам — для цифр
 
@@ -68,7 +61,6 @@ public partial class ПоходUI : PanelContainer
     // новое в ленте проявляется, как его говорят, а не всё разом. Сколько
     // знаков уже видно и с какой скоростью; −1 — видно всё.
     private float _видно = -1;
-    private double _жизнь;                    // часы портрета: дыхание и речь (вечер 02.12)
     private const float ЗНАКОВ_В_СЕКУНДУ = 75f;
     private float _знаков = ЗНАКОВ_В_СЕКУНДУ;  // у окна своя скорость: сценарий говорит медленнее
 
@@ -82,30 +74,11 @@ public partial class ПоходUI : PanelContainer
     /// <summary>Лицо в окне → запись голоса (узел: жилец — по полу и возрасту).</summary>
     public System.Func<string?, string>? Голос_дай { get; set; }
 
-    /// <summary>
-    /// Ленту беседы — в цвет: строка героя («ты: …», «ты (…)») — приглушённо-
-    /// голубым, ремарка в скобках в начале строки соседа — серым курсивом,
-    /// прочее — тёплым по умолчанию. Видимых знаков столько же, сколько
-    /// в простом тексте: печать по буквам считает по нему.
-    /// </summary>
-    public static string Раскрасить(string текст)
-    {
-        var т = new System.Text.StringBuilder();
-        var строки = текст.Split((char)10);
-        for (int i = 0; i < строки.Length; i++)
-        {
-            if (i > 0)
-                т.Append((char)10);
-            string с = строки[i].Replace("[", "[lb]", System.StringComparison.Ordinal);
-            if (с.StartsWith("ты", System.StringComparison.Ordinal))
-                т.Append("[color=#9fb6c8]").Append(с).Append("[/color]");
-            else if (с.StartsWith("(", System.StringComparison.Ordinal) && с.IndexOf(')') is int к and > 0)
-                т.Append("[i][color=#8a8474]").Append(с[..(к + 1)]).Append("[/color][/i]").Append(с[(к + 1)..]);
-            else
-                т.Append(с);
-        }
-        return т.ToString();
-    }
+    /// <summary>Лицо в окне → что по нему видно («губы потрескались») или пусто.</summary>
+    public System.Func<string, string>? Вид_дай { get; set; }
+
+    /// <summary>Где на экране голова собеседника (узел, каждый кадр); null — не видно.</summary>
+    public (Vector2 где, float р)? Голова { set => _пузырь.Голова = value; }
 
     /// <summary>С какого знака печатать новый текст: прежний текст — уже сказан.
     /// Лента сдвинулась (старые строки ушли за «…») — ищется последняя прежняя
@@ -124,7 +97,7 @@ public partial class ПоходUI : PanelContainer
     }
 
     private static readonly Color ТЕМНО = new(0.07f, 0.065f, 0.06f, 0.92f);
-    private static readonly Color ПОЧТИ_ВИДНО = new(0.07f, 0.065f, 0.06f, 0.22f);
+    private static readonly Color МИР_ВИДНО = new(0.07f, 0.065f, 0.06f, 0f);
 
     public bool открыт => Visible;
 
@@ -136,7 +109,7 @@ public partial class ПоходUI : PanelContainer
     /// <summary>Заголовок открытого окна (пробы).</summary>
     public string Заголовок => _заголовок.Text;
 
-    /// <summary>Верх полосы разговора внизу экрана — или null, если окно
+    /// <summary>Верх ответов разговора внизу экрана — или null, если окно
     /// закрыто или стоит посередине. Весть о поступке кладётся над ним: прежде
     /// она ложилась на ответы 1–2 (проба соседей подряд, ночь 03.12).</summary>
     public float? Верх_полосы => Visible && _низ_слой.Visible ? _низ.Position.Y : null;
@@ -175,17 +148,6 @@ public partial class ПоходUI : PanelContainer
         };
         _текст.AddThemeColorOverride("font_color", new Color("#b8b0a0"));
         _столбец.AddChild(_текст);
-        _лента = new RichTextLabel
-        {
-            BbcodeEnabled = true,
-            FitContent = true,
-            ScrollActive = false,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Visible = false,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        _лента.AddThemeColorOverride("default_color", new Color("#e8d8a8"));
-        _столбец.AddChild(_лента);
 
         _строки = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _строки.AddThemeConstantOverride("separation", 4);
@@ -202,67 +164,26 @@ public partial class ПоходUI : PanelContainer
         // ---- разговор ----
         _низ_слой = new Control { Visible = false, MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_низ_слой);
-        _низ = new PanelContainer();
-        _низ.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color(0.06f, 0.055f, 0.05f, 0.97f),
-            BorderColor = new Color("#d8b070"),
-            BorderWidthTop = 3,
-            ContentMarginLeft = 18,
-            ContentMarginRight = 18,
-            ContentMarginTop = 16,
-            ContentMarginBottom = 14,
-        });
+        _пузырь = new ПузырьUI();
+        _низ_слой.AddChild(_пузырь);
+        _низ = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _низ.AddThemeConstantOverride("separation", 10);
         _низ_слой.AddChild(_низ);
-        var ряд = new HBoxContainer();
-        ряд.AddThemeConstantOverride("separation", 18);
-        _низ.AddChild(ряд);
-        var левый = new VBoxContainer();
-        _левый = левый;
-        левый.AddThemeConstantOverride("separation", 8);
-        ряд.AddChild(левый);
-        _портрет = new ПортретUI();
-        левый.AddChild(_портрет);
-        _под_портретом = new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            CustomMinimumSize = new Vector2(ПортретUI.РАЗМЕР.X + 10, 0),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        _под_портретом.AddThemeFontSizeOverride("font_size", 13);
-        _под_портретом.AddThemeColorOverride("font_color", new Color("#a39a86"));
-        _под_портретом.AddThemeConstantOverride("line_spacing", 2);
-        левый.AddChild(_под_портретом);
-        _черта = new ColorRect
-        {
-            Color = new Color(0.85f, 0.69f, 0.44f, 0.35f),
-            CustomMinimumSize = new Vector2(0, 1),
-            MouseFilter = MouseFilterEnum.Ignore,
-            Visible = false,
-        };
-        _ответ = Плашка_ответа(new Color(1, 1, 1, 0.035f), new Color("#5a5346"), 2);
-        _ответ_наведён = Плашка_ответа(new Color(0.85f, 0.69f, 0.44f, 0.15f), new Color("#d8b070"), 3);
-        _ответ_нажат = Плашка_ответа(new Color(0.85f, 0.69f, 0.44f, 0.26f), new Color("#f0d090"), 3);
-        _ответ_нельзя = Плашка_ответа(new Color(0, 0, 0, 0), new Color("#36322b"), 2);
-        _низ_столбец = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _низ_столбец.AddThemeConstantOverride("separation", 8);
-        ряд.AddChild(_низ_столбец);
-        _шапка = new HBoxContainer();
-        _низ_столбец.AddChild(_шапка);
-        _низ_строки = new ScrollContainer
-        {
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        _низ_столбец.AddChild(_низ_строки);
+        _рядом = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore };
+        _низ.AddChild(_рядом);
+        _низ_строки = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _низ.AddChild(_низ_строки);
+        _отойти = new Button { Text = "отойти" };
+        _отойти.Pressed += Убрать;
+        _низ.AddChild(_отойти);
     }
 
     /// <summary>Показать окно: заголовок, строки (их просят заново после
     /// каждого нажатия — склад и кошелёк меняются) и текст над ними.
     /// <paramref name="лицо"/> — с кем разговор (id жильца или «продавщица»):
-    /// есть у него лицо — окно встаёт разговором внизу. <paramref name="без_выхода"/> —
+    /// окно встаёт разговором поверх мира. <paramref name="без_выхода"/> —
     /// закрывает окно только ответ (сценарий пролога: отошёл — и окно встало бы снова).
-    /// <paramref name="разговором"/> — полосой внизу и без лица; <paramref name="голос"/> —
+    /// <paramref name="разговором"/> — разговором и без лица; <paramref name="голос"/> —
     /// запись голоса (пусто — молча; не задан — по лицу); <paramref name="знаков"/> —
     /// скорость печати, знаков в секунду (ноль — обычная).</summary>
     public void Показать(string заголовок, System.Func<string> текст,
@@ -280,9 +201,8 @@ public partial class ПоходUI : PanelContainer
         _строки_дай = строки;
         Весть("");
         _лицо = лицо;
-        bool с_лицом = _портрет.Показать(лицо);
-        _левый.Visible = с_лицом;
-        Разговором(с_лицом || разговором);
+        _текст.Text = "";                      // новое окно — реплика с начала
+        Разговором(лицо is not null || разговором);
         На_листе(лист);
         Visible = true;
         Разложить();
@@ -304,39 +224,6 @@ public partial class ПоходUI : PanelContainer
         _столбец.MoveChild(лист, 0);
     }
 
-    /// <summary>Плашка строки ответа: еле видный фон и черта слева.</summary>
-    private static StyleBoxFlat Плашка_ответа(Color фон, Color черта, int ширина) => new()
-    {
-        BgColor = фон,
-        BorderColor = черта,
-        BorderWidthLeft = ширина,
-        CornerRadiusTopRight = 3,
-        CornerRadiusBottomRight = 3,
-        ContentMarginLeft = 12,
-        ContentMarginRight = 10,
-        ContentMarginTop = 5,
-        ContentMarginBottom = 5,
-    };
-
-    /// <summary>Строка ответа в разговоре: черта слева, наведён — теплее;
-    /// «попрощаться», «отойти» — тише прочих.</summary>
-    private void Ответом(Button к, string текст)
-    {
-        к.AddThemeStyleboxOverride("normal", _ответ);
-        к.AddThemeStyleboxOverride("hover", _ответ_наведён);
-        к.AddThemeStyleboxOverride("pressed", _ответ_нажат);
-        к.AddThemeStyleboxOverride("hover_pressed", _ответ_нажат);
-        к.AddThemeStyleboxOverride("disabled", _ответ_нельзя);
-        к.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
-        bool уйти = текст.StartsWith("попрощаться", System.StringComparison.Ordinal)
-                    || текст.StartsWith("отойти", System.StringComparison.Ordinal)
-                    || текст.StartsWith("уйти", System.StringComparison.Ordinal);
-        к.AddThemeColorOverride("font_color", new Color(уйти ? "#a39a86" : "#ddd4c2"));
-        к.AddThemeColorOverride("font_hover_color", new Color("#f3e4b8"));
-        к.AddThemeColorOverride("font_pressed_color", new Color("#fff0c8"));
-        к.AddThemeColorOverride("font_disabled_color", new Color("#6a6458"));
-    }
-
     /// <summary>Сказать под строками, чем кончилось нажатие.</summary>
     public void Весть(string что)
     {
@@ -344,41 +231,28 @@ public partial class ПоходUI : PanelContainer
         _весть.Visible = что.Length > 0;
     }
 
-    /// <summary>Переставить надписи и строки: в полосу разговора или в столбец посередине.</summary>
+    /// <summary>Переставить строки и весть: к ответам разговора или в столбец посередине.</summary>
     private void Разговором(bool да)
     {
         _разговор = да;
         if (да)
         {
-            В(_заголовок, _шапка, 0);
-            В(_закрыть, _шапка, 1);
-            _низ_столбец.MoveChild(_шапка, 0);
-            В(_черта, _низ_столбец, 1);
-            В(_текст, _низ_столбец, 2);
-            В(_лента, _низ_столбец, 3);
             В(_строки, _низ_строки);
-            В(_весть, _низ_столбец);
+            В(_весть, _низ);
         }
         else
         {
-            foreach (var у in new Control[] { _заголовок, _текст, _лента, _строки, _весть, _закрыть })
-                В(у, _столбец);
-            _текст.CustomMinimumSize = Vector2.Zero;
+            var по_порядку = new Control[] { _заголовок, _текст, _строки, _весть, _закрыть };
+            for (int i = 0; i < по_порядку.Length; i++)
+                В(по_порядку[i], _столбец, i);
         }
-        var выровнять = да ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-        _заголовок.HorizontalAlignment = выровнять;
-        _заголовок.SizeFlagsHorizontal = да ? SizeFlags.ExpandFill : SizeFlags.Fill;
-        _текст.HorizontalAlignment = выровнять;
-        _весть.HorizontalAlignment = выровнять;
-        _заголовок.AddThemeFontSizeOverride("font_size", да ? 20 : 26);
-        _текст.AddThemeColorOverride("font_color", new Color(да ? "#e8d8a8" : "#b8b0a0"));
+        _весть.HorizontalAlignment = да ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        _весть.AddThemeColorOverride("font_outline_color", new Color("#0a0908"));
+        _весть.AddThemeConstantOverride("outline_size", да ? 6 : 0);
         _текст.Visible = !да;
-        _лента.Visible = да;
-        _черта.Visible = да;
-        _закрыть.SizeFlagsHorizontal = да ? SizeFlags.ShrinkEnd : SizeFlags.Fill;
         _середина.Visible = !да;
         _низ_слой.Visible = да;
-        _фон.BgColor = да ? ПОЧТИ_ВИДНО : ТЕМНО;
+        _фон.BgColor = да ? МИР_ВИДНО : ТЕМНО;
     }
 
     private static void В(Control что, Control куда, int место = -1)
@@ -401,51 +275,58 @@ public partial class ПоходUI : PanelContainer
         }
         string было = Visible && _разговор ? _текст.Text : "";
         _текст.Text = _текст_дай();
-        if (_разговор)
-            _лента.Text = Раскрасить(_текст.Text);
         // в разговоре новое печатается по буквам; в прочих окнах — сразу
         if (_разговор && _текст.Text != было)
         {
             _видно = Новое_с(было, _текст.Text);
-            _лента.VisibleCharacters = (int)_видно;
+            _куски = Пузырь.Разобрать(_текст.Text);
+            _пузырь.Сказать(Пузырь.Вслух(_куски), _заголовок.Text);
         }
-        else if (_видно < 0)
-            _лента.VisibleCharacters = -1;
         // ответы — когда реплика допечатана: сперва слушают, потом отвечают
         _низ_строки.Visible = !_разговор || _видно < 0;
         _ответы.Clear();
-        // под лицом — кто он герою и как смотрит; после ответа может перемениться
-        _под_портретом.Text = _разговор && _лицо is not null ? ПортретUI.Подпись?.Invoke(_лицо) ?? "" : "";
-        _под_портретом.Visible = _под_портретом.Text.Length > 0;
-        _строки.AddThemeConstantOverride("separation", _разговор ? 3 : 4);
         var все = _строки_дай();
-        // тем много и все короткие — в два столбца: полоса ниже, собеседник виден
-        GridContainer? два = null;
-        if (_разговор && КадрБеседы.В_два_столбца(все.Where(с => с.сделать is not null).Select(с => с.текст).ToList()))
+        int кегль = Стиль.Кегль_разговора(Size.Y, все.Count);
+        if (_разговор)
         {
-            два = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            два.AddThemeConstantOverride("h_separation", 8);
-            два.AddThemeConstantOverride("v_separation", 3);
+            string вид = _лицо is not null ? Вид_дай?.Invoke(_лицо) ?? "" : "";
+            string рядом = Пузырь.Рядом(_куски);
+            _рядом.Text = рядом.Length > 0 && вид.Length > 0 ? рядом + "\n" + вид : рядом + вид;
+            Стиль.Над_ответами(_рядом, Mathf.RoundToInt(кегль * 0.9f), Стиль.СВЕТЛО);
+            _весть.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(кегль * 0.9f));
+            Стиль.Ответом(_отойти, "", кегль, Ширина_ответов, тихо: true);
+            Напечатать();
         }
+        else
+            _весть.RemoveThemeFontSizeOverride("font_size");
+        _уйти_есть = все.Any(с => с.уйти || Пузырь.Уйти(с.текст));
+        _отойти.Visible = _разговор && !_без_выхода && _видно < 0 && !_уйти_есть;
+        _строки.AddThemeConstantOverride("separation", _разговор ? 2 : 4);
         foreach (var с in все)
         {
             if (с.сделать is null)
             {
                 var надпись = new Label { Text = с.текст };
-                надпись.AddThemeColorOverride("font_color", new Color("#8a8474"));
+                if (_разговор)
+                {
+                    надпись.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                    надпись.CustomMinimumSize = new Vector2(Ширина_ответов, 0);
+                    Стиль.По_миру(надпись, Mathf.RoundToInt(кегль * 0.9f), new Color("#a89e88"));
+                }
+                else
+                    надпись.AddThemeColorOverride("font_color", new Color("#8a8474"));
                 _строки.AddChild(надпись);
                 continue;
             }
-            // в разговоре ответы с номерами от нуля и цифрой — как в окне вопроса
-            int номер = _ответы.Count;
             var к = new Button
             {
-                Text = _разговор && номер < 10 ? $"{номер}.  {с.текст}" : с.текст,
+                Text = с.текст,
                 Alignment = HorizontalAlignment.Left,
                 Disabled = !с.можно,
             };
+            // в разговоре ответы — с цифрой, которой их выбирают
             if (_разговор)
-                Ответом(к, с.текст);
+                Стиль.Ответом(к, Пузырь.Цифра_ответа(_ответы.Count), кегль, Ширина_ответов, с.уйти || Пузырь.Уйти(с.текст));
             _ответы.Add(к);
             var дело = с.сделать;
             к.Pressed += () =>
@@ -454,20 +335,23 @@ public partial class ПоходUI : PanelContainer
                 if (Visible)
                     Разложить();
             };
-            if (два is null)
-            {
-                _строки.AddChild(к);
-                continue;
-            }
-            к.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            if (два.GetParent() is null)
-                _строки.AddChild(два);
-            два.AddChild(к);
+            _строки.AddChild(к);
         }
     }
 
-    /// <summary>Полоса разговора — внизу, шириной с окно вопроса-разговора;
-    /// строк много — листаются, а полоса не выше половины экрана.</summary>
+    private float Ширина_ответов => Mathf.Max(360, Size.X * 0.36f);
+
+    /// <summary>Показать столько слов, сколько уже сказано: в пузыре и над ответами.</summary>
+    private void Напечатать()
+    {
+        int видно = _видно < 0 ? int.MaxValue : (int)_видно;
+        _пузырь.Печать(_видно < 0 ? -1 : Пузырь.Вслух(_куски, видно).Length);
+        _рядом.VisibleCharacters = _видно < 0 ? -1 : Пузырь.Рядом(_куски, видно).Length;
+        _рядом.Visible = _рядом.Text.Length > 0;
+    }
+
+    /// <summary>Ответы — слева внизу; строк много — листаются, а блок не выше
+    /// половины экрана с небольшим.</summary>
     public override void _Process(double delta)
     {
         if (_видно >= 0)
@@ -476,32 +360,23 @@ public partial class ПоходUI : PanelContainer
             if (!Visible || _видно >= _текст.Text.Length)
             {
                 _видно = -1;
-                _лента.VisibleCharacters = -1;
                 _низ_строки.Visible = true;
+                _отойти.Visible = _разговор && !_без_выхода && !_уйти_есть;
             }
-            else
-                _лента.VisibleCharacters = (int)_видно;
+            if (_разговор)
+                Напечатать();
         }
         Голос_кадр(delta);
         if (!Visible || !_разговор)
             return;
-        // портрет живой: еле заметно дышит, а пока печатается реплика — «говорит»
-        _жизнь += delta;
-        _портрет.PivotOffset = _портрет.Size / 2;
-        float дыхание = 1f + 0.008f * Mathf.Sin((float)_жизнь * 1.6f);
-        float речь = _говорит is { Playing: true } ? 0.012f * Mathf.Abs(Mathf.Sin((float)_жизнь * 17f)) : 0f;
-        _портрет.Scale = new Vector2(дыхание, дыхание + речь);
         var экран = Size;
-        float ширина = Mathf.Min(1000, экран.X * 0.8f);
-        // ширина текста известна заранее: подпись с переносом при нулевой
-        // ширине просит высоту в строку на слово (ловушка телефона)
-        float под_текст = ширина - (_левый.Visible ? ПортретUI.РАЗМЕР.X + 90 : 50);
-        _текст.CustomMinimumSize = new Vector2(под_текст, 0);
-        _лента.CustomMinimumSize = new Vector2(под_текст, 0);
-        _низ_строки.CustomMinimumSize = new Vector2(0, Mathf.Min(экран.Y * 0.42f, _строки.GetCombinedMinimumSize().Y));
-        float высота = Mathf.Min(экран.Y - 60, _низ.GetCombinedMinimumSize().Y);
-        _низ.Size = new Vector2(ширина, высота);
-        _низ.Position = new Vector2((экран.X - ширина) / 2, экран.Y - высота - 28);
+        _рядом.CustomMinimumSize = new Vector2(Ширина_ответов, 0);
+        _весть.CustomMinimumSize = new Vector2(Ширина_ответов, 0);
+        _низ_строки.CustomMinimumSize = new Vector2(Ширина_ответов + 14, Mathf.Min(экран.Y * 0.52f, _строки.GetCombinedMinimumSize().Y));
+        float высота = _низ.GetCombinedMinimumSize().Y;
+        _низ.Size = new Vector2(Ширина_ответов + 14, высота);
+        _низ.Position = new Vector2(экран.X * 0.075f, экран.Y * 0.93f - высота);
+        _пузырь.Низ = _низ.Position.Y;
     }
 
     /// <summary>Голос собеседника: звучит, пока печатается его строка; ремарка,
@@ -597,6 +472,7 @@ public partial class ПоходUI : PanelContainer
                 >= Key.Kp0 and <= Key.Kp9 => (int)(к.Keycode - Key.Kp0),
                 _ => -1,
             };
+            номер = номер < 0 ? -1 : Пузырь.Ответ_цифры(номер);
             if (номер >= 0 && номер < _ответы.Count && !_ответы[номер].Disabled && _видно < 0)
             {
                 _ответы[номер].EmitSignal(BaseButton.SignalName.Pressed);
@@ -604,6 +480,9 @@ public partial class ПоходUI : PanelContainer
             }
         }
     }
+
+    /// <summary>Проба: что в пузыре, где он и видна ли голова.</summary>
+    public string Проба_пузырь() => _пузырь.Проба();
 
     /// <summary>Проба (только песочница): виден ли ответ <paramref name="i"/>
     /// (реплика допечатана, не серый) — и нажать его, если <paramref name="нажать"/>.</summary>

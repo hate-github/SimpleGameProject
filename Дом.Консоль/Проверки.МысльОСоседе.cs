@@ -87,7 +87,7 @@ public static partial class Проверки
             // и у двери — до метели и в метель
             // окно беседы — лента (`ДомУзел.Беседа.cs`), мысль — под ней
             string беседа = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Беседа.cs"));
-            if (узел.Split("() => Текст_беседы(с)").Length - 1 < 2 || !беседа.Contains("+ Мысль_о(с);", StringComparison.Ordinal))
+            if (узел.Split("() => Текст_беседы(с)").Length - 1 < 2 || !беседа.Contains("+ Мысль_о(с) +", StringComparison.Ordinal))
                 плохо.Add("мысль о соседе: у двери (до метели или в метель) её нет");
             if (!ui.Contains("сцена?.мысль", StringComparison.Ordinal)
                 || !узел.Contains("Разговор.Прочитать(дом_, _партия.сеанс.я, в, _наследие, _ручки)", StringComparison.Ordinal))

@@ -67,6 +67,58 @@ public static class Стиль
         к.AddThemeConstantOverride("outline_size", 6);
     }
 
+    /// <summary>Ответ героя в разговоре — его словами поверх мира (24.12.2026, макет
+    /// «пузырь у головы»): обычные буквы с чёрной обводкой, наведён — косая красная
+    /// плашка; <paramref name="номер"/> — клавиша, тише слов. Длинный — переносится.</summary>
+    public static void Ответом(Button к, string номер, int кегль, float шире_не, bool тихо)
+    {
+        string слова = к.Text;
+        Словом(к, кегль);
+        к.RemoveThemeFontOverride("font");
+        int отступ = Mathf.RoundToInt(кегль * 1.7f);
+        foreach (string вид in new[] { "normal", "disabled", "hover", "pressed" })
+        {
+            var п = (StyleBoxFlat)к.GetThemeStylebox(вид).Duplicate();
+            п.ContentMarginLeft = отступ;
+            к.AddThemeStyleboxOverride(вид, п);
+        }
+        if (тихо)
+            к.AddThemeColorOverride("font_color", new Color("#b9ad92"));
+        к.AddThemeColorOverride("font_disabled_color", new Color("#8d8573"));
+        к.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        к.FocusMode = Control.FocusModeEnum.None;
+        if (ThemeDB.FallbackFont.GetStringSize(слова, HorizontalAlignment.Left, -1, кегль).X > шире_не - отступ - 14)
+        {
+            к.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            к.CustomMinimumSize = new Vector2(шире_не, 0);
+        }
+        if (номер.Length == 0)
+            return;
+        var н = new Label { Text = номер, Position = new Vector2(кегль * 0.55f, 4), MouseFilter = Control.MouseFilterEnum.Ignore };
+        По_миру(н, кегль, new Color("#b9ad92"));
+        к.AddChild(н);
+    }
+
+    /// <summary>Надпись поверх мира, без плашки: чёрная обводка.</summary>
+    public static void По_миру(Label л, int кегль, Color цвет)
+    {
+        л.AddThemeFontSizeOverride("font_size", кегль);
+        л.AddThemeColorOverride("font_color", цвет);
+        л.AddThemeColorOverride("font_outline_color", new Color("#0a0908"));
+        л.AddThemeConstantOverride("outline_size", 6);
+    }
+
+    /// <summary>То же — над ответами разговора: в одну линию с их цифрами.</summary>
+    public static void Над_ответами(Label л, int кегль, Color цвет)
+    {
+        По_миру(л, кегль, цвет);
+        л.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginLeft = кегль * 0.55f });
+    }
+
+    /// <summary>Кегль слов разговора — по высоте экрана.</summary>
+    public static int Кегль_разговора(float высота, int ответов)
+        => Mathf.Clamp(Mathf.RoundToInt(высота * (ответов > 7 ? 0.0225f : 0.0275f)), 15, 40);
+
     private static StyleBoxFlat Плашка(Color фон, int вбок, int вверх) => new()
     {
         BgColor = фон,
