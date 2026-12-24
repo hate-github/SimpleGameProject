@@ -786,8 +786,9 @@ public static partial class Проверки
                 float dy = 0;
                 double h0 = 0, h1 = 0;
                 var б0 = с.бруски.OrderByDescending(б => с.Под(б.x, б.y).Count).First();
-                с.Кадр(1.0 / 60, new Ввод(б0.x, б0.y, true, true));
-                while (с.занята == 1)
+                for (int k = 0; k < 90 && с.дело != ДелоЛопатки.ПЕРЕВОРАЧИВАЕТ; k++)
+                    с.Кадр(1.0 / 60, new Ввод(б0.x, б0.y, k < 20, k == 0));
+                while (с.дело == ДелоЛопатки.ПЕРЕВОРАЧИВАЕТ)
                 {
                     var едут = с.бруски.Where(б => б.едет).ToList();
                     var ближний = едут.MaxBy(б => б.из_y)!;
