@@ -12,7 +12,7 @@
 // кода менять не надо.
 //
 // У героя (ночь 05.12, автор: «правильно отобразил их в руке») вещь держит
-// кисть в вязаной перчатке (`Glove`, `GloveL` — `конвейер/оружие_кодом.py`),
+// кисть в вязаной перчатке без пальцев (`Кисть3D`, 25.12 — одной сеткой на скелете),
 // поза у камеры своя у каждой вещи (`Дом.Экран.Хват`): пистолет — вперёд
 // к середине кадра, двустволка и карабин — у пояса двумя руками, нож —
 // клинком вперёд; рукав от запястья уходит за край кадра. У соседа стволы
@@ -33,8 +33,9 @@ public partial class Руки3D : Node3D
     /// <summary>Всё, что держит вещь у героя: поза, перчатки, рукава — уходит
     /// вместе с вещью.</summary>
     private Node3D? _обвязка;
-    private Node3D? _поза, _кисть, _левая;
-    private MeshInstance3D? _рукав, _обшлаг, _рукав_левой, _обшлаг_левой;
+    private Node3D? _поза;
+    private Кисть3D? _кисть, _левая;
+    private Node3D? _рукав, _рукав_левой;
 
     /// <summary>Рука героя у камеры: перчатка, поза по вещи, рукав
     /// (`Хват.Героя`). У соседа — нет.</summary>
@@ -70,8 +71,8 @@ public partial class Руки3D : Node3D
         _вещь?.QueueFree();
         _вещь = null;
         _обвязка?.QueueFree();
-        _обвязка = _поза = _кисть = _левая = null;
-        _рукав = _обшлаг = _рукав_левой = _обшлаг_левой = null;
+        _обвязка = _поза = _рукав = _рукав_левой = null;
+        _кисть = _левая = null;
         if (р.пусты || р.ассет is not string ассет)
             return;
         _вещь = Модель(ассет) ?? Заглушка(ассет);
@@ -145,23 +146,46 @@ public partial class Руки3D : Node3D
         _обвязка.AddChild(_поза);
         _поза.AddChild(вещь);
         вещь.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(х.оборот)), Vector3.Zero) * вещь.Transform;
-        if (Модель("Glove") is not { } кисть)
-            return;     // перчатки нет — вещь без руки, как было
-        кисть.Name = "перчатка";
+        if (Кисть3D.Создать(левая: false, Кисть.ПОКОЙ) is not { } кисть)
+            return;     // модели руки нет — вещь без руки, как было
+        кисть.Name = "кисть";
         кисть.Transform = new Transform3D(х.правая_угол is float у ? Кисть_вдоль(у) : new Basis(Vector3.Up, Mathf.DegToRad(х.кисть_рыск)),
                                           new Vector3(х.правая_x, х.правая_y, х.правая_z));
         _поза.AddChild(кисть);
         _кисть = кисть;
-        (_рукав, _обшлаг) = Рукав(_обвязка, "рукав");
-        if (х.левая_z is float лz && Модель("GloveL") is { } левая)
+        _хват = Хват.Пальцы(ассет);
+        _взял = 0f;
+        _рукав = Рукав(_обвязка, "рукав");
+        if (х.левая_z is float лz && Кисть3D.Создать(левая: true, Кисть.ПОКОЙ) is { } левая)
         {
-            левая.Name = "перчатка_левая";
+            левая.Name = "кисть_левая";
             левая.Transform = new Transform3D(КИСТЬ_НА_ЦЕВЬЕ, new Vector3(0, х.левая_y ?? 0f, лz));
             _поза.AddChild(левая);
             _левая = левая;
-            (_рукав_левой, _обшлаг_левой) = Рукав(_обвязка, "рукав_левой");
+            _рукав_левой = Рукав(_обвязка, "рукав_левой");
         }
+        Пальцы(0f);
         Рукава();
+    }
+
+    private ПозаКисти _хват;
+    private float _взял;                 // секунд, как взял: пальцы смыкаются, а не щёлкают
+    private float _живёт;
+    private const float СОМКНУТЬ = 0.22f;
+
+    /// <summary>Пальцы на вещи: смыкаются, когда взял, крепче сжимают в удар и чуть
+    /// перебирают сами (`Кисть.Живая`).</summary>
+    private void Пальцы(float dt)
+    {
+        _взял += dt;
+        _живёт += dt;
+        float д = Mathf.Clamp(_взял / СОМКНУТЬ, 0f, 1f);
+        д = д * д * (3f - 2f * д);
+        if (_кисть is not null)
+            _кисть.Поставить(ПозаКисти.Между(Кисть.ПОКОЙ with { x = _хват.x, y = _хват.y, z = _хват.z, ось_x = _хват.ось_x, ось_y = _хват.ось_y, ось_z = _хват.ось_z },
+                                             Кисть.Живая(_хват, _живёт), д));
+        if (_левая is not null && _левая.Visible)
+            _левая.Поставить(Кисть.Живая(Хват.ЦЕВЬЁ, _живёт + 3.1f));
     }
 
     /// <summary>Кисть на ручке того, что висит: рукоять поперёк взгляда, тыльной
@@ -177,40 +201,44 @@ public partial class Руки3D : Node3D
     /// <summary>Кисть с рукавом у камеры героя: перчатка — где сказано, рукав от
     /// запястья до <paramref name="край"/> за кадром (оси узла <paramref name="где"/>).
     /// Не качается — ставится один раз. Перчатки нет — ничего, как было.</summary>
-    internal static Node3D? Кисть_с_рукавом(Node3D где, bool левая, Transform3D кисть, Vector3 край)
+    internal static Node3D? Кисть_с_рукавом(Node3D где, bool левая, Transform3D кисть, Vector3 край, ПозаКисти поза)
     {
-        if (Модель(левая ? "GloveL" : "Glove") is not { } м)
+        if (Кисть3D.Создать(левая, поза) is not { } м)
             return null;
-        м.Name = левая ? "перчатка_левая" : "перчатка";
+        м.Name = левая ? "кисть_левая" : "кисть";
         м.Transform = кисть;
         где.AddChild(м);
-        var (рукав, обшлаг) = Рукав(где, "рукав");
-        var з = Хват.ЗАПЯСТЬЕ;
-        Натянуть(рукав, обшлаг, кисть * new Vector3(левая ? -з.x : з.x, з.y, з.z), край);
+        Натянуть(Рукав(где, "рукав"), м.Запястье, край);
+        м.Локоть(край - м.Запястье);
         return м;
     }
 
-    internal static readonly StandardMaterial3D СУКНО = new() { AlbedoColor = new Color("#5c5947"), Roughness = 0.96f };
-    internal static readonly StandardMaterial3D ОБШЛАГ_СУКНО = new() { AlbedoColor = new Color("#454235"), Roughness = 0.98f };
+    /// <summary>Ладонь горстью вверх, пальцы от героя к середине кадра: снежок, то, что
+    /// показывают в зале. Лежащее — в начале координат.</summary>
+    public static readonly Basis ГОРСТЬЮ = new Basis(Vector3.Up, Mathf.DegToRad(24f))
+                                           * new Basis(Vector3.Right, Mathf.DegToRad(14f)) * new Basis(Vector3.Down, Vector3.Right, Vector3.Back);
 
-    private static (MeshInstance3D рукав, MeshInstance3D обшлаг) Рукав(Node3D куда, string имя)
+    internal static readonly StandardMaterial3D СУКНО = new() { AlbedoColor = new Color("#5c5947"), Roughness = 0.96f };
+
+    /// <summary>Рукав куртки: ось +Y, ноль — у запястья (`Sleeve.glb`); нет файла — труба, как было.</summary>
+    internal static Node3D Рукав(Node3D куда, string имя)
     {
-        // ось цилиндра — +Y: низ у запястья, верх — у края кадра
-        var рукав = new MeshInstance3D
+        const string путь = Кисть3D.ПАПКА + "Sleeve.glb";
+        var рукав = ResourceLoader.Exists(путь) && GD.Load<PackedScene>(путь)?.Instantiate() is Node3D м ? м : null;
+        if (рукав is null)
         {
-            Name = имя,
-            Mesh = new CylinderMesh { TopRadius = Хват.РУКАВ_У_КРАЯ, BottomRadius = Хват.РУКАВ_У_КИСТИ, Height = 1f, RadialSegments = 14, Rings = 1 },
-            MaterialOverride = СУКНО,
-        };
-        var обшлаг = new MeshInstance3D
-        {
-            Name = имя + "_обшлаг",
-            Mesh = new CylinderMesh { TopRadius = Хват.ОБШЛАГ, BottomRadius = Хват.ОБШЛАГ, Height = 0.045f, RadialSegments = 14, Rings = 1 },
-            MaterialOverride = ОБШЛАГ_СУКНО,
-        };
+            рукав = new Node3D();
+            рукав.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = Хват.РУКАВ_У_КРАЯ, BottomRadius = Хват.ОБШЛАГ, Height = Хват.РУКАВ_ДЛИНА, RadialSegments = 14, Rings = 1 },
+                Position = new Vector3(0, Хват.РУКАВ_ДЛИНА / 2, 0),
+                MaterialOverride = СУКНО,
+            });
+        }
+        Кисть3D.Без_тени(рукав);
+        рукав.Name = имя;
         куда.AddChild(рукав);
-        куда.AddChild(обшлаг);
-        return (рукав, обшлаг);
+        return рукав;
     }
 
     /// <summary>Левая рука героя занята тарой: у ружья её нет — держит одной
@@ -224,22 +252,26 @@ public partial class Руки3D : Node3D
         var к_камере = Transform.AffineInverse();      // родитель узла — камера героя
         if (_рукав is not null && _кисть is not null && _поза is not null)
         {
-            var з = Хват.ЗАПЯСТЬЕ;
-            Натянуть(_рукав, _обшлаг!, _поза.Transform * _кисть.Transform * new Vector3(з.x, з.y, з.z),
-                     к_камере * new Vector3(Хват.РУКАВ.x, Хват.РУКАВ.y, Хват.РУКАВ.z));
+            Рукавом(_рукав, _кисть, к_камере * new Vector3(Хват.РУКАВ.x, Хват.РУКАВ.y, Хват.РУКАВ.z));
         }
         if (_рукав_левой is not null && _левая is not null && _поза is not null)
         {
-            _левая.Visible = _рукав_левой.Visible = _обшлаг_левой!.Visible = !Левая_с_тарой;
-            var з = Хват.ЗАПЯСТЬЕ;
-            Натянуть(_рукав_левой, _обшлаг_левой!, _поза.Transform * _левая.Transform * new Vector3(-з.x, з.y, з.z),
-                     к_камере * new Vector3(Хват.РУКАВ_ЛЕВОЙ.x, Хват.РУКАВ_ЛЕВОЙ.y, Хват.РУКАВ_ЛЕВОЙ.z));
+            _левая.Visible = _рукав_левой.Visible = !Левая_с_тарой;
+            Рукавом(_рукав_левой, _левая, к_камере * new Vector3(Хват.РУКАВ_ЛЕВОЙ.x, Хват.РУКАВ_ЛЕВОЙ.y, Хват.РУКАВ_ЛЕВОЙ.z));
         }
     }
 
-    /// <summary>Рукав от запястья <paramref name="от"/> до точки за краем кадра <paramref name="до"/>
-    /// (и обшлаг у запястья) — у вещи в руке и у руки героя (`РукаГероя`).</summary>
-    internal static void Натянуть(MeshInstance3D рукав, MeshInstance3D обшлаг, Vector3 от, Vector3 до)
+    /// <summary>Рукав от кисти на вещи к локтю (оси этого узла), манжета — за ним.</summary>
+    private void Рукавом(Node3D рукав, Кисть3D кисть, Vector3 локоть)
+    {
+        var от = _поза!.Transform * кисть.Запястье;
+        Натянуть(рукав, от, локоть);
+        кисть.Локоть(_поза.Transform.Basis.Inverse() * (локоть - от));
+    }
+
+    /// <summary>Рукав от запястья <paramref name="от"/> к локтю <paramref name="до"/> — у вещи
+    /// в руке и у руки героя (`РукаГероя`); <paramref name="вдоль"/> — во сколько раз короче или длиннее.</summary>
+    internal static void Натянуть(Node3D рукав, Vector3 от, Vector3 до, float вдоль = 1f)
     {
         var ось = до - от;
         float длина = ось.Length();
@@ -248,8 +280,7 @@ public partial class Руки3D : Node3D
         var y = ось / длина;
         var x = (Mathf.Abs(y.Dot(Vector3.Up)) > 0.95f ? Vector3.Right : Vector3.Up).Cross(y).Normalized();
         var z = x.Cross(y);
-        рукав.Transform = new Transform3D(new Basis(x, y * длина, z), от + ось / 2);
-        обшлаг.Transform = new Transform3D(new Basis(x, y, z), от + y * 0.018f);
+        рукав.Transform = new Transform3D(new Basis(x, y * вдоль, z), от - y * 0.004f);
     }
 
     /// <summary>Что висит в руке по отвесу, а не лежит в кисти: пакет (ночь 02.12,
@@ -264,7 +295,10 @@ public partial class Руки3D : Node3D
     public override void _Process(double delta)
     {
         if (_обвязка is not null)
+        {
+            Пальцы((float)delta);
             Рукава();
+        }
         if (тело is not null)
             Вещь_у_соседа((float)delta);
         if (_вещь is null || _руки.ассет is not string а || !ВИСЯТ.Contains(а) || !IsInstanceValid(_вещь) || тело is not null)

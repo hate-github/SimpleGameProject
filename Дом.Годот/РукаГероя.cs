@@ -1,8 +1,8 @@
 // Рука героя к тому, что трогают (ночь 11.12, план ночи Н15) — правило
-// `Дом.Экран.Тянется`. Перчатка героя (`в_руках/код/Glove.glb`, левая —
-// `GloveL.glb`) с рукавом от запястья за край кадра, как у вещи в руке
-// (`Руки3D`): из-под края кадра — к прицелу, касание, назад. Узел стоит
-// у камеры героя в её осях; нет файла перчатки — руки не видно, как было.
+// `Дом.Экран.Тянется`. Кисть героя (`Кисть3D`) с рукавом от запястья за край
+// кадра, как у вещи в руке (`Руки3D`): из-под края кадра — к прицелу, касание,
+// назад. Пальцы по дороге раскрываются и ложатся на вещь; стучат — кулаком.
+// Узел стоит у камеры героя в её осях; нет файла кисти — руки не видно, как было.
 
 using Godot;
 using Дом.Экран;
@@ -11,8 +11,9 @@ namespace Дом.Годот;
 
 public partial class РукаГероя : Node3D
 {
-    private Node3D? _кисть;
-    private MeshInstance3D? _рукав, _обшлаг, _плечо;
+    private Кисть3D? _кисть;
+    private Node3D? _рукав;
+    private MeshInstance3D? _плечо;
 
     /// <summary>Плечо — за плоскостью кадра справа внизу (у левой — слева), рука —
     /// предплечье и плечо с локтем наружу и вниз: у края кадра согнута, к цели
@@ -25,7 +26,6 @@ public partial class РукаГероя : Node3D
     private float[]? _удары;
 
     private static StandardMaterial3D СУКНО => Руки3D.СУКНО;
-    private static StandardMaterial3D ОБШЛАГ_СУКНО => Руки3D.ОБШЛАГ_СУКНО;
 
     /// <summary>Тянется ли сейчас и какой рукой — для пробы.</summary>
     public string Вид => _t < 0f ? "покой"
@@ -57,34 +57,20 @@ public partial class РукаГероя : Node3D
         foreach (var н in GetChildren())
             н.QueueFree();
         _кисть = null;
-        _рукав = _обшлаг = _плечо = null;
+        _рукав = _плечо = null;
         _левая = левая;
-        if (Руки3D.Модель(левая ? "GloveL" : "Glove") is not { } кисть)
+        if (Кисть3D.Создать(левая, Кисть.ПОКОЙ) is not { } кисть)
             return;
-        кисть.Name = "перчатка";
+        кисть.Name = "кисть";
         AddChild(кисть);
         _кисть = кисть;
-        // ось цилиндра — +Y: низ у запястья, верх — у края кадра
-        _рукав = new MeshInstance3D
-        {
-            Name = "рукав",
-            Mesh = new CylinderMesh { TopRadius = Хват.РУКАВ_У_КРАЯ, BottomRadius = Хват.РУКАВ_У_КИСТИ, Height = 1f, RadialSegments = 14, Rings = 1 },
-            MaterialOverride = СУКНО,
-        };
-        _обшлаг = new MeshInstance3D
-        {
-            Name = "обшлаг",
-            Mesh = new CylinderMesh { TopRadius = Хват.ОБШЛАГ, BottomRadius = Хват.ОБШЛАГ, Height = 0.045f, RadialSegments = 14, Rings = 1 },
-            MaterialOverride = ОБШЛАГ_СУКНО,
-        };
+        _рукав = Руки3D.Рукав(this, "рукав");
         _плечо = new MeshInstance3D
         {
             Name = "плечо",
             Mesh = new CylinderMesh { TopRadius = Хват.РУКАВ_У_КРАЯ + 0.006f, BottomRadius = Хват.РУКАВ_У_КРАЯ, Height = 1f, RadialSegments = 14, Rings = 1 },
             MaterialOverride = СУКНО,
         };
-        AddChild(_рукав);
-        AddChild(_обшлаг);
         AddChild(_плечо);
     }
 
@@ -121,7 +107,7 @@ public partial class РукаГероя : Node3D
     /// снизу он выходит, задрав пальцы, у цели — ровно.</summary>
     private void Поставить(float доля)
     {
-        if (_кисть is null || _рукав is null || _обшлаг is null)
+        if (_кисть is null || _рукав is null)
             return;
         float с = _левая ? -1f : 1f;
         var от = new Vector3(0.24f * с, -0.46f, -0.30f);
@@ -132,11 +118,12 @@ public partial class РукаГероя : Node3D
         var базис = new Basis(Vector3.Right, Mathf.DegToRad(28f * (1f - доля)))
                     * new Basis(Vector3.Up, Mathf.DegToRad(-12f * с));
         _кисть.Transform = new Transform3D(базис, где);
-        var з = Хват.ЗАПЯСТЬЕ;
-        var запястье = _кисть.Transform * new Vector3(з.x * с, з.y, з.z);
+        _кисть.Поставить(_удары is not null ? Кисть.КУЛАК : Кисть.Тянется(доля));
+        var запястье = _кисть.Запястье;
         var плечо = ПЛЕЧО with { X = ПЛЕЧО.X * с };
         var локоть = Локоть(плечо, запястье, ПЛЕЧЕВАЯ, ПРЕДПЛЕЧЬЕ, new Vector3(с, -1f, 0.2f));
-        Руки3D.Натянуть(_рукав, _обшлаг, запястье, локоть);
+        Руки3D.Натянуть(_рукав, запястье, локоть, (ПРЕДПЛЕЧЬЕ + 0.03f) / Хват.РУКАВ_ДЛИНА);
+        _кисть.Локоть(локоть - запястье);
         if (_плечо is { } пл)
         {
             var ось = плечо - локоть;

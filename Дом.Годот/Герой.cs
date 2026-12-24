@@ -803,7 +803,7 @@ public partial class Герой : CharacterBody3D
 			return false;
 		var р = Хват.РУКАВ_ТАРЫ;
 		Руки3D.Кисть_с_рукавом(_ноша, левая: true, где * new Transform3D(Руки3D.Кисть_на_ручке(левая: true), Vector3.Zero),
-		                       к_камере * new Vector3(р.x, р.y, р.z));
+		                       к_камере * new Vector3(р.x, р.y, р.z), Хват.Пальцы(ассет));
 		return true;
 	}
 
@@ -837,7 +837,7 @@ public partial class Герой : CharacterBody3D
 				_снежок = null;
 				return;
 			}
-			// комок — в кулаке пальцами вверх, рукав за край кадра (22.12: прежде висел сам)
+			// комок — на ладони горстью, рукав за край кадра (22.12: прежде висел сам)
 			_снежок = new Node3D { Name = "снежок" };
 			_снежок.AddChild(new MeshInstance3D
 			{
@@ -849,8 +849,8 @@ public partial class Герой : CharacterBody3D
 			// в правой уже вещь — снежок остаётся над ней: третьей руки нет
 			if (руки.руки.ассет is null)
 				Руки3D.Кисть_с_рукавом(_снежок, левая: false,
-				                       new Transform3D(Basis.Identity, new Vector3(Хват.СНЕЖОК.x + 0.01f, Хват.СНЕЖОК.y - 0.062f, Хват.СНЕЖОК.z + 0.01f)),
-				                       new Vector3(Хват.РУКАВ.x, Хват.РУКАВ.y, Хват.РУКАВ.z));
+				                       new Transform3D(Руки3D.ГОРСТЬЮ, new Vector3(Хват.СНЕЖОК.x, Хват.СНЕЖОК.y, Хват.СНЕЖОК.z)),
+				                       new Vector3(Хват.РУКАВ.x, Хват.РУКАВ.y, Хват.РУКАВ.z), Кисть.ГОРСТЬ);
 			_у_глаз.AddChild(_снежок);
 		}
 	}

@@ -605,7 +605,7 @@ public static class ВещиНаДоске
 
     /// <summary>Запястье руки, поставленной `Рукой`, и куда от него рукав.</summary>
     public static (Vector3 где, Vector3 куда) Запястье_руки(Рамка р, Место м)
-        => (м.Точка(new Vector3(Хват.ЗАПЯСТЬЕ.x, (р.мин.Y + р.макс.Y) / 2, р.макс.Z)), Vector3.Normalize(м.Z));
+        => (м.Точка(new Vector3(0.026f, (р.мин.Y + р.макс.Y) / 2, р.макс.Z)), Vector3.Normalize(м.Z));
 
     /// <summary>Где за ножовку берутся: задняя скоба рукояти (оси модели).</summary>
     public static readonly Vector3 НОЖОВКА_ХВАТ = new(0.118f, 0.056f, 0f);

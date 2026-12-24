@@ -134,8 +134,8 @@ public partial class Герой
 	{
 		var узел = new Node3D { Name = имя };
 		Руки3D.Кисть_с_рукавом(узел, левая: false,
-							   new Transform3D(Basis.Identity, Горсть_где + new Vector3(0.01f, -0.062f, 0.01f)),
-							   new Vector3(Хват.РУКАВ.x, Хват.РУКАВ.y, Хват.РУКАВ.z));
+							   new Transform3D(Руки3D.ГОРСТЬЮ, Горсть_где),
+							   new Vector3(Хват.РУКАВ.x, Хват.РУКАВ.y, Хват.РУКАВ.z), Кисть.ГОРСТЬ);
 		// в зале темно — рука чуть освещена, иначе вещь в ней чёрная
 		узел.AddChild(new OmniLight3D
 		{
