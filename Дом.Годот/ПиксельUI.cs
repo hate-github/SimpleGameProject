@@ -149,7 +149,7 @@ public partial class ПиксельUI : ColorRect
 
     // имена параметров — из кэша: ставятся каждым кадром, строка в `StringName`
     // приводилась бы новым объектом на каждый вызов (ночь 09.12, Б11)
-    private static readonly StringName МУТЬ = "blur", ВЫЦВЕТ = "desat", СИНЕВА = "cold",
+    private static readonly StringName МУТЬ = "blur", ВЫЦВЕТ = "desat", СИНЕВА = "cold", ЗЕЛЕНЬ = "sick",
         ХРОМАТИКА = "chroma", ДВОЕНИЕ = "doubled";
 
     /// <summary>
@@ -167,8 +167,9 @@ public partial class ПиксельUI : ColorRect
         м.SetShaderParameter(СИНЕВА, э.синева);
         м.SetShaderParameter(ХРОМАТИКА, э.хроматика);
         м.SetShaderParameter(ДВОЕНИЕ, э.двоение);
+        м.SetShaderParameter(ЗЕЛЕНЬ, э.зелень);
         bool есть = э.муть > 0.001f || э.выцвет > 0.001f || э.синева > 0.001f
-                    || э.хроматика > 0.001f || э.двоение > 0.001f;
+                    || э.хроматика > 0.001f || э.двоение > 0.001f || э.зелень > 0.001f;
         if (есть != ф._тело)
         {
             ф._тело = есть;
@@ -241,6 +242,7 @@ public partial class ПиксельUI : ColorRect
         uniform float cold = 0.0;
         uniform float chroma = 0.0;
         uniform float doubled = 0.0;
+        uniform float sick = 0.0;
         uniform float mad = 0.0;            // `Дом.Экран.Безумие`
 
         const float BAYER[16] = float[16](
@@ -307,6 +309,10 @@ public partial class ПиксельUI : ColorRect
                 uv += vec2(sin(uv.y * 13.0 + TIME * 1.1), cos(uv.x * 11.0 + TIME * 0.9)) * 0.0055 * mad * far;
                 uv = clamp(uv, vec2(0.001), vec2(0.999));
             }
+            if (sick > 0.001) {
+                uv += vec2(sin(uv.y * 5.0 + TIME * 1.7), cos(uv.x * 4.0 + TIME * 1.3)) * 0.007 * sick;
+                uv = clamp(uv, vec2(0.001), vec2(0.999));
+            }
             vec3 c = texture(screen, uv).rgb;
             if (mad > 0.001) {
                 // everything drains to ochre and grey, red stays red
@@ -341,6 +347,12 @@ public partial class ПиксельUI : ColorRect
             // холод: красное уходит, синее остаётся
             if (cold > 0.001) {
                 c = mix(c, c * vec3(0.8, 0.94, 1.16) + vec3(0.0, 0.008, 0.03), clamp(cold, 0.0, 1.0));
+            }
+            // мутит: мир зеленеет от краёв и ходит волной (план пересмотра мини-игр, 2.9)
+            if (sick > 0.001) {
+                float edge = mix(0.45, 1.0, smoothstep(0.1, 0.65, length(uv - 0.5)));
+                float g = dot(c, vec3(0.299, 0.587, 0.114));
+                c = mix(c, mix(c, vec3(g), 0.4) * vec3(0.86, 1.06, 0.52) + vec3(0.0, 0.012, 0.0), clamp(sick, 0.0, 1.0) * edge);
             }
             if (comic) {
                 c = draw(c, uv, size);
