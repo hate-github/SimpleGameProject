@@ -557,7 +557,7 @@ public static partial class Проверки
             if (!Regex.IsMatch(построить_здание, @"if \(пепелище\)[^;]*foreach \(var м in new\[\] \{ побелка, низ, пол, косяк, светлое \}\)\s*Закоптить\(м\);\s*if \(пепелище\)[^\n]*\n\s*Закоптить\(фасад, ")
                 || !построить_здание.Contains("bool пепелище = д.пепелище;", StringComparison.Ordinal))
                 плохо.Add("сторож: пепелище не в саже — стоит чистым, как школа");
-            if (!построить_здание.Contains("пепелище ? 2.0f : 2.3f, пепелище ? -0.6f : -2.3f)", StringComparison.Ordinal)
+            if (!построить_здание.Contains("new Vector3(0, пепелище ? 2.0f : 1.7f, пепелище ? -0.6f : -0.3f)", StringComparison.Ordinal)
                 || !построить_здание.Contains("if (к.обстановка == \"пепел\")    // огонь выбил стёкла", StringComparison.Ordinal))
                 плохо.Add("сторож: в пепелище темно — свет у окон, а не посреди комнаты, или под окна не намело");
             if (!построить_здание.Contains("var фасад = больница || пепелище ?", StringComparison.Ordinal))

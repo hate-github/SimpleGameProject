@@ -228,6 +228,8 @@ public partial class Мир
         {
             Меш(рама, new Vector3(1.4f, 1.6f, 0.02f), О(о.x, Дом.Экран.Фасады.ОКНО_Y, перёд - 0.025f));
             Меш(светлое, new Vector3(1.2f, 1.4f, 0.02f), О(о.x, Дом.Экран.Фасады.ОКНО_Y, перёд - 0.035f));
+            if (!пепелище)
+                Вещь_здания("Sash", О(о.x, Дом.Экран.Фасады.ОКНО_Y - 0.7f, перёд - 0.03f), 180, "res://модели/кабинеты/");
         }
         for (int i = 0; i < n; i++)
         {
@@ -288,17 +290,20 @@ public partial class Мир
             _штабеля[(здание, номер)] = Штабель(центр + new Vector3(1.9f, 0, 2.35f));
             AddChild(new OmniLight3D
             {
-                Position = центр + new Vector3(0, пепелище ? 2.0f : 2.3f, пепелище ? -0.6f : -2.3f),
+                Position = центр + new Vector3(0, пепелище ? 2.0f : 1.7f, пепелище ? -0.6f : -0.3f),
                 LightColor = больница ? new Color("#bccac4") : new Color("#b4c2d2"),
-                LightEnergy = пепелище ? 1.7f : 0.75f,     // стёкол нет — снег светит прямо в комнату
+                LightEnergy = пепелище ? 1.7f : 0.5f,      // стёкол нет — снег светит прямо в комнату
+                LightSpecular = 0.2f,
                 OmniRange = пепелище ? 8.0f : 6.5f,
             });
+            if (!пепелище)
+                Кабинет_окна(номер, центр, больница ? new Color("#d2dedb") : new Color("#cfdbe8"));
             if (к.обстановка == "пепел")    // огонь выбил стёкла, и под окна намело: снег с гарью
                 foreach (float сторона in new[] { -1.4f, 1.4f })
                 {
-                    var намело = Меш(Материал(new Color("#6f757b"), 1.0f), Vector3.One, центр + new Vector3(сторона, -0.02f, -2.75f));
-                    намело.Mesh = new SphereMesh { Radius = 0.5f, Height = 1f, RadialSegments = 12, Rings = 6 };
-                    намело.Scale = new Vector3(1.7f, 0.55f + 0.14f * ((i + (сторона > 0 ? 1 : 0)) % 3), 1.2f);
+                    float высота_кучи = 0.34f + 0.12f * ((i + (сторона > 0 ? 1 : 0)) % 3);
+                    var намело = Меш(Материал(new Color("#6f757b"), 1.0f), Vector3.One, центр + new Vector3(сторона, высота_кучи / 2 - 0.02f, -2.5f));
+                    намело.Mesh = Сугроб_сетка(new Vector3(1.9f, высота_кучи, 1.5f), false, намело.Position);
                 }
         }
         for (int i = -1; i <= 1; i++)        // коридор: свет из кабинетов и окон
@@ -368,12 +373,6 @@ public partial class Мир
     /// </summary>
     private void Обставить(string вид, Vector3 центр, List<Node3D> части)
     {
-        var дерево = Триплан("res://модели/мебель/table_veneer.jpg", 0.8f, 0.7f);
-        var тёмное = Материал(new Color("#4e3d2c"), 0.85f);
-        var металл = new StandardMaterial3D { AlbedoColor = new Color("#8f969b"), Metallic = 0.55f, Roughness = 0.45f };
-        var бельё = Материал(new Color("#d6d6cc"), 0.95f);
-        Color[] пёстрое = { new("#7a2e24"), new("#2e4a6e"), new("#6e6230"), new("#2f5e3c"), new("#5a3a6a"), new("#8a6a3a") };
-
         // часть обстановки: свой узел, в нём твёрдое и видимое
         Node3D Часть(float x, float z, float поворот = 0)
         {
@@ -381,13 +380,6 @@ public partial class Мир
             AddChild(г);
             части.Add(г);
             return г;
-        }
-        static void Т(Node3D г, StandardMaterial3D м, Vector3 размер, Vector3 где)
-        {
-            var тело = new StaticBody3D { Position = где };
-            тело.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = размер }, MaterialOverride = м });
-            тело.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = размер } });
-            г.AddChild(тело);
         }
         static void В(Node3D г, StandardMaterial3D м, Vector3 размер, Vector3 где, float наклон = 0)
             => г.AddChild(new MeshInstance3D
@@ -402,208 +394,19 @@ public partial class Мир
 
         switch (вид)
         {
+            // школа и больница: что где — `Дом.Экран.Кабинеты.Обстановка`
             case "парты":
-            {
-                // доска на левой перегородке, учительский стол, парты в три ряда
-                Стоит(Материал(new Color("#24382c"), 0.9f), new Vector3(0.04f, 1.1f, 2.4f), new Vector3(-2.88f, 1.55f, -0.5f));
-                Стоит(тёмное, new Vector3(0.08f, 0.05f, 2.4f), new Vector3(-2.84f, 0.98f, -0.5f));
-                var стол = Часть(-2.0f, -0.5f);
-                Т(стол, дерево, new Vector3(0.7f, 0.76f, 1.3f), new Vector3(0, 0.38f, 0));
-                foreach (float x in new[] { -0.9f, 0.5f, 1.9f })
-                    foreach (float z in new[] { -1.7f, 0.3f })
-                    {
-                        var п = Часть(x, z);
-                        Т(п, дерево, new Vector3(0.55f, 0.05f, 1.2f), new Vector3(0, 0.74f, 0));
-                        В(п, тёмное, new Vector3(0.03f, 0.42f, 1.2f), new Vector3(-0.26f, 0.5f, 0));
-                        В(п, металл, new Vector3(0.5f, 0.7f, 0.04f), new Vector3(0, 0.36f, -0.58f));
-                        В(п, металл, new Vector3(0.5f, 0.7f, 0.04f), new Vector3(0, 0.36f, 0.58f));
-                        foreach (float с in new[] { -0.3f, 0.3f })
-                        {
-                            В(п, дерево, new Vector3(0.38f, 0.04f, 0.38f), new Vector3(0.55f, 0.44f, с));
-                            В(п, дерево, new Vector3(0.03f, 0.36f, 0.38f), new Vector3(0.74f, 0.64f, с));
-                            В(п, металл, new Vector3(0.34f, 0.42f, 0.03f), new Vector3(0.55f, 0.21f, с));
-                        }
-                    }
-                var шкаф = Часть(1.7f, 2.6f);
-                Т(шкаф, дерево, new Vector3(2.2f, 1.9f, 0.42f), new Vector3(0, 0.95f, 0));
-                for (int i = 0; i < 8; i++)
-                    В(шкаф, Материал(пёстрое[i % пёстрое.Length].Lightened(0.3f), 0.3f), new Vector3(0.11f, 0.2f, 0.11f),
-                      new Vector3(-0.9f + i * 0.25f, 2.0f, 0));
-                break;
-            }
             case "верстаки":
-            {
-                Стоит(тёмное, new Vector3(0.03f, 1.0f, 2.0f), new Vector3(-2.88f, 1.5f, -0.6f));     // щит под инструмент
-                for (int i = 0; i < 5; i++)
-                    Стоит(металл, new Vector3(0.04f, 0.4f, 0.06f), new Vector3(-2.85f, 1.55f, -1.4f + i * 0.4f));
-                foreach (float z in new[] { -1.9f, -0.2f, 1.5f })
-                {
-                    var в = Часть(0.2f, z);
-                    Т(в, дерево, new Vector3(2.2f, 0.85f, 0.8f), new Vector3(0, 0.425f, 0));
-                    В(в, металл, new Vector3(0.18f, 0.14f, 0.22f), new Vector3(0.8f, 0.92f, 0.25f));
-                    В(в, металл, new Vector3(0.18f, 0.14f, 0.22f), new Vector3(-0.8f, 0.92f, 0.25f));
-                }
-                var станок = Часть(2.3f, -1.2f);
-                Т(станок, металл, new Vector3(0.7f, 1.1f, 1.5f), new Vector3(0, 0.55f, 0));
-                break;
-            }
             case "спортзал":
-            {
-                // шведская стенка у окон, скамейки, маты, щит с кольцом
-                for (int с = 0; с < 4; с++)
-                {
-                    var ст = Часть(-2.0f + с * 1.0f, -2.82f);
-                    В(ст, дерево, new Vector3(0.06f, 2.6f, 0.06f), new Vector3(-0.42f, 1.3f, 0));
-                    В(ст, дерево, new Vector3(0.06f, 2.6f, 0.06f), new Vector3(0.42f, 1.3f, 0));
-                    for (int р = 0; р < 10; р++)
-                        В(ст, дерево, new Vector3(0.84f, 0.035f, 0.035f), new Vector3(0, 0.2f + р * 0.25f, 0));
-                }
-                foreach (float x in new[] { -2.6f, 2.6f })
-                {
-                    var л = Часть(x, 0.2f);
-                    Т(л, дерево, new Vector3(0.3f, 0.32f, 3.0f), new Vector3(0, 0.16f, 0));
-                }
-                var маты = Часть(0.2f, 1.2f);
-                Т(маты, Материал(new Color("#34506e"), 0.9f), new Vector3(1.0f, 0.24f, 2.0f), new Vector3(0, 0.12f, 0));
-                Стоит(бельё, new Vector3(0.03f, 0.9f, 1.2f), new Vector3(2.86f, 2.6f, 0.2f));
-                Стоит(Материал(new Color("#b04a2a"), 0.6f), new Vector3(0.4f, 0.02f, 0.4f), new Vector3(2.6f, 2.3f, 0.2f));
-                break;
-            }
             case "столы":
-            {
-                Стоит(металл, new Vector3(0.6f, 0.9f, 4.0f), new Vector3(2.6f, 0.45f, -0.6f));        // раздача
-                for (int i = 0; i < 3; i++)
-                    Стоит(металл, new Vector3(0.36f, 0.3f, 0.36f), new Vector3(2.6f, 1.05f, -2.0f + i * 1.0f));
-                foreach (float z in new[] { -1.6f, 0.6f })
-                {
-                    var с = Часть(-0.5f, z);
-                    Т(с, дерево, new Vector3(3.6f, 0.06f, 0.8f), new Vector3(0, 0.75f, 0));
-                    В(с, металл, new Vector3(0.05f, 0.72f, 0.6f), new Vector3(-1.6f, 0.36f, 0));
-                    В(с, металл, new Vector3(0.05f, 0.72f, 0.6f), new Vector3(1.6f, 0.36f, 0));
-                    var л1 = Часть(-0.5f, z - 0.6f);
-                    Т(л1, дерево, new Vector3(3.6f, 0.05f, 0.3f), new Vector3(0, 0.45f, 0));
-                    var л2 = Часть(-0.5f, z + 0.6f, 0.05f);
-                    В(л2, дерево, new Vector3(3.6f, 0.05f, 0.3f), new Vector3(0, 0.15f, 0), 1.2f);   // опрокинута
-                }
-                break;
-            }
             case "стеллажи":
-            {
-                int ряд = 0;
-                foreach (float x in new[] { -1.6f, 0.0f, 1.6f })
-                {
-                    var ст = Часть(x, -0.8f);
-                    ряд++;
-                    Т(ст, тёмное, new Vector3(0.42f, 2.2f, 3.0f), new Vector3(0, 1.1f, 0));
-                    for (int п = 0; п < 4; п++)
-                        for (int с = 0; с < 2; с++)
-                            В(ст, Материал(пёстрое[(п * 2 + с + ряд) % пёстрое.Length], 0.9f),
-                              new Vector3(0.46f, 0.24f, 1.4f), new Vector3(0, 0.35f + п * 0.5f, -0.72f + с * 1.44f));
-                }
-                for (int i = 0; i < 7; i++)          // книги на полу
-                    Стоит(Материал(пёстрое[i % пёстрое.Length], 0.9f), new Vector3(0.2f, 0.04f, 0.28f),
-                          new Vector3(-2.0f + i * 0.6f, 0.02f, 1.4f + (i % 2) * 0.3f));
-                var кафедра = Часть(-2.2f, 2.2f);
-                Т(кафедра, дерево, new Vector3(1.2f, 0.95f, 0.6f), new Vector3(0, 0.475f, 0));
-                break;
-            }
             case "каталки":
-            {
-                var стойка = Часть(-1.5f, 1.6f);
-                Т(стойка, дерево, new Vector3(2.4f, 1.1f, 0.55f), new Vector3(0, 0.55f, 0));
-                В(стойка, бельё, new Vector3(0.45f, 0.03f, 0.32f), new Vector3(0.4f, 1.12f, 0));      // журнал
-                foreach (float x in new[] { 0.9f, 2.2f })
-                {
-                    var кт = Часть(x, -0.8f);
-                    В(кт, металл, new Vector3(0.7f, 0.05f, 1.9f), new Vector3(0, 0.8f, 0));
-                    В(кт, бельё, new Vector3(0.64f, 0.08f, 1.84f), new Vector3(0, 0.86f, 0));
-                    В(кт, металл, new Vector3(0.6f, 0.78f, 0.04f), new Vector3(0, 0.4f, -0.85f));
-                    В(кт, металл, new Vector3(0.6f, 0.78f, 0.04f), new Vector3(0, 0.4f, 0.85f));
-                }
-                for (int i = 0; i < 4; i++)          // стулья вдоль окон
-                {
-                    var с = Часть(-2.4f + i * 0.6f, -2.6f);
-                    В(с, Материал(new Color("#4a5a6a"), 0.8f), new Vector3(0.45f, 0.05f, 0.42f), new Vector3(0, 0.45f, 0));
-                    В(с, Материал(new Color("#4a5a6a"), 0.8f), new Vector3(0.45f, 0.45f, 0.04f), new Vector3(0, 0.7f, -0.2f));
-                }
-                break;
-            }
             case "аптека":
-            {
-                foreach (var (x, z, д_x, д_z) in new[] { (-1.0f, -2.75f, 3.6f, 0.4f), (-2.75f, 0.0f, 0.4f, 3.2f) })
-                {
-                    var ш = Часть(x, z);
-                    Т(ш, бельё, new Vector3(д_x, 2.0f, д_z), new Vector3(0, 1.0f, 0));
-                    for (int i = 0; i < 6; i++)
-                        В(ш, Материал(пёстрое[i % пёстрое.Length].Lightened(0.45f), 0.8f),
-                          new Vector3(Math.Min(д_x, 0.5f) - 0.06f, 0.18f, Math.Min(д_z, 0.5f) - 0.06f),
-                          new Vector3(д_x > д_z ? -1.5f + i * 0.6f : 0, 2.1f, д_z > д_x ? -1.3f + i * 0.5f : 0));
-                }
-                var прилавок = Часть(0.8f, 1.2f);
-                Т(прилавок, бельё, new Vector3(3.0f, 1.0f, 0.5f), new Vector3(0, 0.5f, 0));
-                for (int i = 0; i < 7; i++)          // погнутая решётка окошка
-                    В(прилавок, металл, new Vector3(0.025f, 0.9f, 0.025f), new Vector3(-0.6f + i * 0.2f, 1.45f, 0), i == 3 ? 0.4f : 0);
-                break;
-            }
             case "койки":
-            {
-                var плёнка = new StandardMaterial3D
-                {
-                    AlbedoColor = new Color(0.75f, 0.82f, 0.86f, 0.35f),
-                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                    CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-                };
-                foreach (float x in new[] { -2.1f, -0.7f, 0.7f, 2.1f })
-                {
-                    var к = Часть(x, -1.6f);
-                    В(к, металл, new Vector3(0.8f, 0.05f, 2.0f), new Vector3(0, 0.55f, 0));
-                    В(к, бельё, new Vector3(0.76f, 0.12f, 1.9f), new Vector3(0, 0.63f, 0));
-                    В(к, металл, new Vector3(0.8f, 0.9f, 0.04f), new Vector3(0, 0.45f, -1.0f));
-                    В(к, металл, new Vector3(0.8f, 0.6f, 0.04f), new Vector3(0, 0.3f, 1.0f));
-                    var т = Часть(x + 0.45f, -2.4f);
-                    Т(т, бельё, new Vector3(0.35f, 0.55f, 0.35f), new Vector3(0, 0.275f, 0));
-                }
-                foreach (float x in new[] { -1.4f, 0.0f, 1.4f })   // плёнка между койками, сорванная — косо
-                    Стоит(плёнка, new Vector3(0.02f, 1.8f, 1.9f), new Vector3(x, 1.2f, -1.4f));
-                break;
-            }
             case "операционная":
-            {
-                var стол = Часть(0.0f, -0.8f);
-                Т(стол, металл, new Vector3(0.5f, 0.8f, 0.5f), new Vector3(0, 0.4f, 0));
-                В(стол, металл, new Vector3(0.7f, 0.08f, 2.0f), new Vector3(0, 0.84f, 0));
-                Стоит(металл, new Vector3(0.05f, 0.6f, 0.05f), new Vector3(0, 2.9f, -0.8f));
-                AddChild(new MeshInstance3D
-                {
-                    Mesh = new CylinderMesh { TopRadius = 0.3f, BottomRadius = 0.45f, Height = 0.18f, RadialSegments = 16 },
-                    MaterialOverride = бельё,
-                    Position = центр + new Vector3(0, 2.55f, -0.8f),
-                });
-                var тележка = Часть(1.4f, -0.4f);
-                Т(тележка, металл, new Vector3(0.6f, 0.85f, 0.4f), new Vector3(0, 0.425f, 0));
-                var шкаф = Часть(-2.6f, -1.0f);
-                Т(шкаф, бельё, new Vector3(0.45f, 1.9f, 1.4f), new Vector3(0, 0.95f, 0));
-                for (int i = 0; i < 6; i++)          // бинты и осколки на полу
-                    Стоит(бельё, new Vector3(0.12f, 0.03f, 0.08f), new Vector3(-1.2f + i * 0.45f, 0.015f, 1.2f + (i % 3) * 0.2f));
-                break;
-            }
             case "морг":
-            {
-                // стена холодильных камер у окон, два стола, один под простынёй
-                for (int р = 0; р < 3; р++)
-                    for (int с = 0; с < 4; с++)
-                    {
-                        Стоит(металл, new Vector3(0.6f, 0.6f, 0.04f), new Vector3(-1.95f + с * 0.68f, 0.5f + р * 0.68f, -2.86f));
-                        Стоит(тёмное, new Vector3(0.12f, 0.04f, 0.05f), new Vector3(-1.75f + с * 0.68f, 0.5f + р * 0.68f, -2.83f));
-                    }
-                foreach (float x in new[] { -1.0f, 1.2f })
-                {
-                    var с = Часть(x, 0.4f);
-                    Т(с, металл, new Vector3(0.8f, 0.85f, 2.0f), new Vector3(0, 0.425f, 0));
-                }
-                Стоит(бельё, new Vector3(0.55f, 0.22f, 1.75f), new Vector3(-1.0f, 0.96f, 0.4f));
+                Кабинет_обставить(вид, центр, части);
                 break;
-            }
             case "пепел":
             {
                 // выгорело: железная кровать без матраса, чёрный холодильник у окна,
@@ -611,11 +414,9 @@ public partial class Мир
                 var уголь = Материал(new Color("#161514"), 1.0f);
                 var зола = Материал(new Color("#55514b"), 1.0f);
                 var ржавое = new StandardMaterial3D { AlbedoColor = new Color("#3b2b23"), Metallic = 0.35f, Roughness = 0.85f };
-                Стоит(ржавое, new Vector3(0.9f, 0.04f, 1.9f), new Vector3(-2.1f, 0.42f, -1.7f));      // сетка кровати
-                Стоит(ржавое, new Vector3(0.9f, 0.55f, 0.04f), new Vector3(-2.1f, 0.67f, -2.65f));     // спинка
-                foreach (float x in new[] { -2.52f, -1.68f })
-                    foreach (float z in new[] { -2.62f, -0.78f })
-                        Стоит(ржавое, new Vector3(0.04f, 0.42f, 0.04f), new Vector3(x, 0.21f, z));
+                if (В_саже("кабинеты/BedBare", центр + new Vector3(-2.1f, 0, -1.65f), 0, (0, 0.3f, 0, 0.88f, 0.6f, 2.0f)) is { } кровать)
+                    foreach (var м in кровать.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+                        м.MaterialOverride = ржавое;          // краска сгорела — одно железо
                 Стоит(уголь, new Vector3(0.6f, 1.45f, 0.6f), new Vector3(2.35f, 0.725f, -2.5f));      // холодильник
                 for (int i = 0; i < 3; i++)
                 {
@@ -625,7 +426,10 @@ public partial class Мир
                 var доски = Часть(1.1f, 1.7f, 0.2f);
                 В(доски, уголь, new Vector3(1.6f, 0.04f, 0.8f), new Vector3(0, 0.22f, 0), 0.4f);
                 for (int i = 0; i < 4; i++)                                                            // зола кучками
-                    Стоит(зола, new Vector3(0.7f - i * 0.1f, 0.06f, 0.45f), new Vector3(-1.5f + i * 1.0f, 0.03f, 1.1f - (i % 2) * 1.7f));
+                {
+                    var кучка = Меш(зола, Vector3.One, центр + new Vector3(-1.5f + i * 1.0f, 0.05f, 1.1f - (i % 2) * 1.7f));
+                    кучка.Mesh = Сугроб_сетка(new Vector3(1.1f - i * 0.12f, 0.12f, 0.8f), false, кучка.Position);
+                }
                 break;
             }
             // клети склада у железной дороги: что где — `Дом.Экран.СкладЖД.Обстановка`
@@ -639,17 +443,15 @@ public partial class Мир
             case "копоть":
             {
                 // огонь не дошёл, дошёл дым: всё на месте и всё серое — диван, шкаф, стол
-                var серое = Материал(new Color("#3c3a37"), 0.95f);
-                var ткань = Материал(new Color("#4a4440"), 1.0f);
-                Стоит(ткань, new Vector3(2.0f, 0.45f, 0.85f), new Vector3(-1.4f, 0.225f, -2.4f));      // диван у окна
-                Стоит(ткань, new Vector3(2.0f, 0.5f, 0.2f), new Vector3(-1.4f, 0.7f, -2.75f));
-                var шкаф = Часть(2.5f, -1.2f);
-                Т(шкаф, серое, new Vector3(0.6f, 2.0f, 1.2f), new Vector3(0, 1.0f, 0));
-                var стол = Часть(0.4f, 0.6f);
-                Т(стол, серое, new Vector3(1.2f, 0.06f, 0.8f), new Vector3(0, 0.74f, 0));
-                foreach (float x in new[] { -0.55f, 0.55f })
-                    foreach (float z in new[] { -0.35f, 0.35f })
-                        В(стол, серое, new Vector3(0.05f, 0.72f, 0.05f), new Vector3(x, 0.36f, z));
+                В_саже("кабинеты/Sofa", центр + new Vector3(-1.5f, 0, -2.3f), 0, (0, 0.3f, 0, 1.96f, 0.6f, 0.85f));      // диван у окна
+                foreach (var узел in new[]
+                {
+                    В_саже("мебель/closet", центр + new Vector3(2.62f, 0, -1.2f), 180, (0, 0.95f, 0, 0.48f, 1.9f, 1.52f)),
+                    В_саже("мебель/table", центр + new Vector3(0.5f, 0, 0.5f), 80, (0, 0.37f, 0, 0.86f, 0.75f, 1.44f)),
+                    В_саже("мебель/chair", центр + new Vector3(0.7f, 0, 1.3f), 200),
+                })
+                    if (узел is not null)
+                        части.Add(узел);
                 Стоит(Материал(new Color("#2a2826"), 1.0f), new Vector3(2.4f, 0.01f, 1.8f), new Vector3(0.2f, 0.005f, 0.4f));   // ковёр в саже
                 break;
             }
