@@ -24,11 +24,33 @@ public partial class Мир
     {
         if (_свои_окна.Count == 0)
             return null;
-        var окно = _свои_окна.MinBy(о => о.DistanceSquaredTo(где));
-        var внутрь = new Vector3(где.X - окно.X, 0, где.Z - окно.Z);
-        внутрь = Mathf.Abs(внутрь.X) > Mathf.Abs(внутрь.Z) ? new Vector3(Mathf.Sign(внутрь.X), 0, 0) : new Vector3(0, 0, Mathf.Sign(внутрь.Z));
+        // ближнее — по дороге, а не по прямой: окно за стеной «ближе», а идти к нему
+        // через две комнаты; и «внутрь» — от стены, а не от того, где герой стоит (24.12)
+        var окно = _свои_окна.MinBy(о => Дорога_к_окну(где, о));
+        var внутрь = _окна_внутрь[окно];
         return ((окно + внутрь * У_ОКНА) with { Y = где.Y }, (окно - внутрь * 2f) with { Y = где.Y });
     }
+
+    /// <summary>Сколько идти до места у окна; сетки или пути нет — по прямой.</summary>
+    private float Дорога_к_окну(Vector3 где, Vector3 окно)
+    {
+        var место = (окно + _окна_внутрь[окно] * У_ОКНА) with { Y = где.Y };
+        if (место.DistanceTo(где) < 1f || _навигация?.Путь(где, место) is not { } путь)
+            return место.DistanceTo(где);
+        float м = 0;
+        for (int i = 1; i < путь.Length; i++)
+            м += путь[i].DistanceTo(путь[i - 1]);
+        return м;
+    }
+
+    /// <summary>Проба: своё окно — где, куда от него комната, сколько до него идти и докуда сетка.</summary>
+    public string Окна_пробе(Vector3 где) => string.Join(" | ", _свои_окна.Select(о =>
+    {
+        var место = (о + _окна_внутрь[о] * У_ОКНА) with { Y = где.Y };
+        var путь = _навигация?.Путь(где, место);
+        return $"{о} внутрь {_окна_внутрь[о]}: место {место}, дорога {Дорога_к_окну(где, о):0.0}, путь "
+               + (путь is null ? "нет" : string.Join(" ", путь.Select(т => $"({т.X:0.0};{т.Z:0.0})")));
+    }));
 
     /// <summary>Шаг от стекла: батарея под окном и плечи.</summary>
     private const float У_ОКНА = 0.62f;
@@ -38,7 +60,7 @@ public partial class Мир
     {
         if (У_своего_окна(где) is not { } у)
             return null;
-        var окно = _свои_окна.MinBy(о => о.DistanceSquaredTo(где));
+        var окно = _свои_окна.MinBy(о => о.DistanceSquaredTo(у.где));
         var наружу = ((у.лицом - у.где) with { Y = 0 }).Normalized();
         return окно + наружу * 0.22f + new Vector3(наружу.Z, 0, -наружу.X) * 0.3f + Vector3.Up * 0.25f;
     }

@@ -212,6 +212,9 @@ public partial class Мир
     // стёкол запоминает `Окно`.
     private readonly List<Vector3> _свои_окна = new();
 
+    /// <summary>Середина стекла → куда от него комната (ось стены).</summary>
+    private readonly Dictionary<Vector3, Vector3> _окна_внутрь = new();
+
     /// <summary>Середины стёкол своей квартиры.</summary>
     public IReadOnlyList<Vector3> Свои_окна => _свои_окна;
 
