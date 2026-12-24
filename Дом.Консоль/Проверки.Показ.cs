@@ -188,6 +188,7 @@ public static partial class Проверки
                 }
 
         string наивный = Наивный(плохо);
+        Удары_по_одному(плохо);
 
         // ---- 5. сторожа узла ----
         string Код(string ф) => File.ReadAllText(Path.Combine(Пути.Корень, ф)).Replace("\r\n", "\n");

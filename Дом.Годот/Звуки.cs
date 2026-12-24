@@ -73,6 +73,46 @@ public static class Звуки
         return п;
     }
 
+    /// <summary>Звук, что играет сценка сейчас, — один на все её события.</summary>
+    private static AudioStreamPlayer? _сценка;
+    private static int _сценка_n;
+
+    /// <summary>
+    /// Событие сценки — одним звуком (24.12, автор: «удары накладываются друг на
+    /// друга»): новый обрывает хвост прежнего, а запись-серия играет не целиком,
+    /// а одним ударом (`Дом.Экран.Удары`).
+    /// </summary>
+    public static void Сценкой(Node куда, (string запись, float дб, float секунд) з)
+    {
+        if (GodotObject.IsInstanceValid(_сценка) && _сценка!.IsInsideTree())
+        {
+            var прежний = _сценка;
+            var тише = прежний.CreateTween();
+            тише.TweenProperty(прежний, "volume_db", -60f, 0.03);
+            тише.TweenCallback(Callable.From(прежний.QueueFree));
+        }
+        _сценка = null;
+        if (Удары.Один(з.запись, _сценка_n++, з.секунд) is not { } удар)
+        {
+            _сценка = Сыграть(куда, з.запись, з.дб, з.секунд, Сок.РАЗБРОС);
+            return;
+        }
+        if (Взять(з.запись) is not { } поток)
+            return;
+        var п = new AudioStreamPlayer
+        {
+            Stream = поток, VolumeDb = з.дб, Bus = Шины.ШАГИ, Name = "звук_" + з.запись,
+            PitchScale = 1f + (float)GD.RandRange(-Сок.РАЗБРОС, Сок.РАЗБРОС),
+        };
+        куда.AddChild(п);
+        п.Play((float)удар.с);
+        var гаснет = п.CreateTween();
+        гаснет.TweenInterval(System.Math.Max(0.05, удар.длина - 0.06));
+        гаснет.TweenProperty(п, "volume_db", з.дб - 50f, 0.06);
+        гаснет.TweenCallback(Callable.From(п.QueueFree));
+        _сценка = п;
+    }
+
     /// <summary>Пустить звук: целиком — и убрать, когда кончится; куском —
     /// со случайного места, погасить за полсекунды до конца куска.</summary>
     public static void Пустить(Node п, AudioStream поток, float громкость, float секунд)
