@@ -39,7 +39,7 @@ namespace Дом.Консоль;
 public static partial class Проверки
 {
     /// <summary>Сценки, что лежат столом (камера сверху наискось); прочие — стеной.</summary>
-    private static readonly string[] СЦЕНКИ_СТОЛОМ = { "Чистка", "Резка", "Жарка", "Варка", "Разбить", "Открыть", "Тащить", "Топором" };
+    private static readonly string[] СЦЕНКИ_СТОЛОМ = { "Чистка", "Резка", "Жарка", "Соломка", "Варка", "Разбить", "Открыть", "Тащить", "Топором" };
 
     public static List<string> СценкиВОбъёме_(Action<string> w)
     {
@@ -356,7 +356,7 @@ public static partial class Проверки
             string узел8 = Код8("Дом.Годот/ДомУзел.cs"), тело8 = Код8("Дом.Годот/ДомУзел.Ощущение.cs"), живое8 = Код8("Дом.Годот/ДомУзел.Живое.cs");
             if (!узел8.Contains("        Шипение_кадр();", StringComparison.Ordinal)
                 || !тело8.Contains("        ш.шум.PitchScale = (float)(0.9 + 0.3 * s);", StringComparison.Ordinal)
-                || !живое8.Contains("            _шипит = сцена is Жарка жарка && шум is not null ? (шум, жарка, Кухня.Фон(сцена.вид)!.Value.дб) : null;", StringComparison.Ordinal))
+                || !живое8.Contains("            _шипит = сцена is НаСковороде жарка && шум is not null ? (шум, жарка, Кухня.Фон(сцена.вид)!.Value.дб) : null;", StringComparison.Ordinal))
                 плохо.Add("сценки в объёме: шипение жарки не слушает готовность (узел не ведёт высоту и громкость)");
             w($"  во весь экран и сок: событий сценок {события.Count}, у каждого отдача; подсветка {string.Join("/", Enumerable.Range(1, 5).Select(n => Сок.Подсветка(n).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))}");
         }

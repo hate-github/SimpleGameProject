@@ -92,7 +92,7 @@ public partial class Стол3D : SubViewportContainer
     private readonly Dictionary<string, Модели> _модели = new(System.StringComparer.Ordinal);
 
     /// <summary>Фигур в кадре — сколько поставлено (проба).</summary>
-    public int Фигур => _занято[0] + _занято[1] + _занято[2] + _занято[3] + _тел + _ломоть + _клубней;
+    public int Фигур => _занято[0] + _занято[1] + _занято[2] + _занято[3] + _тел + _ломоть + _клубней + _брусков;
 
     /// <summary>Моделей в кадре — по файлу (проба).</summary>
     public string Моделей()
@@ -186,6 +186,9 @@ public partial class Стол3D : SubViewportContainer
         _тел = 0;
         _ломоть = 0;
         _клубней = 0;
+        _брусков = 0;
+        if (_масло is not null)
+            _масло.Visible = false;
         foreach (var м in _модели.Values)
             м.занято = 0;
     }
@@ -208,6 +211,8 @@ public partial class Стол3D : SubViewportContainer
             _ломти[i].узел.Visible = false;
         for (int i = _клубней; i < _клубни.Count; i++)
             _клубни[i].узел.Visible = false;
+        for (int i = _брусков; i < _бруски.Count; i++)
+            _бруски[i].узел.Visible = false;
     }
 
     // ---- модели ----
@@ -594,6 +599,197 @@ void fragment() {
         vec3 seen = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(flat_n / half_size, 0.0)).xyz);
         NORMAL = normalize(mix(NORMAL, seen, 0.9));
     }
+}";
+
+    // ---- картошка соломкой и масло под ней (24.12, пересмотр мини-игр 2.5) ----
+
+    private readonly List<(MeshInstance3D узел, ShaderMaterial м)> _бруски = new();
+    private readonly Dictionary<int, ArrayMesh> _бруском = new();
+    private Shader? _соломкой;
+    private int _брусков;
+    private MeshInstance3D? _масло;
+    private ShaderMaterial? _маслом;
+    private static readonly StringName П_НИЗ = "heat_low", П_ВЕРХ = "heat_high", П_БРУСКИ = "bars", П_СКОЛЬКО = "count", П_РАДИУС = "radius",
+                                       П_КИПИТ = "boil", П_ТЕМНО = "dark", П_ВРЕМЯ = "clock";
+
+    /// <summary>Брусок картошки: длинной осью вдоль X места; у каждой стороны (−Z и +Z)
+    /// свой прожар. По рёбрам и концам рыжеет раньше.</summary>
+    public void Бруском(int какой, Transform3D место, float длина, float толщина, double низ, double верх)
+    {
+        if (!_готов)
+            return;
+        if (!_бруском.TryGetValue(какой % 6, out var сетка))
+            _бруском[какой % 6] = сетка = Бруском_сеткой(какой % 6);
+        if (_брусков == _бруски.Count)
+        {
+            _соломкой ??= new Shader { Code = СОЛОМКА };
+            var н = new MeshInstance3D();
+            var м_ = new ShaderMaterial { Shader = _соломкой };
+            н.MaterialOverride = м_;
+            _доска.AddChild(н);
+            _бруски.Add((н, м_));
+        }
+        var (узел, м) = _бруски[_брусков++];
+        узел.Visible = true;
+        узел.Mesh = сетка;
+        узел.Transform = место * new Transform3D(Basis.FromScale(new Vector3(длина / 2, толщина / 2, толщина / 2)), Vector3.Zero);
+        м.SetShaderParameter(П_НИЗ, (float)низ);
+        м.SetShaderParameter(П_ВЕРХ, (float)верх);
+        м.SetShaderParameter(П_НОМЕР, (float)какой);
+        м.SetShaderParameter(П_ПОЛУОСИ, new Vector3(длина / 2, толщина / 2, толщина / 2));
+    }
+
+    /// <summary>Брусок от −1 до 1 по каждой оси: квадрат со снятыми рёбрами, чуть гнутый,
+    /// концы срезаны наискось — картошину резали поперёк круглого бока.</summary>
+    private static ArrayMesh Бруском_сеткой(int какой)
+    {
+        const int ВДОЛЬ = 10;
+        float гнут = 0.55f * Mathf.Sin(какой * 2.1f + 0.6f), конец_а = 0.75f + 0.2f * Mathf.Sin(какой * 3.7f), конец_б = 0.75f + 0.2f * Mathf.Cos(какой * 1.9f);
+        var срез = new Vector2[] { new(1, -.72f), new(1, .72f), new(.72f, 1), new(-.72f, 1), new(-1, .72f), new(-1, -.72f), new(-.72f, -1), new(.72f, -1) };
+        Vector3 Точка(int i, int k)
+        {
+            float x = 2f * i / ВДОЛЬ - 1f, с = срез[k % 8].X, т = срез[k % 8].Y;
+            float уже = 1f - 0.25f * Mathf.Pow(Mathf.Abs(x), 6f) - 0.06f * Mathf.Sin(x * 3f + какой);
+            float край = i == 0 ? (1 - конец_а) * 0.25f * (1 + с) : i == ВДОЛЬ ? -(1 - конец_б) * 0.25f * (1 + с) : 0f;
+            return new Vector3(x + край, с * уже + гнут * (1f - x * x) - гнут * 0.5f, т * уже);
+        }
+        var ст = new SurfaceTool();
+        ст.Begin(Mesh.PrimitiveType.Triangles);
+        void Грань(Vector3 а, Vector3 б, Vector3 в)
+        {
+            var н = (в - а).Cross(б - а).Normalized();
+            foreach (var т in new[] { а, б, в })
+            {
+                ст.SetNormal(н);
+                ст.AddVertex(т);
+            }
+        }
+        for (int i = 0; i < ВДОЛЬ; i++)
+            for (int k = 0; k < 8; k++)
+            {
+                Грань(Точка(i, k), Точка(i + 1, k + 1), Точка(i + 1, k));
+                Грань(Точка(i, k), Точка(i, k + 1), Точка(i + 1, k + 1));
+            }
+        for (int k = 1; k < 7; k++)
+        {
+            Грань(Точка(0, 0), Точка(0, k + 1), Точка(0, k));
+            Грань(Точка(ВДОЛЬ, 0), Точка(ВДОЛЬ, k), Точка(ВДОЛЬ, k + 1));
+        }
+        return ст.Commit();
+    }
+
+    private const string СОЛОМКА = @"
+shader_type spatial;
+render_mode cull_disabled;
+uniform float heat_low = 0.0;
+uniform float heat_high = 0.0;
+uniform float seed = 0.0;
+uniform vec3 half_size = vec3(0.1, 0.017, 0.017);
+varying vec3 at;
+float hash(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72)) + seed * 7.3) * 43758.55); }
+float noise(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+void vertex() { at = VERTEX; }
+void fragment() {
+    vec3 metre = at * half_size;
+    float n = noise(metre * 60.0), fine = noise(metre * 190.0);
+    // the face on the pan fries; the sides follow it, the top lags behind
+    float heat = mix(heat_low, heat_high, smoothstep(-0.9, 0.9, at.z));
+    vec2 q = abs(at.yz);
+    float rim = max(smoothstep(0.62, 0.95, min(q.x, q.y)), smoothstep(0.86, 1.0, abs(at.x)));
+    vec3 raw = vec3(0.80, 0.66, 0.28) * (0.90 + 0.14 * fine);
+    vec3 gold = mix(vec3(0.86, 0.52, 0.10), vec3(0.74, 0.36, 0.06), n) * (0.88 + 0.2 * fine);
+    vec3 rust = vec3(0.42, 0.16, 0.035) * (0.8 + 0.4 * fine);
+    vec3 coal = vec3(0.035, 0.022, 0.016) * (0.6 + 0.9 * fine);
+    float fried = smoothstep(0.08, 0.80, heat + (n - 0.5) * 0.28);
+    float brown = smoothstep(0.42, 0.98, heat + (n - 0.5) * 0.45 + rim * 0.62 - 0.22);
+    float burnt = smoothstep(0.98, 1.45, heat + (n - 0.5) * 0.3 + rim * 0.12);
+    vec3 c = mix(raw, gold, fried);
+    c = mix(c, rust, brown * 0.88);
+    ALBEDO = mix(c, coal, burnt);
+    ROUGHNESS = mix(mix(0.42, 0.30, fried), 0.85, burnt);
+    SPECULAR = 0.55;
+}";
+
+    /// <summary>Масло на дне сковороды: тёмное, блестит, вокруг картошки кипит пузырями —
+    /// тем гуще, чем горячее. <paramref name="бруски"/> — концы каждого (доска, x и y).</summary>
+    public void Маслом(Vector3 ц, float r, Vector4[] бруски, int сколько, float кипит, float темно, float время)
+    {
+        if (!_готов)
+            return;
+        if (_масло is null)
+        {
+            _маслом = new ShaderMaterial { Shader = new Shader { Code = МАСЛО } };
+            _масло = new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One * 2f }, MaterialOverride = _маслом, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            _доска.AddChild(_масло);
+        }
+        _масло.Visible = true;
+        _масло.Transform = new Transform3D(Basis.FromScale(new Vector3(r, r, 1f)), ц);
+        _маслом!.SetShaderParameter(П_БРУСКИ, бруски);
+        _маслом.SetShaderParameter(П_СКОЛЬКО, сколько);
+        _маслом.SetShaderParameter(П_РАДИУС, r);
+        _маслом.SetShaderParameter(П_КИПИТ, кипит);
+        _маслом.SetShaderParameter(П_ТЕМНО, темно);
+        _маслом.SetShaderParameter(П_ВРЕМЯ, время);
+    }
+
+    private const string МАСЛО = @"
+shader_type spatial;
+render_mode blend_mix, depth_draw_never;
+uniform vec4 bars[32];
+uniform int count = 0;
+uniform float radius = 0.3;
+uniform float boil = 0.0;
+uniform float dark = 0.0;
+uniform float clock = 0.0;
+varying vec2 at;
+vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.55); }
+void vertex() { at = VERTEX.xy; }
+// a layer of bubbles: one per cell, each grows, pops and starts again elsewhere
+vec2 bubbles(vec2 p, float cell, float speed, float want) {
+    vec2 i = floor(p / cell);
+    float ring = 0.0, glint = 0.0;
+    for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+        vec2 c = i + vec2(float(a), float(b));
+        vec2 h = hash2(c);
+        float t = clock * speed * (0.7 + 0.6 * h.x) + h.y * 9.0;
+        vec2 k = hash2(c + floor(t) * 17.0);
+        if (k.x > want) { continue; }
+        float life = fract(t), r = cell * (0.20 + 0.30 * k.y) * smoothstep(0.0, 0.35, life);
+        vec2 d = p - (c + 0.25 + 0.5 * k.yx) * cell;
+        float l = length(d);
+        ring = max(ring, smoothstep(r * 0.55, r * 0.92, l) * (1.0 - smoothstep(r * 0.92, r * 1.08, l)));
+        glint = max(glint, 1.0 - smoothstep(r * 0.16, r * 0.30, length(d - vec2(-0.3, 0.38) * r)));
+    }
+    return vec2(ring, glint);
+}
+void fragment() {
+    if (length(at) > 1.0) { discard; }
+    vec2 p = at * radius;
+    float near = 1.0;
+    for (int i = 0; i < count; i++) {
+        vec2 a = bars[i].xy, ab = bars[i].zw - a;
+        near = min(near, length(p - a - ab * clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0)));
+    }
+    float foam = (1.0 - smoothstep(0.018, 0.062, near)) * boil;
+    vec2 big = bubbles(p, 0.030, 1.3, 0.12 * boil + 0.85 * foam);
+    vec2 small = bubbles(p + 0.37, 0.015, 2.1, 0.10 * boil + 0.95 * foam);
+    float ripple = sin(p.x * 95.0 + 3.0 * sin(p.y * 60.0 + clock * 1.7)) * sin(p.y * 80.0 - clock * 2.3 + 2.0 * sin(p.x * 50.0));
+    vec3 oil = mix(vec3(0.085, 0.048, 0.016), vec3(0.055, 0.03, 0.015), dark);
+    vec3 c = oil * (1.0 + 0.35 * ripple * boil);
+    c = mix(c, vec3(0.40, 0.23, 0.05) * (1.0 - 0.6 * dark), foam * 0.42);
+    float ring = max(big.x, small.x * 0.8), glint = max(big.y, small.y * 0.7);
+    c = mix(c, vec3(0.92, 0.70, 0.30) * (1.0 - 0.55 * dark), ring * 0.75);
+    ALBEDO = mix(c, vec3(1.0, 0.95, 0.82), glint);
+    EMISSION = vec3(1.0, 0.9, 0.7) * glint * 0.35;
+    ALPHA = clamp(0.80 + 0.3 * foam + 0.3 * ring + glint, 0.0, 1.0);
+    ROUGHNESS = 0.16;
+    SPECULAR = 0.7;
+    NORMAL = normalize(NORMAL + vec3(ripple * 0.10, ripple * 0.07, 0.0) * boil);
 }";
 
     /// <summary>Лента кожуры кольцом: <paramref name="доля"/> длины полной полосы;
