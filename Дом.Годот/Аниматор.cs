@@ -526,6 +526,9 @@ public partial class Аниматор : Node
                 Анимация.Greet or Анимация.Wave => (new Vector3(0, 0.3f * Mathf.Sin(к * Mathf.Pi), 0), new Vector3(60 * Mathf.Sin(к * Mathf.Pi), 0, 0)),
                 // взял, положил — вниз и обратно
                 Анимация.Pick or Анимация.Place => (new Vector3(0, -0.25f * Mathf.Sin(к * Mathf.Pi), -0.08f), new Vector3(-30 * Mathf.Sin(к * Mathf.Pi), 0, 0)),
+                // попали — дёрнулась; бросил — замах к себе и вперёд
+                Анимация.Hit => (new Vector3(0, -0.05f, 0.06f) * Mathf.Sin(к * Mathf.Pi), Vector3.Zero),
+                Анимация.Throw => (new Vector3(0, 0.15f * Mathf.Sin(к * Mathf.Pi), 0.12f * Mathf.Sin(к * Mathf.Tau)), Vector3.Zero),
                 // толкнул вперёд и обратно; звонок, удар ногой, дверь — так же
                 _ => (new Vector3(0, 0, -0.12f * Mathf.Sin(к * Mathf.Pi)), Vector3.Zero),
             };

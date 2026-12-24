@@ -470,6 +470,7 @@ public static class Люди
             else
                 GD.PrintErr($"в {основа} сетка «{имя}» не из таблицы тела — не надевается");
         }
+        var кости = Enumerable.Range(0, скелет.GetBoneCount()).Select(b => (string)скелет.GetBoneName(b)).ToHashSet(System.StringComparer.Ordinal);
         образец.Free();
         if (_тело is null)
         {
@@ -519,6 +520,7 @@ public static class Люди
                 var (бёдра, рост) = к.покой is { } п && Покой_файла(п) is { } чужой ? чужой : Покой(свой);
                 var клип = (Animation)игрок.GetAnimation(игрок.GetAnimationList()[0]).Duplicate(true);
                 Свести_пути(клип);
+                Вернуть_кости(клип, свой, кости);
                 // миг левой ноги впереди — по своему скелету клипа, до перевода на тело
                 double контакт = Анимации.ЛЮДИ.Any(р => р.файл == к.файл && р.шаг) ? Найти_контакт(клип, свой) : 0;
                 узел.Free();
@@ -823,6 +825,36 @@ public static class Люди
             int косая = двоеточие < 0 ? -1 : путь.LastIndexOf('/', двоеточие);
             if (косая >= 0)
                 клип.TrackSetPath(т, путь[(косая + 1)..]);
+        }
+    }
+
+    /// <summary>Дорожку, равную покою своего файла, импорт Godot выбрасывает
+    /// (`remove_immutable_tracks`), и кость держит позу прежнего клипа: у клипов
+    /// из Blender покой — первый кадр, и всё, что в клипе не движется, стояло
+    /// не там (24.12: рука клала товар на 20 см левее цели — неподвижные ключицы
+    /// остались от стойки). Возвращается та же поза одним ключом.</summary>
+    private static void Вернуть_кости(Animation клип, Skeleton3D свой, HashSet<string> кости)
+    {
+        var есть = new HashSet<string>(System.StringComparer.Ordinal);
+        string? корень = null;
+        for (int т = 0; т < клип.GetTrackCount(); т++)
+        {
+            string путь = клип.TrackGetPath(т).ToString();
+            int двоеточие = путь.LastIndexOf(':');
+            корень ??= двоеточие < 0 ? null : путь[..двоеточие];
+            if (клип.TrackGetType(т) == Animation.TrackType.Rotation3D)
+                есть.Add(путь[(двоеточие + 1)..]);
+        }
+        if (корень is null)
+            return;
+        for (int b = 0; b < свой.GetBoneCount(); b++)
+        {
+            string кость = свой.GetBoneName(b);
+            if (есть.Contains(кость) || !кости.Contains(кость))
+                continue;
+            int т = клип.AddTrack(Animation.TrackType.Rotation3D);
+            клип.TrackSetPath(т, корень + ":" + кость);
+            клип.RotationTrackInsertKey(т, 0, свой.GetBoneRest(b).Basis.Orthonormalized().GetRotationQuaternion());
         }
     }
 
