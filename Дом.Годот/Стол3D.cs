@@ -85,13 +85,14 @@ public partial class Стол3D : SubViewportContainer
     {
         public PackedScene? сцена;
         public Aabb рамка;
+        public string часть = "";
         public readonly List<Node3D> пул = new();
         public int занято;
     }
     private readonly Dictionary<string, Модели> _модели = new(System.StringComparer.Ordinal);
 
     /// <summary>Фигур в кадре — сколько поставлено (проба).</summary>
-    public int Фигур => _занято[0] + _занято[1] + _занято[2] + _занято[3];
+    public int Фигур => _занято[0] + _занято[1] + _занято[2] + _занято[3] + _тел;
 
     /// <summary>Моделей в кадре — по файлу (проба).</summary>
     public string Моделей()
@@ -182,6 +183,7 @@ public partial class Стол3D : SubViewportContainer
         Камера_кадр();
         _основа_в_кадре = false;
         System.Array.Clear(_занято);
+        _тел = 0;
         foreach (var м in _модели.Values)
             м.занято = 0;
     }
@@ -198,6 +200,8 @@ public partial class Стол3D : SubViewportContainer
         foreach (var м in _модели.Values)
             for (int i = м.занято; i < м.пул.Count; i++)
                 м.пул[i].Visible = false;
+        for (int i = _тел; i < _телом.Count; i++)
+            _телом[i].Visible = false;
     }
 
     // ---- модели ----
@@ -207,7 +211,11 @@ public partial class Стол3D : SubViewportContainer
         if (_модели.TryGetValue(путь, out var м))
             return м;
         м = new Модели();
-        if (ResourceLoader.Exists(путь) && GD.Load<PackedScene>(путь) is { } сцена)
+        // «файл#часть» — из файла берётся одна часть (в луке автора их девять)
+        int решётка = путь.IndexOf('#');
+        м.часть = решётка < 0 ? "" : путь[(решётка + 1)..];
+        string файл = решётка < 0 ? путь : путь[..решётка];
+        if (ResourceLoader.Exists(файл) && GD.Load<PackedScene>(файл) is { } сцена)
         {
             м.сцена = сцена;
             var корень = сцена.Instantiate<Node3D>();
@@ -218,6 +226,8 @@ public partial class Стол3D : SubViewportContainer
             меши.AddRange(Меши(корень, Transform3D.Identity));
             foreach (var (меш, т) in меши)
             {
+                if (!Часть(меш, м.часть))
+                    continue;
                 var р = т * меш.GetAabb();
                 м.рамка = первая ? р : м.рамка.Merge(р);
                 первая = false;
@@ -229,6 +239,9 @@ public partial class Стол3D : SubViewportContainer
         _модели[путь] = м;
         return м;
     }
+
+    private static bool Часть(MeshInstance3D меш, string часть)
+        => часть.Length == 0 || ((string)меш.Name).Contains(часть, System.StringComparison.Ordinal);
 
     private static IEnumerable<(MeshInstance3D, Transform3D)> Меши(Node узел, Transform3D выше)
     {
@@ -254,6 +267,9 @@ public partial class Стол3D : SubViewportContainer
         if (м.занято == м.пул.Count)
         {
             var н = сцена.Instantiate<Node3D>();
+            if (м.часть.Length > 0)
+                foreach (var (меш, _) in Меши(н, Transform3D.Identity))
+                    меш.Visible = Часть(меш, м.часть);
             _доска.AddChild(н);
             м.пул.Add(н);
         }
@@ -272,6 +288,162 @@ public partial class Стол3D : SubViewportContainer
     }
 
     private static string ц_ключ(Color ц) => ц.ToHtml();
+
+    // ---- срезанное (пересмотр мини-игр 24.12) ----
+
+    /// <summary>Модель, отрезанная ножом: правее <paramref name="край"/> (поле) её нет.
+    /// Вид — её же картинкой; срез поверх кладёт `Тело`.</summary>
+    public bool Обрезок(string путь, Transform3D т, float край)
+    {
+        if (!Модель(путь, т))
+            return false;
+        var м = Файл(путь);
+        foreach (var (меш, _) in Меши(м.пул[м.занято - 1], Transform3D.Identity))
+        {
+            if (меш.MaterialOverride is not ShaderMaterial ш)
+            {
+                ш = new ShaderMaterial { Shader = _нож ??= new Shader { Code = НОЖ } };
+                if (меш.Mesh.SurfaceGetMaterial(0) is BaseMaterial3D свой)
+                    ш.SetShaderParameter("skin", свой.AlbedoTexture);
+                меш.MaterialOverride = ш;
+            }
+            ш.SetShaderParameter("cut_x", край - Сценка.ШИРИНА / 2);
+        }
+        return true;
+    }
+
+    private static Shader? _нож;
+    private const string НОЖ = @"shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D skin : source_color, filter_nearest;
+uniform float cut_x = 10.0;
+varying float at_x;
+void vertex() { at_x = (MODEL_MATRIX * vec4(VERTEX, 1.0)).x; }
+void fragment() {
+    if (at_x > cut_x) { discard; }
+    ALBEDO = texture(skin, UV).rgb;
+    ROUGHNESS = 0.6;
+}";
+
+    private readonly Dictionary<string, ArrayMesh> _тела = new(System.StringComparer.Ordinal);
+    private readonly List<MeshInstance3D> _телом = new();
+    private int _тел;
+    private readonly Dictionary<string, StandardMaterial3D> _срезы = new(System.StringComparer.Ordinal);
+
+    /// <summary>
+    /// Продукт или ломтик — телом вращения вокруг своей X: от <paramref name="x0"/>
+    /// до <paramref name="x1"/> толщиной <paramref name="R"/>, концы срезаны наискось
+    /// на <paramref name="к0"/> и <paramref name="к1"/> (сдвиг по X на всю толщину).
+    /// <paramref name="концы"/> — рисовать ли левый и правый срез; срез — картинкой,
+    /// а нет её — цветом мякоти. <paramref name="ключ"/> — что это за продукт: сетка
+    /// одинаковых кусков строится раз.
+    /// </summary>
+    public void Тело(string ключ, Transform3D т, float x0, float x1, System.Func<float, float> R, float к0, float к1,
+                     (bool от, bool до) концы, Color шкурка, string? картинка, Color мякоть)
+    {
+        if (!_готов || x1 - x0 < 1e-4f)
+            return;
+        string имя = System.FormattableString.Invariant($"{ключ}|{x0:0.000}|{x1:0.000}|{к0:0.000}|{к1:0.000}|{концы.от}|{концы.до}");
+        if (!_тела.TryGetValue(имя, out var сетка))
+        {
+            if (_тела.Count > 200)
+                _тела.Clear();
+            _тела[имя] = сетка = Тело_сеткой(x0, x1, R, к0, к1, концы);
+        }
+        if (_тел == _телом.Count)
+        {
+            var н = new MeshInstance3D();
+            _доска.AddChild(н);
+            _телом.Add(н);
+        }
+        var м = _телом[_тел++];
+        м.Visible = true;
+        м.Mesh = сетка;
+        м.Transform = т;
+        м.SetSurfaceOverrideMaterial(0, Шкура(шкурка));
+        if (сетка.GetSurfaceCount() > 1)
+            м.SetSurfaceOverrideMaterial(1, Срезом(картинка, мякоть));
+    }
+
+    private const int ТЕЛО_КРУГОМ = 28, ТЕЛО_ВДОЛЬ = 24;
+
+    private static ArrayMesh Тело_сеткой(float x0, float x1, System.Func<float, float> R, float к0, float к1, (bool от, bool до) концы)
+    {
+        // точка тела: доля вдоль u, угол а; у концов сечение наискось
+        Vector3 Точка(float u, float а)
+        {
+            float x = Mathf.Lerp(x0, x1, u), r = R(x), c = Mathf.Cos(а);
+            return new Vector3(x + c * Mathf.Lerp(к0, к1, u) / 2, c * r, Mathf.Sin(а) * r);
+        }
+        var сетка = new ArrayMesh();
+        var ст = new SurfaceTool();
+        ст.Begin(Mesh.PrimitiveType.Triangles);
+        ст.SetSmoothGroup(0);
+        for (int i = 0; i < ТЕЛО_ВДОЛЬ; i++)
+            for (int k = 0; k < ТЕЛО_КРУГОМ; k++)
+            {
+                // к концам — чаще: там тело скругляется
+                float u0 = 0.5f - 0.5f * Mathf.Cos(Mathf.Pi * i / ТЕЛО_ВДОЛЬ), u1 = 0.5f - 0.5f * Mathf.Cos(Mathf.Pi * (i + 1f) / ТЕЛО_ВДОЛЬ);
+                float а0 = Mathf.Tau * k / ТЕЛО_КРУГОМ, а1 = Mathf.Tau * ((k + 1) % ТЕЛО_КРУГОМ) / ТЕЛО_КРУГОМ;
+                foreach (var (u, а) in new[] { (u0, а0), (u1, а1), (u1, а0), (u0, а0), (u0, а1), (u1, а1) })
+                {
+                    ст.SetUV(new Vector2(u, а / Mathf.Tau));
+                    ст.AddVertex(Точка(u, а));
+                }
+            }
+        ст.GenerateNormals();
+        ст.Commit(сетка);
+        if (концы.от || концы.до)
+        {
+            var кр = new SurfaceTool();
+            кр.Begin(Mesh.PrimitiveType.Triangles);
+            foreach (var (есть, u, наружу) in new[] { (концы.от, 0f, -1f), (концы.до, 1f, 1f) })
+            {
+                if (!есть)
+                    continue;
+                var ц = new Vector3(Mathf.Lerp(x0, x1, u) + наружу * 0.0005f, 0, 0);
+                кр.SetNormal(new Vector3(наружу, 0, 0));
+                for (int k = 0; k < ТЕЛО_КРУГОМ; k++)
+                {
+                    float а0 = Mathf.Tau * k / ТЕЛО_КРУГОМ, а1 = Mathf.Tau * (k + 1) / ТЕЛО_КРУГОМ;
+                    foreach (float? а in new float?[] { null, а0, а1 })
+                    {
+                        кр.SetUV(а is { } у ? new Vector2(0.5f + 0.48f * Mathf.Cos(у), 0.5f + 0.48f * Mathf.Sin(у)) : new Vector2(0.5f, 0.5f));
+                        кр.AddVertex(а is { } в ? Точка(u, в) + new Vector3(наружу * 0.0005f, 0, 0) : ц);
+                    }
+                }
+            }
+            кр.Commit(сетка);
+        }
+        return сетка;
+    }
+
+    /// <summary>Шкурка: чуть блестит, видна с обеих сторон.</summary>
+    private StandardMaterial3D Шкура(Color ц)
+    {
+        string к = "шкурка" + ц_ключ(ц);
+        if (!_срезы.TryGetValue(к, out var м))
+            _срезы[к] = м = new StandardMaterial3D { AlbedoColor = ц, Roughness = 0.42f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        return м;
+    }
+
+    private StandardMaterial3D Срезом(string? картинка, Color мякоть)
+    {
+        string к = картинка ?? "мякоть" + ц_ключ(мякоть);
+        if (!_срезы.TryGetValue(к, out var м))
+        {
+            var т = картинка is not null && ResourceLoader.Exists(картинка) ? GD.Load<Texture2D>(картинка) : null;
+            _срезы[к] = м = new StandardMaterial3D
+            {
+                AlbedoColor = т is null ? мякоть : Colors.White,
+                AlbedoTexture = т,
+                Roughness = 0.5f,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
+            };
+        }
+        return м;
+    }
 
     private readonly Dictionary<string, StandardMaterial3D> _налёты = new(System.StringComparer.Ordinal);
 

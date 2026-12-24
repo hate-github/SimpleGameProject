@@ -39,7 +39,7 @@ namespace Дом.Консоль;
 public static partial class Проверки
 {
     /// <summary>Сценки, что лежат столом (камера сверху наискось); прочие — стеной.</summary>
-    private static readonly string[] СЦЕНКИ_СТОЛОМ = { "Чистка", "Резка", "Жарка", "Варка", "Разбить", "Открыть", "Тащить" };
+    private static readonly string[] СЦЕНКИ_СТОЛОМ = { "Чистка", "Резка", "Жарка", "Варка", "Разбить", "Открыть", "Тащить", "Топором" };
 
     public static List<string> СценкиВОбъёме_(Action<string> w)
     {
@@ -104,7 +104,7 @@ public static partial class Проверки
         int кадр_сценки = дело.IndexOf("_ситуация.Кадр(delta, _вид.Ввод());", StringComparison.Ordinal);
         if (идёт < 0 || кадр_сценки < 0 || идёт > кадр_сценки)
             плохо.Add("сценки в объёме: ДелоUI не спрашивает карточку до кадра сценки — время идёт, пока игрок читает");
-        else if (!дело[идёт..кадр_сценки].Contains("_прошло = System.Math.Min(_ситуация.прошло, _дело!.секунд - 0.01);\n                return;", StringComparison.Ordinal))
+        else if (!дело[идёт..кадр_сценки].Contains("_прошло = Шкала_сценки();\n                return;", StringComparison.Ordinal))
             плохо.Add("сценки в объёме: пока висит карточка, шкала дела идёт своим временем");
         foreach (var (строка, беда) in new[]
         {
