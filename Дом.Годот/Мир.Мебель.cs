@@ -260,7 +260,10 @@ public partial class Мир
             return false;
         // стёкла рамы — под иней (`Мир.Иней.cs`)
         foreach (var н in _последняя_мебель!.FindChildren("*glass*", "MeshInstance3D", true, false))
+        {
             Заиндеветь((MeshInstance3D)н);
+            _стёкла_окна.Add((MeshInstance3D)н);
+        }
         // батарея — у стены изнутри: торцевая стена — в конце квартиры по X,
         // фасадная — по Z, внутрь к середине дома
         const float ПОЛСТЕНЫ = 0.11f, ГЛУБИНА = 0.16f;

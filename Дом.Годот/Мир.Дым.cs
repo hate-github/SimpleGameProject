@@ -45,9 +45,15 @@ public partial class Мир
     {
         if (!_дым.TryGetValue(кв, out var д) || !GodotObject.IsInstanceValid(д.труба))
         {
-            if (!дымит || !_стёкла_квартир.TryGetValue(кв, out var стекло) || !GodotObject.IsInstanceValid(стекло))
+            if (!дымит)
                 return;
-            д = Труба_в_окно(стекло);
+            // своя — в то же окно, куда труба ведёт изнутри (`Мир.Ковёр.cs`)
+            if (кв == _своя && _труба_окна is { } т)
+                д = Колено(т.где, т.наружу);
+            else if (_стёкла_квартир.TryGetValue(кв, out var стекло) && GodotObject.IsInstanceValid(стекло))
+                д = Труба_в_окно(стекло);
+            else
+                return;
             _дым[кв] = д;
         }
         д.труба.Visible = дымит;
@@ -92,7 +98,13 @@ public partial class Мир
         var лицо = р.GetCenter() + наружу * (вдоль_x ? р.Size.Z : р.Size.X) / 2;
         // в первое окно квартиры, в форточку под верхом
         var выход = лицо + вдоль * (начало + 0.35f - (вдоль_x ? лицо.X : лицо.Z)) + Vector3.Up * (р.End.Y - лицо.Y - 0.22f);
+        return Колено(выход, наружу);
+    }
 
+    /// <summary>Колено трубы на улице и дым над ним: из точки в стекле — наружу и вверх.</summary>
+    private (Node3D, CpuParticles3D) Колено(Vector3 выход, Vector3 наружу)
+    {
+        bool вдоль_x = Mathf.Abs(наружу.Z) > Mathf.Abs(наружу.X);
         _труба_мат ??= Материал(new Color("#2a2622"), 0.8f);
         _дым_мат ??= new StandardMaterial3D
         {

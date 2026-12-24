@@ -4,6 +4,7 @@
 #   WindowFrame.glb — коробка и две створки, крупно: проём 2.2 × 2.0 единицы поля
 #     сценки, середина проёма в нуле, лицом к −Y (в Godot к +Z); зазоры — ровно там,
 #     где щели сценки (`Дом.Экран.Конопатить.ОКНО_Ш`, `ОКНО_В`);
+#   WindowBroken.glb — она же без стёкол: в штапике осколки (окно под ковёр, 3.5);
 #   Rag.glb — кусок холстины, свисает из кулака: хват в нуле, вниз по −Z;
 #   RagPlug.glb — комок, который заталкивают: длиной по X, середина в нуле.
 # Картинки — с фотографий свободного набора (CC0, `референсы/текстуры/набор_свободный`):
@@ -126,7 +127,7 @@ def брусок(bm, uv, x0, x1, z0, z1, перёд, зад, фаска, сл):
             l[uv].uv = (вдоль / 0.8 + du, (поперёк + c.y) / 0.8 + dv)
 
 
-def рама(мат):
+def рама(мат, выбито=False):
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
     сл = random.Random("рама")
@@ -149,11 +150,32 @@ def рама(мат):
     # стёкла — двумя листами, вторая створка узором наоборот
     for н, (a, b) in enumerate(((-X + g, -g), (g, X - g))):
         x0, x1, z0, z1 = a + С, b - С, -Z + g + С, Z - g - С
+        if выбито:
+            # осколки в штапике: по краям, острыми концами внутрь; середины нет
+            ж = random.Random("осколки%d" % н)
+            углы = ((x0, z0), (x1, z0), (x1, z1), (x0, z1))
+            for i in range(4):
+                (ax, az), (bx, bz) = углы[i], углы[(i + 1) % 4]
+                nx, nz = -(bz - az), bx - ax
+                дл = math.hypot(nx, nz)
+                nx, nz = nx / дл, nz / дл
+                т = 0.0
+                while т < 0.97:
+                    до = min(1.0, т + ж.uniform(0.07, 0.26))
+                    if ж.random() < 0.72:
+                        г, к = ж.uniform(0.05, 0.24), т + (до - т) * ж.uniform(0.15, 0.85)
+                        тр = [(ax + (bx - ax) * q + nx * s, az + (bz - az) * q + nz * s) for q, s in ((т, -0.004), (до, -0.004), (к, г))]
+                        f = bm.faces.new([bm.verts.new((px, -0.02, pz)) for px, pz in тр])
+                        f.material_index = 1
+                        for l, (px, pz) in zip(f.loops, тр):
+                            l[uv].uv = ((px - x0) / (x1 - x0), (pz - z0) / (z1 - z0))
+                    т = до
+            continue
         f = bm.faces.new([bm.verts.new(p) for p in ((x0, -0.02, z0), (x1, -0.02, z0), (x1, -0.02, z1), (x0, -0.02, z1))])
         f.material_index = 1
         for l, (u, v) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
             l[uv].uv = (1 - u if н else u, v)
-    о = объект(bm, "WindowFrame", мат, False)
+    о = объект(bm, "WindowBroken" if выбито else "WindowFrame", мат, False)
     о.data.materials.append(мороз())
     return о
 
@@ -203,7 +225,7 @@ def комок(мат):
 
 
 белила, ткань = материал("gap_paint", краска(), 0.75), материал("gap_linen", холст(), 0.95)
-for о in (рама(белила), лоскут(ткань), комок(ткань)):
+for о in (рама(белила), рама(белила, выбито=True), лоскут(ткань), комок(ткань)):
     for другой in bpy.context.view_layer.objects:
         другой.select_set(False)
     о.select_set(True)
