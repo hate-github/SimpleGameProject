@@ -55,6 +55,8 @@ public partial class НастройкиUI : PanelContainer
     private Label _весть = null!;
     private readonly Dictionary<string, Button> _клавиши = new(StringComparer.Ordinal);
     private string? _ждёт;                  // какое действие ждёт клавишу
+    /// <summary>Следующее нажатие — новая клавиша действия, а не само действие.</summary>
+    public bool Ждёт_клавишу => Visible && _ждёт is not null;
     private HSlider _мышь = null!;
     private Label _мышь_число = null!;
     private CheckBox _инверсия = null!;
