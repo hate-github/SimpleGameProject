@@ -430,6 +430,11 @@ public static partial class Проверки
             ("держит — герой скован: ни шага, ни поворота мышью",
                 Тело20(узел, "    private void Мышь()").Contains("|| Сценарий_держит && !_герой.Связан", StringComparison.Ordinal)
                 && сц.Contains("    private bool Сценарий_держит => _сценарий is { кончен: false, держит: true } && _партия is not null || Дочитывает;", StringComparison.Ordinal)),
+            // 24.12: под прицелом у двери подъезда посреди сцены висело «[E] дверь во двор»
+            ("идёт сцена — ни прицела, ни подсказки: клавиша действия молчит",
+                узел.Contains("            _подсказка.Text = _герой.Свободен && !Сцена_ведёт\n", StringComparison.Ordinal)
+                && узел.Contains("        _прицел.Visible = _герой.Свободен && !Сцена_ведёт;\n", StringComparison.Ordinal)
+                && сц.Contains("    private bool Сцена_ведёт => Сценарий_держит || _герой.Ведут;", StringComparison.Ordinal)),
             // 24.12: «держать: false» приходит вместе с мыслью перед ним — читали её уже свободным
             ("мысль, сказанная под «держать», держит, пока её читают",
                 сц.Contains("    private bool Дочитывает => _мысль_под_держать && _сценарий_пауза > 0 &&", StringComparison.Ordinal)
