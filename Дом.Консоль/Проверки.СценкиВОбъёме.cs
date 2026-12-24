@@ -39,7 +39,7 @@ namespace Дом.Консоль;
 public static partial class Проверки
 {
     /// <summary>Сценки, что лежат столом (камера сверху наискось); прочие — стеной.</summary>
-    private static readonly string[] СЦЕНКИ_СТОЛОМ = { "Чистка", "Резка", "Жарка", "Соломка", "Варка", "Разбить", "Открыть", "Тащить", "Топором" };
+    private static readonly string[] СЦЕНКИ_СТОЛОМ = { "Чистка", "Резка", "Жарка", "Соломка", "Варка", "Разбить", "Открыть", "Тащить", "Топором", "Колоть" };
 
     public static List<string> СценкиВОбъёме_(Action<string> w)
     {
@@ -217,7 +217,7 @@ public static partial class Проверки
             string Код8(string ф) => File.ReadAllText(Path.Combine(Пути.Корень, ф)).Replace("\r\n", "\n");
             // у каждого события, что сценки сообщают, — отдача в таблице, и лишних нет
             var события = new SortedSet<string>(StringComparer.Ordinal);
-            foreach (var ф in new[] { "Дом.Экран/Кухня.cs", "Дом.Экран/Руками.cs", "Дом.Экран/Прибить.cs", "Дом.Экран/Ломать.cs", "Дом.Экран/Замки.cs" })
+            foreach (var ф in new[] { "Дом.Экран/Кухня.cs", "Дом.Экран/Руками.cs", "Дом.Экран/Прибить.cs", "Дом.Экран/Ломать.cs", "Дом.Экран/Рубить.cs", "Дом.Экран/Замки.cs" })
             {
                 string код = Код8(ф);
                 foreach (System.Text.RegularExpressions.Match м in System.Text.RegularExpressions.Regex.Matches(код, @"\bЗвук\(""([^""]+)""\)"))

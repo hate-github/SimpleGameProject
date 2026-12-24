@@ -28,6 +28,9 @@ public sealed class Ролики
     public double секунд { get; private init; }
     public IReadOnlyList<РоликДела> дела { get; private init; } = Array.Empty<РоликДела>();
 
+    /// <summary>Сценки, к которым съёмки нет и не просили: новая цифра — длиннее пароль, это решает автор.</summary>
+    public IReadOnlyList<string> без_ролика { get; private init; } = Array.Empty<string>();
+
     /// <summary>Чьи цифры уже сказаны: в этой игре их больше не слышно.</summary>
     public HashSet<string> сказаны { get; } = new(StringComparer.Ordinal);
 
@@ -45,6 +48,7 @@ public sealed class Ролики
             дела = о.GetProperty("дела").EnumerateArray().Select(д => new РоликДела(
                 д.GetProperty("ролик").GetString()!, д.GetProperty("цифра").GetInt32(),
                 д.GetProperty("ключи").EnumerateArray().Select(к => к.GetString()!).ToArray())).ToArray(),
+            без_ролика = о.GetProperty("без_ролика").EnumerateArray().Select(к => к.GetString()!).ToArray(),
         };
     }
 

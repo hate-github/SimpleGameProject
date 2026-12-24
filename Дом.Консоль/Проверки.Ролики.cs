@@ -23,9 +23,9 @@ public static partial class Проверки
         if (сценки.Count < 20)
             плохо.Add($"ролики: сценок рук нашлось {сценки.Count} — скан смотрит не туда");
         foreach (string к in сценки)
-            if (р.дела.Count(д => д.ключи.Contains(к)) is var n && n != 1)
+            if (р.дела.Count(д => д.ключи.Contains(к)) + р.без_ролика.Count(б => б == к) is var n && n != 1)
                 плохо.Add($"ролики: у дела «{к}» роликов {n}, а не один");
-        foreach (string к in р.дела.SelectMany(д => д.ключи).Except(сценки))
+        foreach (string к in р.дела.SelectMany(д => д.ключи).Concat(р.без_ролика).Except(сценки))
             плохо.Add($"ролики: ключ «{к}» — такой сценки нет");
         if (р.дела.Any(д => д.цифра is < 0 or > 9) || р.дела.Select(д => д.ролик).Distinct().Count() != р.дела.Count)
             плохо.Add("ролики: цифра не цифра или два ролика под одним именем");

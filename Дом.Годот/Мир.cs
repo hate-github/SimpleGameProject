@@ -209,6 +209,7 @@ public partial class Мир : Node3D
         _толчок.Clear();
         Качели_предметы.Clear();
         _деревья.Clear();
+        _рубят.Clear();
         _свои_окна.Clear();
         _окна_внутрь.Clear();
         _мусор.Clear();
@@ -604,11 +605,12 @@ public partial class Мир : Node3D
                 int какое = имя.Length > 0 && char.IsDigit(имя[^1])
                             ? (имя[^1] - '0') % 3 : 0;
                 float высота = 4.2f * Math.Max(0.2f, где.Basis.Scale.Y);
-                Модель("res://модели/деревья_мёртвые.fbx",
-                       где.Origin,
-                       поворот: Mathf.RadToDeg(где.Basis.GetEuler().Y),
-                       высота: высота,
-                       какое: какое);
+                var стоит = Модель("res://модели/деревья_мёртвые.fbx",
+                                   где.Origin,
+                                   поворот: Mathf.RadToDeg(где.Basis.GetEuler().Y),
+                                   высота: высота,
+                                   какое: какое);
+                Дерево_под_топор(имя, где.Origin, высота, стоит);
                 _деревья.Add((где.Origin, высота));
             }
             return;
@@ -710,12 +712,12 @@ public partial class Мир : Node3D
     /// поставить три сросшихся ствола, а восемь таких «деревьев» — это
     /// двадцать четыре, торчащих друг из друга. Так и вышло с первого раза.
     /// </summary>
-    private void Модель(string путь, Vector3 где, float поворот, float высота,
-                        int какое = -1)
+    private Node3D? Модель(string путь, Vector3 где, float поворот, float высота,
+                           int какое = -1)
     {
         var сцена = GD.Load<PackedScene>(путь);
         if (сцена is null)
-            return;                     // нет модели — мир строится и без неё
+            return null;                // нет модели — мир строится и без неё
         var образец = сцена.Instantiate<Node3D>();
         var меши = new List<MeshInstance3D>();
         Найти(образец, меши);
@@ -724,7 +726,7 @@ public partial class Мир : Node3D
         if (меши.Count == 0)
         {
             образец.QueueFree();
-            return;
+            return null;
         }
 
         // сколько модель занимает в своих осях
@@ -738,7 +740,7 @@ public partial class Мир : Node3D
         if (рамка.Size.Z <= 0.0001f)
         {
             образец.QueueFree();
-            return;
+            return null;
         }
 
         // Z-вверх → Y-вверх: поворот на −90° по X. После него местная Z
@@ -756,6 +758,7 @@ public partial class Мир : Node3D
             где_то.AddChild(new MeshInstance3D { Mesh = м.Mesh });
         AddChild(где_то);
         образец.QueueFree();
+        return где_то;
     }
 
     private static void Найти(Node где, List<MeshInstance3D> куда)

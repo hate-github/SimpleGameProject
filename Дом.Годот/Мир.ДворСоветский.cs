@@ -125,11 +125,15 @@ public partial class Мир
 
     private const float ВАЛ_КЛЕТКА = 0.4f;
 
+    /// <summary>Горбы вала — и для сетки, и для того, что ложится рядом (`Мир.Рубка.cs`).</summary>
+    private readonly List<ВалСнега.Горб> _горбы_вала = new();
+
     /// <summary>Слепить вал: коробки «снег_вал…» остаются твёрдостью, их вид —
     /// одна сетка с высотой по `ВалСнега`.</summary>
     private void Вал_слепить()
     {
-        var горбы = new List<ВалСнега.Горб>();
+        var горбы = _горбы_вала;
+        горбы.Clear();
         foreach (var тело in GetChildren().OfType<StaticBody3D>().Where(т => т.Name.ToString().StartsWith("снег_вал", StringComparison.Ordinal)))
         {
             if (тело.GetChildOrNull<MeshInstance3D>(0) is not { Mesh: BoxMesh к } меш)

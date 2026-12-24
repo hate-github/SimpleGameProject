@@ -92,7 +92,7 @@ public partial class Стол3D : SubViewportContainer
     private readonly Dictionary<string, Модели> _модели = new(System.StringComparer.Ordinal);
 
     /// <summary>Фигур в кадре — сколько поставлено (проба).</summary>
-    public int Фигур => _занято[0] + _занято[1] + _занято[2] + _занято[3] + _тел + _ломоть + _клубней + _брусков;
+    public int Фигур => _занято[0] + _занято[1] + _занято[2] + _занято[3] + _тел + _ломоть + _клубней + _брусков + _стволов;
 
     /// <summary>Моделей в кадре — по файлу (проба).</summary>
     public string Моделей()
@@ -187,6 +187,7 @@ public partial class Стол3D : SubViewportContainer
         _ломоть = 0;
         _клубней = 0;
         _брусков = 0;
+        _стволов = 0;
         if (_масло is not null)
             _масло.Visible = false;
         foreach (var м in _модели.Values)
@@ -213,6 +214,7 @@ public partial class Стол3D : SubViewportContainer
             _клубни[i].узел.Visible = false;
         for (int i = _брусков; i < _бруски.Count; i++)
             _бруски[i].узел.Visible = false;
+        Стволы_кончить();
     }
 
     // ---- модели ----
