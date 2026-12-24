@@ -333,6 +333,8 @@ public sealed class Округа : IУлицы
             Узнал(з);
             if (з.StartsWith(МАСТЕР, StringComparison.Ordinal))
                 Герой_узнал(з[МАСТЕР.Length..]);
+            if (з.StartsWith(Карантин.НУЛЕВОЙ, StringComparison.Ordinal))
+                Узнал(Карантин.ОТКУДА);     // записи до 25.12.2026 помнят только, кто принёс
         }
     }
 

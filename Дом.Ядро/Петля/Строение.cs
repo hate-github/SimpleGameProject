@@ -18,6 +18,11 @@
 //   · **с какого дня** — больница до метели и первые дни работает: дальше
 //     приёмного не пустят; обыскивать её можно, когда персонал ушёл.
 //
+// Склад у железной дороги (25.12.2026, пересмотр мини-игр, 1.1 и 6.1: сюда нулевой
+// ходил за медью) — такое же здание, но вокруг него **сетка** (`Преграда`): без
+// инструмента перелезают, каждый раз заново, болторезом — дыра до конца жизни; и комната
+// бывает **за решёткой** (`Помещение.замок`): без инструмента туда не попасть вовсе.
+//
 // Всё живёт в округе героя, мимо дома; броски — от зерна мира
 // (`Округа.Бросок`), мимо `h.rng`.
 
@@ -52,7 +57,16 @@ public sealed record Помещение(
     /// У квартир сгоревшего подъезда — номер: имя «квартира, где начался
     /// пожар» — слова героя, на двери его никто не писал.</summary>
     public string? табличка { get; init; }
+
+    /// <summary>Чем заперта (замок из `инструменты.json`) — и что видно, когда замка больше нет.
+    /// Инструмента нет — внутрь не попасть.</summary>
+    public string? замок { get; init; }
+    public string? открыто { get; init; }
 }
+
+/// <summary>Ограда вокруг здания: каким замком её берут (сетку — болторезом), сколько часов
+/// перелезать, что за забор и что от него осталось, когда прорезал.</summary>
+public sealed record Преграда(string замок, double часов, string что, string открыто);
 
 /// <summary>Числа здания из `data/мир.json`, «здания»: id (он же id похода),
 /// имя, вывеска над входом, что видно, когда пришёл, место летописи (горит
@@ -66,6 +80,9 @@ public sealed record ДанныеСтроения(string id, string имя, stri
     /// пожара там живут («рано»), пока горит — не подойти, выгорело —
     /// обыскивай (соседний подъезд). Обычное здание сгоревшим закрыто.</summary>
     public bool пепелище { get; init; }
+
+    /// <summary>Ограда — есть не у всех: у школы и больницы ворота настежь.</summary>
+    public Преграда? ограда { get; init; }
 
     private static IReadOnlyDictionary<string, (int, int)> Таблица(JsonElement т, string id, string что)
     {
@@ -109,12 +126,28 @@ public sealed record ДанныеСтроения(string id, string имя, stri
                 разбор,
                 к.TryGetProperty("после", out var пс) ? пс.GetString() : null,
                 к.TryGetProperty("обстановка", out var об) ? об.GetString()! : "")
-            { табличка = к.TryGetProperty("табличка", out var тб) ? тб.GetString() : null });
+            {
+                табличка = к.TryGetProperty("табличка", out var тб) ? тб.GetString() : null,
+                замок = к.TryGetProperty("замок", out var зм) ? зм.GetString() : null,
+                открыто = к.TryGetProperty("открыто", out var от) ? от.GetString() : null,
+            });
         }
         if (комнаты.Count == 0 || комнаты.Select(к => к.номер).Distinct().Count() != комнаты.Count)
             throw new InvalidDataException($"мир.json: у здания «{id}» нужны комнаты с разными номерами");
         if (комнаты.Any(к => (к.записка is null) != (к.узнаёшь is null)))
             throw new InvalidDataException($"мир.json: здание «{id}» — записка в комнате вместе с тем, что из неё узнаёшь");
+        if (комнаты.Any(к => (к.замок is null) != (к.открыто is null)))
+            throw new InvalidDataException($"мир.json: здание «{id}» — у запертой комнаты нужно, что видно, когда открыл («открыто»)");
+        if (комнаты.All(к => к.замок is not null) || комнаты.Any(к => к.номер == Строение.ОГРАДА))
+            throw new InvalidDataException($"мир.json: здание «{id}» — хоть одна комната открыта, номера — не {Строение.ОГРАДА}: это ограда");
+        Преграда? ограда = null;
+        if (з.TryGetProperty("ограда", out var ог))
+        {
+            ограда = new Преграда(ог.GetProperty("замок").GetString()!, ог.GetProperty("часов").GetDouble(),
+                                  ог.GetProperty("что").GetString()!, ог.GetProperty("открыто").GetString()!);
+            if (ограда.часов <= 0)
+                throw new InvalidDataException($"мир.json: здание «{id}» — часы через ограду больше нуля");
+        }
         if (комнаты.Any(к => к.часов <= 0))
             throw new InvalidDataException($"мир.json: здание «{id}» — часы обыска больше нуля");
         double задеть = з.TryGetProperty("задеть", out var зд) ? зд.GetDouble() : 0.0;
@@ -137,7 +170,7 @@ public sealed record ДанныеСтроения(string id, string имя, stri
                                   з.TryGetProperty("вывеска", out var в) ? в.GetString()! : имя.ToUpperInvariant(),
                                   з.TryGetProperty("приход", out var пр) ? пр.GetString()! : имя,
                                   место, горит ?? "", сгорело ?? "", с_дня, рано ?? "", задеть, комнаты)
-        { пепелище = пепелище };
+        { пепелище = пепелище, ограда = ограда };
     }
 }
 
@@ -167,6 +200,11 @@ public sealed class Строение
     private readonly SortedSet<int> _обшарены = new();
     private readonly SortedDictionary<int, int> _разобрано = new();
     private readonly SortedDictionary<int, Словарь<string, double>> _у_стены = new();
+    private readonly SortedSet<int> _открыты = new();
+    private readonly Dictionary<int, int> _попыток = new();
+
+    /// <summary>Номер ограды там, где спрашивают про замок: комнаты нумеруют с единицы.</summary>
+    public const int ОГРАДА = 0;
 
     public Строение(ДанныеСтроения д, long зерно)
     {
@@ -198,9 +236,29 @@ public sealed class Строение
         return @out;
     }
 
-    /// <summary>Сколько часов на месте хотя бы на одно дело.</summary>
+    /// <summary>Чем заперто: ограда (`ОГРАДА`) или комната; нет замка — null.</summary>
+    public string? Замок(int номер) => номер == ОГРАДА ? данные.ограда?.замок : Комната_(номер)?.замок;
+
+    /// <summary>Заперто ли ещё: замок есть, и его не взяли в этой жизни.</summary>
+    public bool Заперто(int номер) => Замок(номер) is not null && !_открыты.Contains(номер);
+
+    /// <summary>Попытка взять замок: часы уже ушли делом. Шанс — мерка взлома на то, как
+    /// сыграл; бросок — от зерна и счёта попыток. Взял — до конца жизни.</summary>
+    public bool Открыть(House h, NPC я, int номер, Приём п, РучкиПетли ручки, double качество = 0.5)
+    {
+        if (!Заперто(номер))
+            return true;
+        int раз = _попыток[номер] = _попыток.GetValueOrDefault(номер) + 1;
+        if (Округа.Бросок(_зерно, $"{данные.id}_замок{номер}_{раз}", я.id, h.day) >= МиниИгры.Шанс(Взлом.шанс(h, я, ручки, п), качество, ручки))
+            return false;
+        _открыты.Add(номер);
+        return true;
+    }
+
+    /// <summary>Сколько часов на месте хотя бы на одно дело: через ограду — туда и назад, за решётку
+    /// без инструмента не попасть.</summary>
     public double часов_меньше_всего
-        => данные.комнаты.Min(к => к.разбор is { } р ? Math.Min(к.часов, р.часов) : к.часов);
+        => (Заперто(ОГРАДА) ? 2 * данные.ограда!.часов : 0.0) + данные.комнаты.Where(к => !Заперто(к.номер)).Min(к => к.разбор is { } р ? Math.Min(к.часов, р.часов) : к.часов);
 
     /// <summary>Каково здание в этот день по летописи: место не задано — цело.</summary>
     public Здание Состояние(Летопись л, int день, long зерно)
@@ -234,6 +292,8 @@ public sealed class Строение
         var к = Комната_(номер) ?? throw new ArgumentException($"комнаты {номер} в «{данные.id}» нет");
         var нашёл = Словари.Числа();
         var унёс = Словари.Числа();
+        if (Заперто(номер))                 // за решёткой: ни взять, ни надышаться
+            return new ОбыскКомнаты(к, нашёл, унёс, false, false, null, null);
         bool был = !_обшарены.Add(номер);
         string? узнал = null;
         if (!был)
@@ -339,6 +399,7 @@ public sealed class Строение
             ["разобрано"] = new JsonObject(_разобрано.Select(п =>
                 KeyValuePair.Create(п.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), (JsonNode?)п.Value))),
             ["у_стены"] = у_стены,
+            ["открыты"] = new JsonArray(_открыты.Select(н => (JsonNode?)н).ToArray()),
         };
     }
 
@@ -347,6 +408,9 @@ public sealed class Строение
         _обшарены.Clear();
         _разобрано.Clear();
         _у_стены.Clear();
+        _открыты.Clear();                   // запертого раньше не было: в старой записи — всё на замке
+        foreach (var x in о["открыты"]?.AsArray() ?? new JsonArray())
+            _открыты.Add(x!.GetValue<int>());
         foreach (var x in о["обшарены"]?.AsArray() ?? new JsonArray())
             _обшарены.Add(x!.GetValue<int>());
         if (о["разобрано"] is JsonObject р)
