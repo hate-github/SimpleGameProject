@@ -469,14 +469,15 @@ void fragment() {
     // ---- клубень, который чистят (24.12, пересмотр мини-игр 2.1) ----
 
     /// <summary>Каков клубень сейчас: сколько снято с каждой полосы от её начала, где
-    /// островки, гнилой ли и вырезано ли пятно; <paramref name="номер"/> — своя форма.</summary>
-    public readonly record struct Клубень(int номер, Vector3 полуоси, float[] снято, float[] островки, bool гнилой, bool вырезан, Color кожура, Color мякоть);
+    /// островки, гнилой ли и вырезано ли пятно; <paramref name="номер"/> — своя форма;
+    /// <paramref name="глубоко"/> — насколько глубоко взял нож на каждой полосе: там клубень стёсан.</summary>
+    public readonly record struct Клубень(int номер, Vector3 полуоси, float[] снято, float[] островки, float[] глубоко, bool гнилой, bool вырезан, Color кожура, Color мякоть);
 
     private readonly List<(MeshInstance3D узел, ShaderMaterial м)> _клубни = new();
     private readonly Dictionary<int, ArrayMesh> _клубнем = new();
     private Shader? _чищеный;
     private int _клубней;
-    private static readonly StringName П_ПОЛОС = "cut", П_ОСТРОВ = "weak", П_ГНИЛЬ = "rotten", П_ДЫРА = "hole", П_КОЖА = "skin_col", П_МЯКОТЬ = "flesh_col",
+    private static readonly StringName П_ПОЛОС = "cut", П_ОСТРОВ = "weak", П_ГЛУБОКО = "deep_cut", П_ГНИЛЬ = "rotten", П_ДЫРА = "hole", П_КОЖА = "skin_col", П_МЯКОТЬ = "flesh_col",
                                        П_ПОЛУОСИ = "half_size", П_НОМЕР = "seed";
 
     /// <summary>Клубень длинной осью вдоль Y места: кожура с глазками, снятые полосы —
@@ -502,6 +503,7 @@ void fragment() {
         узел.Transform = место * new Transform3D(Basis.Identity.Scaled(к.полуоси), Vector3.Zero);
         м.SetShaderParameter(П_ПОЛОС, к.снято);
         м.SetShaderParameter(П_ОСТРОВ, к.островки);
+        м.SetShaderParameter(П_ГЛУБОКО, к.глубоко);
         м.SetShaderParameter(П_ГНИЛЬ, к.гнилой ? 1f : 0f);
         м.SetShaderParameter(П_ДЫРА, к.вырезан ? 1f : 0f);
         м.SetShaderParameter(П_КОЖА, к.кожура);
@@ -541,6 +543,7 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform float cut[6];
 uniform float weak[6];
+uniform float deep_cut[6];
 uniform float rotten = 0.0;
 uniform float hole = 0.0;
 uniform vec3 skin_col : source_color;
@@ -548,6 +551,7 @@ uniform vec3 flesh_col : source_color;
 uniform vec3 half_size = vec3(0.19, 0.27, 0.17);
 uniform float seed = 0.0;
 varying vec3 at;
+varying float carved;
 
 float hash(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72)) + seed) * 43758.55); }
 float noise(vec3 p) {
@@ -556,7 +560,23 @@ float noise(vec3 p) {
     return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
                mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
-void vertex() { at = VERTEX; }
+void vertex() {
+    at = VERTEX;
+    carved = 0.0;
+    // a knife in a hurry: the strip is sliced flat, flesh and all
+    float ring = sqrt(max(0.0, 1.0 - at.y * at.y));
+    for (int k = 0; k < 6; k++) {
+        float along = k > 2 ? 0.5 + 0.5 * at.y : 0.5 - 0.5 * at.y;
+        if (deep_cut[k] < 0.03 || along > cut[k]) { continue; }
+        float mid = -float(k) * 1.0472;
+        vec2 side = vec2(sin(mid), cos(mid));
+        float over = dot(VERTEX.xz, side) - mix(0.97, 0.62, deep_cut[k]) * ring;
+        if (over > 0.0) {
+            VERTEX.xz -= side * over;
+            carved = max(carved, over);
+        }
+    }
+}
 void fragment() {
     vec3 p = floor(at * 46.0) / 46.0;
     float n = noise(p * 5.0), fine = noise(p * 17.0);
@@ -568,6 +588,7 @@ void fragment() {
     along += (fine - 0.5) * 0.05;
     float bare = cut[k] > 0.002 && along < cut[k] ? 1.0 : 0.0;
     if (weak[k] > 0.5 && noise(p * vec3(9.0, 5.0, 9.0) + 3.0) > 0.52) { bare = 1.0; }
+    if (carved > 0.03) { bare = 1.0; }
 
     // peel: dusty, speckled, with eyes
     vec3 skin = skin_col * (0.72 + 0.5 * n) * (0.9 + 0.2 * fine);
@@ -809,15 +830,17 @@ void fragment() {
 
     /// <summary>Лента кожуры кольцом: <paramref name="доля"/> длины полной полосы;
     /// начало — в нуле места, вьётся вокруг +X, уходя вдоль неё. Снаружи — кожура
-    /// с крапинами, изнутри — мякоть. Сетки — по двенадцатым долям, строятся раз.</summary>
-    public void Лентой(int какая, float доля, Transform3D место, Color снаружи, Color изнутри)
+    /// с крапинами, изнутри — мякоть. <paramref name="толще"/> (0..1) — срезано с мякотью.
+    /// Сетки — по двенадцатым долям и третям толщины, строятся раз.</summary>
+    public void Лентой(int какая, float доля, Transform3D место, Color снаружи, Color изнутри, float толще = 0f)
     {
         int n = Mathf.Clamp(Mathf.CeilToInt(доля * 12f), 0, 12);
         if (!_готов || n == 0)
             return;
-        string имя = System.FormattableString.Invariant($"лента|{какая % 4}|{n}");
+        int т = Mathf.Clamp(Mathf.RoundToInt(толще * 3f), 0, 3);
+        string имя = System.FormattableString.Invariant($"лента|{какая % 4}|{n}|{т}");
         if (!_тела.TryGetValue(имя, out var сетка))
-            _тела[имя] = сетка = Лентой_сеткой(какая % 4, n / 12f);
+            _тела[имя] = сетка = Лентой_сеткой(какая % 4, n / 12f, т / 3f);
         if (_тел == _телом.Count)
         {
             var н = new MeshInstance3D();
@@ -861,10 +884,10 @@ void fragment() {
         return _срезы[к] = м;
     }
 
-    private static ArrayMesh Лентой_сеткой(int какая, float доля)
+    private static ArrayMesh Лентой_сеткой(int какая, float доля, float толще)
     {
         const int ЗВЕНЬЕВ = 48;
-        const float ТОЛСТА = 0.004f;
+        float ТОЛСТА = 0.004f + 0.022f * толще;
         (Vector3 где, Vector3 вбок, Vector3 нар) Звено(float s)
         {
             float а = s * Mathf.Tau * (1.05f + 0.13f * какая), r = 0.068f - 0.016f * s - 0.004f * какая;
@@ -892,6 +915,19 @@ void fragment() {
                     ст.SetNormal(н * сторона);
                     ст.SetUV(new Vector2(u * 2f, v));
                     ст.AddVertex(т);
+                }
+                if (сторона > 0 || толще <= 0f)
+                    continue;
+                // толстая: видна мякоть с обоих боков
+                foreach (float бок in new[] { 1f, -1f })
+                {
+                    var (а_н, а_в, б_н, б_в) = (а + ав * бок + ан * ТОЛСТА / 2, а + ав * бок - ан * ТОЛСТА / 2, б + бв * бок + бн * ТОЛСТА / 2, б + бв * бок - бн * ТОЛСТА / 2);
+                    foreach (var т in бок > 0 ? new[] { а_н, а_в, б_в, а_н, б_в, б_н } : new[] { а_н, б_в, а_в, а_н, б_н, б_в })
+                    {
+                        ст.SetNormal(new Vector3(бок, 0, 0));
+                        ст.SetUV(Vector2.Zero);
+                        ст.AddVertex(т);
+                    }
                 }
             }
             ст.Commit(сетка);
