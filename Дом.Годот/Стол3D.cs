@@ -92,7 +92,7 @@ public partial class Стол3D : SubViewportContainer
     private readonly Dictionary<string, Модели> _модели = new(System.StringComparer.Ordinal);
 
     /// <summary>Фигур в кадре — сколько поставлено (проба).</summary>
-    public int Фигур => _занято[0] + _занято[1] + _занято[2] + _занято[3] + _тел;
+    public int Фигур => _занято[0] + _занято[1] + _занято[2] + _занято[3] + _тел + _ломоть;
 
     /// <summary>Моделей в кадре — по файлу (проба).</summary>
     public string Моделей()
@@ -184,6 +184,7 @@ public partial class Стол3D : SubViewportContainer
         _основа_в_кадре = false;
         System.Array.Clear(_занято);
         _тел = 0;
+        _ломоть = 0;
         foreach (var м in _модели.Values)
             м.занято = 0;
     }
@@ -202,6 +203,8 @@ public partial class Стол3D : SubViewportContainer
                 м.пул[i].Visible = false;
         for (int i = _тел; i < _телом.Count; i++)
             _телом[i].Visible = false;
+        for (int i = _ломоть; i < _ломти.Count; i++)
+            _ломти[i].узел.Visible = false;
     }
 
     // ---- модели ----
@@ -444,6 +447,170 @@ void fragment() {
         }
         return м;
     }
+
+    // ---- ломтик на сковороде (24.12, пересмотр мини-игр 2.4; автор: «игра не должна
+    // подсказывать, когда переворачивать»): корка видна на самом ломтике — берётся
+    // пятнами и от края, темнеет, горит. Шейдеру — только латиница.
+
+    private const string КОРКА = @"
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D raw_tex : source_color, filter_nearest, hint_default_white;
+uniform sampler2D fried_tex : source_color, filter_nearest, hint_default_white;
+uniform sampler2D burnt_tex : source_color, filter_nearest, hint_default_white;
+uniform sampler2D spots : filter_linear, hint_default_white;
+uniform vec3 raw_col : source_color = vec3(1.0);
+uniform vec3 fried_col : source_color = vec3(1.0);
+uniform vec3 burnt_col : source_color = vec3(1.0);
+uniform float heat = 0.0;
+uniform float under = 0.0;
+void fragment() {
+    float m = texture(spots, UV).r;
+    float gold = smoothstep(m * 0.75, m * 0.75 + 0.3, heat / 0.75);
+    float coal = smoothstep(m * 0.6, m * 0.6 + 0.35, (heat - 0.9) / 0.4);
+    float d = length(UV - vec2(0.5)) / 0.47 + (0.5 - m) * 0.16;
+    gold = max(gold, smoothstep(1.02 - 0.34 * under, 1.06 - 0.2 * under, d) * smoothstep(0.25, 0.75, under));
+    coal = max(coal, smoothstep(0.94, 1.02, d) * smoothstep(0.95, 1.25, under));
+    vec3 c = texture(raw_tex, UV).rgb * raw_col * 0.82;
+    c = mix(c, texture(fried_tex, UV).rgb * fried_col * (0.8 + 0.25 * m), gold);
+    c = mix(c, texture(burnt_tex, UV).rgb * burnt_col, coal);
+    ALBEDO = c;
+    ROUGHNESS = mix(mix(0.6, 0.3, gold), 0.9, coal);
+    SPECULAR = 0.5;
+}";
+
+    private static readonly StringName П_ЖАР = "heat", П_СНИЗУ = "under", П_СЫРОЙ = "raw_tex", П_РУМЯНЫЙ = "fried_tex", П_ГОРЕЛЫЙ = "burnt_tex",
+                                       П_ПЯТНА = "spots", П_ЦВЕТ_С = "raw_col", П_ЦВЕТ_Р = "fried_col", П_ЦВЕТ_Г = "burnt_col";
+    private Shader? _корка;
+    private readonly List<(MeshInstance3D узел, ShaderMaterial верх, ShaderMaterial низ)> _ломти = new();
+    private readonly Dictionary<string, ArrayMesh> _ломтём = new(System.StringComparer.Ordinal);
+    private readonly Dictionary<MeshInstance3D, Жарится> _из = new();
+    private int _ломоть;
+
+    /// <summary>Из чего ломтик: картинки сырого, поджаренного и горелого (нет — цветом).</summary>
+    public readonly record struct Жарится(string? сырой, string? румяный, string? горелый, Color цвет_сырой, Color цвет_румяный, Color цвет_горелый);
+
+    private static Texture2D? Картинка(string? путь)
+        => путь is not null && ResourceLoader.Exists(путь) ? GD.Load<Texture2D>(путь) : null;
+
+    /// <summary>Ломтик толщиной <paramref name="т"/> вокруг Z своего места: у каждой
+    /// стороны своя корка (<paramref name="верх"/>, <paramref name="низ"/> — прожар), бока —
+    /// двумя полосами, верхняя и нижняя своим цветом. <paramref name="какой"/> — номер:
+    /// чуть своя форма, <paramref name="ломтём"/> — хлеб, углами.</summary>
+    public void Ломоть(int какой, Transform3D место, float r, float т, bool ломтём, Жарится из, double верх, double низ, Color бок_верх, Color бок_низ)
+    {
+        if (!_готов)
+            return;
+        string имя = System.FormattableString.Invariant($"{какой}|{r:0.000}|{т:0.000}|{ломтём}");
+        if (!_ломтём.TryGetValue(имя, out var сетка))
+            _ломтём[имя] = сетка = Ломтём_сеткой(какой, r, т, ломтём);
+        if (_ломоть == _ломти.Count)
+        {
+            _корка ??= new Shader { Code = КОРКА };
+            var н = new MeshInstance3D();
+            _доска.AddChild(н);
+            _ломти.Add((н, new ShaderMaterial { Shader = _корка }, new ShaderMaterial { Shader = _корка }));
+        }
+        var (узел, м_верх, м_низ) = _ломти[_ломоть++];
+        узел.Visible = true;
+        узел.Transform = место;
+        // узел из пула помнит прежнюю сценку: форма та же, а продукт другой (проба
+        // 24.12: среди картошки лежал кружок колбасы)
+        узел.Mesh = сетка;
+        if (!_из.TryGetValue(узел, out var был) || был != из)
+        {
+            _из[узел] = из;
+            foreach (var м in new[] { м_верх, м_низ })
+            {
+                м.SetShaderParameter(П_СЫРОЙ, Картинка(из.сырой)!);
+                м.SetShaderParameter(П_РУМЯНЫЙ, Картинка(из.румяный)!);
+                м.SetShaderParameter(П_ГОРЕЛЫЙ, Картинка(из.горелый)!);
+                м.SetShaderParameter(П_ПЯТНА, Картинка("res://" + ВещиНаДоске.ПЯТНА_ЖАРА)!);
+                м.SetShaderParameter(П_ЦВЕТ_С, из.цвет_сырой);
+                м.SetShaderParameter(П_ЦВЕТ_Р, из.цвет_румяный);
+                м.SetShaderParameter(П_ЦВЕТ_Г, из.цвет_горелый);
+            }
+        }
+        узел.SetSurfaceOverrideMaterial(0, м_верх);
+        узел.SetSurfaceOverrideMaterial(1, м_низ);
+        // край лица темнеет от той стороны, что на сковороде: жар идёт снизу вверх
+        м_верх.SetShaderParameter(П_ЖАР, (float)верх);
+        м_верх.SetShaderParameter(П_СНИЗУ, (float)низ);
+        м_низ.SetShaderParameter(П_ЖАР, (float)низ);
+        м_низ.SetShaderParameter(П_СНИЗУ, (float)верх);
+        узел.SetSurfaceOverrideMaterial(2, Шкура(бок_верх));
+        узел.SetSurfaceOverrideMaterial(3, Шкура(бок_низ));
+    }
+
+    private static ArrayMesh Ломтём_сеткой(int какой, float r, float т, bool ломтём)
+    {
+        const int КРУГОМ = 32;
+        // край: у колбасы — чуть овал и не циркулем, у хлеба — квадрат со скруглением
+        float Край(float а)
+        {
+            if (ломтём)
+            {
+                float c = Mathf.Abs(Mathf.Cos(а)), s = Mathf.Abs(Mathf.Sin(а));
+                return 0.92f * r / Mathf.Pow(Mathf.Pow(c, 7f) + Mathf.Pow(s, 7f), 1f / 7f);
+            }
+            return r * (0.965f + 0.03f * Mathf.Sin(2 * а + какой * 1.7f) + 0.012f * Mathf.Sin(5 * а + какой * 2.9f));
+        }
+        Vector3 Точка(int k, float доля, float z)
+        {
+            float а = Mathf.Tau * k / КРУГОМ;
+            return new Vector3(Mathf.Cos(а) * Край(а) * доля, Mathf.Sin(а) * Край(а) * доля, z);
+        }
+        var сетка = new ArrayMesh();
+        foreach (float сторона in new[] { 1f, -1f })
+        {
+            var ст = new SurfaceTool();
+            ст.Begin(Mesh.PrimitiveType.Triangles);
+            ст.SetNormal(new Vector3(0, 0, сторона));
+            for (int k = 0; k < КРУГОМ; k++)
+                foreach (int? к in сторона > 0 ? new int?[] { null, k + 1, k } : new int?[] { null, k, k + 1 })     // по часовой — лицом наружу
+                {
+                    float а = к is { } у ? Mathf.Tau * у / КРУГОМ : 0f;
+                    ст.SetUV(к is null ? new Vector2(0.5f, 0.5f) : new Vector2(0.5f + 0.47f * Mathf.Cos(а), 0.5f + 0.47f * Mathf.Sin(а)));
+                    ст.AddVertex(к is { } в ? Точка(в % КРУГОМ, 0.94f, сторона * т / 2) : new Vector3(0, 0, сторона * т / 2));
+                }
+            ст.Commit(сетка);
+        }
+        foreach (float сторона in new[] { 1f, -1f })
+        {
+            var ст = new SurfaceTool();
+            ст.Begin(Mesh.PrimitiveType.Triangles);
+            for (int k = 0; k < КРУГОМ; k++)
+            {
+                int с = (k + 1) % КРУГОМ;
+                var (а, б, в, г) = (Точка(k, 1f, 0), Точка(с, 1f, 0), Точка(с, 0.94f, сторона * т / 2), Точка(k, 0.94f, сторона * т / 2));
+                foreach (var т_ in сторона > 0 ? new[] { а, в, б, а, г, в } : new[] { а, б, в, а, в, г })
+                {
+                    ст.SetNormal(new Vector3(т_.X, т_.Y, т_.Z * 0.6f).Normalized());
+                    ст.AddVertex(т_);
+                }
+            }
+            ст.Commit(сетка);
+        }
+        return сетка;
+    }
+
+    private readonly Dictionary<string, StandardMaterial3D> _бульоны = new(System.StringComparer.Ordinal);
+
+    /// <summary>Жидкость в посуде: цилиндр, что блестит, как бульон, а не как стол.</summary>
+    public void Бульон(Vector3 низ, float r, float высота, Color цвет)
+    {
+        string к = ц_ключ(цвет);
+        if (!_бульоны.TryGetValue(к, out var м))
+            _бульоны[к] = м = new StandardMaterial3D { AlbedoColor = цвет, Roughness = 0.12f, MetallicSpecular = 0.7f };
+        var н = Взять(ЦИЛИНДР, цвет, 0f, false);
+        н.MaterialOverride = м;
+        н.Transform = new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2) * Basis.FromScale(new Vector3(2 * r, высота, 2 * r)),
+                                      низ + new Vector3(0, 0, высота / 2));
+    }
+
+    /// <summary>Лужица — плоский эллипсоид, повёрнутый по полю: белок вдоль борта.</summary>
+    public void Лужа(Vector3 ц, Vector3 r, float поворот, Color цвет, float свет = 0f)
+        => Взять(ШАР, цвет, свет, false).Transform = new Transform3D(new Basis(Vector3.Back, поворот) * Basis.FromScale(r * 2), ц);
 
     private readonly Dictionary<string, StandardMaterial3D> _налёты = new(System.StringComparer.Ordinal);
 

@@ -235,18 +235,12 @@ public sealed class Показ
             : new Шаг(л.x, л.y - 0.07f, Как.ВЕСТИ);
     };
 
-    /// <summary>Варка: мешает кругами с нажатой; пена поднялась — щелчок по ней.</summary>
+    /// <summary>Варка: мешает кругами с нажатой.</summary>
     private static Func<double, Шаг> Варить(Показ п, Варка в)
     {
         double угол = 0;
         return dt =>
         {
-            Варка.Пена? пена = null;
-            foreach (var к in в.пена)
-                if (к.размер >= 0.03 && (пена is null || к.размер > пена.размер))
-                    пена = к;
-            if (пена is not null)
-                return new Шаг(пена.x, пена.y, Как.ЩЁЛК);
             if (п.зажата)
                 угол += 4.0 * dt;
             return new Шаг(Варка.ЦX + (float)Math.Cos(угол) * 0.15f, Варка.ЦY + (float)Math.Sin(угол) * 0.15f, Как.ЖАТЬ);

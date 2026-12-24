@@ -601,7 +601,7 @@ public partial class ДелоUI : Control
             return;
         if (_ситуация is not null)
         {
-            // щелчок — сцене (перевернуть, срезать, снять пену); миру его не отдавать
+            // щелчок — сцене (перевернуть, срезать, убавить огонь); миру его не отдавать
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
             {
                 _вид.Нажали();
