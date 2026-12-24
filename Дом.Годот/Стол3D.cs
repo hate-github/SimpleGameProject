@@ -31,7 +31,7 @@ namespace Дом.Годот;
 
 public partial class Стол3D : SubViewportContainer
 {
-    public enum Вид { СТОЛ, СТЕНА }
+    public enum Вид { СТОЛ, СТЕНА, ВЕРСТАК }
 
     /// <summary>Камера стола: высота и отступ к зрителю, угол обзора — поле 1.6 × 1
     /// целиком при соотношении окна 1.6 (с запасом на то, что торчит над столом).</summary>
@@ -163,6 +163,14 @@ public partial class Стол3D : SubViewportContainer
             _доска.Rotation = new Vector3(-Mathf.Pi / 2, 0, 0);
             _камера.Fov = FOV_СТОЛА;
             _камера.LookAtFromPosition(КАМЕРА_СТОЛА, new Vector3(0, 0, 0.06f), Vector3.Up);
+        }
+        else if (как == Вид.ВЕРСТАК)
+        {
+            // оси — как у стены, а глаз над табуретом: видно и верх бруса, и пол под ним
+            _доска.Rotation = Vector3.Zero;
+            _камера.Fov = FOV_СТЕНЫ;
+            var (глаз, куда) = (Пила.ГЛАЗ, Пила.ВЗГЛЯД);
+            _камера.LookAtFromPosition(new Vector3(глаз.X, глаз.Y, глаз.Z), new Vector3(куда.X, куда.Y, куда.Z), Vector3.Up);
         }
         else
         {
@@ -1208,6 +1216,10 @@ void fragment() {
         => Взять(БРУС, цвет, свет, металл).Transform = new Transform3D(
             new Basis(Vector3.Back, поворот) * Basis.FromScale(размер), ц);
 
+    /// <summary>Брус, повёрнутый как угодно.</summary>
+    public void Брус(Transform3D где, Vector3 размер, Color цвет)
+        => Взять(БРУС, цвет, 0f, false).Transform = где * new Transform3D(Basis.FromScale(размер), Vector3.Zero);
+
     /// <summary>Брус по полю: прямоугольник поля (x, y — левый верх, ш, в) на высоте от h0 толщиной t.</summary>
     public void Плита(float x, float y, float ш, float в, float h0, float t, Color цвет, float свет = 0f, bool металл = false)
         => Брус(П(x + ш / 2, y + в / 2, h0 + t / 2), new Vector3(ш, в, t), цвет, 0f, свет, металл);
@@ -1332,6 +1344,7 @@ void fragment() {
                 Частицы.ДЫМ => (new Color(0.3f, 0.29f, 0.28f, 0.34f), 0.018f, 0.08f, 1.0f, 1.3f, -0.22f, false),
                 // снег из щели рамы (ночь 11.12): вылетает к зрителю и оседает по стене
                 Частицы.СНЕГ => (new Color(0.95f, 0.97f, 1f, 0.9f), 0.0045f, 0.25f, 0.9f, 1.1f, 0.35f, false),
+                Частицы.ОПИЛКИ => (крошки ?? new Color("#d9bd84"), 0.0032f, 0.32f, 0.5f, 0.7f, 2.6f, false),
                 _ => (Colors.White, 0.005f, 0.4f, 0.5f, 0.5f, 1f, false),
             };
             float угол = _сл.RandfRange(0, Mathf.Tau);

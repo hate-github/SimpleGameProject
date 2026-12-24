@@ -417,17 +417,18 @@ public sealed class Показ
         };
     }
 
-    /// <summary>Пила: нажал у пропила — и водит вдоль, плавно, не быстрее рывка.</summary>
+    /// <summary>Пила: нажал — и водит из стороны в сторону, плавно, не быстрее рывка.</summary>
     private static Func<double, Шаг> Пилить(Показ п, Пила пи)
     {
-        const float A = 0.18f;
-        double фаза = 0, ω = Math.Min(0.6 * пи.рывок, 2.0) / A;
+        const float A = Пила.РАЗМАХ;
+        double фаза = 0, ω = Math.Min(0.5 * пи.рывок, 1.5) / A;
+        var (x0, y0) = пи.Где();
         return dt =>
         {
             if (!п.зажата)
-                return new Шаг(Пила.ПРОПИЛ_X, пи.зуб_y, Как.ЖАТЬ);
+                return new Шаг(x0, y0, Как.ЖАТЬ);
             фаза += ω * dt;
-            return new Шаг(Пила.ПРОПИЛ_X + A * (float)Math.Sin(фаза), пи.зуб_y, Как.ЖАТЬ);
+            return new Шаг(x0 + A * (float)Math.Sin(фаза), y0, Как.ЖАТЬ);
         };
     }
 

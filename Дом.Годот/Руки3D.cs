@@ -409,6 +409,10 @@ public partial class Руки3D : Node3D
                 Цилиндр(у, ДЕРЕВО, 0.018f, 0.6f, new Vector3(0, 0.3f, 0));
                 Коробка(у, МЕТАЛЛ, new Vector3(0.16f, 0.1f, 0.02f), new Vector3(0.06f, 0.55f, 0));
                 break;
+            case "Saw":
+                Коробка(у, ДЕРЕВО, new Vector3(0.025f, 0.12f, 0.1f), new Vector3(0, 0, -0.04f));
+                Коробка(у, МЕТАЛЛ, new Vector3(0.002f, 0.08f, 0.42f), new Vector3(0, 0, -0.3f));
+                break;
             case "Lockpick":
                 Коробка(у, МЕТАЛЛ, new Vector3(0.006f, 0.1f, 0.003f), new Vector3(0, 0.05f, 0));
                 break;

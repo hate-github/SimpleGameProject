@@ -120,6 +120,9 @@ public sealed class Инструменты
     /// (нож, дубина, топор, ствол).</summary>
     public bool Оружие_ли(string id) => _оружие.ContainsValue(id);
 
+    /// <summary>«нужна пила», «нужен молоток» — чего не хватает для дела.</summary>
+    public static string Нужен(string имя) => (имя[^1] is 'а' or 'я' ? "нужна " : "нужен ") + имя;
+
     /// <summary>Какие инструменты берут этот замок — в порядке файла.</summary>
     public IEnumerable<Инструмент> Берут(string замок)
         => _все.Values.Where(и => и.Берёт(замок) is not null);
@@ -291,6 +294,9 @@ public sealed class Снаряжение
             в_руках = null;
         return true;
     }
+
+    /// <summary>Для дела дома: при герое или лежит дома.</summary>
+    public bool Под_рукой(string id) => Есть(id) || _дома.Contains(id);
 
     /// <summary>Израсходовать — поставили на место (камеру над дверью): ни с собой,
     /// ни дома. Сперва то, что дома. false — такого нет нигде.</summary>

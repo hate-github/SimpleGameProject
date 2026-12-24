@@ -25,8 +25,9 @@ namespace Дом.Ядро;
 /// <summary>Что можно придумать самому: с какой Смекалки, чего стоит, что даёт.</summary>
 public sealed record Самоделка(string id, string имя, int смекалка, double материалов, double часов, string зачем);
 
-/// <summary>Шаг рецепта: что делают, сколько стоит, чем играют (ключ сценки).</summary>
-public sealed record ШагРецепта(string имя, double материалов, double часов, string сценка);
+/// <summary>Шаг рецепта: что делают, сколько стоит, чем играют (ключ сценки) и чем делают
+/// (null — инструментом рецепта).</summary>
+public sealed record ШагРецепта(string имя, double материалов, double часов, string сценка, string? инструмент = null);
 
 /// <summary>Рецепт: вещь, которая выйдет; книга и деталь — имя и в чём их ищут; инструмент; шаги.</summary>
 public sealed record РецептВещи(string id, string имя, string вещь, string книга, IReadOnlyList<string> книга_в,
@@ -40,6 +41,8 @@ public sealed class ДанныеСамоделок
 
     public required IReadOnlyDictionary<string, Самоделка> самоделки { get; init; }
     public required IReadOnlyDictionary<string, РецептВещи> рецепты { get; init; }
+    /// <summary>Инструменты, что лежат в городе, — и в каких вещах их искать, по порядку.</summary>
+    public required IReadOnlyDictionary<string, IReadOnlyList<string>> находки { get; init; }
     /// <summary>Шанс забыть рецепт с новой жизнью — по уровню Смекалки, от нуля до пяти.</summary>
     public required IReadOnlyList<double> забыть { get; init; }
     /// <summary>На сколько возвращений хватает обмоток.</summary>
@@ -77,7 +80,9 @@ public sealed class ДанныеСамоделок
             рецепты = к.GetProperty("рецепты").EnumerateObject().ToDictionary(п => п.Name, п => new РецептВещи(
                 п.Name, С(п.Value, "имя"), С(п.Value, "вещь"), С(п.Value, "книга"), Список(п.Value, "книга_в"),
                 С(п.Value, "деталь"), Список(п.Value, "деталь_в"), С(п.Value, "инструмент"),
-                п.Value.GetProperty("шаги").EnumerateArray().Select(ш => new ШагРецепта(С(ш, "имя"), Ч(ш, "материалов"), Ч(ш, "часов"), С(ш, "сценка"))).ToList())),
+                п.Value.GetProperty("шаги").EnumerateArray().Select(ш => new ШагРецепта(С(ш, "имя"), Ч(ш, "материалов"), Ч(ш, "часов"), С(ш, "сценка"),
+                    ш.TryGetProperty("инструмент", out var чем) ? чем.GetString() : null)).ToList())),
+            находки = к.GetProperty("находки").EnumerateObject().ToDictionary(п => п.Name, п => Список(к.GetProperty("находки"), п.Name)),
             забыть = к.GetProperty("забыть").EnumerateArray().Select(x => x.GetDouble()).ToList(),
             обмоток_хватает = числа.GetProperty("обмоток_хватает").GetInt32(),
             накидка_видно = Ч(числа, "накидка_видно"), волокуша_мест = Ч(числа, "волокуша_мест"),
@@ -93,6 +98,8 @@ public sealed class ДанныеСамоделок
         if (д.рецепты.Values.Any(р => р.шаги.Count is < 2 or > 3 || р.шаги.Any(ш => ш.материалов <= 0 || ш.часов <= 0)
                                       || р.книга_в.Count == 0 || р.деталь_в.Count == 0 || р.книга == р.деталь))
             throw new InvalidDataException("рецепты.json: у рецепта два-три шага с материалами и часами, книга и деталь — разные и лежат в вещах города");
+        if (д.находки.Values.Any(в => в.Count == 0))
+            throw new InvalidDataException("рецепты.json: у находки не сказано, в чём её искать");
         if (д.обмоток_хватает < 1 || д.накидка_видно is <= 0 or >= 1 || д.волокуша_мест <= 0 || д.волокуша_видно < 1
             || д.волокуша_след is < 0 or > 1 || д.испорчено is <= 0 or >= 1 || д.пропало is <= 0 or > 1)
             throw new InvalidDataException("рецепты.json: «числа» вне границ");
@@ -290,21 +297,51 @@ public sealed class Самоделки
     /// книга и деталь — в разных, если их хоть две.</summary>
     public static (string книга, string деталь)? Где(ДанныеГорода д, РецептВещи р, long зерно)
     {
-        (string кв, string ключ)? Место(string что, IReadOnlyList<string> в_чём, string? кроме)
-        {
-            var есть = new List<(string кв, string ключ)>();
-            foreach (string квартал in д.кварталы.Keys.OrderBy(x => x, StringComparer.Ordinal))
-                foreach (var дом in Город.Построить(д, квартал, зерно))
-                    foreach (var кв in дом.квартиры.Where(кв => кв.дверь == ДверьГорода.ОТКРЫТА))
-                        foreach (var комната in д.планировки[кв.план].комнаты)
-                            foreach (string вещь in д.обстановка[комната.вид].Where(в_чём.Contains))
-                                есть.Add((Город.Ключ(квартал, дом.номер, кв.номер), Город.Ключ(квартал, дом.номер, кв.номер, комната.id, вещь)));
-            var не_там = есть.Where(м => м.кв != кроме).ToList();
-            var где = не_там.Count > 0 ? не_там : есть;
-            return где.Count == 0 ? null : где[(int)(Округа.Бросок(зерно, $"рецепт_{что}", р.id, 0) * где.Count)];
-        }
-        return Место("книга", р.книга_в, null) is { } книга && Место("деталь", р.деталь_в, книга.кв) is { } деталь
+        return Место(д, зерно, "рецепт_книга", р.id, р.книга_в, null) is { } книга
+               && Место(д, зерно, "рецепт_деталь", р.id, р.деталь_в, книга.кв) is { } деталь
             ? (книга.ключ, деталь.ключ) : null;
+    }
+
+    /// <summary>Вещь в незапертых квартирах города — броском от зерна; <paramref name="кроме"/> —
+    /// в какой квартире не надо, если есть другие.</summary>
+    private static (string кв, string ключ)? Место(ДанныеГорода д, long зерно, string бросок, string id, IReadOnlyList<string> в_чём, string? кроме)
+    {
+        var есть = new List<(string кв, string ключ)>();
+        foreach (string квартал in д.кварталы.Keys.OrderBy(x => x, StringComparer.Ordinal))
+            foreach (var дом in Город.Построить(д, квартал, зерно))
+                foreach (var кв in дом.квартиры.Where(кв => кв.дверь == ДверьГорода.ОТКРЫТА))
+                    foreach (var комната in д.планировки[кв.план].комнаты)
+                        foreach (string вещь in д.обстановка[комната.вид].Where(в_чём.Contains))
+                            есть.Add((Город.Ключ(квартал, дом.номер, кв.номер), Город.Ключ(квартал, дом.номер, кв.номер, комната.id, вещь)));
+        var не_там = есть.Where(м => м.кв != кроме).ToList();
+        var где = не_там.Count > 0 ? не_там : есть;
+        return где.Count == 0 ? null : где[(int)(Округа.Бросок(зерно, бросок, id, 0) * где.Count)];
+    }
+
+    /// <summary>Где в городе лежит инструмент (`рецепты.json`, «находки») — ключ вещи: первая
+    /// из названных, какая в незапертых квартирах вообще есть. От зерна, одно на все жизни.</summary>
+    public static string? Где(ДанныеГорода д, string инструмент, IReadOnlyList<string> в_чём, long зерно)
+        => в_чём.Select(вещь => Место(д, зерно, "инструмент", инструмент, new[] { вещь }, null)?.ключ).FirstOrDefault(к => к is not null);
+
+    private readonly Dictionary<string, string?> _где_инструмент = new(StringComparer.Ordinal);
+
+    /// <summary>Какие инструменты лежат в этой вещи. Есть свой — второй ни к чему.</summary>
+    public IReadOnlyList<string> Лежит_инструмент(NPC я, Город г, string ключ)
+    {
+        string? Тут(string id) => _где_инструмент.TryGetValue(id, out string? к) ? к
+            : _где_инструмент[id] = Где(г.данные, id, данные.находки[id], _зерно);
+        return данные.находки.Keys.OrderBy(x => x, StringComparer.Ordinal)
+            .Where(id => Тут(id) == ключ && !_взято.Contains("инструмент:" + id) && !При_нём(я, id)).ToList();
+    }
+
+    /// <summary>Нашёл инструмент — взял с собой.</summary>
+    public IReadOnlyList<string> Взять_инструмент(NPC я, Город г, string ключ)
+    {
+        var что = Лежит_инструмент(я, г, ключ);
+        foreach (string id in что)
+            if (я.снаряжение?.Подобрать(id) == true)
+                _взято.Add("инструмент:" + id);
+        return что;
     }
 
     private (string книга, string деталь)? Где(Город г, РецептВещи р) => Где(г.данные, р, _зерно);
@@ -338,7 +375,7 @@ public sealed class Самоделки
     /// <summary>Сколько шагов рецепта сделано.</summary>
     public int Шагов(РецептВещи р) => _рецепты.GetValueOrDefault(р.id).шагов;
 
-    private static bool При_нём(NPC я, string id) => я.снаряжение is { } с && (с.Есть(id) || с.дома.Contains(id));
+    private static bool При_нём(NPC я, string id) => я.снаряжение?.Под_рукой(id) == true;
 
     /// <summary>Почему не взяться за следующий шаг — или null.</summary>
     public string? Нельзя(House h, NPC я, РецептВещи р)
@@ -349,11 +386,12 @@ public sealed class Самоделки
             return "уже есть";
         if (!При_нём(я, р.деталь))
             return $"нужны {р.деталь}";
-        if (!При_нём(я, р.инструмент))
-            return $"нужен {р.инструмент}";
         if (_рецепты.TryGetValue(р.id, out var было) && было.шагов > 0 && было.день >= h.day)
             return "пусть высохнет — дальше завтра";
         var шаг = р.шаги[Шагов(р)];
+        string чем = шаг.инструмент ?? р.инструмент;
+        if (!При_нём(я, чем))
+            return Инструменты.Нужен(чем);
         return Не_хватает(я, шаг.материалов, шаг.часов);
     }
 

@@ -24,7 +24,7 @@
 # безопасный режим Blender MCP. Верх файла до метки уходит в открытый Blender
 # как есть — `построить()` кладёт снасти в коллекцию «Опять здесь — снасти»,
 # чужого не трогает; низ — запуск без окна:
-#   blender -b --factory-startup -P снасти_кодом.py -- <куда>
+#   blender -b --factory-startup -P снасти_кодом.py -- <куда> [модели/в_руках/код — пила в руку]
 # Уговор (Blender +Z → Godot +Y, Blender +Y → Godot −Z):
 #   ключ — лежит в плоскости XY Blender, середина кольца в нуле, рукоять по +X,
 #     толщина по Z от нуля вверх;
@@ -726,6 +726,15 @@ def выгрузить(о, путь):
     print(f"[снасти] {о.name} → {путь}")
 
 
+def в_руку(о, путь):
+    """Пила в руке героя (24.12, 3.8) — та же, в осях `модели/в_руках`: кулак на задней
+    скобе рукояти в нуле (`ВещиНаДоске.НОЖОВКА_ХВАТ`), полотно — вперёд (+Y Blender = −Z Godot)."""
+    from mathutils import Matrix
+    м = Matrix.Rotation(-math.pi / 2, 4, "Z") @ Matrix.Translation((-0.118, 0.0, -0.056))
+    о.data.transform(м)
+    выгрузить(о, путь)
+
+
 # --- ниже — только для запуска без окна ---
 import os
 import sys
@@ -733,5 +742,9 @@ import sys
 куда = sys.argv[sys.argv.index("--") + 1]
 os.makedirs(куда, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-for о in построить():
+снасти = построить()
+for о in снасти:
     выгрузить(о, os.path.join(куда, о.name + ".glb"))
+if len(sys.argv) > sys.argv.index("--") + 2:
+    os.makedirs(sys.argv[-1], exist_ok=True)
+    в_руку(next(о for о in снасти if о.name == "Saw"), os.path.join(sys.argv[-1], "Saw.glb"))
