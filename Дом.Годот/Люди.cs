@@ -847,6 +847,16 @@ public static class Люди
         }
         if (корень is null)
             return;
+        // и высоту бёдер: у «Pistol Aim» они стоят на месте, и целящийся проваливался
+        // в пол по грудь — покой тела у файла автора в самих бёдрах (25.12)
+        if (свой.FindBone(БЁДРА) is >= 0 and var таз
+            && !Enumerable.Range(0, клип.GetTrackCount()).Any(т => клип.TrackGetType(т) == Animation.TrackType.Position3D
+                                                                   && клип.TrackGetPath(т).ToString().EndsWith(":" + БЁДРА, System.StringComparison.Ordinal)))
+        {
+            int т = клип.AddTrack(Animation.TrackType.Position3D);
+            клип.TrackSetPath(т, корень + ":" + БЁДРА);
+            клип.PositionTrackInsertKey(т, 0, свой.GetBoneRest(таз).Origin);
+        }
         for (int b = 0; b < свой.GetBoneCount(); b++)
         {
             string кость = свой.GetBoneName(b);

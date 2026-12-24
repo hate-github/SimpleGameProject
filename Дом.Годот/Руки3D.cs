@@ -15,9 +15,9 @@
 // кисть в вязаной перчатке без пальцев (`Кисть3D`, 25.12 — одной сеткой на скелете),
 // поза у камеры своя у каждой вещи (`Дом.Экран.Хват`): пистолет — вперёд
 // к середине кадра, двустволка и карабин — у пояса двумя руками, нож —
-// клинком вперёд; рукав от запястья уходит за край кадра. У соседа стволы
-// и нож смотрят вперёд-вниз по телу (`Хват.Вниз_у_соседа`), а не за костью
-// кисти вверх; с 23.12 так несут всё (`Хват.СОСЕДА`), а за костью вещь — в деле.
+// клинком вперёд; рукав от запястья уходит за край кадра. У соседа вещь
+// лежит в кулаке, а под неё поворачивается кисть (`Дом.Экран.КистьСоседа`, 25.12);
+// куда её несут — `Хват.СОСЕДА`.
 
 using Godot;
 using Дом.Экран;
@@ -311,13 +311,22 @@ public partial class Руки3D : Node3D
         _вещь.GlobalTransform = new Transform3D(new Basis(Vector3.Up, рыск), где);
     }
 
-    /// <summary>Цевьё длинного ствола, наведённого вперёд, — в мире: туда идёт
-    /// левая рука соседа (`Суставы3D.Левая_цель`); null — держит одной.</summary>
-    public Vector3? Цевьё { get; private set; }
+    /// <summary>Как стоять кистям соседа — запястье и поворот в мире: у ружья, которое
+    /// держат двумя (`Суставы3D.Правая_кисть`, `Левая_кисть`); null — рука, как в клипе.</summary>
+    public Transform3D? Правая_кисть { get; private set; }
+    public Transform3D? Левая_кисть { get; private set; }
 
-    /// <summary>Шейка ружья, которое несут двумя руками, — в мире: туда идёт
-    /// правая (`Суставы3D.Правая_цель`); null — рука, как в клипе.</summary>
-    public Vector3? Шейка { get; private set; }
+    /// <summary>Как повернуть правую и левую кисть, чтобы вещь в них смотрела, куда её
+    /// несут; место — от клипа. Null — и поворот клипа: удар, жест.</summary>
+    public Basis? Правая_ладонь { get; private set; }
+    public Basis? Левая_ладонь { get; private set; }
+    /// <summary>Насколько при этом гнётся запястье, градусы (`КистьСоседа.ГНЁТСЯ`).</summary>
+    public float Гнётся { get; private set; } = КистьСоседа.ГНЁТСЯ;
+    /// <summary>Пальцы на вещи: сгиб трёх суставов, градусы; null — рука пуста.</summary>
+    public (float а, float б, float в)? Правая_сжата { get; private set; }
+    public (float а, float б, float в)? Левая_сжата { get; private set; }
+    /// <summary>На сколько отвести от бедра руку с вещью, м (`ХватСоседа.наружу`).</summary>
+    public float Наружу { get; private set; }
 
     /// <summary>Середина между плечами — в мире; ставит `Сосед3D` (кости).</summary>
     public System.Func<Vector3?>? Плечи { get; set; }
@@ -325,16 +334,21 @@ public partial class Руки3D : Node3D
     private float _двумя;                // 0 — в одной руке, 1 — двумя у груди
     private float _в_деле;               // 0 — несёт, 1 — вещь в деле: переход за десятую долю секунды
 
-    /// <summary>У соседа вещь ставится каждым кадром: несёт — по телу
-    /// (`Хват.СОСЕДА`: наклон, где кулак, сколько от бедра), в деле — за костью
-    /// кисти, а ствол и нож — вперёд. Между ними — плавно, а не скачком.</summary>
+    /// <summary>
+    /// Вещь у соседа лежит в кулаке (`КистьСоседа.В_кисти`), а поворачивается
+    /// кисть — так, чтобы вещь смотрела, куда её несут (25.12): прежде вещь стояла
+    /// по телу сама, а рука махала рядом с ней. Удар — кисть клипа, вещь в ней.
+    /// Ствол наводят по телу. Длинный ствол у груди стоит по плечам, и обе руки
+    /// идут к нему; висящее — по отвесу под кулаком.
+    /// </summary>
     private void Вещь_у_соседа(float dt)
     {
-        Цевьё = null;
-        Шейка = null;
-        if (_вещь is null || !IsInstanceValid(_вещь) || _руки.ассет is not string а || тело is null)
-            return;
-        if (Хват.Соседа(а) is null)
+        Правая_кисть = Левая_кисть = null;
+        Правая_ладонь = Левая_ладонь = null;
+        Правая_сжата = Левая_сжата = null;
+        Наружу = 0f;
+        if (_вещь is null || !IsInstanceValid(_вещь) || _руки.ассет is not string а || тело is null
+            || Хват.Соседа(а) is not { } х || GetParent() is not Node3D кость)
             return;
         bool бьёт = аниматор?.сейчас.что is Анимация.Attack or Анимация.UseTool or Анимация.BreakLock;
         _в_деле = Mathf.MoveToward(_в_деле, бьёт ? 1f : 0f, dt * 9f);
@@ -342,56 +356,84 @@ public partial class Руки3D : Node3D
         if (вперёд.LengthSquared() < 1e-4f)
             return;
         вперёд = вперёд.Normalized();
-        var несёт = По_телу(а, вперёд, false) ?? GlobalTransform;
+        var право = вперёд.Cross(Vector3.Up).Normalized();
+        Наружу = бьёт ? 0f : х.наружу;
+        Гнётся = Хват.СТВОЛЫ.Contains(а) && бьёт ? КистьСоседа.ГНЁТСЯ_ЦЕЛЯСЬ : КистьСоседа.ГНЁТСЯ;
+
+        if (ВИСЯТ.Contains(а))
+        {
+            // по отвесу, широкой стороной вдоль ноги: поперёк оно резало бедро
+            bool левой = В_ЛЕВОЙ.Contains(а) && Левая is { } л && IsInstanceValid(л);
+            var рука = левой ? Левая!.GetParentNode3D() : кость;
+            var ладонь = Оси(КистьСоседа.Висит(левой, Ч(вперёд), Ч(Vector3.Up), Ч(право)));
+            if (левой)
+                (Левая_ладонь, Левая_сжата) = (ладонь, КистьСоседа.Пальцы(а));
+            else
+                (Правая_ладонь, Правая_сжата) = (ладонь, КистьСоседа.Пальцы(а));
+            var кулак = рука.GlobalPosition + рука.GlobalBasis.Orthonormalized()
+                        * new Vector3(0, КистьСоседа.ДАЛЬШЕ, КистьСоседа.ЛАДОНЬ + КистьСоседа.РАДИУС[а]);
+            _вещь.GlobalTransform = new Transform3D(new Basis(вперёд, Vector3.Up, право), кулак);
+            return;
+        }
+
+        Правая_сжата = КистьСоседа.Пальцы(а);
+        var лежит = КистьСоседа.В_кисти(а, _в_деле);
+        var в_кисти = new Transform3D(new Basis(Г(лежит.X), Г(лежит.Y), Г(лежит.Z)), Г(лежит.где));
+        if (Хват.Вниз_у_соседа(а, бьёт) is float вниз)
+            Правая_ладонь = Оси(КистьСоседа.Несёт(а, вниз, Ч(вперёд), Ч(Vector3.Up), Ч(право)));
         // длинный ствол без дела — двумя руками у груди (`Хват.Двумя`): вещь стоит
         // по плечам, руки идут к ней, а не она за рукой
         var что = аниматор?.сейчас.что ?? Анимация.Idle;
         var плечи = Хват.Двумя(а, что) && _в_деле <= 0f ? Плечи?.Invoke() : null;
         _двумя = Mathf.MoveToward(_двумя, плечи is null ? 0f : 1f, dt * 6f);
-        if ((плечи ?? (_двумя > 0f ? Плечи?.Invoke() : null)) is { } п)
+        var мир = new Transform3D(кость.GlobalBasis.Orthonormalized(), кость.GlobalPosition) * в_кисти;
+        // за костью кисти она едет вместе с рукой, а у груди — сама
+        _вещь.TopLevel = _двумя > 0f && _в_деле <= 0f;
+        if (_вещь.TopLevel && (плечи ?? Плечи?.Invoke()) is { } п)
         {
-            var право = вперёд.Cross(Vector3.Up).Normalized();
             Vector3 В((float вправо, float вперёд, float вниз) в) => право * в.вправо + вперёд * в.вперёд + Vector3.Down * в.вниз;
             var ось = В(Хват.У_ГРУДИ_СТВОЛ).Normalized();
             var вбок = ось.Cross(Vector3.Up).Normalized();
             var у_груди = new Transform3D(new Basis(вбок, вбок.Cross(ось), -ось).Orthonormalized(), п + В(Хват.У_ГРУДИ));
-            несёт = _двумя >= 1f ? у_груди : несёт.InterpolateWith(у_груди, _двумя);
+            мир = _двумя >= 1f ? у_груди : мир.InterpolateWith(у_груди, _двумя);
+            _вещь.GlobalTransform = мир;
+            Наружу = 0f;
+            if (плечи is not null && аниматор?.Разовое_идёт != true)
+                Правая_кисть = мир * КистьСоседа_на_шейке(а);
         }
-        // за костью кисти она едет вместе с рукой, а у груди — сама
-        _вещь.TopLevel = _двумя > 0f && _в_деле <= 0f;
-        var в_деле = По_телу(а, вперёд, true) ?? new Transform3D(GlobalBasis.Orthonormalized(), GlobalPosition);
-        _вещь.GlobalTransform = _в_деле <= 0f ? несёт : _в_деле >= 1f ? в_деле : несёт.InterpolateWith(в_деле, _в_деле);
-        if (Хват.Цевьё_соседа(а, бьёт) is float z)
-            Цевьё = _вещь.GlobalTransform * new Vector3(0, 0, z);
-        else if (плечи is not null && Хват.Героя(а) is { левая_z: float лz } х)
+        else
         {
-            Цевьё = _вещь.GlobalTransform * new Vector3(0, х.левая_y ?? 0f, лz);
-            if (аниматор?.Разовое_идёт != true)
-                Шейка = _вещь.GlobalTransform * new Vector3(х.правая_x, х.правая_y, х.правая_z);
+            // место в кисти постоянно: рука ушла — вещь с ней в тот же кадр
+            float мера = 1f / Mathf.Max(кость.GlobalBasis.Scale.X, 1e-4f);
+            _вещь.Transform = Transform.AffineInverse() * new Transform3D(в_кисти.Basis.Scaled(Vector3.One * мера), в_кисти.Origin * мера);
+        }
+        if ((бьёт || плечи is not null) && Хват.Цевьё_соседа(а) is { } ц)
+        {
+            var (оси, запястье) = КистьСоседа.Цевьё(а, new(0, ц.y, ц.z), !бьёт);
+            Левая_кисть = мир * new Transform3D(Оси(оси), Г(запястье));
+            Левая_сжата = КистьСоседа.КУЛАК;
         }
     }
 
-    /// <summary>Место вещи по телу; null — она в деле и идёт за костью.</summary>
-    private Transform3D? По_телу(string а, Vector3 вперёд, bool бьёт)
+    /// <summary>Правая на шейке ружья у груди: кисть там, откуда вещь легла бы в кулак.</summary>
+    private static Transform3D КистьСоседа_на_шейке(string а)
     {
-        if (Хват.Вниз_у_соседа(а, бьёт) is not float вниз)
-            return null;
-        var х = Хват.Соседа(а)!.Value;
-        bool левой = В_ЛЕВОЙ.Contains(а) && Левая is { } л && IsInstanceValid(л);
-        var право = вперёд.Cross(Vector3.Up).Normalized();
-        var кулак = (левой ? Левая!.GlobalPosition : GlobalPosition) + право * (бьёт ? 0f : левой ? -х.наружу : х.наружу);
-        // висящее — по отвесу, широкой стороной вдоль ноги: поперёк оно резало бедро
-        if (ВИСЯТ.Contains(а))
-            return new Transform3D(new Basis(вперёд, Vector3.Up, право), кулак);
-        float у = вниз * (Mathf.Pi / 180f);
-        var ось = (вперёд * Mathf.Cos(у) + Vector3.Down * Mathf.Sin(у)).Normalized();
-        // у ствола «вперёд» — дуло (−Z), у ножа — клинок (+Y, плашмя, как был),
-        // у прочего — рукоять (+Y), а лезвие, боёк и крюк (+X) — вниз
-        Basis б = Хват.СТВОЛЫ.Contains(а) ? new Basis(право, право.Cross(ось), -ось)
-                : а == "Knife" ? new Basis(право, ось, право.Cross(ось))
-                : new Basis(ось.Cross(право), ось, ось.Cross(право).Cross(ось));
-        return new Transform3D(б.Orthonormalized(), кулак - ось * Хват.Кулак_соседа(а, бьёт));
+        var л = КистьСоседа.В_кисти(а, 1f);
+        return new Transform3D(new Basis(Г(л.X), Г(л.Y), Г(л.Z)), Г(л.где)).AffineInverse();
     }
+
+    /// <summary>Насколько кисти не там, где ружьё их ждёт, см — пробе.</summary>
+    internal string Мимо_словами()
+    {
+        string Мимо(string чья, Transform3D? где, Node3D? кость)
+            => где is { } г && кость is not null
+                ? System.FormattableString.Invariant($", {чья} мимо на {г.Origin.DistanceTo(кость.GlobalPosition) * 100:0.0} см") : "";
+        return Мимо("правая", Правая_кисть, GetParent() as Node3D) + Мимо("левая", Левая_кисть, Левая?.GetParentNode3D());
+    }
+
+    private static Basis Оси(ОсиКисти о) => new(Г(о.X), Г(о.Y), Г(о.Z));
+    private static System.Numerics.Vector3 Ч(Vector3 в) => new(в.X, в.Y, в.Z);
+    private static Vector3 Г(System.Numerics.Vector3 в) => new(в.X, в.Y, в.Z);
 
     /// <summary>Модели, сделанные кодом (`конвейер/в_руках_кодом.py`), — ниже
     /// моделей автора: положит автор свою — возьмётся его.</summary>

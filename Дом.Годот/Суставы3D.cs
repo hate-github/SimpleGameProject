@@ -40,15 +40,27 @@ public partial class Суставы3D : SkeletonModifier3D
     /// <summary>Сдвиг правой кисти в мире и его доля (0…1) — ставит `Сосед3D`.</summary>
     public Vector3 Сдвиг { get; set; }
     public float Доля { get; set; }
-    /// <summary>Куда в мире ведут левую ладонь (цевьё ружья) — ставит `Сосед3D`;
-    /// null — рука, как в клипе. Приходит и уходит плавно.</summary>
-    public Vector3? Левая_цель { get; set; }
+    /// <summary>Где в мире стоять левой кисти (цевьё ружья), запястье и поворот, —
+    /// ставит `Сосед3D`; null — рука, как в клипе. Приходит и уходит плавно.</summary>
+    public Transform3D? Левая_кисть { get; set; }
     /// <summary>Стоя прямо: ни приседа, ни поклона (`Достать.Прямо`) — у двери.</summary>
     public bool Прямо { get; set; }
     private float Наклон_до => Прямо ? Достать.ПРЯМО_НАКЛОН : НАКЛОН_ПРЕДЕЛ;
     /// <summary>То же правой (шейка ружья, которое несут двумя); дело рукой
     /// (`Доля`) важнее.</summary>
-    public Vector3? Правая_цель { get; set; }
+    public Transform3D? Правая_кисть { get; set; }
+    /// <summary>Как повернуть кисть в мире, не двигая руку: вещь в кулаке смотрит, куда её
+    /// несут (`КистьСоседа.Несёт`); запястье гнётся не дальше <see cref="Гнётся"/> градусов.</summary>
+    public Basis? Правая_ладонь { get; set; }
+    public Basis? Левая_ладонь { get; set; }
+    public float Гнётся { get; set; } = КистьСоседа.ГНЁТСЯ;
+    /// <summary>Пальцы сжаты на вещи: сгиб трёх суставов, градусы; null — как в клипе.</summary>
+    public (float а, float б, float в)? Правая_сжата { get; set; }
+    public (float а, float б, float в)? Левая_сжата { get; set; }
+    /// <summary>Руку с вещью — от бедра на столько, м: вещь лежит в кулаке, а не рядом с ним.</summary>
+    public float Наружу { get; set; }
+    /// <summary>В какой руке вещь (её и отводят): корзинка — в левой.</summary>
+    public bool Вещь_слева { get; set; }
     /// <summary>В правой, в левой висит тяжёлое (пакет, корзинка): рука — вниз вдоль
     /// бока и с шагом почти не ходит (24.12: корзинка моталась, как пустая рука).</summary>
     public bool Висит_справа { get; set; }
@@ -57,9 +69,10 @@ public partial class Суставы3D : SkeletonModifier3D
     public const float НОША_МАШЕТ = 0.22f;
     private readonly float[] _висит = new float[2];
     private float _правая_доля;
-    private Vector3 _правая_где;
+    private Transform3D _правая_где;
     private float _левая_доля;
-    private Vector3 _левая_где;
+    private Transform3D _левая_где;
+    private readonly Кулак[] _кулаки = { new(), new() };
     /// <summary>На сколько спина сейчас наклонена к вещи, рад (осмотр, стенд).</summary>
     public float Наклон { get; private set; }
     /// <summary>Выключить — стенд показывает «как было».</summary>
@@ -71,6 +84,15 @@ public partial class Суставы3D : SkeletonModifier3D
         public float поворот;            // локоть сейчас отведён на столько
         public Vector3 наружу;           // кисть вынута из тела на столько
         public Ч.Vector3 отведена;       // вся рука отведена от бока
+    }
+
+    /// <summary>Кисть на вещи: поворот и сгиб пальцев приходят и уходят плавно.</summary>
+    private sealed class Кулак
+    {
+        public readonly int[] пальцы = { -1, -1, -1 };
+        public Quaternion куда = Quaternion.Identity;
+        public float доля, сжата, наружу;
+        public (float а, float б, float в) сгиб;
     }
 
     private readonly Кости[] _руки = { new(), new() };        // правая, левая
@@ -98,6 +120,8 @@ public partial class Суставы3D : SkeletonModifier3D
             р.локоть = скелет.FindBone(К + сторона + "ForeArm");
             р.кисть = скелет.FindBone(К + сторона + "Hand");
             р.палец = скелет.FindBone(К + сторона + "HandMiddle1");
+            for (int k = 0; k < 3; k++)
+                _кулаки[сторона == "Right" ? 0 : 1].пальцы[k] = скелет.FindBone(К + сторона + "HandIndex" + (k + 1));
         }
         foreach (var (н, сторона) in new[] { (_ноги[0], "Right"), (_ноги[1], "Left") })
         {
@@ -230,31 +254,29 @@ public partial class Суставы3D : SkeletonModifier3D
             var стала = i == 0 && тянется ? была.Согнуть(Ч_(_к)) : была;
             if (i == 0)
             {
-                if (Правая_цель is { } пц)
+                if (Правая_кисть is { } пц)
                     _правая_где = пц;
-                _правая_доля = Mathf.MoveToward(_правая_доля, Правая_цель is null || тянется ? 0f : 1f, 6f * dt);
+                _правая_доля = Mathf.MoveToward(_правая_доля, Правая_кисть is null || тянется ? 0f : 1f, 6f * dt);
                 if (_правая_доля > 0f)
-                {
-                    var куда = _правая_где - (_правая_где - Г(стала.плечо)).Normalized() * ЛАДОНЬ;
-                    стала = была.Согнуть(Ч_(Г(стала.кисть).Lerp(куда, _правая_доля)));
-                }
+                    стала = была.Согнуть(Ч_(Г(стала.кисть).Lerp(_правая_где.Origin, _правая_доля)));
             }
             if (i == 1)
             {
-                if (Левая_цель is { } л)
+                if (Левая_кисть is { } л)
                     _левая_где = л;
-                _левая_доля = Mathf.MoveToward(_левая_доля, Левая_цель is null ? 0f : 1f, 6f * dt);
+                _левая_доля = Mathf.MoveToward(_левая_доля, Левая_кисть is null ? 0f : 1f, 6f * dt);
+                // запястье — там, откуда ладонь ложится на цевьё, а не в него
                 if (_левая_доля > 0f)
-                {
-                    // запястье — не доходя ладони до цевья: ладонь на нём, а не в нём
-                    var куда = _левая_где - (_левая_где - Г(была.плечо)).Normalized() * ЛАДОНЬ;
-                    стала = была.Согнуть(Ч_(Г(была.кисть).Lerp(куда, _левая_доля)));
-                }
+                    стала = была.Согнуть(Ч_(Г(была.кисть).Lerp(_левая_где.Origin, _левая_доля)));
             }
-            bool висит = i == 0 ? Висит_справа && !тянется && Правая_цель is null : Висит_слева && Левая_цель is null;
+            bool висит = i == 0 ? Висит_справа && !тянется && Правая_кисть is null : Висит_слева && Левая_кисть is null;
             _висит[i] = Mathf.MoveToward(_висит[i], висит ? 1f : 0f, 5f * dt);
             if (_висит[i] > 0f)
                 стала = была.Согнуть(Ч_(Г(стала.кисть).Lerp(Вдоль_бока(была, скелет, мир, i), _висит[i] * (1f - НОША_МАШЕТ))));
+            var кулак = _кулаки[i];
+            кулак.наружу = Mathf.MoveToward(кулак.наружу, (i == 1) == Вещь_слева && !(i == 0 && тянется) ? Наружу : 0f, 0.4f * dt);
+            if (кулак.наружу > 0f)
+                стала = была.Согнуть(стала.кисть + Ч_(Наружу_от_бока(стала, скелет, мир, i) * кулак.наружу));
             if (i == 0)
                 Было_в_теле = стала.Задевает(_сейчас);
             else
@@ -281,14 +303,60 @@ public partial class Суставы3D : SkeletonModifier3D
             Стало_в_теле = i == 0 ? теперь : Mathf.Max(Стало_в_теле, теперь);
             if (стала != была)
                 Поставить(скелет, мир, р, была, стала);
+            Кисть_на_вещи(скелет, мир, i, i == 0 && тянется, dt);
         }
     }
+
+    /// <summary>
+    /// Кисть — по вещи (25.12): повернуть так, чтобы вещь в кулаке смотрела, куда её
+    /// несут, и сжать пальцы. После руки: предплечье уже там, где будет, и запястье
+    /// гнётся от него. Тянется за чем-то (дверь, полка) — кисть клипа, кулак сжат.
+    /// </summary>
+    private void Кисть_на_вещи(Skeleton3D скелет, Transform3D мир, int i, bool тянется, float dt)
+    {
+        var (р, к) = (_руки[i], _кулаки[i]);
+        var точно = i == 0 ? Правая_кисть : Левая_кисть;
+        var надо = тянется ? null : точно?.Basis ?? (i == 0 ? Правая_ладонь : Левая_ладонь);
+        if (надо is { } н)
+        {
+            var q = н.Orthonormalized().GetRotationQuaternion();
+            к.куда = к.доля <= 0f ? q : к.куда.Slerp(q, 1f - Mathf.Exp(-16f * dt)).Normalized();
+        }
+        к.доля = Mathf.MoveToward(к.доля, надо is null ? 0f : 1f, 6f * dt);
+        if (к.доля > 0f)
+        {
+            var клип = (мир.Basis * скелет.GetBoneGlobalPose(р.кисть).Basis).Orthonormalized().GetRotationQuaternion();
+            var предплечье = Место_г(скелет, мир, р.кисть) - Место_г(скелет, мир, р.локоть);
+            var б = new Basis(к.куда);
+            var о = КистьСоседа.Не_дальше(new ОсиКисти(Ч_(б.X), Ч_(б.Y), Ч_(б.Z)), Ч_(предплечье), точно is null ? Гнётся : КистьСоседа.ГНЁТСЯ_ЦЕЛЯСЬ);
+            var станет = клип.Slerp(new Basis(Г(о.X), Г(о.Y), Г(о.Z)).Orthonormalized().GetRotationQuaternion(), к.доля).Normalized();
+            Повернуть_кость(скелет, мир, р.кисть, (станет * клип.Inverse()).Normalized());
+        }
+        var сжать = i == 0 ? Правая_сжата : Левая_сжата;
+        if (сжать is { } с)
+            к.сгиб = с;
+        к.сжата = Mathf.MoveToward(к.сжата, сжать is null ? 0f : 1f, 8f * dt);
+        if (к.сжата <= 0f)
+            return;
+        for (int k = 0; k < 3; k++)
+        {
+            if (к.пальцы[k] < 0)
+                continue;
+            float у = k == 0 ? к.сгиб.а : k == 1 ? к.сгиб.б : к.сгиб.в;
+            var покой = скелет.GetBoneRest(к.пальцы[k]).Basis.Orthonormalized().GetRotationQuaternion();
+            var сжат = покой * new Quaternion(Vector3.Right, у * (Mathf.Pi / 180f));
+            скелет.SetBonePoseRotation(к.пальцы[k], скелет.GetBonePoseRotation(к.пальцы[k]).Slerp(сжат, к.сжата).Normalized());
+        }
+    }
+
+    private Vector3 Наружу_от_бока(РукаТела рука, Skeleton3D скелет, Transform3D мир, int i)
+        => ((Г(рука.плечо) - Место_г(скелет, мир, _руки[1 - i].плечо)) with { Y = 0 }).Normalized();
 
     /// <summary>Где кисть у руки, опущенной с ношей: под плечом, чуть наружу.</summary>
     private Vector3 Вдоль_бока(РукаТела рука, Skeleton3D скелет, Transform3D мир, int i)
     {
         Vector3 п = Г(рука.плечо), л = Г(рука.локоть), к = Г(рука.кисть);
-        var наружу = ((п - Место_г(скелет, мир, _руки[1 - i].плечо)) with { Y = 0 }).Normalized();
+        var наружу = Наружу_от_бока(рука, скелет, мир, i);
         float длина = (п.DistanceTo(л) + л.DistanceTo(к)) * 0.97f;
         return п + (Vector3.Down + наружу * 0.16f).Normalized() * длина;
     }
