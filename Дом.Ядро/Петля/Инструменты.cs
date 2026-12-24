@@ -35,8 +35,9 @@ using System.Text.Json;
 
 namespace Дом.Ядро;
 
-/// <summary>Как инструмент берёт замок: доля часов, множитель шанса, уровень шума.</summary>
-public sealed record Приём(double часы, double шанс, int шум);
+/// <summary>Как инструмент берёт замок: доля часов, множитель шанса, уровень шума; `как` —
+/// если с этим замком делают не то, что обычно («перекусить цепь», а не дужку).</summary>
+public sealed record Приём(double часы, double шанс, int шум, string? как = null);
 
 /// <summary>Инструмент: как зовётся, чем («молотком»), что им делают
 /// с замком, тяжёлый ли (не спрятать), какие замки берёт и как зовётся
@@ -45,6 +46,9 @@ public sealed record Инструмент(string id, string имя, string че�
                                 IReadOnlyDictionary<string, Приём> замки, string ассет = "")
 {
     public Приём? Берёт(string замок) => замки.TryGetValue(замок, out var п) ? п : null;
+
+    /// <summary>Что им делают с этим замком — в подсказку.</summary>
+    public string Как(string замок) => Берёт(замок)?.как ?? как;
 }
 
 /// <summary>Что бывает при герое: инструмент, оружие, снегоступы. Имя, ассет
@@ -148,7 +152,8 @@ public sealed class Инструменты
                         $"инструменты.json: «{и.Name}» берёт замок «{з.Name}», которого нет");
                 var п = new Приём(з.Value.GetProperty("часы").GetDouble(),
                                   з.Value.GetProperty("шанс").GetDouble(),
-                                  з.Value.GetProperty("шум").GetInt32());
+                                  з.Value.GetProperty("шум").GetInt32(),
+                                  з.Value.TryGetProperty("как", out var как) ? как.GetString() : null);
                 if (п.часы <= 0 || п.шанс <= 0 || п.шум < 0 || п.шум > 5)
                     throw new InvalidDataException(
                         $"инструменты.json: «{и.Name}» на «{з.Name}» — часы и шанс больше нуля, "

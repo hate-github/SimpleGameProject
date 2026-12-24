@@ -16,6 +16,8 @@
 //     какие обходить, — обходишь. Узнают его у Аркадия или в журнале
 //     дежурного в заводоуправлении, и оно переходит в следующую жизнь
 //     (`Наследие.знания`), как бункер;
+//   · **склад на цепи** (25.12.2026): внутрь и так пролезают лазом, но с болторезом
+//     перекусывают цепь и обыскивают через ворота — вдвое быстрее;
 //   · **записки** — история места: журнал дежурного (что случилось
 //     с консервацией), памятка лаборанта в виварии (как течёт болезнь).
 //     Прочитанное — знание, как у знатоков.
@@ -38,7 +40,10 @@ public sealed record Корпус(
     string дверь,
     IReadOnlyDictionary<string, (int от, int до)> находка,
     string? записка,
-    string? узнаёшь);
+    string? узнаёшь,
+    string? замок = null,
+    double часов_внутрь = 0.0,
+    string? открыто = null);
 
 /// <summary>Числа промзоны из `data/мир.json`, «вектор».</summary>
 public sealed record ДанныеВектора(string имя, double задеть, IReadOnlyList<Корпус> корпуса)
@@ -66,12 +71,17 @@ public sealed record ДанныеВектора(string имя, double задет
                 к.GetProperty("дверь").GetString()!,
                 находка,
                 к.TryGetProperty("записка", out var з) ? з.GetString() : null,
-                к.TryGetProperty("узнаёшь", out var у) ? у.GetString() : null));
+                к.TryGetProperty("узнаёшь", out var у) ? у.GetString() : null,
+                к.TryGetProperty("замок", out var замок) ? замок.GetString() : null,
+                к.TryGetProperty("часов_внутрь", out var ч) ? ч.GetDouble() : 0.0,
+                к.TryGetProperty("открыто", out var о) ? о.GetString() : null));
         }
         if (корпуса.Count == 0 || корпуса.Select(к => к.номер).Distinct().Count() != корпуса.Count)
             throw new InvalidDataException("мир.json: у промзоны нужны корпуса с разными номерами");
         if (корпуса.Any(к => (к.записка is null) != (к.узнаёшь is null)))
             throw new InvalidDataException("мир.json: записка в корпусе — вместе с тем, что из неё узнаёшь");
+        if (корпуса.Any(к => (к.замок is null) != (к.открыто is null) || (к.замок is not null && !(к.часов_внутрь > 0 && к.часов_внутрь < к.часов))))
+            throw new InvalidDataException("мир.json: у запертого корпуса — и чем заперт, и что видно, когда открыл, и часы через ворота меньше, чем в обход");
         return new ДанныеВектора(в.GetProperty("имя").GetString()!, в.GetProperty("задеть").GetDouble(), корпуса);
     }
 }
@@ -97,6 +107,11 @@ public sealed class Вектор
     public ДанныеВектора данные { get; }
     private readonly long _зерно;
     private readonly SortedSet<int> _обшарены = new();
+    private readonly SortedSet<int> _открыты = new();
+    private readonly Dictionary<int, int> _попыток = new();
+
+    /// <summary>Корпус, чьи ворота на цепи: их створки стоят в мире (`Мир.ВоротаСклада.cs`).</summary>
+    public const int СКЛАД = 2;
 
     public Вектор(ДанныеВектора д, long зерно)
     {
@@ -110,6 +125,27 @@ public sealed class Вектор
     public bool Обшарен(int номер) => _обшарены.Contains(номер);
 
     public IReadOnlyCollection<int> обшарены => _обшарены;
+
+    /// <summary>Заперт ли корпус: замок из данных, и его ещё не взяли. Запертый обыскивают
+    /// и так — в обход, дольше.</summary>
+    public bool Заперт(int номер) => Корпус_(номер)?.замок is not null && !_открыты.Contains(номер);
+
+    /// <summary>Сколько часов обыскивать: через открытые ворота — быстрее, чем лазом.</summary>
+    public double Часов(int номер)
+        => Корпус_(номер) is not { } к ? 0.0 : к.замок is not null && !Заперт(номер) ? к.часов_внутрь : к.часов;
+
+    /// <summary>Попытка взять замок корпуса: часы уже ушли делом. Шанс — мерка взлома,
+    /// помноженная на то, как сыграл; бросок — от зерна и счёта попыток. Открыл — до конца жизни.</summary>
+    public bool Открыть(House h, NPC я, int номер, Приём п, РучкиПетли ручки, double качество = 0.5)
+    {
+        if (!Заперт(номер))
+            return true;
+        int раз = _попыток[номер] = _попыток.GetValueOrDefault(номер) + 1;
+        if (Округа.Бросок(_зерно, $"замок_корпуса{номер}_{раз}", я.id, h.day) >= МиниИгры.Шанс(Взлом.шанс(h, я, ручки, п), качество, ручки))
+            return false;
+        _открыты.Add(номер);
+        return true;
+    }
 
     /// <summary>Сколько часов на месте хотя бы на один корпус.</summary>
     public double часов_меньше_всего => данные.корпуса.Min(к => к.часов);
@@ -162,6 +198,7 @@ public sealed class Вектор
     public System.Text.Json.Nodes.JsonObject Сложить() => new()
     {
         ["обшарены"] = new System.Text.Json.Nodes.JsonArray(_обшарены.Select(н => (System.Text.Json.Nodes.JsonNode?)н).ToArray()),
+        ["открыты"] = new System.Text.Json.Nodes.JsonArray(_открыты.Select(н => (System.Text.Json.Nodes.JsonNode?)н).ToArray()),
     };
 
     public void Разложить(System.Text.Json.Nodes.JsonObject о)
@@ -169,5 +206,9 @@ public sealed class Вектор
         _обшарены.Clear();
         foreach (var x in о["обшарены"]!.AsArray())
             _обшарены.Add(x!.GetValue<int>());
+        // ворот на цепи раньше не было: в старой записи их просто нет — стоят запертые
+        _открыты.Clear();
+        foreach (var x in о["открыты"]?.AsArray() ?? new System.Text.Json.Nodes.JsonArray())
+            _открыты.Add(x!.GetValue<int>());
     }
 }
