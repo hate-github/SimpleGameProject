@@ -347,9 +347,9 @@ public abstract partial class Хранилище : Node3D
     /// <summary>«болторез или молоток» — чем этот замок берут вообще.</summary>
     private string Чем_берут()
     {
-        var какими = кладовая is null
+        var какими = кладовая is null || Дом() is not { } д
             ? new List<Инструмент>()
-            : Взлом.чем_берут(кладовая, Каталог()).ToList();
+            : Взлом.чем_берут(д.я, кладовая, Каталог()).ToList();
         return какими.Count == 0 ? "инструмент" : string.Join(" или ", какими.Select(и => и.имя));
     }
 
