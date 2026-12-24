@@ -122,8 +122,10 @@ public partial class ДомУзел
         var сборка = typeof(ДомУзел).Assembly;
         string версия = System.Reflection.CustomAttributeExtensions
             .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(сборка)?.InformationalVersion ?? "";
-        // у собранной игры путь к библиотеке бывает пуст — тогда время самого exe
-        string файл = сборка.Location.Length > 0 ? сборка.Location : OS.GetExecutablePath();
+        // Godot грузит библиотеку из памяти, и её путь пуст: из редактора она лежит
+        // в .godot, у собранной игры — время самого exe (у движка оно — его, не наше)
+        string файл = OS.HasFeature("template") ? OS.GetExecutablePath()
+            : ProjectSettings.GlobalizePath($"res://.godot/mono/temp/bin/Debug/{сборка.GetName().Name}.dll");
         return Замечание.Сборка(версия, System.IO.File.Exists(файл) ? System.IO.File.GetLastWriteTime(файл) : null);
     }
 }
