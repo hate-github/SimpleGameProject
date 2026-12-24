@@ -172,6 +172,9 @@ public sealed class Летопись
 
     /// <summary>Город от зерна (`data/город.json`) — или null, если его нет.</summary>
     public ДанныеГорода? город { get; private set; }
+
+    /// <summary>Самоделки и рецепты (`data/рецепты.json`) — или null, если их нет.</summary>
+    public ДанныеСамоделок? самоделки { get; private set; }
     private readonly SortedDictionary<string, ДанныеСтроения> _здания = new(StringComparer.Ordinal);
 
     /// <summary>Погорельцы из горящего соседнего подъезда (`Погорельцы`) — или
@@ -444,6 +447,7 @@ public sealed class Летопись
             if (!л._здания.ContainsKey(п.id))
                 throw new InvalidDataException($"мир.json: поход «{п.id}» — здание, а в «здания» его нет");
         л.город = ДанныеГорода.Прочитать(каталог);
+        л.самоделки = ДанныеСамоделок.Прочитать(каталог);
         foreach (var п in л._походы.Where(п => п.вид == "квартал"))
             if (л.город?.кварталы.ContainsKey(п.id) != true)
                 throw new InvalidDataException($"мир.json: поход «{п.id}» — квартал, а в город.json его нет");
