@@ -3450,7 +3450,8 @@ public partial class Мир : Node3D
     private void Свет_ламп(double сколько)
     {
         for (int i = 0; i < _лампы.Count; i++)
-            _лампы[i].LightEnergy = _перегорели.Contains(i) ? 0.12f : (float)(0.20 + 1.05 * сколько);
+            _лампы[i].LightEnergy = сколько <= 0 ? 0f               // без тока — темно совсем
+                : _перегорели.Contains(i) ? 0.12f : (float)(0.20 + 1.05 * сколько);
         Нити(сколько);
         // без тока лампы не гудят
         for (int i = 0; i < _гул_ламп.Count; i++)
