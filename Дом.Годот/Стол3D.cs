@@ -217,6 +217,7 @@ public partial class Стол3D : SubViewportContainer
         System.Array.Clear(_занято);
         _тел = 0;
         _ломоть = 0;
+        _белок_виден = false;
         _клубней = 0;
         _брусков = 0;
         _стволов = 0;
@@ -248,6 +249,8 @@ public partial class Стол3D : SubViewportContainer
                 м.пул[i].Visible = false;
         for (int i = _тел; i < _телом.Count; i++)
             _телом[i].Visible = false;
+        if (_белок is not null)
+            _белок.Visible = _белок_виден;
         for (int i = _ломоть; i < _ломти.Count; i++)
             _ломти[i].узел.Visible = false;
         for (int i = _клубней; i < _клубни.Count; i++)
