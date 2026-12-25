@@ -20,9 +20,9 @@ public static class СтендИгры
     public readonly record struct Пункт(string ключ, Вид вид, string имя, string что);
 
     /// <summary>Чья рука: насколько сценка легче (`Кухня.Лёгкость`).</summary>
-    public static readonly IReadOnlyList<(string имя, double лёгкость)> РУКА = new[]
+    public static readonly IReadOnlyList<(string имя, double лёгкость, double неопытность)> РУКА = new[]
     {
-        ("новичок", 1.0), ("набил руку", 1.8), ("мастер", 3.0),
+        ("новичок", 1.0, 1.0), ("набил руку", 1.8, 0.3), ("мастер", 3.0, 0.0),
     };
 
     public static readonly IReadOnlyList<Пункт> ПУНКТЫ = new Пункт[]

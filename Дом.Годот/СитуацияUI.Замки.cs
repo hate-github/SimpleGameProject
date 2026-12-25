@@ -27,7 +27,7 @@ public partial class СитуацияUI
     /// </summary>
     private void Болторезом(Перекусить б)
     {
-        float упал = (float)System.Math.Clamp(б.падает / Перекусить.ПАДАЕТ, 0, 1);
+        float упал = (float)System.Math.Clamp(б.падает / б.падать, 0, 1);
         if (б.что == Перекусить.Что.ЦЕПЬ)
             Цепью(б);
         else if (б.что == Перекусить.Что.СЕТКА)

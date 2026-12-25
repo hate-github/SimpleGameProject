@@ -185,6 +185,72 @@ void fragment() {
         return null;
     }
 
+    // ---- ссадины ----
+    // Маска поверх кожи (`конвейер/ссадины.py`): костяшки, порез, царапины. Отдельным слоем на той же
+    // сетке: сама кисть и её запястье о ссадинах не знают. Свежая — красная, старая — бурая корка.
+
+    private static readonly Vector3[] _ободрана = new Vector3[2];
+    private static readonly ShaderMaterial?[] _ссадины = new ShaderMaterial?[2];
+    private static event System.Action? Ободралась;
+    private static readonly StringName СИЛА = "fresh";
+    private const string ССАДИНА = @"
+shader_type spatial;
+render_mode cull_back;
+uniform sampler2D scrapes : filter_linear_mipmap;
+uniform vec3 fresh = vec3(0.0);
+void fragment() {
+    vec3 m = texture(scrapes, UV).rgb;
+    vec3 k = m * step(vec3(0.001), fresh);
+    float s = max(k.r, max(k.g, k.b));
+    float now = k.r >= s ? fresh.r : (k.g >= s ? fresh.g : fresh.b);
+    vec3 raw = mix(vec3(0.44, 0.13, 0.09), vec3(0.23, 0.012, 0.010), smoothstep(0.35, 0.85, s));
+    vec3 crust = mix(vec3(0.33, 0.15, 0.10), vec3(0.11, 0.035, 0.025), smoothstep(0.35, 0.85, s));
+    ALBEDO = mix(crust, raw, smoothstep(0.45, 0.95, now));
+    ROUGHNESS = mix(0.9, 0.42, smoothstep(0.9, 1.0, now) * smoothstep(0.5, 0.9, s));
+    ALPHA = smoothstep(0.06, 0.6, s) * smoothstep(0.0, 0.5, now) * 0.94;
+}";
+
+    /// <summary>Как ободрана рука героя: костяшки, порез, царапины — от нуля до единицы (сегодня).</summary>
+    public static void Ободрать(bool левая, Vector3 как)
+    {
+        int i = левая ? 1 : 0;
+        if (_ободрана[i] == как)
+            return;
+        _ободрана[i] = как;
+        _ссадины[i]?.SetShaderParameter(СИЛА, как);
+        Ободралась?.Invoke();
+    }
+
+    public override void _EnterTree()
+    {
+        Ободралась += Ссадины;
+        Ссадины();
+    }
+
+    public override void _ExitTree() => Ободралась -= Ссадины;
+
+    private void Ссадины()
+    {
+        if (Сетка(_модель) is not { } сетка)
+            return;
+        int i = левая ? 1 : 0;
+        if (_ободрана[i] == Vector3.Zero)
+        {
+            сетка.MaterialOverlay = null;
+            return;
+        }
+        if (_ссадины[i] is null)
+        {
+            string путь = ПАПКА + (левая ? "HandL_scrapes.png" : "Hand_scrapes.png");
+            if (!ResourceLoader.Exists(путь))
+                return;
+            var м = _ссадины[i] = new ShaderMaterial { Shader = new Shader { Code = ССАДИНА }, RenderPriority = 3 };
+            м.SetShaderParameter("scrapes", GD.Load<Texture2D>(путь));
+            м.SetShaderParameter(СИЛА, _ободрана[i]);
+        }
+        сетка.MaterialOverlay = _ссадины[i];
+    }
+
     private static Vector3 В(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
 
     /// <summary>Запястье — в осях родителя узла: сюда приходит рукав.</summary>
