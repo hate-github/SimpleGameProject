@@ -120,8 +120,9 @@ public partial class Мир
         Шкаф_показать();
     }
 
-    /// <summary>Каждый кадр, пока открыт: держать ли дверцы и твёрдые ли они сейчас.</summary>
-    public void Шкаф_кадр(Vector3 герой, Vector3 взгляд, double delta)
+    /// <summary>Каждый кадр, пока открыт: держать ли дверцы и твёрдые ли они сейчас
+    /// (ведомому сценой — нет: он идёт по своему пути, а не мимо дверец).</summary>
+    public void Шкаф_кадр(Vector3 герой, Vector3 взгляд, double delta, bool ведут = false)
     {
         if (!Шкаф_открыт || _шкаф is null || !IsInstanceValid(_шкаф))
             return;
@@ -135,7 +136,7 @@ public partial class Мир
             Шкаф_дверцы(false);
             return;
         }
-        bool мягко = _шкаф_ход is not null || ШкафСОдеждой.В_створке(м.X, м.Z);
+        bool мягко = _шкаф_ход is not null || ШкафСОдеждой.В_створке(м.X, м.Z) || ведут;
         foreach (var (_, _, форма) in _шкаф_дверцы)
             if (форма.Disabled != мягко)
                 форма.Disabled = мягко;

@@ -432,7 +432,7 @@ public sealed class Сценарий
     }
 
     /// <summary>
-    /// Дома ли куртка (`ШкафСОдеждой.Висит`): с дела «одеться» до щеколды, у которой он её вешает, — на нём.
+    /// Дома ли куртка (`ШкафСОдеждой.Висит`): с дела «одеться» до дела «повесить куртку» — на нём.
     /// </summary>
     public bool Куртка_дома(int? на_шаге = null)
     {
@@ -443,7 +443,7 @@ public sealed class Сценарий
             string дело = Строка(_шаги[i], "дело");
             if (дело.Contains("одеться", StringComparison.Ordinal))
                 дома = false;
-            else if (дело.Contains("щеколд", StringComparison.Ordinal) || Вид(_шаги[i]) == "день")
+            else if (дело.Contains("повесить куртку", StringComparison.Ordinal) || Вид(_шаги[i]) == "день")
                 дома = true;
         }
         return дома;
