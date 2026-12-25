@@ -29,10 +29,11 @@ public partial class Мир
             // (доска — 0.07, своя дверь автора — 0.047), наружу — по в_дом
             float лицо = д.в_дом * д.лицо;
             var доски = new Node3D { Name = "доски", Visible = false };
-            foreach (float высота in new[] { 0.45f, -0.4f })
+            // к полотну, а не к косяку, и ниже глазка: он на 0.47 (25.12, автор: «глазок не перекрывать»)
+            foreach (float высота in new[] { 0.33f, -0.4f })
                 доски.AddChild(new MeshInstance3D
                 {
-                    Mesh = new BoxMesh { Size = new Vector3(0.025f, 0.13f, 1.0f) },
+                    Mesh = new BoxMesh { Size = new Vector3(0.025f, 0.13f, 0.84f) },
                     MaterialOverride = _доски_двери,
                     Position = new Vector3(лицо + д.в_дом * 0.0125f, высота, 0),
                     RotationDegrees = new Vector3(высота > 0 ? 4 : -3, 0, 0),

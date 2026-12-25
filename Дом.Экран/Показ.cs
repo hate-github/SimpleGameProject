@@ -329,12 +329,12 @@ public sealed class Показ
         };
     }
 
-    /// <summary>Прибить: к метке, щёлкнул — и ждёт, пока вобьёт.</summary>
+    /// <summary>Прибить: к метке, щёлкнул — удар, дождался молотка — и ещё, пока не по шляпку.</summary>
     private static Func<double, Шаг> Прибивать(Показ п, Прибить пр)
     {
         return dt =>
         {
-            int i = Enumerable.Range(0, пр.места.Count).FirstOrDefault(k => пр.Видно(k) && пр.гвозди[k] == Гвоздь.НЕТ, -1);
+            int i = Enumerable.Range(0, пр.места.Count).FirstOrDefault(k => пр.Видно(k) && пр.вбит[k] < 1, -1);
             if (п.зажата)
                 return п.Отпустить();
             return пр.занят || i < 0 ? п.Стоять() : new Шаг(пр.места[i].x, пр.места[i].y, Как.ЖАТЬ);
