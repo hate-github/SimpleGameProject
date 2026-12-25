@@ -204,7 +204,7 @@ public sealed class Стычка
             _впустую[p.id] = Впустую(p.id) + раз;
     }
 
-    private static void Патрон(House h, NPC я)
+    internal static void Патрон(House h, NPC я)
     {
         if (я.stock.Взять("патроны", 0.0) >= 1.0)
             я.stock["патроны"] -= 1;
@@ -328,7 +328,7 @@ public sealed class Стычка
             Конфликт.run_siege(h, вожак, я);
     }
 
-    private static string Спросить(House h, NPC я, Вопрос вопрос, List<string> ответы, string по_правилу, NPC с_кем, Суть суть)
+    internal static string Спросить(House h, NPC я, Вопрос вопрос, List<string> ответы, string по_правилу, NPC с_кем, Суть суть)
     {
         var с = new Ситуация
         {
@@ -341,6 +341,9 @@ public sealed class Стычка
         string? ответ = (я.решающий as Решающий)?.ответ(h, я, с);
         return ответ is not null && ответы.Contains(ответ) ? ответ : по_правилу;
     }
+
+    /// <summary>Из ствола у своей двери ответил герой осаде (`Осада.Из_ствола`): чем кончилось — тоже отсюда.</summary>
+    internal void Запомнить(ИтогСтычки итог) => _итог = итог;
 
     /// <summary>Чем кончилось — экрану, один раз.</summary>
     public ИтогСтычки? Итог()

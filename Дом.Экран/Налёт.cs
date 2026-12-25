@@ -32,7 +32,8 @@ public static class Налёт
     };
 
     /// <summary>Темы вопросов внутри налёта.</summary>
-    public static readonly IReadOnlySet<string> ТЕМЫ = new HashSet<string>(StringComparer.Ordinal) { "налёт", "крик" };
+    public static readonly IReadOnlySet<string> ТЕМЫ = new HashSet<string>(StringComparer.Ordinal)
+        { "налёт", "крик", Осада.ЛОМАЮТ, Осада.ВОРВАЛИСЬ };
 
     /// <summary>
     /// Идёт ли налёт сейчас: на экране вопрос внутри налёта, и сегодня было

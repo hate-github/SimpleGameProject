@@ -42,8 +42,8 @@ public sealed record РецептВещи(string id, string имя, string ве�
 /// <summary>Данные (`data/рецепты.json`).</summary>
 public sealed class ДанныеСамоделок
 {
-    public const string ОБМОТКИ = "обмотки", БАНКИ = "банки", НАКИДКА = "накидка", ВОЛОКУША = "волокуша", ЗАМОК = "замок", ОТМЫЧКА = "отмычка";
-    public static readonly IReadOnlyList<string> ВСЕ = new[] { ОБМОТКИ, БАНКИ, НАКИДКА, ОТМЫЧКА, ВОЛОКУША, ЗАМОК };
+    public const string ОБМОТКИ = "обмотки", БАНКИ = "банки", НАКИДКА = "накидка", ВОЛОКУША = "волокуша", ЗАМОК = "замок", ОТМЫЧКА = "отмычка", ВЕРЁВКА = "верёвка";
+    public static readonly IReadOnlyList<string> ВСЕ = new[] { ВЕРЁВКА, ОБМОТКИ, БАНКИ, НАКИДКА, ОТМЫЧКА, ВОЛОКУША, ЗАМОК };
 
     public required IReadOnlyDictionary<string, Самоделка> самоделки { get; init; }
     public required IReadOnlyDictionary<string, РецептВещи> рецепты { get; init; }
@@ -102,8 +102,8 @@ public sealed class ДанныеСамоделок
         };
         if (!д.самоделки.Keys.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(ВСЕ.OrderBy(x => x, StringComparer.Ordinal)))
             throw new InvalidDataException("рецепты.json: самоделок должно быть ровно столько, сколько знает код: " + string.Join(", ", ВСЕ));
-        if (д.самоделки.Values.Any(с => с.смекалка is < 1 or > 5 || с.материалов < 0 || с.часов <= 0))
-            throw new InvalidDataException("рецепты.json: у самоделки Смекалка от 1 до 5, материалы не меньше нуля, часы больше нуля");
+        if (д.самоделки.Values.Any(с => с.смекалка is < 0 or > 5 || с.материалов < 0 || с.часов <= 0))
+            throw new InvalidDataException("рецепты.json: у самоделки Смекалка от 0 до 5, материалы не меньше нуля, часы больше нуля");
         if (д.забыть.Count != 6 || д.забыть.Any(x => x is < 0 or > 1) || д.забыть.Zip(д.забыть.Skip(1)).Any(п => п.Second > п.First) || д.забыть[5] != 0)
             throw new InvalidDataException("рецепты.json: «забыть» — шесть шансов по Смекалке от 0 до 5, не растут, последний — ноль");
         if (д.рецепты.Values.Any(р => р.шаги.Count is < 2 or > 4 || р.смекалка is < 0 or > 5 || р.шаги.Any(ш => ш.материалов <= 0 || ш.часов <= 0)
@@ -216,6 +216,9 @@ public sealed class Самоделки
         h.bump("самоделок");
         return true;
     }
+
+    /// <summary>Пропала: верёвка осталась висеть за окном.</summary>
+    public void Извести(string id) => _сделаны.Remove(id);
 
     /// <summary>Взять волокушу с собой или оставить дома. Гружёную не оставить: столько в руки не влезет.</summary>
     public string? Волокуша(NPC я, bool с_собой, РучкиПетли ручки)

@@ -318,6 +318,16 @@ public sealed class Снаряжение
     public bool Израсходовать(string id)
         => _дома.Remove(id) || Положить_насовсем(id);
 
+    /// <summary>Вынесли всё, что было: и с полки, и при нём (`Осада`). Что именно — вынесшим.</summary>
+    public IReadOnlyList<string> Вынесли()
+    {
+        var @out = _с_собой.Concat(_дома).Distinct(StringComparer.Ordinal).ToList();
+        _с_собой.Clear();
+        _дома.Clear();
+        в_руках = null;
+        return @out;
+    }
+
     /// <summary>Положить дома. false — с собой такого нет. Было в руках —
     /// руки пусты.</summary>
     public bool Положить(string id)
