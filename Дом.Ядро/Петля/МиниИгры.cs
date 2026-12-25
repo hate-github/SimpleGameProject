@@ -65,7 +65,11 @@ public enum МиниИгра
 /// сосед ставит предложенное. Только у героя, на одно дело — мимо снимка
 /// и сейва.</summary>
 public sealed record Сыграно(МиниИгра вид, double шанс, double часы, double торг = 1.0,
-                            double уговор = 0.0);
+                            double уговор = 0.0)
+{
+    /// <summary>Сколько из прибитого держит: доски переломал — меньше единицы (F2 26.12, № 11).</summary>
+    public double крепость { get; init; } = 1.0;
+}
 
 public static class МиниИгры
 {

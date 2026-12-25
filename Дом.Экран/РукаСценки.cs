@@ -148,14 +148,33 @@ public static class РукаСценки
     public const float МОТОК_Р = 0.071f, МОТОК_H = 0.08f;
 
     /// <summary>Ладонь лежит на плоскости: <paramref name="где"/> — место под нею, <paramref name="нормаль"/> — от вещи.</summary>
-    public static КистьНаДоске? Прижать(Vector3 где, Vector3 нормаль, Vector3 пальцами, float мера, bool левая = false)
+    public static КистьНаДоске? Прижать(Vector3 где, Vector3 нормаль, Vector3 пальцами, float мера, bool левая = false, bool раскрыта = false)
     {
         var вверх = Vector3.Normalize(нормаль);
         var z = -(пальцами - вверх * Vector3.Dot(пальцами, вверх));
         if (!(z.LengthSquared() > 1e-8f))
             return null;
         z = Vector3.Normalize(z);
-        return Встать(где - вверх * (Кисть.ЛАДОНЬ_НИЖЕ * мера), Vector3.Cross(z, вверх) * (левая ? -1f : 1f), z, мера, Кисть.ПРИЖАТА, левая);
+        return Встать(где - вверх * (Кисть.ЛАДОНЬ_НИЖЕ * мера), Vector3.Cross(z, вверх) * (левая ? -1f : 1f), z, мера, раскрыта ? Кисть.ЛАДОНЬ : Кисть.ПРИЖАТА, левая);
+    }
+
+    /// <summary>Левая кисть у молотка: та же мера, что у правой на рукояти.</summary>
+    public static readonly float У_ГВОЗДЯ_МЕРА = МОЛОТОК.мера;
+
+    /// <summary>Левая держит гвоздь остриём в стену (`Прибить`, F2 26.12, № 9): большой и указательный кольцом, шляпка — к зрителю,
+    /// тыл кисти к нам, запястье слева снизу. Обычная щепоть (`Щепотью`) держит вещь сквозь кисть — гвоздь был под пальцами.
+    /// <paramref name="где"/> — где пальцы на гвозде.</summary>
+    public static КистьНаДоске? Держит_гвоздь(Vector3 где)
+        => Встать(где, Vector3.UnitZ, new Vector3(-0.60f, -0.75f, 0.30f), У_ГВОЗДЯ_МЕРА, ГВОЗДЬ, левая: true);
+
+    private static readonly ПозаКисти ГВОЗДЬ = Кисть.Щепоть(0.009f / У_ГВОЗДЯ_МЕРА) with { ось_x = -0.53f, ось_y = 0f, ось_z = 0.848f };
+
+    /// <summary>Отбил пальцы: кисть раскрыта, ладонью к двери, и мелко трясётся. <paramref name="t"/> — с удара (с).</summary>
+    public static КистьНаДоске? Отбил(Vector3 где, float t)
+    {
+        float дрожь = MathF.Exp(-0.7f * t);
+        где += new Vector3(0.0075f * MathF.Sin(63f * t), 0.005f * MathF.Sin(49f * t + 1f), 0f) * дрожь;
+        return Прижать(где, Vector3.UnitZ, new Vector3(0.22f + 0.07f * дрожь * MathF.Sin(57f * t), 1f, 0f), У_ГВОЗДЯ_МЕРА, левая: true, раскрыта: true);
     }
 
     /// <summary>Рука на дрели: рукоять в кулаке, указательный на курке, предплечье — за корпусом.</summary>

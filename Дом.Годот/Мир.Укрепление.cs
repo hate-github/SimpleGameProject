@@ -66,6 +66,73 @@ public partial class Мир
         у.лист.Visible = листы;
     }
 
+    /// <summary>Створка со сломанными досками: своим узлом, потому что `доски` значат «дверь забита» —
+    /// через такую говорят, не открывая, а сломанная доска двери не держит.</summary>
+    private readonly Dictionary<int, Node3D> _надломлены = new();
+
+    /// <summary>Доски, которые переломили — молотком или ломясь в дверь (F2 26.12, № 11): вместо целой
+    /// висят две половины на своих гвоздях. Сперва верхняя — её видно с роста, — потом обе.</summary>
+    private void Надломлено(ДверьКвартиры д, int сколько, bool листы)
+    {
+        if (!_укрепления.TryGetValue(д.квартира, out var у) || !GodotObject.IsInstanceValid(у.доски))
+            return;
+        bool есть = _надломлены.TryGetValue(д.квартира, out var узел) && GodotObject.IsInstanceValid(узел);
+        for (int i = 0; i < 2; i++)
+            у.доски.GetChild<Node3D>(i).Visible = i >= сколько;
+        if (!есть && (сколько == 0 || листы))
+            return;
+        if (!есть)
+        {
+            узел = new Node3D { Name = "доски_сломаны" };
+            for (int i = 0; i < 2; i++)
+            {
+                var целая = у.доски.GetChild<MeshInstance3D>(i);
+                узел.AddChild(new MeshInstance3D { Mesh = целая.Mesh, MaterialOverride = целая.MaterialOverride, Transform = целая.Transform });
+                узел.AddChild(Половины(целая.Position, д.в_дом, i));
+            }
+            д.узел.AddChild(узел);
+            _надломлены[д.квартира] = узел;
+        }
+        узел!.Visible = сколько > 0 && !листы;
+        for (int i = 0; i < 2; i++)
+        {
+            bool сломана = i < сколько;
+            узел.GetChild<Node3D>(2 * i).Visible = !сломана && !у.доски.Visible;   // целая — только если её нет среди досок
+            узел.GetChild<Node3D>(2 * i + 1).Visible = сломана;
+        }
+    }
+
+    /// <summary>Две половины доски (`PlankSnap*.glb`: длина 1 по X, излом у нуля), отвисшие вокруг гвоздей у краёв.</summary>
+    private static Node3D Половины(Vector3 где, float в_дом, int i)
+    {
+        const float ДЛИНА = 0.84f;
+        // X модели — вдоль двери, лицо — на площадку
+        var узел = new Node3D
+        {
+            Transform = new Transform3D(new Basis(new Vector3(0, 0, -Mathf.Sign(в_дом)), Vector3.Up, new Vector3(Mathf.Sign(в_дом), 0, 0)), где),
+        };
+        string файл = "res://" + Дом.Экран.ВещиНаДоске.ДОСКИ_ПОПОЛАМ[i];
+        if (!ResourceLoader.Exists(файл) || GD.Load<PackedScene>(файл)?.Instantiate() is not Node3D сцена)
+            return узел;
+        foreach (var (часть, бок) in new[] { ("Left", -1f), ("Right", 1f) })
+        {
+            if (сцена.FindChild(часть, true, false) is not MeshInstance3D образец)
+                continue;
+            // вокруг гвоздя у края: сломанный конец отвис, у второй половины — чуть меньше
+            var гвоздь = new Vector3(бок * 0.4f * ДЛИНА, 0, 0);
+            var петля = new Node3D { Position = гвоздь, RotationDegrees = new Vector3(0, 0, бок < 0 ? -9f - 3f * i : 6f + 4f * i) };
+            петля.AddChild(new MeshInstance3D
+            {
+                Mesh = образец.Mesh,
+                Position = -гвоздь - new Vector3(0, 0, 0.0125f),
+                Scale = new Vector3(ДЛИНА, 0.13f / 0.12f, 1f),
+            });
+            узел.AddChild(петля);
+        }
+        сцена.QueueFree();
+        return узел;
+    }
+
     private SphereMesh? _шляпка;
     private StandardMaterial3D? _сталь, _шов;
 
