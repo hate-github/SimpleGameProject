@@ -91,6 +91,7 @@ public partial class Стол3D : SubViewportContainer
         public PackedScene? сцена;
         public Aabb рамка;
         public string часть = "";
+        public System.Numerics.Vector3[]? края;
         public readonly List<Node3D> пул = new();
         public int занято;
     }
@@ -341,6 +342,29 @@ public partial class Стол3D : SubViewportContainer
     /// <summary>Рамка модели в её осях (null — файла нет).</summary>
     public Aabb? Рамка(string путь)
         => _готов && Файл(путь) is { сцена: not null } м ? м.рамка : null;
+
+    /// <summary>Крайние точки модели в её осях (`НадПолом.Края`): по ним видно, не ушла ли вещь в пол.
+    /// Считаются один раз — вершины у файла не меняются.</summary>
+    public System.Numerics.Vector3[] Края(string путь)
+    {
+        if (!_готов || Файл(путь) is not { сцена: { } сцена } м)
+            return System.Array.Empty<System.Numerics.Vector3>();
+        if (м.края is null)
+        {
+            var точки = new List<System.Numerics.Vector3>();
+            var корень = сцена.Instantiate<Node3D>();
+            foreach (var (меш, т) in Меши(корень, Transform3D.Identity))
+                if (Часть(меш, м.часть))
+                    foreach (var в in меш.Mesh.GetFaces())
+                    {
+                        var г = т * в;
+                        точки.Add(new System.Numerics.Vector3(г.X, г.Y, г.Z));
+                    }
+            корень.Free();
+            м.края = Дом.Экран.НадПолом.Края(точки);
+        }
+        return м.края;
+    }
 
     /// <summary>Поставить модель в осях доски; false — файла нет (рисуй фигурами).</summary>
     public bool Модель(string путь, Transform3D т, Color? налёт = null)
