@@ -33,9 +33,11 @@ public sealed record Самоделка(string id, string имя, int смека
 /// (null — инструментом рецепта).</summary>
 public sealed record ШагРецепта(string имя, double материалов, double часов, string сценка, string? инструмент = null);
 
-/// <summary>Рецепт: вещь, которая выйдет; книга и деталь — имя и в чём их ищут; инструмент; шаги.</summary>
+/// <summary>Рецепт: вещь, которая выйдет; книга и деталь — имя и в чём их ищут; инструмент; шаги; с какой
+/// Смекалки по нему выйдет; сохнет ли — следующий шаг только завтра.</summary>
 public sealed record РецептВещи(string id, string имя, string вещь, string книга, IReadOnlyList<string> книга_в,
-                            string деталь, IReadOnlyList<string> деталь_в, string инструмент, IReadOnlyList<ШагРецепта> шаги);
+                            string деталь, IReadOnlyList<string> деталь_в, string инструмент, IReadOnlyList<ШагРецепта> шаги,
+                            int смекалка = 0, bool сохнет = true);
 
 /// <summary>Данные (`data/рецепты.json`).</summary>
 public sealed class ДанныеСамоделок
@@ -88,7 +90,8 @@ public sealed class ДанныеСамоделок
                 п.Name, С(п.Value, "имя"), С(п.Value, "вещь"), С(п.Value, "книга"), Список(п.Value, "книга_в"),
                 С(п.Value, "деталь"), Список(п.Value, "деталь_в"), С(п.Value, "инструмент"),
                 п.Value.GetProperty("шаги").EnumerateArray().Select(ш => new ШагРецепта(С(ш, "имя"), Ч(ш, "материалов"), Ч(ш, "часов"), С(ш, "сценка"),
-                    ш.TryGetProperty("инструмент", out var чем) ? чем.GetString() : null)).ToList())),
+                    ш.TryGetProperty("инструмент", out var чем) ? чем.GetString() : null)).ToList(),
+                п.Value.TryGetProperty("смекалка", out var ум) ? ум.GetInt32() : 0, !п.Value.TryGetProperty("сохнет", out var сохнет) || сохнет.GetBoolean())),
             находки = к.GetProperty("находки").EnumerateObject().ToDictionary(п => п.Name, п => Список(к.GetProperty("находки"), п.Name)),
             редкость = к.GetProperty("редкость").EnumerateObject().ToDictionary(п => п.Name, п => п.Value.GetDouble()),
             забыть = к.GetProperty("забыть").EnumerateArray().Select(x => x.GetDouble()).ToList(),
@@ -103,9 +106,9 @@ public sealed class ДанныеСамоделок
             throw new InvalidDataException("рецепты.json: у самоделки Смекалка от 1 до 5, материалы не меньше нуля, часы больше нуля");
         if (д.забыть.Count != 6 || д.забыть.Any(x => x is < 0 or > 1) || д.забыть.Zip(д.забыть.Skip(1)).Any(п => п.Second > п.First) || д.забыть[5] != 0)
             throw new InvalidDataException("рецепты.json: «забыть» — шесть шансов по Смекалке от 0 до 5, не растут, последний — ноль");
-        if (д.рецепты.Values.Any(р => р.шаги.Count is < 2 or > 3 || р.шаги.Any(ш => ш.материалов <= 0 || ш.часов <= 0)
+        if (д.рецепты.Values.Any(р => р.шаги.Count is < 2 or > 4 || р.смекалка is < 0 or > 5 || р.шаги.Any(ш => ш.материалов <= 0 || ш.часов <= 0)
                                       || р.книга_в.Count == 0 || р.деталь_в.Count == 0 || р.книга == р.деталь))
-            throw new InvalidDataException("рецепты.json: у рецепта два-три шага с материалами и часами, книга и деталь — разные и лежат в вещах города");
+            throw new InvalidDataException("рецепты.json: у рецепта от двух до четырёх шагов с материалами и часами, Смекалка до пяти, книга и деталь — разные и лежат в вещах города");
         if (д.находки.Values.Any(в => в.Count == 0))
             throw new InvalidDataException("рецепты.json: у находки не сказано, в чём её искать");
         if (д.редкость.Any(п => !д.находки.ContainsKey(п.Key) || п.Value is <= 0 or > 1))
@@ -408,16 +411,21 @@ public sealed class Самоделки
     {
         if (Округа.У(h) is not { } о || !Знает(о, р))
             return "не знаешь как";
-        if (При_нём(я, р.вещь))
+        // печь не носят: она либо стоит, либо нет (`Печка.cs`)
+        if (р.id == Печка.РЕЦЕПТ ? о.печь.какая == Печка.СВОЯ : При_нём(я, р.вещь))
             return "уже есть";
+        if ((я.умения?.наследие.Уровень(Навык.СМЕКАЛКА) ?? 0) < р.смекалка)
+            return "пока не разобраться";
         if (!При_нём(я, р.деталь))
-            return $"нужны {р.деталь}";
-        if (_рецепты.TryGetValue(р.id, out var было) && было.шагов > 0 && было.день >= h.day)
+            return $"{(р.деталь.EndsWith('а') ? "нужна" : "нужны")} {р.деталь}";
+        if (р.сохнет && _рецепты.TryGetValue(р.id, out var было) && было.шагов > 0 && было.день >= h.day)
             return "пусть высохнет — дальше завтра";
         var шаг = р.шаги[Шагов(р)];
         string чем = шаг.инструмент ?? р.инструмент;
         if (!При_нём(я, чем))
             return Инструменты.Нужен(чем);
+        if (чем == Укрепления.СВАРКА && !h.powered(я))
+            return "сварка есть, тока нет";
         return Не_хватает(я, шаг.материалов, шаг.часов);
     }
 
@@ -442,7 +450,10 @@ public sealed class Самоделки
         }
         _рецепты.Remove(р.id);
         я.снаряжение!.Израсходовать(р.деталь);
-        я.снаряжение.Подобрать(р.вещь);
+        if (р.id == Печка.РЕЦЕПТ)
+            Округа.У(h)!.печь.Поставить_свою(я);
+        else
+            я.снаряжение.Подобрать(р.вещь);
         h.bump("рецептов");
         return ИсходШага.ГОТОВО;
     }
