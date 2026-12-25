@@ -120,6 +120,8 @@ public partial class Стол3D : SubViewportContainer
             Msaa3D = Viewport.Msaa.Disabled,      // зерно мира — без сглаживания, как мир
             RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible,
             HandleInputLocally = false,
+            // всё рядом с глазами: упрощённых сеток (LOD) не брать — у гнутой двери они теряли сами складки
+            MeshLodThreshold = 0f,
         };
         AddChild(_вид);
         var среда = new Godot.Environment
@@ -362,6 +364,27 @@ public partial class Стол3D : SubViewportContainer
                 меш.MaterialOverlay = поверх;
         }
         return true;
+    }
+
+    private readonly Dictionary<Node3D, MeshInstance3D> _гнутые = new();
+
+    /// <summary>Согнуть последнюю поставленную копию модели: вес формы (BlendShape) от нуля до единицы.</summary>
+    public void Гнуть(string путь, StringName форма, float вес)
+    {
+        if (!_готов || Файл(путь) is not { сцена: not null } м || м.занято == 0)
+            return;
+        var копия = м.пул[м.занято - 1];
+        if (!_гнутые.TryGetValue(копия, out var меш))
+        {
+            foreach (var (свой, _) in Меши(копия, Transform3D.Identity))
+                меш = свой;
+            if (меш is null)
+                return;
+            _гнутые[копия] = меш;
+        }
+        int какая = меш.FindBlendShapeByName(форма);
+        if (какая >= 0)
+            меш.SetBlendShapeValue(какая, вес);
     }
 
     private static string ц_ключ(Color ц) => ц.ToHtml();
