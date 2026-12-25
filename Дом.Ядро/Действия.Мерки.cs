@@ -513,6 +513,9 @@ public static partial class Действия
     public static double hours(string key, NPC npc, Баланс b)
     {
         double v = b.Таблица("часы_действий")[key];
+        if (key == "буржуйка" && Печка.В_кладовке(npc))
+            v = Печка.ВЫТАЩИТЬ_ЧАСОВ;                       // не собрать, а выволочь из кладовки
+        else
         if (key == "буржуйка" && (npc.skills.Contains("слесарь", StringComparer.Ordinal)
                                   || npc.skills.Contains("электрик", StringComparer.Ordinal)))
             v -= b["часы_ремонта_за_умение"];

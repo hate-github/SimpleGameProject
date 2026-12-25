@@ -18,8 +18,8 @@ public static partial class Проверки
         // ---- 1. данные: у каждой сценки рук и у взлома — ровно один ролик ----
         string руками = Код("Дом.Экран", "Руками.cs");
         int от = руками.IndexOf("public static Сценка? Для(", StringComparison.Ordinal);
-        var сценки = Regex.Matches(руками[от..руками.IndexOf("_ => null", от, StringComparison.Ordinal)], @"^\s*""([а-яё_]+)""(?: or ""([а-яё_]+)"")?( \+ СВАРКОЙ)? => new ", RegexOptions.Multiline)
-            .SelectMany(м => new[] { м.Groups[1].Value + (м.Groups[3].Success ? Руками.СВАРКОЙ : ""), м.Groups[2].Value }).Where(к => к.Length > 0).Append(Ролики.ВЗЛОМ).ToList();
+        var сценки = Regex.Matches(руками[от..руками.IndexOf("_ => null", от, StringComparison.Ordinal)], @"^\s*""([а-яё_:]+)""(?: or ""([а-яё_]+)"")?( \+ СВАРКОЙ)? => new ", RegexOptions.Multiline)
+            .SelectMany(м => new[] { м.Groups[1].Value + (м.Groups[3].Success ? Руками.СВАРКОЙ : ""), м.Groups[2].Value }).Where(к => к.Length > 0).Append(Ролики.ВЗЛОМ).Append(Руками.ПЕЧЬ_ВЫТАЩИТЬ).ToList();
         if (сценки.Count < 20)
             плохо.Add($"ролики: сценок рук нашлось {сценки.Count} — скан смотрит не туда");
         foreach (string к in сценки)
@@ -47,7 +47,7 @@ public static partial class Проверки
         foreach (var (файл, что, беда) in new[]
                  {
                      ("ДомУзел.cs", "        else if (мини is not null && !играть)", "ролик у дела с дорогой — не только без игры"),
-                     ("ДомУзел.cs", "            Ролик_дела(дело_дома.Item1);\n", "дело дома делается само — ролика нет"),
+                     ("ДомУзел.cs", "            Ролик_дела(дело_дома.Item1 == Печка.РЕЦЕПТ ? Чем_сыграть(дело_дома.Item1) : дело_дома.Item1);\n", "дело дома делается само — ролика нет"),
                      ("ДомУзел.РукамиТут.cs", "        Ролик_дела(ключ);\n        готово(1.0, null);", "дело руками само — ролика нет"),
                      ("Хранилище.cs", "        if (!играть)\n            Само();", "взлом сам — ролика нет"),
                      ("ДомУзел.ПервыеШаги.cs", "        Ролики_прочесть();", "новая игра не забывает сказанных цифр"),

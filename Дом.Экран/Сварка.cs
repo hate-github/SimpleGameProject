@@ -13,6 +13,8 @@ public sealed class Сварка : Сценка
     public readonly Железо вид;
     /// <summary>Середины клеток шва по порядку и куда шов идёт.</summary>
     public readonly IReadOnlyList<(float x, float y, float dx, float dy)> клетки;
+    /// <summary>Чей это шов: у печи линий несколько, между ними дуга не тянется.</summary>
+    public readonly IReadOnlyList<int> линия;
     /// <summary>Сколько металла легло: 1 — провар, меньше — тонко, больше — наплыв.</summary>
     public readonly double[] металл;
     /// <summary>Насколько горячо: 1 — только что, 0 — остыло.</summary>
@@ -48,17 +50,27 @@ public sealed class Сварка : Сценка
     {
         this.вид = вид;
         var к = new List<(float, float, float, float)>();
-        var п = Путь(вид);
-        for (int i = 0; i + 1 < п.Count; i++)
+        var чья = new List<int>();
+        var линии = Пути(вид);
+        for (int л = 0; л < линии.Count; л++)
+        for (int i = 0; i + 1 < линии[л].Count; i++)
         {
+            var п = линии[л];
             float дл = Расст(п[i].x, п[i].y, п[i + 1].x, п[i + 1].y), dx = (п[i + 1].x - п[i].x) / дл, dy = (п[i + 1].y - п[i].y) / дл;
             int n = Math.Max(1, (int)MathF.Round(дл / ШАГ));
             for (int j = 0; j < n; j++)
+            {
                 к.Add((п[i].x + dx * дл * (j + 0.5f) / n, п[i].y + dy * дл * (j + 0.5f) / n, dx, dy));
+                чья.Add(л);
+            }
         }
-        клетки = к;
+        (клетки, линия) = (к, чья);
         (металл, жар, дыра) = (new double[к.Count], new double[к.Count], new bool[к.Count]);
     }
+
+    /// <summary>Все швы дела: у двери и внахлёст — один, у печи — сколько есть (`ПечьНаДоске.Швы`).</summary>
+    public static IReadOnlyList<IReadOnlyList<(float x, float y)>> Пути(Железо вид)
+        => ПечьНаДоске.Печное(вид) ? ПечьНаДоске.Швы(вид) : new[] { Путь(вид) };
 
     /// <summary>Где идёт шов: у двери — по уголку вдоль краёв листа, внахлёст — где второй лист лёг на первый.</summary>
     public static IReadOnlyList<(float x, float y)> Путь(Железо вид)
@@ -167,7 +179,7 @@ public sealed class Сварка : Сценка
     private void Лить(double от, double до, double dt)
     {
         // рывок через угол или на другой край — не шов: льёт там, где электрод
-        if (Math.Abs(до - от) > 6)
+        if (Math.Abs(до - от) > 6 || линия[Клетка_у(от)] != линия[Клетка_у(до)])
             от = до;
         int n = Math.Max(1, (int)Math.Ceiling(Math.Abs(до - от) * 4));
         for (int k = 0; k < n; k++)
@@ -175,8 +187,11 @@ public sealed class Сварка : Сценка
             double s = от + (до - от) * (k + 0.5) / n - 0.5;
             int i = (int)Math.Floor(s);
             double доля = s - i;
-            Капнуть(i, (1 - доля) * dt / n / НА_КЛЕТКУ);
-            Капнуть(i + 1, доля * dt / n / НА_КЛЕТКУ);
+            int чей = линия[Клетка_у(s + 0.5)];         // на краю линии не капать на соседнюю
+            if (i >= 0 && линия[i] == чей)
+                Капнуть(i, (1 - доля) * dt / n / НА_КЛЕТКУ);
+            if (i + 1 < клетки.Count && линия[i + 1] == чей)
+                Капнуть(i + 1, доля * dt / n / НА_КЛЕТКУ);
         }
     }
 

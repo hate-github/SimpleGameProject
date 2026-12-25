@@ -33,6 +33,8 @@ public partial class Мир
         _доски_комнаты.Clear();
         (_ковёр_окно, _ковёр_пол, _ковёр_гвозди, _ковёр_дырка) = (null, null, null, null);
         (_ковра_нет, _ковёр_где, _труба_окна) = (false, "", null);
+        (_печь_старая, _печь_своя, _печь_кладовки, _дым_комнаты, Печь_кладовки) = (null, null, null, null, null);
+        (_форточка, _снег_в_форточку) = (null, null);
     }
 
     /// <summary>Окно комнаты: ковёр на нём и под ним, и место трубы. Зовут сразу после `Окно`.</summary>
@@ -138,7 +140,7 @@ public partial class Мир
         var угол = о.стена.вдоль_z ? new Vector3(над.X, верх, от.Z) : new Vector3(от.X, верх, над.Z);
         var труба = new Node3D { Name = "труба_печи" };
         AddChild(труба);
-        _труба_мат ??= Материал(new Color("#2a2622"), 0.8f);
+        var железо = Мат_трубы() ?? (_труба_мат ??= Материал(new Color("#2a2622"), 0.8f));
         var точки = new[] { от, угол, над, колено, окно.где };
         for (int i = 0; i + 1 < точки.Length; i++)
         {
@@ -149,18 +151,18 @@ public partial class Мир
             труба.AddChild(new MeshInstance3D
             {
                 Mesh = new CylinderMesh { TopRadius = ТРУБА_R, BottomRadius = ТРУБА_R, Height = д.Length(), RadialSegments = 12 },
-                MaterialOverride = _труба_мат,
+                MaterialOverride = железо,
                 Transform = new Transform3D(new Basis(new Quaternion(Vector3.Up, ось)), (точки[i] + точки[i + 1]) / 2),
             });
             if (i > 0)
                 труба.AddChild(new MeshInstance3D
                 {
                     Mesh = new SphereMesh { Radius = ТРУБА_R, Height = 2 * ТРУБА_R, RadialSegments = 12, Rings = 6 },
-                    MaterialOverride = _труба_мат,
+                    MaterialOverride = железо,
                     Position = точки[i],
                 });
         }
-        _построено.Add((труба, к => к.печь));
+        _построено.Add((труба, к => к.печь && к.печка?.труба != false));
     }
 
     /// <summary>Что стало с окном и ковром — на вопросе дома.</summary>
@@ -175,7 +177,7 @@ public partial class Мир
         foreach (var д in _доски ?? new List<MeshInstance3D>())
             if (IsInstanceValid(д))
                 д.Visible = к.дыр > 0 && !к.окно_выбито && _доски_комнаты.Contains(д);
-        _труба_есть = к.печь;
+        _труба_есть = к.печь && к.печка?.труба != false;
         Ковёр_показать();
     }
 

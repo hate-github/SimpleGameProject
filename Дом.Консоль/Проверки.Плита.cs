@@ -267,7 +267,7 @@ public static partial class Проверки
         var сторожа = new (bool есть, string что)[]
         {
             (мир_cs.Contains("        Газовая_плита(с, y, дальняя);", StringComparison.Ordinal), "мир не ставит плиту (Газовая_плита)"),
-            (мир_cs.Contains("Плитка_и_сковорода(с, lx, z, y, газом: Плита_будет());", StringComparison.Ordinal)
+            (мир_cs.Contains("Плитка_и_сковорода(с, lx, z, y, газом: Плита_будет(), печь_рыск: с * поворот);", StringComparison.Ordinal)
              && мебель.Contains("if (!газом && Мебель_в_мир(\"hotplate\"", StringComparison.Ordinal), "при газовой плите плитка на табурете стоит по-прежнему"),
             (мир.Contains("private static bool Плита_будет()\n        => ResourceLoader.Exists(КУХНЯ + \"GasStove.glb\");", StringComparison.Ordinal),
              "плита будет не в обеих квартирах или без проверки файла"),

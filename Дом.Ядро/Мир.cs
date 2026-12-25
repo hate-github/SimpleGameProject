@@ -705,6 +705,8 @@ public static class Мир
         {
             if (flat.вентиляция > b["вентиляция_признак"] || !топили(h, flat))
                 continue;
+            if (Округа.У(h)?.печь.Своя_тяга(h, flat) == true)
+                continue;                       // печь героя дышит трубой, а не вытяжкой (`Петля/Печка.cs`)
             var спали = h.alive().Where(p => h.where(p).apt == flat.apt
                                              && p.tonight != Ночь.ДЕЖУРИТЬ).ToList();
             if (спали.Count == 0)
