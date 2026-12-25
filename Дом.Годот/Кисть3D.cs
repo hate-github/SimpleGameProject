@@ -134,17 +134,29 @@ public partial class Кисть3D : Node3D
     // ---- по кисть ----
 
     private ShaderMaterial? _тает;
-    private static Shader? _шейдер;
-    private const string ТАЕТ = @"
+    private static Shader? _шейдер, _шейдер_изнанки, _шейдер_запястья;
+
+    // Три слоя: кисть — плотная, с глубиной; поверх тает запястье — сперва дальняя стенка, потом
+    // ближняя. Одним прозрачным материалом грани ложились не по глубине, и у сгиба проступали
+    // заплаты изнанки; без дальней стенки за донышком сразу шёл фон — резкий край обрубка (25.12).
+    private const string ПЛОТНАЯ = @"
 shader_type spatial;
-render_mode depth_draw_always, cull_disabled;
+render_mode cull_disabled;
 uniform sampler2D tint : source_color, filter_linear_mipmap;
 void fragment() {
+    if (UV2.x > -0.30) discard;
     ALBEDO = texture(tint, UV).rgb;
     ROUGHNESS = 0.88;
-    if (!FRONT_FACING && UV2.x > 0.30) discard;
-    ALPHA = 1.0 - smoothstep(0.35, 0.95, UV2.x);
-    if (ALPHA < 0.03) discard;      // невидимое тоже пишет глубину и прятало бы донышко
+}";
+    private const string ТАЕТ = @"
+shader_type spatial;
+render_mode СТОРОНА;
+uniform sampler2D tint : source_color, filter_linear_mipmap;
+void fragment() {
+    if (UV2.x <= -0.30) discard;
+    ALBEDO = texture(tint, UV).rgb;
+    ROUGHNESS = 0.88;
+    ALPHA = 1.0 - smoothstep(-0.30, 0.85, UV2.x);
 }";
 
     /// <summary>Рука без рукава (мини-игры): манжета к концу тает, а не обрывается обрубком.</summary>
@@ -152,9 +164,14 @@ void fragment() {
     {
         if (_тает is not null || Сетка(_модель) is not { } сетка)
             return;
-        _тает = new ShaderMaterial { Shader = _шейдер ??= new Shader { Code = ТАЕТ } };
+        var ближняя = new ShaderMaterial { RenderPriority = 2, Shader = _шейдер_запястья ??= new Shader { Code = ТАЕТ.Replace("СТОРОНА", "cull_back") } };
+        var дальняя = new ShaderMaterial { RenderPriority = 1, NextPass = ближняя, Shader = _шейдер_изнанки ??= new Shader { Code = ТАЕТ.Replace("СТОРОНА", "cull_front") } };
+        _тает = new ShaderMaterial { Shader = _шейдер ??= new Shader { Code = ПЛОТНАЯ }, NextPass = дальняя };
         if (сетка.GetActiveMaterial(0) is BaseMaterial3D { AlbedoTexture: { } краска })
-            _тает.SetShaderParameter("tint", краска);
+        {
+            foreach (var слой in new[] { _тает, дальняя, ближняя })
+                слой.SetShaderParameter("tint", краска);
+        }
         сетка.MaterialOverride = _тает;
     }
 
