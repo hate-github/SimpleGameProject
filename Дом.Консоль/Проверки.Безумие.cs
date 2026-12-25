@@ -116,7 +116,11 @@ public static partial class Проверки
             ("красное остаётся", пик.Contains("c = mix(c, mix(dry, c * vec3(1.12, 0.8, 0.8), red), 0.82 * mad);", StringComparison.Ordinal)),
             ("границы черноты — из правила", new[] { "\"edge\", Дом.Экран.Безумие.КРАЙ", "\"wave\", Дом.Экран.Безумие.ВОЛНА", "\"reach\", Дом.Экран.Безумие.РУКА", "\"dense\", Дом.Экран.Безумие.ГУЩЕ" }.All(с => под.Contains(с, StringComparison.Ordinal))),
             ("чернота — не внутри спрятанного слоя", под.Contains("        где.AddChild(_безумие);\n        где.MoveChild(_безумие, GetIndex() + 1);", StringComparison.Ordinal)),
-            ("ключ звенит петлёй с него самого", кор.Contains("_звенит = Точка(\"ключ_звенит\", у.Position + лицо * 0.1f, -3f, 3.2f, 34f, true, узел);", StringComparison.Ordinal)),
+            ("ключ звякает с него самого, раз, а не петлёй", кор.Contains("_звенит = Точка(\"ключ_звенит\", где - GlobalPosition, з.дБ, 2.2f, Коридор.ЗВОН_ДАЛЬШЕ + 4f, false);", StringComparison.Ordinal)),
+            ("молчит между разами — по правилу", кор.Contains("_звон_через = Коридор.Молчит(++_звон_раз);", StringComparison.Ordinal)),
+            ("через стену глухо — по правилу", кор.Contains("if (Коридор.Звон(где.DistanceTo(глаза), видно) is not { } з)", StringComparison.Ordinal)),
+            ("ушёл за угол — ключ остаётся на своём месте", кор.Contains("                Убрать_вещь();                      // место помнят", StringComparison.Ordinal)
+                && кор.Contains("Коридор.Шагов(тут, висит.где) > Коридор.ПЕРЕВЕСЯТ)", StringComparison.Ordinal)),
             ("сняли ключ — затих", кор.Contains("            _звенит!.Stop();\n        _звенит = null;", StringComparison.Ordinal)),
             ("до ключа — от глаз героя", кор.Contains("_ключ_вещь!.GlobalPosition.DistanceTo(герой.глаза.GlobalPosition) : null;", StringComparison.Ordinal)),
         })
