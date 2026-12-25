@@ -3,7 +3,7 @@
 // считает, сколько раз жилец укреплял дверь (`shelter["дверь"]`) и прибил ли
 // на неё стальные листы (`shelter["листы"]`), а подъезд показывал все двери
 // одинаковыми. Теперь с площадки видно: укреплённая — две доски, набитые
-// поперёк; с листами — железо на болтах (доски под ним не видны).
+// поперёк; с листами — железо на саморезах (доски под ним не видны), у героя ещё и обварено.
 // Что видно — решает экран (`ДверьСнаружи.укреплена`), здесь только доски
 // и лист. Сторона площадки у створки — по `в_дом` (туда же смотрит табличка).
 
@@ -24,12 +24,7 @@ public partial class Мир
         if (!_укрепления.TryGetValue(д.квартира, out var у) || !GodotObject.IsInstanceValid(у.доски))
         {
             _доски_двери ??= Материал(new Color("#6e5638"), 0.9f);
-            _железо_двери ??= new StandardMaterial3D
-            {
-                AlbedoColor = new Color("#5a5f63"),
-                Roughness = 0.45f,
-                Metallic = 0.6f,
-            };
+            _железо_двери ??= Железо_листом(false);
             // лицо створки со стороны площадки: полтолщины у двери своя
             // (доска — 0.07, своя дверь автора — 0.047), наружу — по в_дом
             float лицо = д.в_дом * д.лицо;
@@ -49,14 +44,15 @@ public partial class Мир
                 MaterialOverride = _железо_двери,
                 Position = new Vector3(лицо + д.в_дом * 0.004f, -0.02f, 0),
             });
-            // болты по краю листа
-            foreach (float zz in new[] { -0.39f, 0.39f })
-                foreach (float yy in new[] { -0.9f, -0.3f, 0.3f, 0.9f })
+            // саморезы по краю листа: полукруглые шляпки
+            foreach (float zz in new[] { -0.4f, 0.4f })
+                foreach (float yy in new[] { -0.94f, -0.47f, 0f, 0.47f, 0.9f })
                     лист.AddChild(new MeshInstance3D
                     {
-                        Mesh = new BoxMesh { Size = new Vector3(0.012f, 0.025f, 0.025f) },
-                        MaterialOverride = _железо_двери,
-                        Position = new Vector3(лицо + д.в_дом * 0.01f, yy, zz),
+                        Mesh = _шляпка ??= new SphereMesh { Radius = 0.011f, Height = 0.022f, RadialSegments = 10, Rings = 5 },
+                        MaterialOverride = _сталь ??= new StandardMaterial3D { AlbedoColor = new Color("#a3a6a8"), Roughness = 0.4f, Metallic = 0.6f },
+                        Position = new Vector3(лицо + д.в_дом * 0.008f, yy, zz),
+                        Scale = new Vector3(0.55f, 1f, 1f),
                     });
             // лист закрыл табличку — номер по нему белилами
             Табличка(лист, д.квартира, д.в_дом, д.лицо + 0.008f, Дом.Экран.НомерДвери.КРАСКА);
@@ -67,6 +63,76 @@ public partial class Мир
         }
         у.доски.Visible = уровень >= 1 && !листы;
         у.лист.Visible = листы;
+    }
+
+    private SphereMesh? _шляпка;
+    private StandardMaterial3D? _сталь, _шов;
+
+    /// <summary>Лист железа картинкой (`конвейер/железо_кодом.py`): прокат с ржавчиной, метр на метр.
+    /// <paramref name="в_мире"/> — у того, что не ходит на петлях.</summary>
+    private static StandardMaterial3D Железо_листом(bool в_мире)
+    {
+        var м = Триплан("res://модели/сценки/IronSheet_iron_sheet.jpg", 0.95f, 0.55f);
+        м.Uv1WorldTriplanar = в_мире;
+        м.Metallic = 0.35f;
+        return м;
+    }
+
+    /// <summary>Сварной шов: чешуя валиком от точки до точки (в осях родителя) — одной сеткой.</summary>
+    private void Шов(Node3D куда, Vector3 от, Vector3 до, float r)
+    {
+        const float ШАГ = 0.016f;
+        float длина = от.DistanceTo(до);
+        int n = Mathf.Max(2, (int)(длина / ШАГ));
+        var мм = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = new SphereMesh { Radius = r, Height = 2 * r, RadialSegments = 6, Rings = 3 },
+            InstanceCount = n,
+        };
+        for (int i = 0; i < n; i++)
+            мм.SetInstanceTransform(i, new Transform3D(Basis.FromScale(Vector3.One * (1f + 0.18f * Mathf.Sin(i * 2.4f))), от.Lerp(до, i / (n - 1f))));
+        куда.AddChild(new MultiMeshInstance3D
+        {
+            Multimesh = мм,
+            MaterialOverride = _шов ??= new StandardMaterial3D { AlbedoColor = new Color("#5c606c"), Roughness = 0.45f, Metallic = 0.5f },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+    }
+
+    private readonly Dictionary<int, Node3D> _обварены = new();
+
+    /// <summary>Обваренная дверь (25.12, `Укрепления.Обварена`): уголок по бокам и верху листа и шов вдоль него.</summary>
+    private void Обварена(ДверьКвартиры д, bool да)
+    {
+        if (!GodotObject.IsInstanceValid(д.узел))
+            return;
+        if (!_обварены.TryGetValue(д.квартира, out var рама) || !GodotObject.IsInstanceValid(рама))
+        {
+            if (!да)
+                return;                     // не строить, пока не обварили
+            float лицо = д.в_дом * (д.лицо + 0.008f);
+            рама = new Node3D { Name = "уголок" };
+            const float Z = 0.43f, ВЕРХ = 0.955f, НИЗ = -0.99f;
+            void Брус(Vector3 размер, Vector3 где) => рама.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = размер },
+                MaterialOverride = Мат_железа(),
+                Position = где,
+            });
+            foreach (float с in new[] { -1f, 1f })
+            {
+                Брус(new Vector3(0.006f, ВЕРХ - НИЗ, 0.04f), new Vector3(лицо, (ВЕРХ + НИЗ) / 2, с * (Z + 0.008f)));
+                Брус(new Vector3(0.028f, ВЕРХ - НИЗ, 0.006f), new Vector3(лицо + д.в_дом * 0.012f, (ВЕРХ + НИЗ) / 2, с * (Z + 0.027f)));
+                Шов(рама, new Vector3(лицо + д.в_дом * 0.002f, НИЗ, с * (Z - 0.013f)), new Vector3(лицо + д.в_дом * 0.002f, ВЕРХ, с * (Z - 0.013f)), 0.0085f);
+            }
+            Брус(new Vector3(0.006f, 0.04f, 2 * Z + 0.05f), new Vector3(лицо, ВЕРХ + 0.008f, 0));
+            Брус(new Vector3(0.028f, 0.006f, 2 * Z + 0.06f), new Vector3(лицо + д.в_дом * 0.012f, ВЕРХ + 0.027f, 0));
+            Шов(рама, new Vector3(лицо + д.в_дом * 0.002f, ВЕРХ - 0.013f, -Z + 0.013f), new Vector3(лицо + д.в_дом * 0.002f, ВЕРХ - 0.013f, Z - 0.013f), 0.0085f);
+            д.узел.AddChild(рама);
+            _обварены[д.квартира] = рама;
+        }
+        рама.Visible = да;
     }
 
     private readonly Dictionary<int, Node3D> _заколочены = new();

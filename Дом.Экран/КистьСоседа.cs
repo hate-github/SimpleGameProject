@@ -41,7 +41,7 @@ public static class КистьСоседа
     public static readonly IReadOnlyDictionary<string, float> РАДИУС = new Dictionary<string, float>(StringComparer.Ordinal)
     {
         ["Hammer"] = 0.0145f, ["Axe"] = 0.0170f, ["Club"] = 0.0195f, ["Crowbar"] = 0.0130f, ["BoltCutter"] = 0.0250f,
-        ["Saw"] = 0.0150f, ["Knife"] = 0.0100f, ["Lockpick"] = 0.0060f,
+        ["Saw"] = 0.0150f, ["Drill"] = 0.0170f, ["Welder"] = 0.0110f, ["Knife"] = 0.0100f, ["Lockpick"] = 0.0060f,
         ["Pistol"] = 0.0160f, ["Shotgun"] = 0.0190f, ["Rifle"] = 0.0190f,
         ["Bag"] = 0.0060f, ["Water"] = 0.0100f, ["Basket"] = 0.0125f,
     };

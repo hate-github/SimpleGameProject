@@ -121,7 +121,7 @@ public static partial class Проверки
             if (ids.Any(id => ПрологБыт.Несёт(id, -2, 42) != "Bag") || воды < 8 || воды > 32
                 || ids.Any(id => ПрологБыт.Несёт(id, -1, 42) != ПрологБыт.Несёт(id, -1, 42))
                 || !File.Exists(Path.Combine(Пути.Корень, "Дом.Годот", "модели", "в_руках", "код", "Water.glb"))
-                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Руки3D.cs")).Contains("{ \"Bag\", \"Water\", \"Basket\" }", StringComparison.Ordinal))
+                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Руки3D.cs")).Contains("{ \"Bag\", \"Water\", \"Basket\", \"Welder\" }", StringComparison.Ordinal))
                 плохо.Add($"пролог быт: вода накануне — не у части ({воды} из 40), или раньше накануне, или нет модели Water.glb");
         }
         if (!File.Exists(Path.Combine(Пути.Корень, "Дом.Годот", "модели", "в_руках", "код", "Bag.glb")))

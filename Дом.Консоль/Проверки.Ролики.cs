@@ -18,8 +18,8 @@ public static partial class Проверки
         // ---- 1. данные: у каждой сценки рук и у взлома — ровно один ролик ----
         string руками = Код("Дом.Экран", "Руками.cs");
         int от = руками.IndexOf("public static Сценка? Для(", StringComparison.Ordinal);
-        var сценки = Regex.Matches(руками[от..руками.IndexOf("_ => null", от, StringComparison.Ordinal)], @"^\s*""([а-яё_]+)"" => new ", RegexOptions.Multiline)
-            .Select(м => м.Groups[1].Value).Append(Ролики.ВЗЛОМ).ToList();
+        var сценки = Regex.Matches(руками[от..руками.IndexOf("_ => null", от, StringComparison.Ordinal)], @"^\s*""([а-яё_]+)""(?: or ""([а-яё_]+)"")?( \+ СВАРКОЙ)? => new ", RegexOptions.Multiline)
+            .SelectMany(м => new[] { м.Groups[1].Value + (м.Groups[3].Success ? Руками.СВАРКОЙ : ""), м.Groups[2].Value }).Where(к => к.Length > 0).Append(Ролики.ВЗЛОМ).ToList();
         if (сценки.Count < 20)
             плохо.Add($"ролики: сценок рук нашлось {сценки.Count} — скан смотрит не туда");
         foreach (string к in сценки)

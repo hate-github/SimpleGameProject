@@ -69,8 +69,9 @@ public static class Хват
         ["Hammer"] = Кисть.Хват(0.0145f), ["Axe"] = Кисть.Хват(0.0170f), ["Club"] = Кисть.Хват(0.0195f),
         ["Crowbar"] = Кисть.Хват(0.0130f), ["BoltCutter"] = Кисть.Хват(0.0250f), ["Saw"] = Кисть.Хват(0.0150f),
         ["Knife"] = Кисть.Хват(0.0100f), ["Lockpick"] = Кисть.Хват(0.0085f),
-        ["Pistol"] = Кисть.СПУСК, ["Shotgun"] = Кисть.СПУСК, ["Rifle"] = Кисть.СПУСК,
+        ["Pistol"] = Кисть.СПУСК, ["Shotgun"] = Кисть.СПУСК, ["Rifle"] = Кисть.СПУСК, ["Drill"] = Кисть.СПУСК,
         ["Satchel"] = Кисть.Хват(0.0140f), ["Bag"] = Кисть.Хват(0.0060f), ["Basket"] = Кисть.Хват(0.0125f),
+        ["Welder"] = Кисть.Хват(0.0115f),
     };
 
     /// <summary>Цевьё в левой: ладонь снизу, пальцы по боку.</summary>
@@ -80,7 +81,7 @@ public static class Хват
 
     /// <summary>Что держат по отвесу, а не в кулаке: пакет, баклажка
     /// (`Руки3D.ВИСЯТ`) — без перчатки и позы.</summary>
-    public static readonly IReadOnlySet<string> ВИСЯТ = new HashSet<string>(StringComparer.Ordinal) { "Bag", "Water", "Basket" };
+    public static readonly IReadOnlySet<string> ВИСЯТ = new HashSet<string>(StringComparer.Ordinal) { "Bag", "Water", "Basket", "Welder" };
 
     /// <summary>Стволы — то, что держат двумя руками или наводят: у соседа
     /// они смотрят вперёд-вниз, а не за костью кисти вверх.</summary>
@@ -109,6 +110,8 @@ public static class Хват
         ["BoltCutter"] = new(new Поза(0.249f, -0.228f, -0.454f, -14f, 8f, 16f), 0f, 0.03f, 0f, null, null, null, кисть_рыск: КУЛАК),
         // пила — за скобу рукояти, полотном вперёд и к середине кадра, зубьями вниз
         ["Saw"] = new(new Поза(0.22f, -0.17f, -0.40f, 2f, 30f, -14f), 0f, 0f, 0f, null, null, null, кисть_рыск: КУЛАК),
+        // дрель — как пистолет, только ближе к краю: она толще; моток шнура уходит под кадр
+        ["Drill"] = new(new Поза(0.17f, -0.20f, -0.44f, 4f, 10f, -3f), 0f, 0f, 0.010f, null, null, null, кисть_рыск: -10f),
         // отмычка — рукояткой в кулаке, крючками вперёд: прежде висела в воздухе без руки
         ["Lockpick"] = new(new Поза(0.217f, -0.205f, -0.415f, -14f, 12f, 24f), 0f, 0.004f, 0f, null, null, null, кисть_рыск: КУЛАК),
     };
@@ -125,6 +128,13 @@ public static class Хват
         ["Bag"] = new(new Поза(-0.24f, -0.19f, -0.54f, 4f, 14f, 2f)),
         // корзинка верхом к камере — видно, что внутри
         ["Basket"] = new(new Поза(-0.22f, -0.17f, -0.62f, 20f, 6f, 3f)),
+    };
+
+    /// <summary>То же в правой: тяжёлое, что несут за ручку сверху (25.12: сварочный аппарат висел
+    /// у края кадра без руки). Рукав — к правому краю, зеркально `РУКАВ_ТАРЫ`.</summary>
+    public static readonly IReadOnlyDictionary<string, ХватТары> НЕСУТ_ПРАВОЙ = new Dictionary<string, ХватТары>(StringComparer.Ordinal)
+    {
+        ["Welder"] = new(new Поза(0.27f, -0.20f, -0.60f, 6f, -16f, -2f)),
     };
 
     /// <summary>Снежок в ладони: кулак пальцами вверх, снежок над ним.</summary>
@@ -157,6 +167,8 @@ public static class Хват
         ["Lockpick"] = new(15f, 0.02f, 0f),
         ["Knife"] = new(30f, 0f, 0f),
         ["Pistol"] = new(50f, 0f, 0f),
+        ["Drill"] = new(48f, 0f, 0.02f),
+        ["Welder"] = new(0f, 0f, 0.12f),
         ["Shotgun"] = new(16f, 0.16f, 0.04f),
         ["Rifle"] = new(16f, 0.14f, 0.04f),
         ["Bag"] = new(0f, 0f, 0.05f),

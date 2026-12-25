@@ -79,6 +79,8 @@ public partial class Руки3D : Node3D
         _вещь.Name = ассет;
         if (героя && Хват.В_кулаке(ассет))
             Обвязать(ассет, _вещь);
+        else if (героя && Хват.НЕСУТ_ПРАВОЙ.TryGetValue(ассет, out var несёт))
+            Нести(ассет, _вещь, несёт);
         else
             AddChild(_вещь);
     }
@@ -166,6 +168,20 @@ public partial class Руки3D : Node3D
         }
         Пальцы(0f);
         Рукава();
+    }
+
+    /// <summary>Тяжёлое за ручку сверху, в правой: вещь боком к нам, ручка поперёк взгляда, на ней кулак.</summary>
+    private void Нести(string ассет, Node3D вещь, ХватТары х)
+    {
+        _обвязка = new Node3D { Name = "обвязка" };
+        AddChild(_обвязка);
+        var поза = Пути.Песочница && ПРОБА_ПОЗЫ.TryGetValue(ассет, out var проба) ? проба : х.поза;
+        var где = В_осях_руки(поза);
+        _обвязка.AddChild(вещь);
+        вещь.Transform = где * new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2), Vector3.Zero) * вещь.Transform;
+        var р = Хват.РУКАВ_ТАРЫ;
+        Кисть_с_рукавом(_обвязка, левая: false, где * new Transform3D(Кисть_на_ручке(левая: false), Vector3.Zero),
+                        В_камере(Хват.ПОКОЙ).AffineInverse() * new Vector3(-р.x, р.y, р.z), Хват.Пальцы(ассет));
     }
 
     private ПозаКисти _хват;
@@ -285,7 +301,7 @@ public partial class Руки3D : Node3D
 
     /// <summary>Что висит в руке по отвесу, а не лежит в кисти: пакет (ночь 02.12,
     /// блок 14). Хват — в кисти, сама вещь — вниз, развёрнута лицом, как тело.</summary>
-    public static readonly IReadOnlySet<string> ВИСЯТ = new HashSet<string>(System.StringComparer.Ordinal) { "Bag", "Water", "Basket" };
+    public static readonly IReadOnlySet<string> ВИСЯТ = new HashSet<string>(System.StringComparer.Ordinal) { "Bag", "Water", "Basket", "Welder" };
 
     /// <summary>Висит ли в этой руке то, что носят на опущенной (`ВИСЯТ`).</summary>
     public bool Висит_в(bool левой)
@@ -301,7 +317,7 @@ public partial class Руки3D : Node3D
         }
         if (тело is not null)
             Вещь_у_соседа((float)delta);
-        if (_вещь is null || _руки.ассет is not string а || !ВИСЯТ.Contains(а) || !IsInstanceValid(_вещь) || тело is not null)
+        if (_вещь is null || _руки.ассет is not string а || !ВИСЯТ.Contains(а) || !IsInstanceValid(_вещь) || тело is not null || _обвязка is not null)
             return;
         // вперёд — по проекции своей оси на пол: кисть крутится, а пакет — нет;
         // корзинка — у левой ладони (`В_ЛЕВОЙ`), если она есть
@@ -488,6 +504,14 @@ public partial class Руки3D : Node3D
             case "Saw":
                 Коробка(у, ДЕРЕВО, new Vector3(0.025f, 0.12f, 0.1f), new Vector3(0, 0, -0.04f));
                 Коробка(у, МЕТАЛЛ, new Vector3(0.002f, 0.08f, 0.42f), new Vector3(0, 0, -0.3f));
+                break;
+            case "Drill":
+                Коробка(у, ТЁМНОЕ, new Vector3(0.036f, 0.15f, 0.045f), new Vector3(0, 0, 0));
+                Коробка(у, МЕТАЛЛ, new Vector3(0.06f, 0.07f, 0.24f), new Vector3(0, 0.092f, -0.05f));
+                break;
+            case "Welder":
+                Цилиндр(у, ТЁМНОЕ, 0.011f, 0.03f, new Vector3(0, -0.01f, 0));
+                Коробка(у, КРАСНОЕ, new Vector3(0.15f, 0.2f, 0.3f), new Vector3(0, -0.16f, 0));
                 break;
             case "Lockpick":
                 Коробка(у, МЕТАЛЛ, new Vector3(0.006f, 0.1f, 0.003f), new Vector3(0, 0.05f, 0));

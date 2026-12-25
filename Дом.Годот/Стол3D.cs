@@ -63,6 +63,9 @@ public partial class Стол3D : SubViewportContainer
     public float Подсветка { get; set; } = 1f;
     private Transform3D _камера_база = Transform3D.Identity;
     private float _толчок;
+    private Godot.Environment _среда = null!;
+    private DirectionalLight3D _лампа = null!;
+    private OmniLight3D _сбоку = null!;
     private double _часы;
     private readonly RandomNumberGenerator _сл = new();
     private struct Частица
@@ -127,7 +130,8 @@ public partial class Стол3D : SubViewportContainer
             TonemapMode = Godot.Environment.ToneMapper.Filmic,
         };
         _вид.AddChild(new WorldEnvironment { Environment = среда });
-        var лампа = new DirectionalLight3D
+        _среда = среда;
+        var лампа = _лампа = new DirectionalLight3D
         {
             ShadowEnabled = true,
             DirectionalShadowMaxDistance = 6f,
@@ -137,7 +141,7 @@ public partial class Стол3D : SubViewportContainer
             RotationDegrees = new Vector3(-58, -32, 0),
         };
         _вид.AddChild(лампа);
-        _вид.AddChild(new OmniLight3D
+        _вид.AddChild(_сбоку = new OmniLight3D
         {
             OmniRange = 5f,
             LightEnergy = 0.45f,

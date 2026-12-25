@@ -47,6 +47,8 @@ public sealed class ДанныеСамоделок
     public required IReadOnlyDictionary<string, РецептВещи> рецепты { get; init; }
     /// <summary>Инструменты, что лежат в городе, — и в каких вещах их искать, по порядку.</summary>
     public required IReadOnlyDictionary<string, IReadOnlyList<string>> находки { get; init; }
+    /// <summary>С каким шансом находка в городе вообще есть; не сказано — есть всегда.</summary>
+    public required IReadOnlyDictionary<string, double> редкость { get; init; }
     /// <summary>Шанс забыть рецепт с новой жизнью — по уровню Смекалки, от нуля до пяти.</summary>
     public required IReadOnlyList<double> забыть { get; init; }
     /// <summary>На сколько возвращений хватает обмоток.</summary>
@@ -88,6 +90,7 @@ public sealed class ДанныеСамоделок
                 п.Value.GetProperty("шаги").EnumerateArray().Select(ш => new ШагРецепта(С(ш, "имя"), Ч(ш, "материалов"), Ч(ш, "часов"), С(ш, "сценка"),
                     ш.TryGetProperty("инструмент", out var чем) ? чем.GetString() : null)).ToList())),
             находки = к.GetProperty("находки").EnumerateObject().ToDictionary(п => п.Name, п => Список(к.GetProperty("находки"), п.Name)),
+            редкость = к.GetProperty("редкость").EnumerateObject().ToDictionary(п => п.Name, п => п.Value.GetDouble()),
             забыть = к.GetProperty("забыть").EnumerateArray().Select(x => x.GetDouble()).ToList(),
             обмоток_хватает = числа.GetProperty("обмоток_хватает").GetInt32(),
             накидка_видно = Ч(числа, "накидка_видно"), волокуша_мест = Ч(числа, "волокуша_мест"),
@@ -105,6 +108,8 @@ public sealed class ДанныеСамоделок
             throw new InvalidDataException("рецепты.json: у рецепта два-три шага с материалами и часами, книга и деталь — разные и лежат в вещах города");
         if (д.находки.Values.Any(в => в.Count == 0))
             throw new InvalidDataException("рецепты.json: у находки не сказано, в чём её искать");
+        if (д.редкость.Any(п => !д.находки.ContainsKey(п.Key) || п.Value is <= 0 or > 1))
+            throw new InvalidDataException("рецепты.json: «редкость» — шанс от 0 до 1 у того, что названо в находках");
         if (д.обмоток_хватает < 1 || д.накидка_видно is <= 0 or >= 1 || д.волокуша_мест <= 0 || д.волокуша_видно < 1
             || д.волокуша_след is < 0 or > 1 || д.испорчено is <= 0 or >= 1 || д.пропало is <= 0 or > 1)
             throw new InvalidDataException("рецепты.json: «числа» вне границ");
@@ -340,13 +345,17 @@ public sealed class Самоделки
     public static string? Где(ДанныеГорода д, string инструмент, IReadOnlyList<string> в_чём, long зерно)
         => в_чём.Select(вещь => Место(д, зерно, "инструмент", инструмент, new[] { вещь }, null)?.ключ).FirstOrDefault(к => к is not null);
 
+    /// <summary>Дрель и сварочный аппарат лежат в чужих домах не в каждой игре: бросок от зерна.</summary>
+    public static bool Есть_в_городе(ДанныеСамоделок д, string инструмент, long зерно)
+        => !д.редкость.TryGetValue(инструмент, out double шанс) || Округа.Бросок(зерно, "редкость", инструмент, 0) < шанс;
+
     private readonly Dictionary<string, string?> _где_инструмент = new(StringComparer.Ordinal);
 
     /// <summary>Какие инструменты лежат в этой вещи. Есть свой — второй ни к чему.</summary>
     public IReadOnlyList<string> Лежит_инструмент(NPC я, Город г, string ключ)
     {
         string? Тут(string id) => _где_инструмент.TryGetValue(id, out string? к) ? к
-            : _где_инструмент[id] = Где(г.данные, id, данные.находки[id], _зерно);
+            : _где_инструмент[id] = Есть_в_городе(данные, id, _зерно) ? Где(г.данные, id, данные.находки[id], _зерно) : null;
         return данные.находки.Keys.OrderBy(x => x, StringComparer.Ordinal)
             .Where(id => Тут(id) == ключ && !_взято.Contains("инструмент:" + id) && !При_нём(я, id)).ToList();
     }
