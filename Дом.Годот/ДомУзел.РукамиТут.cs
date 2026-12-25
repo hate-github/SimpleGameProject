@@ -20,7 +20,7 @@ public partial class ДомУзел
     /// <paramref name="бросил"/>.
     /// </summary>
     private void Руками_тут(string ключ, string дело, МиниИгра вид,
-                            System.Action<double, string?> готово, string бросил)
+                            System.Action<double, bool> готово, string бросил)
     {
         if (_партия is null)
             return;
@@ -35,7 +35,7 @@ public partial class ДомУзел
                                     готово: () =>
                                     {
                                         double к = _дело.качество;
-                                        готово(МиниИгры.Часы(к, _ручки), МиниИгры.Словами(к));
+                                        готово(МиниИгры.Часы(к, _ручки), true);
                                     },
                                     прервано: () => Сказать(бросил),
                                     мышь: true, ситуация: сцена, подсказка: сцена.Подсказка, смотреть: false),
@@ -44,9 +44,6 @@ public partial class ДомУзел
             return;
         }
         Ролик_дела(ключ);
-        готово(1.0, null);
+        готово(1.0, false);
     }
-
-    /// <summary>Весть о сделанном и, если играли, — как вышло.</summary>
-    private static string С_тем_как(string весть, string? как) => как is null ? весть : $"{весть} — {как}";
 }

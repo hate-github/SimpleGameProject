@@ -238,6 +238,12 @@ public static class ВылазкиКоманда
                 npc.time_left -= Math.Min(возня.часов, npc.time_left);
                 return (Действия.САМ, null);
             }
+            if (Округа.У(h)?.тела.По_уму(h, npc) is { да: true } убрал)
+            {
+                дела.Add(убрал.весть);
+                npc.time_left -= Math.Min(убрал.часов, npc.time_left);
+                return (Действия.САМ, null);
+            }
             // копит доски на трубу к печке: ни на дверь, ни на щели их до неё не тратит
             if (_и.сперва.Length > 0 && (печь is { труба: false } || npc.shelter.Взять("буржуйка", 0.0) == 0.0))
                 варианты = варианты.Where(в => в.что.key is not ("дверь" or "утепление" or "обмен")).ToList();

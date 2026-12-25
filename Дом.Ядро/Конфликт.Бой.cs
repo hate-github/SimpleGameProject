@@ -84,6 +84,7 @@ public static partial class Конфликт
                          killer: shooter, оружие: чем, свидетели: весь_дом(h),
                          строка: $"{shooter.@short} {Util.Vb(shooter.sex, "убил")} "
                                  + $"{victim.form("acc")}. {place}");
+                    Округа.У(h)?.тела.Упал(h, victim, place);      // у героя убит — у героя и лежит
                 }
                 else
                 {
@@ -98,11 +99,14 @@ public static partial class Конфликт
                     // третье попадание почти всегда последнее (GDD 17)
                     добьёт *= 1.0 + 0.6 * Math.Max(0, victim.injuries.Count - 2);
                     if (h.rng.Chance(добьёт))
+                    {
                         умер(h, victim,
                              Util.Vb(victim.sex, "убит") + (gun ? " выстрелом" : " в драке"),
                              killer: shooter, оружие: чем, свидетели: весь_дом(h),
                              строка: $"{victim.@short} не {Util.Vb(victim.sex, "дожил")} "
                                      + "до утра.");
+                        Округа.У(h)?.тела.Упал(h, victim, place);
+                    }
                 }
             }
             // мораль: получил — чаще всего выходит из драки (GDD 17: numbers
