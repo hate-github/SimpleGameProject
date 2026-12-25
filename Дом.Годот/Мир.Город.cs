@@ -72,6 +72,9 @@ public partial class Мир
     private StandardMaterial3D? _окно_города;
     private readonly Dictionary<string, StandardMaterial3D> _краски_города = new(StringComparer.Ordinal);
 
+    /// <summary>Ободранные обои: картинка на 2.4 м стены (`конвейер/обои_кодом.py`), прочие — на метр с небольшим.</summary>
+    private const string Г_ОБОДРАНО = Г_ОТДЕЛКА + "oboi_torn";
+    private static float Г_обои_плитка(string обои) => обои == Г_ОБОДРАНО ? 2.4f : 1.1f;
     private const string Г_ОТДЕЛКА = "res://модели/дом/отделка/", Г_ДОМ = "res://модели/дом/дом_", Г_ПРИХОЖАЯ = "res://модели/квартиры/прихожая_hall_";
 
     private StandardMaterial3D Г_краска(string путь, float плитка)
@@ -272,8 +275,8 @@ public partial class Мир
         Г_вид(Материал(ТАБЛИЧКА, 0.5f), new Vector3(1.0f, 0.44f, 0.03f), О(-1.26f, 1.85f, -0.32f));
         AddChild_города(new Label3D
         {
-            Text = $"{улица} ул.\nдом {номер}", FontSize = 44, PixelSize = 0.0035f, OutlineSize = 0, Shaded = false, LineSpacing = -6,
-            Modulate = new Color("#a9b6c4"), Position = О(-1.26f, 1.85f, -0.345f),
+            Text = $"{улица} ул.\nдом {номер}", Font = Стиль.Буквы, FontSize = 44, PixelSize = 0.0035f, OutlineSize = 0, Shaded = true, LineSpacing = -6,
+            Modulate = new Color("#e2e6ea"), Position = О(-1.26f, 1.85f, -0.345f),
         });
     }
 
@@ -385,7 +388,7 @@ public partial class Мир
         Г_вид(снег, new Vector3(2 * ш + 0.4f, 0.16f, ПланДвора.ВГЛУБЬ + 0.9f), О(0, верх + 0.9f, ПланДвора.ВГЛУБЬ / 2));
         for (int э = 0; э < этажей; э++)
         {
-            foreach (float x in new[] { -7.2f, -4.7f, -2.5f, 2.5f, 4.7f, 7.2f })
+            foreach (float x in ЛицоДома.ОКНА)
             {
                 float y = э * Г_ЭТАЖ + ПланКвартиры.ОКНО_НИЗ + ПланКвартиры.ОКНО_ВЫСОТА / 2;
                 if (!горел)
@@ -413,9 +416,10 @@ public partial class Мир
         Г_снаружи(бетон, new Vector3(ВХОД + 0.24f, 0.14f, 0.08f), О(0, В + 0.07f, Л));
         var сталь = Материал(new Color("#7d8f9a"), 0.7f);
         var ржавая = Материал(new Color("#8a5c42"), 0.9f);
-        if (дом != СостояниеДома.РУХНУЛ)                             // козырёк
+        Фасад_города(номер, дом, этажей, ш, 0, О);
+        if (горел)                                                   // козырёк: у прочих — моделью (`ЛицоДома`)
         {
-            Г_вид(горел ? нагар : бетон, new Vector3(2.6f, 0.14f, 1.3f), О(0, 2.72f, -0.95f));
+            Г_вид(нагар, new Vector3(2.6f, 0.14f, 1.3f), О(0, 2.72f, -0.95f));
             Г_вид(снег, new Vector3(2.5f, 0.16f, 1.2f), О(0, 2.87f, -0.95f));
         }
         void Полотно(Material м)
@@ -436,21 +440,16 @@ public partial class Мир
                 Г_вид(Материал(new Color("#c8c4b4"), 0.5f), new Vector3(0.04f, 0.22f, 0.07f), О(0.45f, 1.05f, Л - 0.09f));
                 Г_вид(Тёплое(), new Vector3(1.1f, 0.02f, 0.02f), О(0, 0.02f, Л - 0.05f));
                 Г_вид(Г_краска(Г_ПРИХОЖАЯ + "felt", 0.8f), new Vector3(1.0f, 0.03f, 0.6f), О(0, 0.02f, Л - 0.6f));
-                AddChild_города(new Label3D                          // мелом по железу
+                foreach (var (строка, y, рост) in new[] { ("ЧУЖИХ", 1.66f, 0.13f), ("НЕ ПУСКАЕМ", 1.45f, 0.10f) })
                 {
-                    Text = "ЧУЖИХ\nНЕ ПУСКАЕМ", FontSize = 48, PixelSize = 0.0036f, OutlineSize = 0, Shaded = false,
-                    Modulate = new Color("#d2d0c6"), Position = О(-0.02f, 1.55f, Л - 0.062f),
-                });
+                    var слово = Написать(строка, Писано.КРАСКА, "#d8d6cc", рост);           // кистью по железу
+                    слово.Position = О(-0.02f, y, Л - 0.058f);
+                    AddChild_города(слово);
+                }
                 break;
             case СостояниеДома.ЗАВАРЕН:
                 Полотно(ржавая);
-                var полоса = Материал(new Color("#c2c8ca"), 0.8f);
-                foreach (var (y, крен) in new[] { (0.5f, 3f), (1.05f, -4f), (1.6f, 2f) })
-                {
-                    Г_вид(полоса, new Vector3(1.6f, 0.15f, 0.025f), О(0, y, Л - 0.075f)).RotationDegrees = new Vector3(0, 0, крен);
-                    foreach (float к in new[] { -1f, 1f })
-                        Г_вид(нагар, new Vector3(0.05f, 0.19f, 0.03f), О(к * 0.68f, y + к * 0.6f * Mathf.Tan(Mathf.DegToRad(крен)), Л - 0.082f));
-                }
+                Вещь_фасада("WeldBars", О(0, 0, Л - 0.03f));          // уголки и прутья, прихваченные сваркой
                 break;
             case СостояниеДома.СГОРЕЛ:
                 Г_вид(тьма, new Vector3(ВХОД, В, 0.02f), О(0, В / 2, Л - 0.012f));
@@ -494,7 +493,10 @@ public partial class Мир
         Г_снаружи(_рама_города, new Vector3(ПланКвартиры.ОКНО + 0.14f, ПланКвартиры.ОКНО_ВЫСОТА + 0.14f, 0.05f), О(x, y, z));
         Г_снаружи(живут ? Тёплое() : _тьма_города, new Vector3(ПланКвартиры.ОКНО, ПланКвартиры.ОКНО_ВЫСОТА, 0.05f), О(x, y, z + к * 0.012f));
         Г_снаружи(_рама_города, new Vector3(0.06f, ПланКвартиры.ОКНО_ВЫСОТА, 0.05f), О(x + 0.2f, y, z + к * 0.02f));
-        Г_снаружи(Г_краска(Г_ДОМ + "concrete", 1.5f), new Vector3(ПланКвартиры.ОКНО + 0.2f, 0.05f, 0.16f), О(x, y - ПланКвартиры.ОКНО_ВЫСОТА / 2 - 0.09f, z + к * 0.05f));
+        Г_снаружи(_рама_города, new Vector3(0.44f, 0.05f, 0.05f), О(x + 0.43f, y + 0.27f, z + к * 0.02f));                     // форточка
+        float отлив = y - ПланКвартиры.ОКНО_ВЫСОТА / 2 - 0.09f;
+        Г_снаружи(Г_краска(Г_ДОМ + "concrete", 1.5f), new Vector3(ПланКвартиры.ОКНО + 0.2f, 0.05f, 0.16f), О(x, отлив, z + к * 0.05f));
+        Г_снаружи(Г_краска(Г_СНЕГ, 1.5f), new Vector3(ПланКвартиры.ОКНО + 0.12f, 0.055f, 0.1f), О(x, отлив + 0.05f, z + к * 0.075f));
     }
 
     private StandardMaterial3D? _рама_города, _тьма_города;
@@ -531,9 +533,9 @@ public partial class Мир
         Г_твёрдо(кирпич, new Vector3(ПРОЁМ, верх + 0.6f - ВХОД_В, тф), О(0, (верх + 0.6f + ВХОД_В) / 2, зф));
         Г_твёрдо(кирпич, new Vector3(2 * ш, верх + 0.6f, тф), О(0, (верх + 0.6f) / 2, глубина - зф));
         Г_твёрдо(бетон, new Vector3(2 * Math.Max(ш, крыло) + 0.5f, 0.25f, глубина + 1.3f), О(0, верх + 0.72f, глубина / 2));
-        // козырёк, створка настежь, порог
-        Г_вид(бетон, new Vector3(2.6f, 0.14f, 1.3f), О(0, 2.55f, -0.95f));
-        Г_вид(Триплан("res://модели/двор/car_snow_snow.jpg", 1.5f, 1.0f), new Vector3(2.5f, 0.16f, 1.2f), О(0, 2.7f, -0.95f));
+        // снег на крыше, лицо с козырьком, створка настежь
+        Г_вид(Г_краска(Г_СНЕГ, 1.5f), new Vector3(2 * Math.Max(ш, крыло) + 0.4f, 0.16f, глубина + 1.1f), О(0, верх + 0.9f, глубина / 2 + 0.05f));
+        Фасад_города(дом.номер, СостояниеДома.ВХОД, дом.этажей, ш, крыло, О);
         var створка = Г_вид(Г_краска(Г_ДОМ + "boards", 1.0f), new Vector3(1.1f, 2.05f, 0.05f), О(1.15f, 1.03f, -0.52f));
         створка.RotationDegrees = new Vector3(0, -24, 0);
         // окна фасада и зада: где комнаты квартир — там и окна
@@ -543,7 +545,7 @@ public partial class Мир
                              о.зад, кв.дверь == ДверьГорода.ЖИВУТ && !о.зад);
         for (int э = 0; э < дом.этажей; э++)
             foreach (float к in new[] { -1f, 1f })
-                for (float x = ш + 2.0f; x < крыло - 1.5f; x += 3.1f)
+                foreach (float x in ЛицоДома.Окна_крыла(ш, крыло))
                     Окно_снаружи(О, к * x, э * Г_ЭТАЖ + ПланКвартиры.ОКНО_НИЗ + ПланКвартиры.ОКНО_ВЫСОТА / 2, false, false);
 
         float уклон = Mathf.Atan2(Г_ЭТАЖ / 2, Г_МАРШ_ДО - Г_МАРШ_ОТ), длина = new Vector2(Г_ЭТАЖ / 2, Г_МАРШ_ДО - Г_МАРШ_ОТ).Length();
@@ -636,11 +638,12 @@ public partial class Мир
             Лампа_города(О(0, y + 2.2f, 1.0f), 0.9f, 4.5f, _г_куда!);
             if (э < дом.этажей - 1)
                 Лампа_города(О(0, y + Г_ЭТАЖ / 2 + 2.0f, глубина - 0.9f), 0.5f, 4.2f, _г_куда!);
-            AddChild_города(new Label3D                              // номер этажа краской
-            {
-                Text = $"{э + 1} этаж", FontSize = 40, PixelSize = 0.0028f, OutlineSize = 0, Modulate = new Color("#24343a"), Shaded = true,
-                Position = О(-Г_ШАХТА + 0.02f, y + 1.75f, 1.66f), RotationDegrees = new Vector3(0, 90, 0),
-            });
+            foreach (var (слово, выше, рост) in new[] { ($"{э + 1}", 1.86f, 0.26f), ("этаж", 1.62f, 0.09f) })
+                AddChild_города(new Label3D                          // номер этажа — трафаретом
+                {
+                    Text = слово, Font = Стиль.Буквы, FontSize = 96, PixelSize = рост / (96 * 0.72f), OutlineSize = 0, Modulate = new Color("#24343a"),
+                    Shaded = true, Position = О(-Г_ШАХТА + 0.02f, y + выше, 1.70f), RotationDegrees = new Vector3(0, 90, 0),
+                });
         }
         Г_твёрдо(побелка, new Vector3(2 * Г_ШАХТА, 0.2f, глубина), О(0, верх + 0.1f, глубина / 2));
         // под левым маршем первого этажа темно и низко — зашито досками
@@ -729,7 +732,7 @@ public partial class Мир
                         float дл = о.до - о.от, сер = (о.от + о.до) / 2;
                         bool панель = к.вид == "санузел";
                         float низ = панель ? 1.5f : Г_ПОТОЛОК;
-                        Г_слой(Г_краска(обои, панель ? 0.6f : 1.1f), поперёк ? new Vector3(0.008f, низ, дл) : new Vector3(дл, низ, 0.008f),
+                        Г_слой(Г_краска(обои, панель ? 0.6f : Г_обои_плитка(обои)), поперёк ? new Vector3(0.008f, низ, дл) : new Vector3(дл, низ, 0.008f),
                               К(поперёк ? ось : сер, низ / 2, поперёк ? сер : ось));
                         if (панель)
                             Г_слой(побелка, поперёк ? new Vector3(0.008f, Г_ПОТОЛОК - низ, дл) : new Vector3(дл, Г_ПОТОЛОК - низ, 0.008f),
@@ -746,7 +749,7 @@ public partial class Мир
                         continue;
                     float внутрь = поперёк ? Math.Abs(к.x0 - x) < 1e-6 ? 1 : -1 : Math.Abs(к.z0 - z) < 1e-6 ? 1 : -1;
                     float в = Г_ПОТОЛОК - ПланКвартиры.ПРОЁМ_ВЫСОТА, пр = ПланКвартиры.ПРОЁМ, о = внутрь * (Г_КРАЙ + 0.004f);
-                    Г_слой(к.вид == "санузел" ? побелка : Г_краска(обои, 1.1f), поперёк ? new Vector3(0.008f, в, пр) : new Vector3(пр, в, 0.008f),
+                    Г_слой(к.вид == "санузел" ? побелка : Г_краска(обои, Г_обои_плитка(обои)), поперёк ? new Vector3(0.008f, в, пр) : new Vector3(пр, в, 0.008f),
                           К((float)x + (поперёк ? о : 0), ПланКвартиры.ПРОЁМ_ВЫСОТА + в / 2, (float)z + (поперёк ? 0 : о)));
                 }
                 foreach (var о in окна.Where(о => о.комната == к.id))
@@ -800,10 +803,10 @@ public partial class Мир
         if (вид == "санузел")
             return (Г_ОТДЕЛКА + "room_apron", Г_ДОМ + "tile", 0.6f);
         if (уклад == "ремонт")
-            return (Любые(Г_ОТДЕЛКА + "room_storage", Г_ПРИХОЖАЯ + "newspaper", Г_ПРИХОЖАЯ + "wallpaper_torn"),
+            return (Любые(Г_ОТДЕЛКА + "room_storage", Г_ОБОДРАНО),
                     Любые(Г_ПРИХОЖАЯ + "concrete", Г_ПРИХОЖАЯ + "floorboards"), 1.4f);
         if (уклад == "съехали")
-            return (Любые(Г_ПРИХОЖАЯ + "wallpaper_torn", Г_ПРИХОЖАЯ + "wallpaper_beige"), Г_ПРИХОЖАЯ + "floorboards", 1.4f);
+            return (Любые(Г_ОБОДРАНО, Г_ПРИХОЖАЯ + "wallpaper_beige"), Г_ПРИХОЖАЯ + "floorboards", 1.4f);
         if (вид == "кухня")
             return (Любые(Г_ОТДЕЛКА + "room_kitchen", Г_ОТДЕЛКА + "room_apron", Г_ПРИХОЖАЯ + "wallpaper_lattice"),
                     Любые(Г_ОТДЕЛКА + "room_linoleum", Г_ПРИХОЖАЯ + "linoleum"), 1.0f);
@@ -881,7 +884,7 @@ public partial class Мир
         }
         полотно.AddChild(new Label3D
         {
-            Text = кв.номер.ToString(System.Globalization.CultureInfo.InvariantCulture), FontSize = 56, PixelSize = 0.0024f, OutlineSize = 0,
+            Text = кв.номер.ToString(System.Globalization.CultureInfo.InvariantCulture), Font = Стиль.Буквы, FontSize = 56, PixelSize = 0.0024f, OutlineSize = 0,
             Modulate = new Color("#e2d9b8"), Shaded = true, Position = new Vector3(-с * 0.034f, 0.66f, 0), RotationDegrees = new Vector3(0, -90 * с, 0),
         });
         var сорвано = new Node3D { Visible = false };             // косяк после лома: щепа и вырванный язычок
@@ -893,16 +896,7 @@ public partial class Мир
             Брусок(сорвано, new Vector3(0.16f - i * 0.02f, 0.015f, 0.03f), К(-0.1f - i * 0.1f, 0.01f, 0.95f + i * 0.13f), щепа);
         }
         if (кв.дверь == ДверьГорода.ЗАВАРЕНА)
-        {
-            var сталь = new StandardMaterial3D { AlbedoColor = new Color("#5c5650"), Metallic = 0.5f, Roughness = 0.7f };
-            var шов = Материал(new Color("#2a2320"), 0.9f);
-            foreach (float ур in new[] { 0.45f, 1.05f, 1.65f })
-            {
-                Г_вид(сталь, new Vector3(0.02f, 0.13f, 1.2f), К(Г_ШАХТА - Г_ОСЬ - 0.012f, ур, 1.0f));
-                foreach (float z in new[] { 0.44f, 1.56f })
-                    Г_вид(шов, new Vector3(0.03f, 0.15f, 0.035f), К(Г_ШАХТА - Г_ОСЬ - 0.014f, ур, z));
-            }
-        }
+            Вещь_фасада("WeldFlat", К(Г_ШАХТА - Г_ОСЬ, 0, (float)ДанныеГорода.ВХОД_Z), -90 * с);
         if (кв.дверь == ДверьГорода.ЖИВУТ)
         {
             Г_вид(Тёплое(), new Vector3(0.02f, 0.014f, 0.84f), К(к_лестнице - 0.02f, 0.008f, 1.0f));      // полоска света под дверью
