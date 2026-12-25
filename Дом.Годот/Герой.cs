@@ -943,7 +943,18 @@ public partial class Герой : CharacterBody3D
 		// всё, что герой держит у глаз, — под узлом, который гасит сдвиг кадра
 		// разговора (`Кадр`): вещь в руке остаётся у своего края экрана
 		_у_глаз = new Node3D { Name = "у_глаз" };
-		_глаза.AddChild(_у_глаз);
+		_впритык = new Node3D { Name = "впритык" };
+		_глаза.AddChild(_впритык);
+		_впритык.AddChild(_у_глаз);
+		_до_стены = new ShapeCast3D
+		{
+			Shape = new SphereShape3D { Radius = ШАР },
+			TargetPosition = new Vector3(0, 0, ШАР - Хват.ДОСТАЁТ - 0.05f),
+			MaxResults = 1,
+			CollisionMask = 1 | Хранилище.СЛОЙ_МЕБЕЛИ | Мир.СЛОЙ_ДВЕРЕЙ | Мир.СЛОЙ_ЛЮДЕЙ | Мир.СЛОЙ_ВИДНО,
+		};
+		_глаза.AddChild(_до_стены);
+		_до_стены.AddException(this);
 		_у_глаз.AddChild(руки);
 		// рука к тому, что трогают (ночь 11.12, Н15): из-под края кадра к прицелу и назад
 		_рука = new РукаГероя { Name = "рука_тянется" };
@@ -1184,6 +1195,22 @@ public partial class Герой : CharacterBody3D
 		}
 	}
 
+	// ---- руки у стены (`Хват.Впритык`, 25.12): ствол уходил в стену, рука — в соседа ----
+	private const float ШАР = 0.14f;
+	private Node3D _впритык = null!;
+	private ShapeCast3D _до_стены = null!;
+
+	private void Руки_у_стены()
+	{
+		float до = -_до_стены.TargetPosition.Z * _до_стены.GetClosestCollisionSafeFraction() + ШАР;
+		float к = Хват.Впритык(до);
+		if (Mathf.Abs(к - _впритык.Scale.X) > 0.004f)
+			_впритык.Scale = Vector3.One * к;
+	}
+
+	/// <summary>Во сколько раз руки сейчас ближе обычного (проба).</summary>
+	public float Впритык_сейчас => _впритык.Scale.X;
+
 	// ---- кадр разговора (`Дом.Экран.КадрБеседы`, ночь 15.12) ----
 	private Node3D _у_глаз = null!;
 	private Vector3? _кадр_на;                 // макушка того, с кем окно
@@ -1242,6 +1269,7 @@ public partial class Герой : CharacterBody3D
 
 	public override void _PhysicsProcess(double delta)
 	{
+		Руки_у_стены();
 		// выдох: раз в три с лишним секунды, запыхался — чаще
 		_до_вдоха -= delta;
 		if (Пар && _до_вдоха <= 0 && IsInstanceValid(_пар))
