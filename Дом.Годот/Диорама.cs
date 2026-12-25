@@ -56,8 +56,11 @@ public abstract partial class Диорама : Control
     // -------------------------------------------------------------- звук
 
     protected AudioStreamPlayer? Звук(string имя, float дб, bool петля = false, float высота = 1f)
+        => Звук(Звуки.Взять(имя, петля: петля), дб, высота);
+
+    protected AudioStreamPlayer? Звук(AudioStream? поток, float дб, float высота = 1f)
     {
-        if (Звуки.Взять(имя, петля: петля) is not { } поток)
+        if (поток is null)
             return null;
         var п = new AudioStreamPlayer { Stream = поток, VolumeDb = дб, PitchScale = высота, Bus = Шины.ШАГИ };
         AddChild(п);

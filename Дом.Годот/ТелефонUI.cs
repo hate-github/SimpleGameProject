@@ -867,9 +867,10 @@ public partial class ТелефонUI : PanelContainer
             _трель = new AudioStreamPlayer { Bus = Шины.ШАГИ, Name = "трель", VolumeDb = -9f };
             AddChild(_трель);
         }
-        if (Звуки.Взять("звонок_телефона", петля: true) is { } поток)
+        if (СвойРингтон.Звонок is { } поток)
         {
             _трель.Stream = поток;
+            _трель.VolumeDb = СвойРингтон.Громко;
             _трель.Play();
         }
     }
@@ -913,6 +914,7 @@ public partial class ТелефонUI : PanelContainer
             if (Звуки.Взять("гудки", петля: true) is { } гудки)
             {
                 _трель.Stream = гудки;
+                _трель.VolumeDb = -9f;
                 _трель.Play();
             }
         }));

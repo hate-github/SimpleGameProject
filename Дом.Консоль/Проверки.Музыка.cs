@@ -140,7 +140,7 @@ public static partial class Проверки
             плохо.Add("музыка: в настройках нет громкости «музыка»");
         string Узел(string файл) => File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", файл));
         string звуки = Узел("Звуки.cs");
-        if (!звуки.Contains("Громкость.МУЗЫКА => МУЗЫКА", StringComparison.Ordinal)
+        if (!звуки.Contains("Громкость.МУЗЫКА => new[] { МУЗЫКА }", StringComparison.Ordinal)
             || !звуки.Contains("{ МЕТЕЛЬ, ШАГИ, ФОН, МУЗЫКА }", StringComparison.Ordinal))
             плохо.Add("музыка: у громкости «музыка» нет своей шины");
 

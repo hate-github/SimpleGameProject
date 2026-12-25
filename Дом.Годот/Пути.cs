@@ -77,6 +77,9 @@ public static class Пути
             string свои = System.IO.Path.Combine(user, "настройки.json");
             if (System.IO.File.Exists(свои))
                 System.IO.File.Copy(свои, System.IO.Path.Combine(запасная, "настройки.json"), overwrite: true);
+            string звонок = System.IO.Path.Combine(user, Дом.Экран.Рингтон.ФАЙЛ);
+            if (System.IO.File.Exists(звонок))
+                System.IO.File.Copy(звонок, System.IO.Path.Combine(запасная, Дом.Экран.Рингтон.ФАЙЛ), overwrite: true);
             GD.Print($"[пути] показ сцен: файлы игры — в {запасная}");
             return запасная;
         }
@@ -128,6 +131,9 @@ public static class Пути
     /// <summary>Файл настроек (Esc): рядом с наследием, но отдельно —
     /// настройки не часть петли и не обнуляются вместе с ней.</summary>
     public static string Настройки => System.IO.Path.Combine(Папка, "настройки.json");
+
+    /// <summary>Копия своего звонка телефона (`СвойРингтон`) — рядом с настройками.</summary>
+    public static string Рингтон => System.IO.Path.Combine(Папка, Дом.Экран.Рингтон.ФАЙЛ);
 
     /// <summary>Замечания тестировщика (`Дом.Экран.Замечание`): снимок и запись рядом.
     /// Общая папка, а не `Петли`: замечание — об игре, а не о жизни в ней.

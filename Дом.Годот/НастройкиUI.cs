@@ -72,6 +72,10 @@ public partial class НастройкиUI : PanelContainer
     private IReadOnlyList<Размер> _размеры = System.Array.Empty<Размер>();
     private readonly Dictionary<string, (HSlider полоса, Label число)> _громкость =
         new(StringComparer.Ordinal);
+    private Label _звонок_имя = null!;
+    private Button _звонок_послушать = null!, _звонок_обычный = null!;
+    private AudioStreamPlayer _звонок = null!;
+    private FileDialog _выбор = null!;
     private bool _не_записано;               // полоски двигали, а файл ещё старый
     private Button _в_меню = null!;
     private Label _выход = null!;
@@ -156,6 +160,7 @@ public partial class НастройкиUI : PanelContainer
         if (!Visible)
             return;
         Не_ждать();
+        Замолчать();
         Visible = false;
         GetTree().Paused = false;
         Записать_если_надо();
@@ -417,6 +422,8 @@ public partial class НастройкиUI : PanelContainer
 
     private Control Вкладка_звука()
     {
+        var столбец = new VBoxContainer();
+        столбец.AddThemeConstantOverride("separation", 22);
         var сетка = new GridContainer { Columns = 3 };
         сетка.AddThemeConstantOverride("h_separation", 20);
         сетка.AddThemeConstantOverride("v_separation", 14);
@@ -442,7 +449,103 @@ public partial class НастройкиUI : PanelContainer
             сетка.AddChild(число);
             _громкость[ключ] = (полоса, число);
         }
-        return сетка;
+        столбец.AddChild(сетка);
+        столбец.AddChild(new HSeparator());
+        столбец.AddChild(Звонок_телефона());
+        return столбец;
+    }
+
+    // ------------------------------------------------------------ свой звонок (25.12)
+
+    private Control Звонок_телефона()
+    {
+        var строка = new HBoxContainer();
+        строка.AddThemeConstantOverride("separation", 20);
+        var имя = new VBoxContainer { CustomMinimumSize = new Vector2(330, 0) };
+        имя.AddThemeConstantOverride("separation", 0);
+        имя.AddChild(Подпись("звонок телефона", 330));
+        имя.AddChild(Тихо($"можно свой: mp3, не больше {Рингтон.ПРЕДЕЛ_МБ} МБ"));
+        строка.AddChild(имя);
+
+        var справа = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        справа.AddThemeConstantOverride("separation", 8);
+        _звонок_имя = Подпись("", 380);
+        _звонок_имя.ClipText = true;             // имя файла бывает любой длины
+        _звонок_имя.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        справа.AddChild(_звонок_имя);
+        var кнопки = new HBoxContainer();
+        кнопки.AddThemeConstantOverride("separation", 10);
+        кнопки.AddChild(Кнопка("Выбрать файл", () => _выбор.PopupCentered(new Vector2I(900, 560))));
+        _звонок_послушать = Кнопка("Послушать", Послушать);
+        кнопки.AddChild(_звонок_послушать);
+        _звонок_обычный = Кнопка("Вернуть обычный", Обычный_звонок);
+        кнопки.AddChild(_звонок_обычный);
+        справа.AddChild(кнопки);
+        строка.AddChild(справа);
+
+        _звонок = new AudioStreamPlayer { Bus = Шины.ШАГИ, Name = "звонок_послушать" };
+        AddChild(_звонок);
+        // окно выбора — системное; где его нет, движок покажет своё
+        _выбор = new FileDialog
+        {
+            Title = "Звонок телефона",
+            FileMode = FileDialog.FileModeEnum.OpenFile,
+            Access = FileDialog.AccessEnum.Filesystem,
+            Filters = new[] { "*.mp3 ; mp3" },
+            UseNativeDialog = true,
+            CurrentDir = OS.GetSystemDir(OS.SystemDir.Music),
+        };
+        _выбор.FileSelected += Выбран_звонок;
+        AddChild(_выбор);
+        return строка;
+    }
+
+    private void Выбран_звонок(string путь)
+    {
+        Замолчать();
+        if (СвойРингтон.Выбрать(Настройки, путь) is string беда)
+        {
+            Сказать($"{беда} — звонок прежний", БЕДА);
+            return;
+        }
+        Записать();
+        Разложить_звонок();
+        Сказать("звонок поставлен", СВЕТЛО);
+    }
+
+    private void Обычный_звонок()
+    {
+        Замолчать();
+        Настройки.рингтон = "";
+        СвойРингтон.Применить(Настройки);
+        Записать();
+        Разложить_звонок();
+        Сказать("звонок обычный", ТИХО);
+    }
+
+    private void Послушать()
+    {
+        if (_звонок.Playing)
+        {
+            Замолчать();
+            return;
+        }
+        _звонок.Stream = СвойРингтон.Звонок;
+        _звонок.VolumeDb = СвойРингтон.Громко;
+        _звонок.Play();
+        _звонок_послушать.Text = "Остановить";
+    }
+
+    private void Замолчать()
+    {
+        _звонок.Stop();
+        _звонок_послушать.Text = "Послушать";
+    }
+
+    private void Разложить_звонок()
+    {
+        _звонок_имя.Text = СвойРингтон.есть ? Настройки.рингтон : "обычный";
+        _звонок_обычный.Disabled = !СвойРингтон.есть;
     }
 
     // ------------------------------------------------------------ раскладка
@@ -464,6 +567,7 @@ public partial class НастройкиUI : PanelContainer
             полоса.SetValueNoSignal(Настройки.Уровень(к.ключ));
             число.Text = Проценты(Настройки.Уровень(к.ключ));
         }
+        Разложить_звонок();
         Разложить_экран();
     }
 
@@ -548,6 +652,8 @@ public partial class НастройкиUI : PanelContainer
             default:
                 Настройки.СброситьЗвук();
                 Шины.Применить(Настройки);
+                Замолчать();
+                СвойРингтон.Применить(Настройки);
                 break;
         }
         Записать();
