@@ -209,6 +209,7 @@ public partial class Стол3D : SubViewportContainer
         _правых = _левых = 0;
         _пол = null;
         Шов_начать();
+        Верёвки_начать();
     }
 
     /// <summary>Кончить кадр: что не поставлено в этом кадре — спрятать.</summary>
@@ -233,6 +234,7 @@ public partial class Стол3D : SubViewportContainer
             _бруски[i].узел.Visible = false;
         Стволы_кончить();
         Шов_кончить();
+        Верёвки_кончить();
         for (int i = _правых; i < _правые.Count; i++)
             _правые[i].узел.Visible = false;
         for (int i = _левых; i < _левые.Count; i++)

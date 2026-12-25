@@ -975,7 +975,7 @@ public sealed class Тащить : Сценка
 /// Той же сценкой переплетают раму снегоступа: проходов несколько, туда и обратно.</summary>
 public sealed class Проволока : Сценка
 {
-    public const float ЛЕВЫЙ = 0.2f, ПРАВЫЙ = 1.4f, ВЫСОТА = 0.72f, ПОЛ = 0.84f;
+    public const float ЛЕВЫЙ = 0.42f, ПРАВЫЙ = 1.18f, ВЫСОТА = 0.72f, ПОЛ = 0.84f;
     /// <summary>Сколько проходов у рамы снегоступа и где их ряды.</summary>
     public const int СЕТКА = 4;
     public const float РЯД_ОТ = 0.26f, РЯД_ШАГ = 0.16f;
@@ -1025,7 +1025,7 @@ public sealed class Проволока : Сценка
     }
 
     /// <summary>Быстрее этого (поле в секунду) — рывок, соскочила.</summary>
-    public double рывок => 2.4 * лёгкость;
+    public double рывок => 2.0 * лёгкость;
 
     public override double сделано => натянута ? 1.0 : (проход + тянут) / проходов;
 

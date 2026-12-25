@@ -97,21 +97,23 @@ def веса(p):
     доля = np.exp(-(d - d.min(1, keepdims=True)) / 0.0018)
     доля /= доля.sum(1, keepdims=True)
     вес = {"Hand": np.zeros(n)}
-    for f, имя in enumerate(ИМЕНА):
+    большого = np.zeros(n)
+    for f, имя in ((4, "Thumb"), *enumerate(ИМЕНА[:4])):
         где, R, длины, r = КОСТИ[имя]
         q = (p - где) @ R
         # тыл гнётся у сустава, ладонь — дальше него: там складка
         вниз = np.clip(-q[:, 2] / r[0], -1.0, 1.0)
-        остаток = доля[:, f].copy()
+        остаток = доля[:, f] * (1.0 - большого)
         if имя == "Thumb":
-            # пясть большого ведёт за собой мякоть: чем ближе к ней, тем больше
+            # пясть большого ведёт за собой мякоть и перепонку: чем ближе к ней, тем больше. Спад широкий
+            # и через полукость, и чей ближе палец — не спрашивает: иначе перепонка рвалась лентами
             ось = где + np.clip(s[:, f:f + 1], 0.0, длины[0]) * R[:, 1]
             до = np.linalg.norm(p - ось, axis=1)
-            пясть = мягко((0.030 - до) / 0.016) * мягко((s[:, f] + 0.010) / 0.024)
-            пясть = np.maximum(пясть, мягко((s[:, f] - длины[0] * 0.72) / 0.012))
-            остаток = np.where(s[:, f] > длины[0] * 0.5, np.maximum(остаток, пясть * (доля[:, f] > 0.02)), 1.0) * пясть
+            пясть = мягко((0.036 - до) / 0.026) * мягко((s[:, f] + 0.010) / 0.024)
+            большого = np.maximum(пясть, мягко((s[:, f] - длины[0]) / 0.014) * доля[:, f])
             начала = ((длины[0], 0.0060), (длины[0] + длины[1], 0.0048))
-            цепочка = остаток
+            пол, дальше = мягко(большого * 2), мягко(большого * 2 - 1)
+            вес["Thumb1h"], цепочка, большого = пол - дальше, дальше, пол
             прежняя = "Thumb1"
             for j, (где_j, ш) in enumerate(начала):
                 t = (s[:, f] - где_j - вниз * 0.0015) / ш
@@ -310,6 +312,33 @@ def донышко():
     return верш, грани
 
 
+def внахлёст(me, N=2048):
+    """Грани, лежащие в развёртке на других: меньшая из двух."""
+    uv = np.empty(len(me.loops) * 2)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)
+    uv = (uv - uv.min(0)) / (uv.max(0) - uv.min(0)).max() * (N - 4) + 2
+    me.calc_loop_triangles()
+    чья, счёт = -np.ones((N, N), int), {}
+    тр = [(т.polygon_index, uv[list(т.loops)]) for т in me.loop_triangles]
+    плошадь = lambda q: abs((q[1] - q[0])[0] * (q[2] - q[0])[1] - (q[1] - q[0])[1] * (q[2] - q[0])[0])
+    for г, q in sorted(тр, key=lambda x: -плошадь(x[1])):
+        D = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1])
+        if abs(D) < 1e-9:
+            continue
+        (x0, y0), (x1, y1) = np.floor(q.min(0)).astype(int), np.ceil(q.max(0)).astype(int)
+        X, Y = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w1 = ((X - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (Y - q[0][1])) / D
+        w2 = ((q[1][0] - q[0][0]) * (Y - q[0][1]) - (X - q[0][0]) * (q[1][1] - q[0][1])) / D
+        м = (w1 > 0.02) & (w2 > 0.02) & (w1 + w2 < 0.98)
+        iy, ix = Y[м].astype(int), X[м].astype(int)
+        занято = (чья[iy, ix] >= 0) & (чья[iy, ix] != г)
+        if занято.sum() >= 2:
+            счёт[г] = int(занято.sum())
+        чья[iy[~занято], ix[~занято]] = г
+    return set(счёт)
+
+
 def построить():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     верш, грани = сетка()
@@ -351,6 +380,23 @@ def построить():
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.006, area_weight=0.6)
+    # складка (перепонка большого) ложится в развёртке сама на себя, и на ней сидел бледный лоскут:
+    # такие грани — своим островом
+    for _ in range(3):
+        bpy.ops.object.mode_set(mode="OBJECT")
+        лишние = внахлёст(о.data)
+        print("[кисть] внахлёст граней:", len(лишние))
+        for г in о.data.polygons:
+            г.select = г.index in лишние
+        bpy.ops.object.mode_set(mode="EDIT")
+        if not лишние:
+            break
+        bpy.ops.uv.smart_project(angle_limit=math.radians(35), island_margin=0.006, area_weight=0.6)
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.select_all(action="SELECT")
+        bpy.ops.uv.average_islands_scale()
+        bpy.ops.uv.pack_islands(rotate=True, margin=0.008)
+    bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.pack_islands(rotate=True, margin=0.008)
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -449,8 +495,6 @@ def скелет(левая):
         родитель, g = рука, np.array(где)
         for j, длина in enumerate(длины):
             for хвост in ("h", ""):
-                if имя == "Thumb" and j == 0 and хвост:
-                    continue
                 б = а.edit_bones.new(f"{имя}{j + 1}{хвост}")
                 б.head, б.tail = З(g), З(g + R[:, 1] * (длина if not хвост else 0.008))
                 б.align_roll(З(R[:, 2]))

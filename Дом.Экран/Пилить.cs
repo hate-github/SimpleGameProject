@@ -205,8 +205,9 @@ public sealed class Пила : Сценка
     }
 
     /// <summary>За что дерево держит левая: середина бруса слева от реза, и какой он в обхвате.</summary>
-    public Vector3 Держат => РЕЗ - ВДОЛЬ * 0.27f + Vector3.UnitY * (мера.выс / 2);
-    public float Обхват => (мера.выс + мера.толщ) / 4 * 1.12f;
+    public Vector3 Держат => РЕЗ - ВДОЛЬ * 0.27f + Vector3.UnitY * мера.выс;
+    /// <summary>Куда смотрят её пальцы: к резу и чуть от нас — запястье слева, а не в глаза.</summary>
+    public static readonly Vector3 ПРИЖАТЬ = Vector3.Normalize(ВДОЛЬ - ПОПЕРЁК * 0.55f);
 
     /// <summary>Середина сиденья табурета: край его — перед самым резом.</summary>
     public static Vector3 Табурет => РЕЗ - ВДОЛЬ * (СИДЕНЬЕ + ОТ_КРАЯ);
