@@ -1844,7 +1844,7 @@ public sealed class Варка : Этап
 {
     protected override bool ранит => false;
 
-    public const float ЦX = 0.8f, ЦY = 0.52f, Р = 0.32f;
+    public const float ЦX = 0.8f, ЦY = 0.55f, Р = 0.32f;
 
     /// <summary>Пригорает: 0 — чистое дно, 1 — пригорело.</summary>
     public double пригорает { get; private set; }
@@ -1860,6 +1860,16 @@ public sealed class Варка : Этап
     public const float ЛОЖКА_ДО = Р - 0.115f;
     /// <summary>За сколько секунд половник почти догоняет руку.</summary>
     public const double ДОГОНЯЕТ = 0.09;
+
+    /// <summary>Черпак сверху, радиус в поле.</summary>
+    public const float ЧЕРПАК = ВещиНаДоске.ПОЛОВНИК_Р * ВещиНаДоске.ПОЛОВНИК_М;
+    /// <summary>Гуща под опущенным черпаком уходит вниз: 0 — на глади, 1 — под ним. Прежде морковь плыла
+    /// сквозь него, и видно было не чашу, а кольцо.</summary>
+    public float Под_черпаком(float x, float y)
+    {
+        float t = Math.Clamp((ЧЕРПАК + 0.03f - Расст(x, y, ложка_x, ложка_y)) / 0.02f, 0f, 1f);
+        return t * t * (3f - 2f * t) * опущена;
+    }
 
     /// <summary>Как быстро кружится гуща, рад/с, и на сколько уже повернулась.</summary>
     public double вращение { get; private set; }
