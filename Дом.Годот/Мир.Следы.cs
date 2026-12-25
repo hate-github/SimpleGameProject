@@ -168,7 +168,8 @@ public partial class Мир
         var л = new Label3D
         {
             Text = текст,
-            FontSize = 64,
+            Font = Стиль.Почерк(жирно: true),
+            FontSize = 72,
             PixelSize = 0.004f,
             Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
             DoubleSided = false,

@@ -370,7 +370,8 @@ public partial class Мир
                         _логово!.AddChild(new Label3D
                         {
                             Text = Логово.ЯЩИКИ_ПОДПИСИ[n],
-                            FontSize = 28,
+                            Font = Стиль.Почерк(жирно: true),
+                            FontSize = 34,
                             PixelSize = 0.0016f,
                             Modulate = new Color("#1a1a1a"),
                             OutlineSize = 0,

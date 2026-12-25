@@ -221,7 +221,7 @@ public partial class Мир : Node3D
         _места_целы.Clear();
         _ночь_города = -1;
         _намело = null;
-        _записки.Clear();               // таблички записок висели на прежних дверях
+        _записки.Clear();               // листки и мел остались на прежних дверях
         _укрепления.Clear();            // доски и лист — на прежних створках
         _порог = null;                  // и сосед на пороге — у прежней двери
         _прихожие_готовы.Clear();       // готовые прихожие — за прежними дверьми (`Мир.Прихожая.cs`)
@@ -2008,56 +2008,11 @@ public partial class Мир : Node3D
         Прихожие_знать(что);            // какая за дверью прихожая — увидят, когда откроют
     }
 
-    private readonly Dictionary<int, Label3D> _записки = new();
-
     /// <summary>Где стоять перед дверью квартиры и где сама дверь — для проб.</summary>
     public (Vector3 перед, Vector3 дверь)? Дверь_где(int кв)
         => _двери.FirstOrDefault(д => д.квартира == кв) is { } д && GodotObject.IsInstanceValid(д.узел)
             ? (д.перед, д.узел.GlobalPosition)
             : null;
-
-    /// <summary>
-    /// Что написано на дверях: мел — белым прямо по двери, бумага — тёмные
-    /// буквы на светлом поле (обводка вместо листка). Решает
-    /// `Дом.Экран.Беседы.Записки`; здесь только буквы.
-    /// </summary>
-    public void Записки(IReadOnlyList<Дом.Экран.Записка> что)
-    {
-        var по_номеру = что.ToDictionary(з => з.квартира);
-        foreach (var д in _двери)
-        {
-            по_номеру.TryGetValue(д.квартира, out var з);
-            if (_записки.TryGetValue(д.квартира, out var старая) && !GodotObject.IsInstanceValid(старая))
-                _записки.Remove(д.квартира);
-            if (!_записки.TryGetValue(д.квартира, out var л))
-            {
-                if (з is null || !GodotObject.IsInstanceValid(д.узел))
-                    continue;
-                л = new Label3D
-                {
-                    FontSize = 44,
-                    PixelSize = 0.0021f,
-                    Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
-                    Position = new Vector3(д.в_дом * (д.лицо + 0.03f), 0.12f, 0),
-                    RotationDegrees = new Vector3(0, д.в_дом * 90, 0),
-                    DoubleSided = true,
-                    Shaded = false,
-                    AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                    Width = 400,
-                    OutlineModulate = new Color("#d9d2bf"),
-                };
-                д.узел.AddChild(л);
-                _записки[д.квартира] = л;
-            }
-            л.Visible = з is not null;
-            if (з is null)
-                continue;
-            л.Text = з.текст;
-            bool мел = з.чем == Дом.Экран.Чем.МЕЛ;
-            л.Modulate = мел ? new Color("#ebe6da") : new Color("#2a2622");
-            л.OutlineSize = мел ? 0 : 16;
-        }
-    }
 
     /// <summary>
     /// Кто сейчас где (задание автора, п. 26).

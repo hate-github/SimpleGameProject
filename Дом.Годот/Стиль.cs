@@ -36,6 +36,27 @@ public static class Стиль
         }
     }
 
+    public const string ШРИФТ_ОТ_РУКИ = "res://шрифты/pocherk.ttf";
+
+    private static Font? _почерк, _жирный;
+
+    /// <summary>Почерк: записки, объявления, мел, надписи жильцов (`конвейер/почерк_кодом.py`);
+    /// <paramref name="жирно"/> — маркером, мелом, краской. Файла нет — обычный.</summary>
+    public static Font Почерк(bool жирно = false)
+    {
+        if (_почерк is null)
+        {
+            _почерк = _жирный = ThemeDB.FallbackFont;
+            if (ResourceLoader.Exists(ШРИФТ_ОТ_РУКИ) && ResourceLoader.Load<FontFile>(ШРИФТ_ОТ_РУКИ) is { } ф)
+            {
+                ф.Fallbacks = new Godot.Collections.Array<Font> { ThemeDB.FallbackFont };
+                _почерк = ф;
+                _жирный = new FontVariation { BaseFont = ф, VariationEmbolden = 0.9f };
+            }
+        }
+        return жирно ? _жирный! : _почерк;
+    }
+
     /// <summary>Подпись — заголовком: свои буквы и кегль.</summary>
     public static void Заголовком(Label л, int кегль)
     {

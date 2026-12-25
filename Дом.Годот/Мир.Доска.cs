@@ -77,7 +77,8 @@ public partial class Мир
             });
             var текст = new Label3D
             {
-                FontSize = 22,
+                Font = Стиль.Почерк(жирно: true),
+                FontSize = 25,
                 PixelSize = 0.001f,
                 Position = new Vector3(0, -0.005f, 0.0015f),
                 Width = 250,
