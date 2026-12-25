@@ -19,7 +19,7 @@ namespace Дом.Годот;
 /// <summary>Где сейчас игрок — для выбора пьесы и громкости.</summary>
 public readonly record struct МестоМузыки(bool в_меню, bool до_метели, double час,
                                           bool радио, bool сирена, bool разговор, bool дело,
-                                          bool тревога = false, bool смерть = false);
+                                          bool тревога = false, bool смерть = false, bool чужое = false);
 
 public partial class Музыкант : Node
 {
@@ -28,7 +28,7 @@ public partial class Музыкант : Node
 
     private AudioStreamPlayer _игрок = null!;
     private readonly Dictionary<string, AudioStream?> _пьесы = new(System.StringComparer.Ordinal);
-    private string? _играет;
+    private string? _играет, _нужна_была;
     private bool _гаснет;
     private double _время, _тишина_до = Музыка.ПЕРВАЯ_ЧЕРЕЗ;
     private int _пауз;
@@ -109,7 +109,10 @@ public partial class Музыкант : Node
     {
         _время += delta;
         var м = Место();
-        string нужна = Музыка.Какая(м.в_меню, м.до_метели, м.час, м.тревога);
+        string нужна = Музыка.Какая(м.в_меню, м.до_метели, м.час, м.тревога, м.чужое);
+        if (нужна == Музыка.ВЫЛАЗКА && _нужна_была != нужна)
+            _тишина_до = System.Math.Min(_тишина_до, _время + Музыка.ВЫЛАЗКА_ЧЕРЕЗ);
+        _нужна_была = нужна;
         if (_играет is null)
         {
             // беда — не ждать конца тишины; жизнь кончилась — не начинать вовсе
