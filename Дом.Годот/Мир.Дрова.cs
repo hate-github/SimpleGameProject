@@ -41,6 +41,7 @@ public partial class Мир
     public void Разобранное(IReadOnlyCollection<string> что)
     {
         Ковёр_снят(что.Contains(Дом.Ядро.Ковёр.ID));     // ковёр — в том же списке (блок 40)
+        Шкаф_разобран(что.Contains(Дом.Экран.ШкафСОдеждой.ID));   // одежда из него — кучей на полу
         foreach (var (id, (опора, посуда, п)) in _на_дрова)
         {
             if (!GodotObject.IsInstanceValid(опора))
