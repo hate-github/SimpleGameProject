@@ -1114,7 +1114,7 @@ public partial class Мир
                 Модель_города(куда, "кухня/GasStove", null, 0f);
                 break;
             case "ванна":
-                Ванна(куда);
+                Ванна(куда, дальняя: false);
                 break;
             case "унитаз":
                 Унитаз(куда);

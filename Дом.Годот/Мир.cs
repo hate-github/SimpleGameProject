@@ -1683,7 +1683,7 @@ public partial class Мир : Node3D
                 у_постели = (Точка(с, lx, y + 0.1f, z), с * Mathf.DegToRad(поворот));
             else if (имя.StartsWith("лампа", StringComparison.Ordinal))
                 лампа = Точка(с, lx, y + ПОТОЛОК - 0.25f, z);
-            else if (Санузел_по_гнезду(имя, с, lx, z, y, поворот))
+            else if (Санузел_по_гнезду(имя, с, lx, z, y, поворот, дальняя))
             {
                 // ванна, унитаз, умывальник (`Мир.Санузел.cs`)
             }
