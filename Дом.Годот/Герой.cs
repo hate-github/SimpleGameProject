@@ -951,7 +951,7 @@ public partial class Герой : CharacterBody3D
 			Shape = new SphereShape3D { Radius = ШАР },
 			TargetPosition = new Vector3(0, 0, ШАР - Хват.ДОСТАЁТ - 0.05f),
 			MaxResults = 1,
-			CollisionMask = 1 | Хранилище.СЛОЙ_МЕБЕЛИ | Мир.СЛОЙ_ДВЕРЕЙ | Мир.СЛОЙ_ЛЮДЕЙ | Мир.СЛОЙ_ВИДНО,
+			CollisionMask = CollisionMask | Мир.СЛОЙ_ВИДНО,      // во что упирается тело, и нетвёрдые соседи
 		};
 		_глаза.AddChild(_до_стены);
 		_до_стены.AddException(this);
