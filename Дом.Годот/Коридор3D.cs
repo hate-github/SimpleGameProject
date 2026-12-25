@@ -76,16 +76,24 @@ public partial class Коридор3D : Место3D
         _глазок = Краска("#8f7a4a", шерох: 0.3f);
         _дверь = ResourceLoader.Exists(МЕБЕЛЬ + "door_apartment.glb") ? GD.Load<PackedScene>(МЕБЕЛЬ + "door_apartment.glb") : null;
         _гул = Гул("лампа", -13f);
-        Обставить((0, 0));
+        Обставить((0, 0), сразу: true);     // под тёмным экраном — весь разом
     }
 
     // ----------------------------------------------------------- клетка
 
     private static readonly Vector3[] ВПЕРЁД = { new(0, 0, -1), new(1, 0, 0), new(0, 0, 1), new(-1, 0, 0) };
 
-    private void Обставить((int x, int z) тут)
+    /// <summary>Клетки, которых ещё нет, — по одной за кадр (`Коридор.Очередь`): одиннадцать
+    /// разом на каждом переходе и были рывком в четверть секунды (замечание автора № 42).</summary>
+    private readonly List<(int x, int z)> _ждут = new();
+    private (int x, int z)? _очередь_от;
+
+    /// <summary>Герой в клетке <paramref name="тут"/>: дальние — убрать, недостающие — в очередь;
+    /// рядом пустоты не бывает — соседние ставятся сразу.</summary>
+    private void Обставить((int x, int z) тут, bool сразу = false)
     {
-        foreach (var к in _клетки.Keys.Where(к => Math.Abs(к.x - тут.x) + Math.Abs(к.z - тут.z) > ВИДНО + 1).ToList())
+        _очередь_от = тут;
+        foreach (var к in _клетки.Keys.Where(к => Коридор.Шагов(к, тут) > ВИДНО + 1).ToList())
         {
             _предметы.RemoveAll(_клетки[к].двери.Contains);
             if (Ключ is not null && _ключ is { } где && где.где == к)
@@ -93,16 +101,40 @@ public partial class Коридор3D : Место3D
             _клетки[к].узел.QueueFree();
             _клетки.Remove(к);
         }
-        for (int dx = -ВИДНО; dx <= ВИДНО; dx++)
-            for (int dz = -(ВИДНО - Math.Abs(dx)); dz <= ВИДНО - Math.Abs(dx); dz++)
-                if (!_клетки.ContainsKey((тут.x + dx, тут.z + dz)))
-                    Поставить((тут.x + dx, тут.z + dz));
+        Коридор.Очередь(тут, ВИДНО, _клетки.ContainsKey, _ждут);
+        while (_ждут.Count > 0 && (сразу || Коридор.Шагов(_ждут[0], тут) <= 1))
+            Следующая();
     }
 
-    private void Поставить((int x, int z) к)
+    private void Следующая()
     {
-        var узел = new Node3D { Position = new(к.x * Ш, 0, к.z * Ш), Name = $"клетка_{к.x}_{к.z}" };
-        AddChild(узел);
+        var к = _ждут[0];
+        _ждут.RemoveAt(0);
+        if (!_клетки.ContainsKey(к))
+            Поставить(к);
+    }
+
+    // Меши — общие: новый меш — это буфер в видеокарте, две трети миллисекунды каждый,
+    // а их выходило по пять на дверь. Клеток же всего шестнадцать видов — по сторонам.
+    private readonly Dictionary<Vector3, BoxMesh> _брусья = new();
+    private readonly Dictionary<int, (Mesh стены, Mesh плинтус, Mesh пол, Mesh потолок)> _листы = new();
+    private CylinderMesh? _глазок_меш;
+
+    private BoxMesh Брусок(Vector3 размер)
+    {
+        if (!_брусья.TryGetValue(размер, out var м))
+            _брусья[размер] = м = new BoxMesh { Size = размер };
+        return м;
+    }
+
+    private void Общий(Vector3 размер, Vector3 где, Material м, Node3D куда)
+        => куда.AddChild(new MeshInstance3D { Mesh = Брусок(размер), Position = где, MaterialOverride = м });
+
+    /// <summary>Стены, плинтус, пол и потолок клетки: <paramref name="открыто"/> — битами, по сторонам.</summary>
+    private (Mesh стены, Mesh плинтус, Mesh пол, Mesh потолок) Листы(int открыто)
+    {
+        if (_листы.TryGetValue(открыто, out var готовы))
+            return готовы;
         var стены = new SurfaceTool();
         стены.Begin(Mesh.PrimitiveType.Triangles);
         var плинтус = new SurfaceTool();
@@ -123,6 +155,29 @@ public partial class Коридор3D : Место3D
             Лист(плинтус, от + в, до + в, до + в + Vector3.Up * 0.09f, от + в + Vector3.Up * 0.09f, лицо);
         }
         Лежит(new(-П, 0, -П), new(П, 0, П));
+        for (int с = 0; с < 4; с++)
+        {
+            var вперёд = ВПЕРЁД[с];
+            var вбок = new Vector3(-вперёд.Z, 0, вперёд.X);
+            if ((открыто & 1 << с) == 0)
+            {
+                Стена(вперёд * П - вбок * П, вперёд * П + вбок * П, -вперёд);
+                continue;
+            }
+            var а = вперёд * П - вбок * П;
+            var б = вперёд * (Ш / 2) + вбок * П;
+            Лежит(new(Mathf.Min(а.X, б.X), 0, Mathf.Min(а.Z, б.Z)), new(Mathf.Max(а.X, б.X), 0, Mathf.Max(а.Z, б.Z)));
+            foreach (int бок in new[] { -1, 1 })
+                Стена(вперёд * П + вбок * (П * бок), вперёд * (Ш / 2) + вбок * (П * бок), вбок * -бок);
+        }
+        return _листы[открыто] = (стены.Commit(), плинтус.Commit(), пол.Commit(), потолок.Commit());
+    }
+
+    private void Поставить((int x, int z) к)
+    {
+        long т = Куски.Начать();
+        var узел = new Node3D { Position = new(к.x * Ш, 0, к.z * Ш), Name = $"клетка_{к.x}_{к.z}" };
+        AddChild(узел);
         var твёрдо = new List<(Vector3, Vector3)> { (new(Ш, 0.4f, Ш), new(0, -0.2f, 0)) };
         float угол = Ш / 2 - П;
         foreach (int сx in new[] { -1, 1 })
@@ -132,31 +187,26 @@ public partial class Коридор3D : Место3D
         {
             узел = узел,
             свет = new OmniLight3D { Position = new(0, В - 0.35f, 0), LightColor = new Color("#fff0bc"), LightEnergy = 1.0f, OmniRange = 5.4f, OmniAttenuation = 0.8f },
-            лампа = new MeshInstance3D { Mesh = new BoxMesh { Size = new(0.22f, 0.07f, 1.25f) }, Position = new(0, В - 0.05f, 0), MaterialOverride = _горит },
+            лампа = new MeshInstance3D { Mesh = Брусок(new(0.22f, 0.07f, 1.25f)), Position = new(0, В - 0.05f, 0), MaterialOverride = _горит },
         };
         if (Коридор.Открыто(к.x, к.z, 1) && !Коридор.Открыто(к.x, к.z, 0))
             клетка.лампа.RotationDegrees = new(0, 90, 0);
         узел.AddChild(клетка.свет);
         узел.AddChild(клетка.лампа);
+        int открыто = 0;
         for (int с = 0; с < 4; с++)
         {
             var вперёд = ВПЕРЁД[с];
             var вбок = new Vector3(-вперёд.Z, 0, вперёд.X);        // вправо, если смотреть туда
             if (Коридор.Открыто(к.x, к.z, с))
             {
-                var а = вперёд * П - вбок * П;
-                var б = вперёд * (Ш / 2) + вбок * П;
-                Лежит(new(Mathf.Min(а.X, б.X), 0, Mathf.Min(а.Z, б.Z)), new(Mathf.Max(а.X, б.X), 0, Mathf.Max(а.Z, б.Z)));
+                открыто |= 1 << с;
                 foreach (int бок in new[] { -1, 1 })
-                {
-                    Стена(вперёд * П + вбок * (П * бок), вперёд * (Ш / 2) + вбок * (П * бок), вбок * -бок);
                     if (Коридор.Дверь(к.x, к.z, с, бок < 0 ? 1 : 2))
                         Дверь(клетка, вперёд * (П + угол / 2) + вбок * (П * бок), вбок * -бок);
-                }
             }
             else
             {
-                Стена(вперёд * П - вбок * П, вперёд * П + вбок * П, -вперёд);
                 var поперёк = new Vector3(Mathf.Abs(вбок.X) * Коридор.ШИРИНА + Mathf.Abs(вперёд.X) * угол, В,
                                           Mathf.Abs(вбок.Z) * Коридор.ШИРИНА + Mathf.Abs(вперёд.Z) * угол);
                 твёрдо.Add((поперёк, вперёд * (П + угол / 2) + Vector3.Up * (В / 2)));
@@ -167,13 +217,15 @@ public partial class Коридор3D : Место3D
                     Повесить(узел, вперёд * П, -вперёд, -вбок);
             }
         }
-        узел.AddChild(клетка.потолок = new MeshInstance3D { Mesh = потолок.Commit(), MaterialOverride = _потолок });
-        foreach (var (что, м) in new[] { (стены, _обои), (плинтус, _плинтус), (пол, _пол) })
-            узел.AddChild(new MeshInstance3D { Mesh = что.Commit(), MaterialOverride = м });
+        var л = Листы(открыто);
+        узел.AddChild(клетка.потолок = new MeshInstance3D { Mesh = л.потолок, MaterialOverride = _потолок });
+        foreach (var (меш, м) in new[] { (л.стены, _обои), (л.плинтус, _плинтус), (л.пол, _пол) })
+            узел.AddChild(new MeshInstance3D { Mesh = меш, MaterialOverride = м });
         Твердь(узел, Поверхность.БЕТОН, твёрдо.ToArray());
         _клетки[к] = клетка;
         if (_темно || _гаснет >= 0)
             Гореть(клетка, false);
+        Куски.Отметить(т, "клетка коридора");
     }
 
     private static void Лист(SurfaceTool куда, Vector3 а, Vector3 б, Vector3 в, Vector3 г, Vector3 лицо)
@@ -193,10 +245,10 @@ public partial class Коридор3D : Место3D
     {
         var у = new Node3D { Position = где, Rotation = new(0, Mathf.Atan2(лицо.X, лицо.Z), 0) };
         клетка.узел.AddChild(у);
-        Брус(new(0.86f, 2.0f, 0.01f), new(0, 1.0f, 0.006f), _кладка, у);
+        Общий(new(0.86f, 2.0f, 0.01f), new(0, 1.0f, 0.006f), _кладка, у);
         foreach (int с in new[] { -1, 1 })
-            Брус(new(0.08f, 2.1f, 0.09f), new(с * 0.48f, 1.05f, 0.03f), _косяк, у);
-        Брус(new(1.04f, 0.08f, 0.09f), new(0, 2.08f, 0.03f), _косяк, у);
+            Общий(new(0.08f, 2.1f, 0.09f), new(с * 0.48f, 1.05f, 0.03f), _косяк, у);
+        Общий(new(1.04f, 0.08f, 0.09f), new(0, 2.08f, 0.03f), _косяк, у);
         var петля = new Node3D { Position = new(-0.44f, 0, 0.045f) };
         у.AddChild(петля);
         if (_дверь?.Instantiate() is Node3D м)
@@ -208,10 +260,10 @@ public partial class Коридор3D : Место3D
             петля.AddChild(м);
         }
         else
-            Брус(new(0.88f, 2.02f, 0.05f), new(0.44f, 1.02f, 0), _косяк, петля);
+            Общий(new(0.88f, 2.02f, 0.05f), new(0.44f, 1.02f, 0), _косяк, петля);
         петля.AddChild(new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = 0.021f, BottomRadius = 0.021f, Height = 0.02f, RadialSegments = 10, Rings = 0 },
+            Mesh = _глазок_меш ??= new CylinderMesh { TopRadius = 0.021f, BottomRadius = 0.021f, Height = 0.02f, RadialSegments = 10, Rings = 0 },
             Position = new(0.44f, 1.5f, 0.034f), RotationDegrees = new(90, 0, 0), MaterialOverride = _глазок,
         });
         петля.AddChild(new Label3D
@@ -405,11 +457,11 @@ public partial class Коридор3D : Место3D
         Глаз_кадр(dt, герой);
         var от = герой.GlobalPosition - GlobalPosition;
         var тут = Коридор.Клетка(от.X, от.Z);
-        if (_был.Add(тут) || _клетки.Count == 0)
+        _был.Add(тут);
+        if (_очередь_от != тут)
             Обставить(тут);
-        else if (!_клетки.ContainsKey((тут.x + ВИДНО, тут.z)) || !_клетки.ContainsKey((тут.x - ВИДНО, тут.z))
-                 || !_клетки.ContainsKey((тут.x, тут.z + ВИДНО)) || !_клетки.ContainsKey((тут.x, тут.z - ВИДНО)))
-            Обставить(тут);
+        else if (_ждут.Count > 0)
+            Следующая();
         if (_ключ is null && !_снят && _гаснет < 0 && _был.Count >= Коридор.ОБОЙТИ)
             Повесить_где_нибудь(тут);
         До_ключа = Ключ is not null && IsInstanceValid(_ключ_вещь)
