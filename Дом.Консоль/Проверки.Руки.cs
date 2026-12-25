@@ -258,6 +258,12 @@ public static partial class Проверки
             string ан = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Аниматор.cs")).Replace("\r\n", "\n");
             if (!System.Text.RegularExpressions.Regex.IsMatch(узел, @"(?m)^\s*_герой\.аниматор\.Разово\(new Движение\(Анимация\.Unequip, было\.ассет\), Убрано_из_руки\);"))
                 плохо.Add("руки: «убрать» без дела по концу — предмет на кадр встаёт в руку, когда рука уже в покое");
+            // чем ломают — в руке, пока ломают: умелый открывает без сценки, и руки были пусты (25.12)
+            if (!узел.Contains("Анимации.Ломать(_инструменты.все[инструмент]),\n                                в_руках: инструмент,", StringComparison.Ordinal))
+                плохо.Add("руки: у замка в чужом месте инструмент остаётся в кармане");
+            foreach (string файл in Directory.GetFiles(Path.Combine(Пути.Корень, "Дом.Годот"), "ДомУзел*.cs").OrderBy(ф => ф, StringComparer.Ordinal))
+                foreach (System.Text.RegularExpressions.Match м in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(файл), @"\}, мини: МиниИгра\.ВЗЛОМ,(?! инструмент: чем)"))
+                    плохо.Add($"руки: {Path.GetFileName(файл)} ломает замок и не говорит, чем, — рука пуста");
             int у = узел.IndexOf("    private void Убрано_из_руки()\n", StringComparison.Ordinal);
             int у_до = у < 0 ? -1 : узел.IndexOf("\n    }\n", у, StringComparison.Ordinal);
             if (у < 0 || у_до < 0
