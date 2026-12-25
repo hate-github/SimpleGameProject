@@ -226,15 +226,17 @@ public static partial class Проверки
             var без = Строки(Regex.Match(конвейер, @"^БЕЗ_ПОВОРОТА = \(([^)]*)\)", RegexOptions.Multiline).Groups[1].Value);
             if (!без.SequenceEqual(Расстановка.БЕЗ_ПОВОРОТА))
                 Не($"без поворота: у конвейера [{string.Join(", ", без)}], у игры [{string.Join(", ", Расстановка.БЕЗ_ПОВОРОТА)}]");
-            // свой рыск без файла — тот же, что даёт мир
-            var свой = Regex.Matches(Regex.Match(конвейер, @"^СВОЙ_РЫСК = \{([^}]*)\}", RegexOptions.Multiline).Groups[1].Value,
+            // без файла к рыску гнезда прибавлено то же, что в мире: в двушке гнездо кровати уже повёрнуто
+            var свой = Regex.Matches(Regex.Match(конвейер, @"^К_ГНЕЗДУ = \{([^}]*)\}", RegexOptions.Multiline).Groups[1].Value,
                                      @"'([^']+)':\s*([0-9.]+)")
                 .ToDictionary(м => м.Groups[1].Value, м => float.Parse(м.Groups[2].Value, CultureInfo.InvariantCulture), StringComparer.Ordinal);
             foreach (var (ключ, рыск) in new[] { ("матрас", 90f) })
                 if (!свой.TryGetValue(ключ, out var у) || у != рыск)
-                    Не($"{ключ}: без файла мир даёт рыск {рыск}°, а конвейер ставит в blend {(свой.TryGetValue(ключ, out var у2) ? у2 + "°" : "свой")}");
+                    Не($"{ключ}: без файла мир прибавляет к гнезду {рыск}°, а конвейер — {(свой.TryGetValue(ключ, out var у2) ? у2 + "°" : "ничего")}");
             foreach (var лишний in свой.Keys.Where(к => к != "матрас"))
-                Не($"конвейер даёт свой рыск «{лишний}», а мир — нет");
+                Не($"конвейер доворачивает «{лишний}», а мир — нет");
+            if (!конвейер.Contains("рыск = рыск_норм(рыск + К_ГНЕЗДУ.get(ключ, 0.0))", StringComparison.Ordinal))
+                Не("кровать в blend — не по гнезду: в двушке автор видит её поперёк, а в игре она вдоль");
             // рыск плиты без файла — по заготовке, как `Мир.Плита_место`
             foreach (var (кв, рыск) in new[] { ("ближняя", "180.0"), ("дальняя", "0.0") })
                 if (!Regex.IsMatch(конвейер, "'" + кв + @"':\s*\{[^}]*'плита':\s*\([^\n]*, " + Regex.Escape(рыск) + @"\),", RegexOptions.Singleline))
