@@ -46,7 +46,7 @@ public partial class Мир
     }
 
     /// <summary>Написанное: буквы сеткой, серединой в нуле, лицом к +Z; рост — прописной буквы, в метрах.</summary>
-    private static MeshInstance3D Написать(string текст, Писано чем, string цвет, float рост, float ширина = 0, Font? буквами = null)
+    internal static MeshInstance3D Написать(string текст, Писано чем, string цвет, float рост, float ширина = 0, Font? буквами = null)
     {
         const int КЕГЛЬ = 48;
         float точка = рост / (Почерк.ПРОПИСНАЯ * КЕГЛЬ);

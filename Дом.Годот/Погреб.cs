@@ -181,18 +181,13 @@ public partial class Погреб : Хранилище
 
         // номер квартиры — краской на двери, лицом в проход
         if (кладовая is not null)
-            _петля.AddChild(new Label3D
-            {
-                Name = "номер_погреба",
-                Text = номер.ToString(CultureInfo.InvariantCulture),
-                FontSize = 64,
-                PixelSize = 0.0025f,
-                Modulate = new Color("#cfc6b0"),
-                Position = new Vector3(ПРОЁМ / 2, 1.5f, -0.006f),
-                RotationDegrees = new Vector3(0, 180, 0),
-                DoubleSided = false,
-                Shaded = false,
-            });
+        {
+            var цифры = Мир.Написать(номер.ToString(CultureInfo.InvariantCulture), global::Дом.Экран.Писано.КРАСКА, "#b9ae95", 0.17f);
+            цифры.Name = "номер_погреба";
+            цифры.Position = new Vector3(ПРОЁМ / 2, 1.5f, -0.006f);
+            цифры.RotationDegrees = new Vector3(0, 180, номер % 7 - 3);        // от руки — ровно не бывает
+            _петля.AddChild(цифры);
+        }
         _звук_двери = Звук("дверь_открыть", new Vector3(0, 1.0f, ПЕРЁД), -4f, 2f);
     }
 

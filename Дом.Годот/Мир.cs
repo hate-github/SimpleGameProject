@@ -296,6 +296,7 @@ public partial class Мир : Node3D
         Выход();
         Доска_объявлений();
         Поставить_погреба(h);
+        Подвал_обжить();                        // `Мир.Подвал.cs`
         Ячейка(своя);                           // `Мир.Ячейка.cs`
         Лампы();
         Подъезд_обжить();
@@ -354,9 +355,10 @@ public partial class Мир : Node3D
             var л = new OmniLight3D
             {
                 Position = где.Origin,
-                LightColor = new Color(подвал ? "#ffd49a" : "#ffdca8"),
-                LightEnergy = подвал ? 1.0f : 1.1f,
-                OmniRange = подвал ? 7.5f : 9.0f,
+                LightColor = new Color(подвал ? "#ffeed8" : "#ffdca8"),   // в подвале рыжину даёт и картинка
+                LightEnergy = подвал ? 1.5f : 1.1f,
+                OmniRange = подвал ? 6.2f : 9.0f,
+                OmniAttenuation = подвал ? 1.5f : 1f,          // между лампами темнеет
                 LightCullMask = uint.MaxValue & ~СЛОЙ_ВИДА_КВАРТИРЫ,   // не сквозь стены квартиры
                 Name = имя,
             };
