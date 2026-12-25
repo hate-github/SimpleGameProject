@@ -91,6 +91,7 @@ public partial class Мир
         _ячейка_дверца.AddChild(new Label3D
         {
             Text = своя.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Font = Стиль.Буквы,
             FontSize = 128,
             PixelSize = 0.0016f,
             Modulate = new Color("#cfc6b0"),

@@ -992,6 +992,7 @@ public partial class Мир : Node3D
         _подпись_выхода = new Label3D
         {
             Text = "во двор",
+            Font = Стиль.Буквы,
             FontSize = 64,
             PixelSize = 0.0032f,
             Modulate = new Color("#b8b0a0"),

@@ -251,6 +251,7 @@ public partial class Мир
         => AddChild(new Label3D
         {
             Text = текст,
+            Font = Стиль.Буквы,
             Position = где,
             FontSize = 64,
             PixelSize = 0.006f,

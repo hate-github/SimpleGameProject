@@ -177,13 +177,14 @@ public partial class Мир
             Меш(Материал(new Color("#24427c"), 0.5f), new Vector3(1.7f, 0.3f, 0.03f), Ф(0, 2.54f, 0.02f));
         }
         const int КЕГЛЬ = 72;
-        float строка = ThemeDB.FallbackFont.GetStringSize(д.вывеска, HorizontalAlignment.Left, -1, КЕГЛЬ).X;
+        float строка = Стиль.Буквы.GetStringSize(д.вывеска, HorizontalAlignment.Left, -1, КЕГЛЬ).X;
         float рост = на_козырьке ? Фасады.БУКВЫ_ВЕРХ - Фасады.БУКВЫ_НИЗ - 0.08f : 0.18f;
         float ширина = на_козырьке ? Фасады.КРЫЛЬЦО_Ш - 0.4f : 1.5f;
         AddChild(new Label3D
         {
             Name = "вывеска_" + д.id,
             Text = д.вывеска,
+            Font = Стиль.Буквы,
             FontSize = КЕГЛЬ,
             OutlineSize = 0,
             PixelSize = Math.Min(рост / (КЕГЛЬ * 0.72f), ширина / строка),

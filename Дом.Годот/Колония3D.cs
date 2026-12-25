@@ -162,7 +162,7 @@ public partial class Колония3D : Место3D
     {
         var н = new Label3D
         {
-            Text = что, FontSize = 64, PixelSize = размер / 64f, Position = где, RotationDegrees = new(0, рыск, 0),
+            Text = что, Font = Стиль.Буквы, FontSize = 64, PixelSize = размер / 64f, Position = где, RotationDegrees = new(0, рыск, 0),
             Modulate = new Color(цвет), OutlineSize = 0, DoubleSided = false, Shaded = true,
         };
         (куда ?? this).AddChild(н);

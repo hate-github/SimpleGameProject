@@ -58,7 +58,7 @@ public partial class Мир
                     {
                         Name = $"цифра_{номер}",
                         Text = номер.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        FontSize = 160, OutlineSize = 0, PixelSize = рост / (160 * 0.72f),
+                        Font = Стиль.Буквы, FontSize = 160, OutlineSize = 0, PixelSize = рост / (160 * 0.72f),
                         Modulate = new Color("#a9a294"), Shaded = false,
                         Position = Т(0, цy, 0.03f),
                     });
@@ -183,7 +183,7 @@ public partial class Мир
             });
         опора.AddChild(new Label3D
         {
-            Text = "ДОСКА ПОЧЁТА", FontSize = 72, OutlineSize = 0, PixelSize = 0.0036f,
+            Text = "ДОСКА ПОЧЁТА", Font = Стиль.Буквы, FontSize = 72, OutlineSize = 0, PixelSize = 0.0036f,
             Modulate = new Color("#e2cf9a"), Shaded = false, Position = new Vector3(0, 2.6f, 0.06f),
         });
     }
@@ -203,7 +203,7 @@ public partial class Мир
             bool висит = i == Завод.СОРВАЛАСЬ;
             опора.AddChild(new Label3D
             {
-                Text = Завод.ЛОЗУНГ[i].ToString(), FontSize = КЕГЛЬ, OutlineSize = 0, PixelSize = 0.86f * рост / (КЕГЛЬ * 0.72f),
+                Text = Завод.ЛОЗУНГ[i].ToString(), Font = Стиль.Буквы, FontSize = КЕГЛЬ, OutlineSize = 0, PixelSize = 0.86f * рост / (КЕГЛЬ * 0.72f),
                 Modulate = new Color("#a83428"), Shaded = false, DoubleSided = true,
                 Position = new Vector3((i - (Завод.ЛОЗУНГ.Length - 1) / 2f) * шаг, (Завод.ЛОЗУНГ_ВЕРХ + Завод.ЛОЗУНГ_НИЗ) / 2 - (висит ? 0.25f : 0f), 0.06f),
                 RotationDegrees = new Vector3(0, 0, висит ? Завод.СОРВАЛАСЬ_НА : 0),

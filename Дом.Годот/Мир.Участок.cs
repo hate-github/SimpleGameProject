@@ -175,7 +175,7 @@ public partial class Мир
     private void Участок_стены(Func<float, float, float, Vector3> О)
     {
         const float ш = Отделение.Ш, г = Отделение.Г;
-        Панели(О, Отделение.ПАНЕЛЬ_В, new Color("#a9c6cf"), new Color("#22303a"), new[]
+        Панели(О, Отделение.ПАНЕЛЬ_В, МАСЛО_СИНЕЕ, new Color("#22303a"), new[]
         {
             (true, -ш, -2.6f, -г, 1f),         // камера
             (true, -2.4f, ш, -г, 1f),
@@ -189,9 +189,15 @@ public partial class Мир
         });
     }
 
+    /// <summary>Масло по штукатурке (`конвейер/масло_кодом.py`): трещины и сколы до побелки, на 2.7 м стены.
+    /// Цвет — в самой картинке: перекрасить её множителем значит перекрасить и сколы.</summary>
+    private const string МАСЛО_СИНЕЕ = "oil_blue", МАСЛО_БИРЮЗА = "oil_teal", МАСЛО_ОХРА = "oil_ochre";
+    private const float МАСЛО_МЕТРОВ = 2.7f;
+    private static StandardMaterial3D Масло(string краска) => Триплан($"res://модели/дом/отделка/{краска}.jpg", МАСЛО_МЕТРОВ, 0.62f);
+
     /// <summary>Стены крашены маслом до высоты `верх`, выше побелка, между ними — черта.
     /// Стена: вдоль X ли, от и до, где её лицо и куда смотрит (+1 или −1).</summary>
-    private void Панели(Func<float, float, float, Vector3> О, float верх, Color краска, Color черта,
+    private void Панели(Func<float, float, float, Vector3> О, float верх, string краска, Color черта,
                         (bool вдоль_x, float от, float до, float лицо, float куда)[] стены)
     {
         const float Т = 0.008f, ЧЕРТА = 0.035f;
@@ -203,9 +209,7 @@ public partial class Мир
             низ.Add((Р(верх), Где(верх / 2)));
             полосы.Add((Р(ЧЕРТА), Где(верх + ЧЕРТА / 2)));
         }
-        var масло = Триплан("res://модели/мебель/panel_panel_paint.jpg", 0.9f, 0.55f);
-        масло.AlbedoColor = краска;
-        Слить(масло, низ);
+        Слить(Масло(краска), низ);
         Слить(Материал(черта, 0.7f), полосы);
     }
 
@@ -213,8 +217,8 @@ public partial class Мир
     private void Надпись(string текст, Vector3 где, float рыск, float рост, Color цвет)
         => AddChild(new Label3D
         {
-            Text = текст, FontSize = 72, PixelSize = рост / (72 * 0.72f), OutlineSize = 0, Modulate = цвет,
-            Position = где, RotationDegrees = new Vector3(0, рыск, 0), Shaded = false, DoubleSided = false,
+            Text = текст, Font = Стиль.Буквы, FontSize = 72, PixelSize = рост / (72 * 0.72f), OutlineSize = 0, Modulate = цвет,
+            Position = где, RotationDegrees = new Vector3(0, рыск, 0), Shaded = true, DoubleSided = false,
         });
 
     /// <summary>Надписи, стенд, зарубки — и папка на столе: на них смотрят.</summary>

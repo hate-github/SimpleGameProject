@@ -94,7 +94,7 @@ public partial class Поле3D : Место3D
         Брус(new(0.45f, 0.08f, 2.4f), где + new Vector3(0.45f, 0.48f, 0), Краска("#6b4d36"));
         AddChild(new Label3D
         {
-            Text = "ул. Заречная", FontSize = 64, PixelSize = 0.0042f, Position = где + new Vector3(-1.17f, 2.4f, 0), RotationDegrees = new(0, -90, 0),
+            Text = "ул. Заречная", Font = Стиль.Буквы, FontSize = 64, PixelSize = 0.0042f, Position = где + new Vector3(-1.17f, 2.4f, 0), RotationDegrees = new(0, -90, 0),
             Modulate = new Color("#e8e2cf"), OutlineSize = 0, DoubleSided = false,
         });
     }

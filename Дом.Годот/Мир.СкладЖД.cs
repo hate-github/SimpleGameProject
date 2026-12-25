@@ -104,7 +104,7 @@ public partial class Мир
         AddChild(new Label3D
         {
             Name = "вывеска_склада",
-            Text = д.вывеска, FontSize = КЕГЛЬ, OutlineSize = 0, PixelSize = 0.62f / (КЕГЛЬ * 0.72f),
+            Text = д.вывеска, Font = Стиль.Буквы, FontSize = КЕГЛЬ, OutlineSize = 0, PixelSize = 0.62f / (КЕГЛЬ * 0.72f),
             Modulate = new Color("#b6b1a3"), Shaded = true, Position = О(7f, 4.78f, СкладЖД.СТЕНА + 0.012f),
         });
 

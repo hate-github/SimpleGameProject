@@ -307,6 +307,7 @@ public partial class Мир
         {
             Name = "надпись_магазина",
             Text = текст,
+            Font = Стиль.Буквы,
             Transform = new Transform3D(т.Basis.Orthonormalized(), т.Origin),
             Modulate = new Color(цвет),
             FontSize = КЕГЛЬ,

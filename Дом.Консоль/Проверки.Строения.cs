@@ -564,7 +564,7 @@ public static partial class Проверки
                 плохо.Add("сторож: соседний подъезд — кирпичом школы, а не фасадом нашего дома");
             if (!построить_здание.Contains("string надпись = (к.табличка ?? к.имя).ToUpperInvariant();", StringComparison.Ordinal))
                 плохо.Add("сторож: над дверью — имя комнаты, а не табличка: у квартир пепелища слова героя вместо номера");
-            if (!Regex.IsMatch(построить_здание, @"while \(кегль > 12 && \(ThemeDB\.FallbackFont\.GetStringSize\(длинное[^;]*\|\|\s*ThemeDB\.FallbackFont\.GetMultilineStringSize\(надпись, HorizontalAlignment\.Left, 176, кегль\)\.Y > 70\)\)\s*кегль--;"))
+            if (!Regex.IsMatch(построить_здание, @"while \(кегль > 12 && \(Стиль\.Буквы\.GetStringSize\(длинное[^;]*\|\|\s*Стиль\.Буквы\.GetMultilineStringSize\(надпись, HorizontalAlignment\.Left, 176, кегль\)\.Y > 70\)\)\s*кегль--;"))
                 плохо.Add("сторож: кегль таблички — не по высоте: длинное имя вылезает за табличку");
         }
 

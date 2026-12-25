@@ -227,6 +227,7 @@ public partial class Мир
         AddChild(new Label3D
         {
             Text = "УБЕЖИЩЕ № 14",
+            Font = Стиль.Буквы,
             FontSize = 72,
             PixelSize = 0.004f,
             Modulate = new Color("#c8c0a0"),

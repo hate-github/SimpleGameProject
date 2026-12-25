@@ -95,6 +95,18 @@ public static partial class Проверки
                  })
             if (!где.Contains(что, StringComparison.Ordinal))
                 плохо.Add($"почерк: {беда}");
+        // слова на стенах, щитах и дверях мест — своим трафаретом: экранный шрифт выдаёт картонку
+        foreach (string путь in Directory.GetFiles(Path.Combine(Пути.Корень, "Дом.Годот"), "Мир*.cs").Append(Path.Combine(Пути.Корень, "Дом.Годот", "Колония3D.cs")).Append(Path.Combine(Пути.Корень, "Дом.Годот", "Поле3D.cs")))
+        {
+            string имя = Path.GetFileName(путь), код = File.ReadAllText(путь).Replace("\r\n", "\n");
+            if (имя is "Мир.ДвериСоседей.cs" or "Мир.Стены.cs")               // цифра на жестянке; листок календаря — печать
+                continue;
+            foreach (System.Text.RegularExpressions.Match м in System.Text.RegularExpressions.Regex.Matches(код, @"new Label3D\s*\{(.*?)\n\s*\}", System.Text.RegularExpressions.RegexOptions.Singleline))
+                if (!м.Groups[1].Value.Contains("Font = Стиль.", StringComparison.Ordinal))
+                    плохо.Add($"надпись экранным шрифтом: {имя}, строка {код[..м.Index].Count(б => б == '\n') + 1}");
+            if (код.Contains("ThemeDB.FallbackFont", StringComparison.Ordinal))
+                плохо.Add($"надпись меряется чужим шрифтом: {имя}");
+        }
         if (!File.Exists(Path.Combine(Пути.Корень, "Дом.Годот", "модели", "дом", "отделка", "notepaper.jpg")))
             плохо.Add("нет картинки листка (`конвейер/почерк_кодом.py`)");
         w($"  на дверях {на_дверях.Count} текстов, самые мелкие буквы {мелкое * 1000:0} мм; на стенах {на_стенах.Count}");

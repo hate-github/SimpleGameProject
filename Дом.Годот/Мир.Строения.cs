@@ -262,12 +262,13 @@ public partial class Мир
             string надпись = (к.табличка ?? к.имя).ToUpperInvariant();
             string длинное = надпись.Split(' ').OrderByDescending(x => x.Length).First();
             int кегль = 36;
-            while (кегль > 12 && (ThemeDB.FallbackFont.GetStringSize(длинное, HorizontalAlignment.Left, -1, кегль).X > 176
-                   || ThemeDB.FallbackFont.GetMultilineStringSize(надпись, HorizontalAlignment.Left, 176, кегль).Y > 70))
+            while (кегль > 12 && (Стиль.Буквы.GetStringSize(длинное, HorizontalAlignment.Left, -1, кегль).X > 176
+                   || Стиль.Буквы.GetMultilineStringSize(надпись, HorizontalAlignment.Left, 176, кегль).Y > 70))
                 кегль--;
             AddChild(new Label3D
             {
                 Text = надпись,
+                Font = Стиль.Буквы,
                 FontSize = кегль,
                 OutlineSize = 0,
                 PixelSize = 0.003f,
