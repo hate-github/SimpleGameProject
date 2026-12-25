@@ -46,6 +46,7 @@ public partial class Мир
     // по числу на чужих полках, и блюдам с доставкой там не место.
     private static readonly (string путь, string меш, float размер, float поворот, float шаг, int вглубь)[] ЕДА_КОДОМ =
     {
+        ("res://модели/еда/sausage.fbx", "full fresh", 0.24f, 0, 0.27f, 1),
         ("res://модели/еда/carrot.fbx", "1 kg fresh", 0.2f, 0, 0.26f, 1),
         ("res://модели/еда/beet.fbx", "1 kg fresh", 0.2f, 0, 0.26f, 1),
         ("res://модели/еда/cabbage.fbx", "whole fresh", 0.18f, 0, 0.26f, 1),

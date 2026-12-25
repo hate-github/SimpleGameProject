@@ -72,12 +72,14 @@ public static class МоделиАвтора
     /// <summary>
     /// Узел с мешем, стоящим «как в мире»: Z-вверх модели → Y-вверх,
     /// середина над началом координат, низ на нуле, большая сторона —
-    /// <paramref name="размер"/>.
+    /// <paramref name="размер"/>. <paramref name="целая"/> — рамка целой вещи: початую мерят
+    /// по ней, иначе огрызок колбасы вырастает в палку.
     /// </summary>
-    public static Node3D Узел(Найдено н, float размер)
+    public static Node3D Узел(Найдено н, float размер, Aabb? целая = null)
     {
         var р = н.рамка;
-        float больше = Math.Max(р.Size.X, Math.Max(р.Size.Y, р.Size.Z));
+        var по = целая ?? р;
+        float больше = Math.Max(по.Size.X, Math.Max(по.Size.Y, по.Size.Z));
         float масштаб = больше > 1e-6f ? размер / больше : 1f;
         var середина = р.GetCenter();
         var узел = new Node3D { RotationDegrees = new Vector3(-90, 0, 0), Scale = Vector3.One * масштаб };
