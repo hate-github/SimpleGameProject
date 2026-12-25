@@ -1054,7 +1054,10 @@ public partial class Мир
                 break;
             case "диван":
             {
-                var ткань = Материал(new Color(new[] { "#6a4238", "#4c5a48", "#5a5068" }[ж.Next(3)]), 1f);
+                int обивка = ж.Next(3);
+                if (Модель_города(куда, "садовая/Sofa" + "ABC"[обивка], null, 0f))
+                    break;
+                var ткань = Материал(new Color(new[] { "#6a4238", "#4c5a48", "#5a5068" }[обивка]), 1f);
                 Б(ткань, ш, 0.42f, г - 0.05f, 0, 0.21f, 0);
                 Б(ткань, ш, вы - 0.36f, 0.2f, 0, (вы + 0.36f) / 2, зад + 0.1f);
                 foreach (float к in new[] { -1f, 1f })
@@ -1062,6 +1065,8 @@ public partial class Мир
                 Б(Материал(new Color("#93806a"), 1f), 0.4f, 0.12f, 0.38f, -ш / 2 + 0.38f, 0.47f, 0.08f);
                 break;
             }
+            case "телевизор" when Модель_города(куда, "садовая/TvSet", null, 0f):
+                break;
             case "телевизор":
                 Корпус(дерево, -ш / 2, ш / 2, 0, 0.5f, 1);
                 Б(Г_краска(Г_ПРИХОЖАЯ + "varnish", 0.9f), ш - 0.08f, вы - 0.5f, г - 0.06f, 0, (вы + 0.5f) / 2, 0);
@@ -1097,13 +1102,13 @@ public partial class Мир
     }
 
     /// <summary>Модель внутрь узла вещи: низом на пол, серединой рамки в середину.</summary>
-    private void Модель_города(Node3D куда, string файл, Vector3? вписать, float рыск)
+    private bool Модель_города(Node3D куда, string файл, Vector3? вписать, float рыск)
     {
         string путь = "res://модели/" + файл + ".glb";
         if (!ResourceLoader.Exists(путь) || GD.Load<PackedScene>(путь)?.Instantiate() is not Node3D сцена)
         {
             GD.PrintErr($"нет модели {путь}");
-            return;
+            return false;
         }
         var р = Рамка_сцены(сцена);
         var держатель = new Node3D { RotationDegrees = new Vector3(0, рыск, 0) };
@@ -1112,6 +1117,7 @@ public partial class Мир
         куда.AddChild(держатель);
         держатель.AddChild(сцена);
         сцена.Position = new Vector3(-р.GetCenter().X, -р.Position.Y, -р.GetCenter().Z);
+        return true;
     }
 
     /// <summary>По мелочам видно, кто жил: ковёр на полу, ремонт с вёдрами, коробки переезда, банки запасливых.</summary>
