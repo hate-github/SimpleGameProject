@@ -14,27 +14,24 @@ public partial class Мир
     /// <summary>Ячейка под прицелом; ключ вещи — «ячейка» (`Сценарий.Ключ_предмета`).</summary>
     public Предмет? Ячейка_предмет { get; private set; }
     public Ниша? Ячейка_ниша { get; private set; }
+    public bool Ячейка_открыта { get; private set; }
     private Node3D? _ячейка_дверца, _ячейка_замок;
+    private Tween? _ячейка_ход;
 
-    /// <summary>Отпереть и распахнуть — или притворить и повесить замок обратно.
-    /// `сразу` — без хода: очнулся дома, а ячейка — как до него.</summary>
-    public void Ячейка_открыть(bool да, bool сразу = false)
+    /// <summary>Отпереть и распахнуть — или притворить и повесить замок обратно.</summary>
+    public void Ячейка_открыть(bool да)
     {
         if (_ячейка_дверца is not { } дверца || _ячейка_замок is not { } замок)
             return;
+        Ячейка_открыта = да;
         замок.Visible = !да;
-        if (сразу)
-        {
-            дверца.Rotation = new(0, да ? -Mathf.DegToRad(118) : 0f, 0);
-            Ячейка_ниша!.Показать(да);
-            return;
-        }
         if (да)
-            Ячейка_ниша!.Показать(true);
-        var т = CreateTween().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+            Ячейка_ниша!.Visible = true;
+        _ячейка_ход?.Kill();                // передумал на полпути: прежний ход дверцу не тянет
+        var т = _ячейка_ход = CreateTween().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         т.TweenProperty(дверца, "rotation:y", да ? -Mathf.DegToRad(118) : 0.0, да ? 1.3 : 0.7);
         if (!да)
-            т.TweenCallback(Callable.From(() => Ячейка_ниша?.Показать(false)));
+            т.TweenCallback(Callable.From(() => { if (Ячейка_ниша is { } н) н.Visible = false; }));
     }
 
     /// <summary>Стена в файле дома стоит на столько впереди гнезда: сетка здания
@@ -47,6 +44,8 @@ public partial class Мир
     {
         Ячейка_предмет = null;
         Ячейка_ниша = null;
+        Ячейка_открыта = false;
+        _ячейка_ход?.Kill();
         _ячейка_дверца = _ячейка_замок = null;
         if (_дом?.Гнездо("ячейка_героя") is not Transform3D где)
         {

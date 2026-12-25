@@ -56,7 +56,7 @@ public partial class ДомУзел
         var где = _герой.GlobalPosition;
         string место = _в_зале ? "зал"
             : _место is not null ? "место: " + _место.GetType().Name
-            : _ячейка != У_ячейки.НЕТ ? "ячейка"
+            : _замерло ? "мир стоит"
             : _в_логове ? "логово"
             : Где_герой();
         var взгляд = _герой.глаза.GlobalRotationDegrees;

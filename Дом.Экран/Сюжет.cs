@@ -31,8 +31,6 @@ public static class Сюжет
     public const string ЗА_МИРОМ = ПРИСТАВКА + "был";
     /// <summary>Взял ключ рукой — отняли: второй раз догадается о кармане.</summary>
     public const string ОТНЯЛИ = ПРИСТАВКА + "отняли";
-    /// <summary>Открыл ячейку и увидел рубильник.</summary>
-    public const string РУБИЛЬНИК = ПРИСТАВКА + "открывал";
 
     /// <summary>Был в колонии и слышал, что это такое.</summary>
     public const string ПРАВДА = ПРИСТАВКА + "правда";

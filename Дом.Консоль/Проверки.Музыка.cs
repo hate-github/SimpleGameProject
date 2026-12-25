@@ -280,7 +280,7 @@ public static partial class Проверки
         if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Колесо.cs"))
                  .Contains("Музыка.Тревога(_на_экране?.вопрос, _час_радио)", StringComparison.Ordinal))
             плохо.Add("музыка: музыкант не знает, что ломятся в дверь, — тревоги нет");
-        if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Колесо.cs")).Contains("               _ждём_дом || _в_зале || _место is not null || _ячейка != У_ячейки.НЕТ,", StringComparison.Ordinal))
+        if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Колесо.cs")).Contains("               _ждём_дом || _в_зале || _место is not null || _замерло,", StringComparison.Ordinal))
             плохо.Add("музыка: музыкант не знает, что жизнь кончилась, — играет над разбором");
         if (!Узел("ДомУзел.Колесо.cs").Contains("_мир.Чужое_место(_герой.GlobalPosition) : ЧужоеМесто.НЕТ,", StringComparison.Ordinal))
             плохо.Add("музыка: музыкант не знает, что герой в чужом месте");

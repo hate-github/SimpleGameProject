@@ -16,13 +16,13 @@ public sealed class ЗаМиром
     public const string ФАЙЛ = "за_миром.json";
 
     public static readonly IReadOnlySet<string> ДЕЛА = new HashSet<string>(StringComparer.Ordinal)
-        { "свет", "глазки", "гаснет", "потолок", "бежать", "темно", "открыть", "голос", "закрыть", "спросил", "дёрнуть", "окно", "кивок", "чернота" };
+        { "свет", "глазки", "гаснет", "потолок", "бежать", "темно", "окно", "кивок", "чернота" };
     public static readonly IReadOnlySet<string> СОБЫТИЯ = new HashSet<string>(StringComparer.Ordinal) { "добежал", "двор" };
     public static readonly IReadOnlySet<string> МЕТКИ = new HashSet<string>(StringComparer.Ordinal)
-        { "был", "провалился", "ключ", "слышал", "открывал", "спросил" };
+        { "был", "провалился", "ключ", "слышал" };
 
     /// <summary>Сцены файла: шаги по порядку.</summary>
-    public static readonly IReadOnlyList<string> СЦЕНЫ = new[] { "коридор", "эй", "ключ_в_руку", "ячейка", "замерло" };
+    public static readonly IReadOnlyList<string> СЦЕНЫ = new[] { "коридор", "эй", "ключ_в_руку", "замерло" };
 
     private static readonly СловаШагов СЛОВА = new(ФАЙЛ, ДЕЛА, СОБЫТИЯ, МЕТКИ);
 
