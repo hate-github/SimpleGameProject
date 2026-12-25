@@ -33,8 +33,34 @@ public partial class ЧашаUI : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_плашка);
         AddChild(_рисунок);
-        _рисунок.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
     }
+
+    /// <summary>
+    /// Прогреть в темноте: первое наведение собирало шейдер корки и рисовало буквы трёх кеглей —
+    /// три кадра по 25–50 мс (F2 № 31). По меню в кадр, почти прозрачным: движок рисует всё,
+    /// чья плотность больше 0.007. Прогрето — false.
+    /// </summary>
+    public bool Прогреть(IReadOnlyList<МенюЧаши> все, string клавиша)
+    {
+        if (_грели_при != Мера)
+            (_грели_при, _прогрето, Греть) = (Мера, 0, true);       // окно другого размера — буквы других кеглей
+        if (_прогрето >= все.Count * 2)
+        {
+            if (Греть)
+                (_меню, _чья, _видно, Греть) = (null, "", 0f, false);
+            return false;
+        }
+        // каждое — два кадра: нарисовать и показать
+        (_меню, _клавиша, _чья) = (все[_прогрето++ / 2], клавиша, "");
+        Поставить(_меню, Size / 2, 0.012f, 0f, сразу: true);
+        return true;
+    }
+
+    private int _прогрето;
+    private float _грели_при;
+
+    /// <summary>Меню ещё не рисовались ни разу.</summary>
+    public bool Греть { get; private set; } = true;
 
     /// <summary>Кадр. Меню — null: чаши под прицелом нет, гаснет то, что было. <paramref name="над"/> —
     /// куда на экране приходится край чаши; <paramref name="клавиша"/> — чем бросить, пусто — нечем.</summary>
@@ -63,20 +89,32 @@ public partial class ЧашаUI : Control
             _плашка.Visible = _рисунок.Visible = false;
             return;
         }
+        Поставить(м, _где, _видно, dt, сразу: false);
+    }
+
+    private void Поставить(МенюЧаши м, Vector2 где, float видно, float dt, bool сразу)
+    {
         float мера = Мера;
         var размер = new Vector2(ШИРИНА, Высота(м)) * мера;
         // над чашей; не влезло — ниже, но в кадре
-        var угол = new Vector2(Mathf.Clamp(_где.X - размер.X / 2, 20 * мера, Size.X - размер.X - 20 * мера),
-                               Mathf.Clamp(_где.Y - размер.Y - 18 * мера + (1f - _видно) * 26f * мера, 20 * мера, Size.Y - размер.Y - 20 * мера));
-        _лист = new Rect2(угол, размер);
+        var угол = new Vector2(Mathf.Clamp(где.X - размер.X / 2, 20 * мера, Size.X - размер.X - 20 * мера),
+                               Mathf.Clamp(где.Y - размер.Y - 18 * мера + (1f - видно) * 26f * мера, 20 * мера, Size.Y - размер.Y - 20 * мера));
+        var лист = new Rect2(угол, размер);
         _плашка.Вид(new ПлашкаСлов(6f, 0.55f, м.хватает ? 4.2f : 2.4f, 0f, 0f, 0f, 0f, м.хватает ? 0.85f : 0.45f, _цвет.R, _цвет.G, _цвет.B));
-        _плашка.Обнять(_лист, мера, _видно, dt);
+        _плашка.Обнять(лист, мера, видно, dt);
         _рисунок.Visible = true;
-        _рисунок.Modulate = new Color(1, 1, 1, _видно);
-        _рисунок.QueueRedraw();
+        _рисунок.Modulate = new Color(1, 1, 1, видно);
+        // меню ходит за чашей — двигается сам лист, а буквы на нём прежние
+        _рисунок.Position = угол.Round();
+        _рисунок.Size = размер;
+        if (сразу || МенюЧаши.Пора(_лист, м, _клавиша, мера, _t, _вспышка > 0f))
+        {
+            _лист = new(м, _клавиша, мера, _t);
+            _рисунок.QueueRedraw();
+        }
     }
 
-    private Rect2 _лист;
+    private МенюЧаши.Лист? _лист;               // что сейчас нарисовано
     private float Мера => Mathf.Max(Size.Y / 1080f, 0.62f);
 
     private const float ШИРИНА = 470f, ПОЛЕ = 30f, СТРОКА = 34f;
@@ -96,7 +134,7 @@ public partial class ЧашаUI : Control
         if (_меню is not { } м)
             return;
         float k = Мера;
-        var (о, буквы, слова) = (_лист.Position, Стиль.Буквы, ThemeDB.FallbackFont);
+        var (о, буквы, слова) = (Vector2.Zero, Стиль.Буквы, ThemeDB.FallbackFont);
         float лево = о.X + ПОЛЕ * k, право = о.X + (ШИРИНА - ПОЛЕ) * k, y = о.Y + 48 * k;
 
         void Слово(string что, float x, float низ, int кегль, Color цвет, Font шрифт, bool справа = false)

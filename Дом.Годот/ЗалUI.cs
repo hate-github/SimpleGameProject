@@ -120,6 +120,12 @@ public partial class ЗалUI : Control
     /// <summary>Меню чаши под прицелом; null — ни на одну не смотрит.</summary>
     public void Чаша(МенюЧаши? меню, Vector2 над, Color цвет, string клавиша, double dt) => _чаша.Кадр(меню, над, цвет, клавиша, (float)dt);
 
+    /// <summary>Ещё не все меню чаш нарисованы в темноте (раз за запуск игры).</summary>
+    public bool Прогревать => _чаша.Греть;
+
+    /// <summary>Нарисовать меню чаш заранее, по одному, пока темно. Все прогреты — false.</summary>
+    public bool Прогреть_чаши(IReadOnlyList<МенюЧаши> все, string клавиша) => _чаша.Прогреть(все, клавиша);
+
     /// <summary>Ширина фразы: считается раз — по новой фразе или новому окну.</summary>
     private float Ровно(Label л, float доля, ref (string текст, float экран, float ширина) была)
     {

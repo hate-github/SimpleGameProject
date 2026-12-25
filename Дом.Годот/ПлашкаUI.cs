@@ -34,9 +34,10 @@ uniform float shown = 1.0;
 uniform float seed = 0.0;
 uniform float big = 5.0;
 uniform vec3 tint : source_color = vec3(0.8, 0.46, 0.18);
-float h(vec2 p) { p = mod(p, 512.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-	return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+uniform sampler2D grain : filter_linear, repeat_enable;      // шум и швы — готовые (`Дом.Экран.УзорКорки`)
+uniform sampler2D seam : filter_linear, repeat_enable;
+float h(vec2 p) { return texelFetch(grain, ivec2(mod(p, 64.0)), 0).r; }
+float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return textureLod(grain, (i + f + 0.5) / 64.0, 0.0).r; }
 // край: волной или остриём
 float edge(float x, float row) {
 	float wave = n(vec2(x * 0.020, row)) * 0.65 + n(vec2(x * 0.061, row + 5.0)) * 0.35;
@@ -51,17 +52,7 @@ float facet(float x, float row, float len) {
 	float a = h(vec2(k, row)), b = h(vec2(k + 1.0, row)), mid = h(vec2(k, row + 13.0));
 	return f < m ? mix(a, mid, f / m) : mix(mid, b, (f - m) / (1.0 - m));
 }
-vec2 seams(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
-	float a = 9.0, b = 9.0, id = 0.0;
-	for (int y = -1; y <= 1; y++) { for (int x = -1; x <= 1; x++) {
-		vec2 g = vec2(float(x), float(y));
-		vec2 o = g + vec2(h(i + g), h(i + g + 37.0)) - f;
-		float d = dot(o, o);
-		if (d < a) { b = a; a = d; id = h(i + g + 11.0); } else if (d < b) { b = d; }
-	} }
-	return vec2(sqrt(b) - sqrt(a), id);
-}
+vec2 seams(vec2 p) { return textureLod(seam, p / 12.0, 0.0).rg; }
 void fragment() {
 	vec2 p = (UV - 0.5) * size / px;
 	vec2 half_ = size * 0.5 / px - pad;
@@ -81,9 +72,12 @@ void fragment() {
 	vec2 q = vec2(abs(p.x) - side, abs(p.y) - up);
 	float d = max(max(q.x, q.y), (q.x * 0.55 + q.y) * 0.876 + cut * 0.62);
 	// дым: край уходит в клубы
-	float puff = n(s * 0.030 + vec2(t * 0.10, -t * 0.16)) * 0.6 + n(s * 0.075 - vec2(t * 0.13, t * 0.09)) * 0.4;
-	vec2 wall = size * 0.5 / px - abs((UV - 0.5) * size / px);     // до края самого узла: там дыму уже не быть
-	float soft = smoothstep(15.0, -14.0, d + (puff - 0.5) * 52.0) * smoothstep(0.0, 14.0, min(wall.x, wall.y));
+	float soft = 0.0;
+	if (smoke > 0.0) {
+		float puff = n(s * 0.030 + vec2(t * 0.10, -t * 0.16)) * 0.6 + n(s * 0.075 - vec2(t * 0.13, t * 0.09)) * 0.4;
+		vec2 wall = size * 0.5 / px - abs((UV - 0.5) * size / px);     // до края самого узла: там дыму уже не быть
+		soft = smoothstep(15.0, -14.0, d + (puff - 0.5) * 52.0) * smoothstep(0.0, 14.0, min(wall.x, wall.y));
+	}
 	float hard = smoothstep(0.7, -0.7, d);
 	float a = mix(hard, soft, smoke) * solid;
 	// обломки корки: каждый своей темноты, к краю светлее; швы между ними светятся
@@ -108,6 +102,22 @@ void fragment() {
 }";
 
     private static Shader? _шейдер;
+    private static ImageTexture? _шум, _швы;
+
+    /// <summary>Узор корки — раз на игру: шум байтами, швы половинной точностью.</summary>
+    private static void Узор()
+    {
+        if (_шум is not null)
+            return;
+        const int Ш = УзорКорки.ШУМ, В = УзорКорки.ШВЫ;
+        _шум = ImageTexture.CreateFromImage(Image.CreateFromData(Ш, Ш, false, Image.Format.R8, УзорКорки.Шум()));
+        float[] швы = УзорКорки.Швы();
+        var байты = new byte[швы.Length * 4];
+        System.Buffer.BlockCopy(швы, 0, байты, 0, байты.Length);
+        var лист = Image.CreateFromData(В, В, false, Image.Format.Rgf, байты);
+        лист.Convert(Image.Format.Rgh);
+        _швы = ImageTexture.CreateFromImage(лист);
+    }
     private readonly ShaderMaterial _м;
     private ПлашкаСлов _вид = ПлашкаСлов.МЫСЛЬ, _цель = ПлашкаСлов.МЫСЛЬ;
     private Rect2 _сказано, _сейчас;
@@ -126,6 +136,9 @@ void fragment() {
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
         _м = new ShaderMaterial { Shader = _шейдер ??= new Shader { Code = КОРКА } };
+        Узор();
+        _м.SetShaderParameter("grain", _шум!);
+        _м.SetShaderParameter("seam", _швы!);
         _м.SetShaderParameter("pad", ЗАПАС);
         _м.SetShaderParameter("body", ПлашкаСлов.КОРКА);
         _м.SetShaderParameter("big", ПлашкаСлов.ГРАНЬ);
