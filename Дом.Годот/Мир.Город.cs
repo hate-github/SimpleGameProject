@@ -66,7 +66,7 @@ public partial class Мир
 
     private Node3D? _г_куда;                                   // куда ставят `Г_твёрдо` и `Г_вид`
     private readonly Dictionary<(int, int), Node3D> _нутро_города = new();
-    private readonly Dictionary<(int, int), (Node3D петля, StaticBody3D полотно, Node3D сорвано, float с)> _створки_города = new();
+    private readonly Dictionary<(int, int), (Node3D петля, StaticBody3D полотно, Node3D сорвано, float с, bool железная)> _створки_города = new();
     private readonly Dictionary<string, List<(Node3D узел, Vector3 закрыто, Vector3 открыто)>> _дверцы_города = new(StringComparer.Ordinal);
     private readonly List<(OmniLight3D лампа, float сила)> _свет_города = new();
     private StandardMaterial3D? _окно_города;
@@ -846,12 +846,23 @@ public partial class Мир
 
     // ---------- дверь квартиры ----------
 
+    private const float ДВЕРЬ_ВЫСОТА = 2.03f;
+    private static readonly Vector3 ПОЛОТНО_ГДЕ = new(0, ДВЕРЬ_ВЫСОТА / 2 + 0.01f, -ПланКвартиры.ПРОЁМ / 2 + 0.01f);
+    private const string ЛИСТ_ЖЕЛЕЗА = "res://модели/сценки/PryLeafSteel_scene_door", ЖЕЛЕЗО_ПЕТЕЛЬ = "res://модели/сценки/PryLeafSteel_scene_steel";
+
+    /// <summary>Картинка из сценки темнее мира: там своя лампа, а в подъезде рисованный вид съедает её в черноту.</summary>
+    private static StandardMaterial3D Светлее(StandardMaterial3D м, float во)
+    {
+        м.AlbedoColor = new Color(во, во, во * 0.97f);
+        return м;
+    }
+
     private void Дверь_города(КвартираГорода кв, (int, int) ключ, Func<float, float, float, Vector3> К, int с)
     {
         float д0 = (float)ДанныеГорода.ВХОД_Z - ПланКвартиры.ПРОЁМ / 2;
-        const float ВЫСОТА = 2.03f;
+        const float ВЫСОТА = ДВЕРЬ_ВЫСОТА;
         string цвет = new[] { "#7a4a34", "#54504c", "#8a5c38", "#4f7058", "#95693f", "#566080" }[(кв.номер * 5 + кв.план.Length) % 6];
-        var полотно_м = Материал(new Color(цвет), 0.75f);
+        var полотно_м = кв.железная ? Светлее(Г_краска(ЛИСТ_ЖЕЛЕЗА, 0.9f), 2.6f) : Материал(new Color(цвет), 0.75f);
         var латунь = new StandardMaterial3D { AlbedoColor = new Color("#a08a52"), Metallic = 0.6f, Roughness = 0.5f };
         var светлое = Г_краска(Г_ДОМ + "painted_wood", 1.0f);
         float к_лестнице = Г_ШАХТА - Г_ОСЬ + 0.05f;               // плоскость полотна — у лица стены
@@ -861,14 +872,23 @@ public partial class Мир
         Г_вид(светлое, new Vector3(0.24f, 0.06f, ПланКвартиры.ПРОЁМ + 0.1f), К(0, ПланКвартиры.ПРОЁМ_ВЫСОТА + 0.02f, (float)ДанныеГорода.ВХОД_Z));
         var петля = new Node3D { Position = К(к_лестнице, 0, д0 + 0.01f) };
         _г_куда!.AddChild(петля);
-        var полотно = new StaticBody3D { Position = new Vector3(0, ВЫСОТА / 2 + 0.01f, -ПланКвартиры.ПРОЁМ / 2 + 0.01f) };
+        var полотно = new StaticBody3D { Position = ПОЛОТНО_ГДЕ };
         var размер = new Vector3(0.05f, ВЫСОТА, ПланКвартиры.ПРОЁМ - 0.04f);
         полотно.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = размер }, MaterialOverride = полотно_м });
         полотно.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = размер } });
         петля.AddChild(полотно);
         void На_полотно(Material м, Vector3 р, Vector3 где) => Брусок(полотно, р, где, м);
+        // железная: гладкий лист, у замка — нащельник поверх косяка, петли снаружи: видно, откуда её брать
+        if (кв.железная)
+        {
+            var сталь = Светлее(Г_краска(ЖЕЛЕЗО_ПЕТЕЛЬ, 0.5f), 1.7f);
+            На_полотно(полотно_м, new Vector3(0.012f, ВЫСОТА, 0.09f), new Vector3(-с * 0.031f, 0, -размер.Z / 2 - 0.015f));
+            foreach (float y in new[] { -0.62f, 0.62f })
+                На_полотно(сталь, new Vector3(0.034f, 0.15f, 0.034f), new Vector3(-с * 0.036f, y, размер.Z / 2 + 0.004f));
+            На_полотно(сталь, new Vector3(0.010f, 0.20f, 0.14f), new Vector3(-с * 0.030f, 0.02f, -0.29f));
+        }
         // обивка ромбом читается издали: две диагонали и гвозди; через одну — филёнки
-        if (кв.номер % 2 == 0)
+        else if (кв.номер % 2 == 0)
             for (int i = 0; i < 4; i++)
                 foreach (int бок in new[] { -1, 1 })
                     На_полотно(Материал(new Color(цвет).Darkened(0.55f), 0.8f), new Vector3(0.006f, 0.022f, 0.84f), new Vector3(бок * 0.027f, -0.75f + i * 0.5f, 0));
@@ -885,12 +905,12 @@ public partial class Мир
         полотно.AddChild(new Label3D
         {
             Text = кв.номер.ToString(System.Globalization.CultureInfo.InvariantCulture), Font = Стиль.Буквы, FontSize = 56, PixelSize = 0.0024f, OutlineSize = 0,
-            Modulate = new Color("#e2d9b8"), Shaded = true, Position = new Vector3(-с * 0.034f, 0.66f, 0), RotationDegrees = new Vector3(0, -90 * с, 0),
+            Modulate = new Color(кв.железная ? "#2a2826" : "#e2d9b8"), Shaded = true, Position = new Vector3(-с * 0.034f, 0.66f, 0), RotationDegrees = new Vector3(0, -90 * с, 0),
         });
         var сорвано = new Node3D { Visible = false };             // косяк после лома: щепа и вырванный язычок
         _г_куда!.AddChild(сорвано);
         var щепа = Материал(new Color("#c9a670"), 0.95f);
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 4 && !кв.железная; i++)
         {
             Брусок(сорвано, new Vector3(0.05f, 0.16f - i * 0.02f, 0.014f), К(к_лестнице - 0.02f + (i % 2) * 0.03f, 0.88f + i * 0.09f, д0 + ПланКвартиры.ПРОЁМ - 0.02f), щепа);
             Брусок(сорвано, new Vector3(0.16f - i * 0.02f, 0.015f, 0.03f), К(-0.1f - i * 0.1f, 0.01f, 0.95f + i * 0.13f), щепа);
@@ -902,7 +922,7 @@ public partial class Мир
             Г_вид(Тёплое(), new Vector3(0.02f, 0.014f, 0.84f), К(к_лестнице - 0.02f, 0.008f, 1.0f));      // полоска света под дверью
             Г_вид(Г_краска(Г_ПРИХОЖАЯ + "felt", 0.8f), new Vector3(0.42f, 0.02f, 0.7f), К(Г_ШАХТА - Г_ОСЬ - 0.26f, 0.01f, 1.0f));
         }
-        _створки_города[ключ] = (петля, полотно, сорвано, с);
+        _створки_города[ключ] = (петля, полотно, сорвано, с, кв.железная);
         var а = К(к_лестнице - 0.12f, 0, д0);
         var б = К(к_лестнице + 0.12f, ВЫСОТА, д0 + ПланКвартиры.ПРОЁМ);
         _двери_города[ключ] = Предмет.Вокруг(_г_куда!, new Aabb(new Vector3(Mathf.Min(а.X, б.X), а.Y, Mathf.Min(а.Z, б.Z)),
@@ -914,7 +934,12 @@ public partial class Мир
     {
         if (!_створки_города.TryGetValue((дом, кв), out var ст))
             return;
-        ст.петля.RotationDegrees = new Vector3(0, открыта ? -ст.с * (сломана ? 72f : 93f) : 0f, 0);
+        // железную сняли с петель: провалилась внутрь тем краем, где петли, и осела; держится за замок
+        bool с_петель = открыта && сломана && ст.железная;
+        ст.петля.RotationDegrees = new Vector3(0, открыта && !с_петель ? -ст.с * (сломана ? 72f : 93f) : 0f, 0);
+        var замок = new Vector3(0, 0, -ПланКвартиры.ПРОЁМ + 0.03f);
+        var поворот = Basis.FromEuler(new Vector3(с_петель ? 0.035f : 0f, с_петель ? ст.с * 1.12f : 0f, 0));
+        ст.полотно.Transform = new Transform3D(поворот, замок + поворот * (ПОЛОТНО_ГДЕ - замок));
         ст.полотно.CollisionLayer = открыта ? СЛОЙ_ЗАСЛОНЯЕТ : 1u;             // распахнутая не мешает пройти, а видеть мешает
         ст.сорвано.Visible = сломана;
         _двери_города[(дом, кв)].Активен = !открыта;
@@ -1089,7 +1114,7 @@ public partial class Мир
                 Модель_города(куда, "кухня/GasStove", null, 0f);
                 break;
             case "ванна":
-                Ванна(куда);
+                Ванна(куда, дальняя: false);
                 break;
             case "унитаз":
                 Унитаз(куда);

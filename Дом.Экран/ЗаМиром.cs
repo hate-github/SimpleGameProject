@@ -135,6 +135,24 @@ public static class Коридор
     public static (int x, int z) Клетка(float x, float z)
         => ((int)MathF.Round(x / ШАГ), (int)MathF.Round(z / ШАГ));
 
+    /// <summary>Сколько клеток между двумя: по прямым, без срезов.</summary>
+    public static int Шагов((int x, int z) а, (int x, int z) б) => Math.Abs(а.x - б.x) + Math.Abs(а.z - б.z);
+
+    /// <summary>Каких клеток вокруг <paramref name="тут"/> ещё нет — в том порядке, в каком их ставят:
+    /// соседние, потом те, что видно вдоль прохода, потом за поворотами; ближние — раньше.
+    /// Ставят по одной за кадр, и край не успевает показаться пустым.</summary>
+    public static void Очередь((int x, int z) тут, int видно, Func<(int, int), bool> стоит, List<(int x, int z)> куда)
+    {
+        куда.Clear();
+        for (int dx = -видно; dx <= видно; dx++)
+            for (int dz = -(видно - Math.Abs(dx)); dz <= видно - Math.Abs(dx); dz++)
+                if (!стоит((тут.x + dx, тут.z + dz)))
+                    куда.Add((тут.x + dx, тут.z + dz));
+        int Место((int x, int z) к)
+            => Шагов(к, тут) + (Шагов(к, тут) > 1 && к.x != тут.x && к.z != тут.z ? 100 : 0);
+        куда.Sort((а, б) => Место(а) != Место(б) ? Место(а).CompareTo(Место(б)) : а.CompareTo(б));
+    }
+
     /// <summary>Сколько клеток обойти, прежде чем найдётся ключ.</summary>
     public const int ОБОЙТИ = 5;
 

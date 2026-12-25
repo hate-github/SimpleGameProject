@@ -35,7 +35,7 @@ public partial class Стол3D : SubViewportContainer
 
     /// <summary>Камера стола: высота и отступ к зрителю, угол обзора — поле 1.6 × 1
     /// целиком при соотношении окна 1.6 (с запасом на то, что торчит над столом).</summary>
-    public static readonly Vector3 КАМЕРА_СТОЛА = new(0, 1.75f, 1.05f);
+    public static readonly Vector3 КАМЕРА_СТОЛА = new(Дом.Экран.ВещиНаДоске.ГЛАЗ_СТОЛА.X, Дом.Экран.ВещиНаДоске.ГЛАЗ_СТОЛА.Z, -Дом.Экран.ВещиНаДоске.ГЛАЗ_СТОЛА.Y);
     public const float FOV_СТОЛА = 36f;      // во весь экран (вечер 10.12): вокруг поля виден стол
     public static readonly Vector3 КАМЕРА_СТЕНЫ = new(0, 0.25f, 2.05f);
     public const float FOV_СТЕНЫ = 35f;
@@ -120,6 +120,8 @@ public partial class Стол3D : SubViewportContainer
             Msaa3D = Viewport.Msaa.Disabled,      // зерно мира — без сглаживания, как мир
             RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible,
             HandleInputLocally = false,
+            // всё рядом с глазами: упрощённых сеток (LOD) не брать — у гнутой двери они теряли сами складки
+            MeshLodThreshold = 0f,
         };
         AddChild(_вид);
         var среда = new Godot.Environment
@@ -204,18 +206,22 @@ public partial class Стол3D : SubViewportContainer
         _стволов = 0;
         if (_масло is not null)
             _масло.Visible = false;
+        if (_жар is not null)
+            _жар.Visible = false;
         foreach (var м in _модели.Values)
             м.занято = 0;
         _правых = _левых = 0;
         _пол = null;
         Шов_начать();
         Верёвки_начать();
+        Окно_сначала();
     }
 
     /// <summary>Кончить кадр: что не поставлено в этом кадре — спрятать.</summary>
     public void Кончить()
     {
         Частицы_кадр();
+        Окно_кончить();
         if (_основа is not null)
             _основа.Visible = _основа_в_кадре;
         for (int ф = 0; ф < _пул.Length; ф++)
@@ -364,48 +370,40 @@ public partial class Стол3D : SubViewportContainer
         return true;
     }
 
+    private readonly Dictionary<Node3D, MeshInstance3D> _гнутые = new();
+
+    /// <summary>Согнуть последнюю поставленную копию модели: вес формы (BlendShape) от нуля до единицы.</summary>
+    public void Гнуть(string путь, StringName форма, float вес)
+    {
+        if (!_готов || Файл(путь) is not { сцена: not null } м || м.занято == 0)
+            return;
+        var копия = м.пул[м.занято - 1];
+        if (!_гнутые.TryGetValue(копия, out var меш))
+        {
+            foreach (var (свой, _) in Меши(копия, Transform3D.Identity))
+                меш = свой;
+            if (меш is null)
+                return;
+            _гнутые[копия] = меш;
+        }
+        int какая = меш.FindBlendShapeByName(форма);
+        if (какая >= 0)
+            меш.SetBlendShapeValue(какая, вес);
+    }
+
     private static string ц_ключ(Color ц) => ц.ToHtml();
 
     // ---- срезанное (пересмотр мини-игр 24.12) ----
-
-    /// <summary>Модель, отрезанная ножом: правее <paramref name="край"/> (поле) её нет.
-    /// Вид — её же картинкой; срез поверх кладёт `Тело`.</summary>
-    public bool Обрезок(string путь, Transform3D т, float край)
-    {
-        if (!Модель(путь, т))
-            return false;
-        var м = Файл(путь);
-        foreach (var (меш, _) in Меши(м.пул[м.занято - 1], Transform3D.Identity))
-        {
-            if (меш.MaterialOverride is not ShaderMaterial ш)
-            {
-                ш = new ShaderMaterial { Shader = _нож ??= new Shader { Code = НОЖ } };
-                if (меш.Mesh.SurfaceGetMaterial(0) is BaseMaterial3D свой)
-                    ш.SetShaderParameter("skin", свой.AlbedoTexture);
-                меш.MaterialOverride = ш;
-            }
-            ш.SetShaderParameter("cut_x", край - Сценка.ШИРИНА / 2);
-        }
-        return true;
-    }
-
-    private static Shader? _нож;
-    private const string НОЖ = @"shader_type spatial;
-render_mode cull_disabled;
-uniform sampler2D skin : source_color, filter_nearest;
-uniform float cut_x = 10.0;
-varying float at_x;
-void vertex() { at_x = (MODEL_MATRIX * vec4(VERTEX, 1.0)).x; }
-void fragment() {
-    if (at_x > cut_x) { discard; }
-    ALBEDO = texture(skin, UV).rgb;
-    ROUGHNESS = 0.6;
-}";
 
     private readonly Dictionary<string, ArrayMesh> _тела = new(System.StringComparer.Ordinal);
     private readonly List<MeshInstance3D> _телом = new();
     private int _тел;
     private readonly Dictionary<string, StandardMaterial3D> _срезы = new(System.StringComparer.Ordinal);
+
+    /// <summary>Чем обтянут и каков внутри продукт, что режут: шкурка развёрткой (вдоль × кругом)
+    /// и лист срезов `клеток` × `клеток` — по месту вдоль; <paramref name="от"/> и
+    /// <paramref name="длина"/> — где целый продукт. Нет картинок — цветом.</summary>
+    public readonly record struct Облик(string? шкуркой, string? срезы, int клеток, float от, float длина);
 
     /// <summary>
     /// Продукт или ломтик — телом вращения вокруг своей X: от <paramref name="x0"/>
@@ -413,10 +411,11 @@ void fragment() {
     /// на <paramref name="к0"/> и <paramref name="к1"/> (сдвиг по X на всю толщину).
     /// <paramref name="концы"/> — рисовать ли левый и правый срез; срез — картинкой,
     /// а нет её — цветом мякоти. <paramref name="ключ"/> — что это за продукт: сетка
-    /// одинаковых кусков строится раз.
+    /// одинаковых кусков строится раз. <paramref name="облик"/> — картинки продукта по месту:
+    /// каждый ломтик со своим срезом.
     /// </summary>
     public void Тело(string ключ, Transform3D т, float x0, float x1, System.Func<float, float> R, float к0, float к1,
-                     (bool от, bool до) концы, Color шкурка, string? картинка, Color мякоть)
+                     (bool от, bool до) концы, Color шкурка, string? картинка, Color мякоть, Облик облик = default)
     {
         if (!_готов || x1 - x0 < 1e-4f)
             return;
@@ -425,7 +424,7 @@ void fragment() {
         {
             if (_тела.Count > 200)
                 _тела.Clear();
-            _тела[имя] = сетка = Тело_сеткой(x0, x1, R, к0, к1, концы);
+            _тела[имя] = сетка = Тело_сеткой(x0, x1, R, к0, к1, концы, облик);
         }
         if (_тел == _телом.Count)
         {
@@ -437,15 +436,17 @@ void fragment() {
         м.Visible = true;
         м.Mesh = сетка;
         м.Transform = т;
-        м.SetSurfaceOverrideMaterial(0, Шкура(шкурка));
+        м.SetSurfaceOverrideMaterial(0, Шкура(шкурка, облик.шкуркой));
         if (сетка.GetSurfaceCount() > 1)
-            м.SetSurfaceOverrideMaterial(1, Срезом(картинка, мякоть));
+            м.SetSurfaceOverrideMaterial(1, Срезом(облик.срезы ?? картинка, мякоть));
     }
 
-    private const int ТЕЛО_КРУГОМ = 28, ТЕЛО_ВДОЛЬ = 24;
+    private const int ТЕЛО_КРУГОМ = 40, ТЕЛО_ВДОЛЬ = 32;
 
-    private static ArrayMesh Тело_сеткой(float x0, float x1, System.Func<float, float> R, float к0, float к1, (bool от, bool до) концы)
+    private static ArrayMesh Тело_сеткой(float x0, float x1, System.Func<float, float> R, float к0, float к1, (bool от, bool до) концы, Облик облик)
     {
+        // место вдоль целого продукта, 0..1: по нему и шкурка, и какой срез
+        float Место(float x) => облик.длина > 0 ? Mathf.Clamp((x - облик.от) / облик.длина, 0f, 1f) : (x - x0) / (x1 - x0);
         // точка тела: доля вдоль u, угол а; у концов сечение наискось
         Vector3 Точка(float u, float а)
         {
@@ -462,9 +463,11 @@ void fragment() {
                 // к концам — чаще: там тело скругляется
                 float u0 = 0.5f - 0.5f * Mathf.Cos(Mathf.Pi * i / ТЕЛО_ВДОЛЬ), u1 = 0.5f - 0.5f * Mathf.Cos(Mathf.Pi * (i + 1f) / ТЕЛО_ВДОЛЬ);
                 float а0 = Mathf.Tau * k / ТЕЛО_КРУГОМ, а1 = Mathf.Tau * ((k + 1) % ТЕЛО_КРУГОМ) / ТЕЛО_КРУГОМ;
-                foreach (var (u, а) in new[] { (u0, а0), (u1, а1), (u1, а0), (u0, а0), (u0, а1), (u1, а1) })
+                // у шва угол снова нулевой, а картинка доходит до своего края
+                float v0 = k / (float)ТЕЛО_КРУГОМ, v1 = (k + 1f) / ТЕЛО_КРУГОМ;
+                foreach (var (u, а, v) in new[] { (u0, а0, v0), (u1, а1, v1), (u1, а0, v0), (u0, а0, v0), (u0, а1, v1), (u1, а1, v1) })
                 {
-                    ст.SetUV(new Vector2(u, а / Mathf.Tau));
+                    ст.SetUV(new Vector2(Место(Mathf.Lerp(x0, x1, u)), v));
                     ст.AddVertex(Точка(u, а));
                 }
             }
@@ -480,12 +483,14 @@ void fragment() {
                     continue;
                 var ц = new Vector3(Mathf.Lerp(x0, x1, u) + наружу * 0.0005f, 0, 0);
                 кр.SetNormal(new Vector3(наружу, 0, 0));
+                int n = Mathf.Max(1, облик.клеток), клетка = Mathf.Clamp((int)(Место(Mathf.Lerp(x0, x1, u)) * n * n), 0, n * n - 1);
+                Vector2 Клеткой(float a, float b) => new((клетка % n + a) / n, (клетка / n + b) / n);
                 for (int k = 0; k < ТЕЛО_КРУГОМ; k++)
                 {
                     float а0 = Mathf.Tau * k / ТЕЛО_КРУГОМ, а1 = Mathf.Tau * (k + 1) / ТЕЛО_КРУГОМ;
                     foreach (float? а in new float?[] { null, а0, а1 })
                     {
-                        кр.SetUV(а is { } у ? new Vector2(0.5f + 0.48f * Mathf.Cos(у), 0.5f + 0.48f * Mathf.Sin(у)) : new Vector2(0.5f, 0.5f));
+                        кр.SetUV(а is { } у ? Клеткой(0.5f + 0.48f * Mathf.Cos(у), 0.5f + 0.48f * Mathf.Sin(у)) : Клеткой(0.5f, 0.5f));
                         кр.AddVertex(а is { } в ? Точка(u, в) + new Vector3(наружу * 0.0005f, 0, 0) : ц);
                     }
                 }
@@ -496,11 +501,21 @@ void fragment() {
     }
 
     /// <summary>Шкурка: чуть блестит, видна с обеих сторон.</summary>
-    private StandardMaterial3D Шкура(Color ц)
+    private StandardMaterial3D Шкура(Color ц, string? картинка = null)
     {
-        string к = "шкурка" + ц_ключ(ц);
+        string к = картинка ?? "шкурка" + ц_ключ(ц);
         if (!_срезы.TryGetValue(к, out var м))
-            _срезы[к] = м = new StandardMaterial3D { AlbedoColor = ц, Roughness = 0.42f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        {
+            var т = картинка is not null && ResourceLoader.Exists(картинка) ? GD.Load<Texture2D>(картинка) : null;
+            _срезы[к] = м = new StandardMaterial3D
+            {
+                AlbedoColor = т is null ? ц : Colors.White,
+                AlbedoTexture = т,
+                Roughness = 0.42f,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
+            };
+        }
         return м;
     }
 
@@ -1271,6 +1286,49 @@ void fragment() {
         => Взять(ЦИЛИНДР, цвет, свет, металл).Transform = new Transform3D(
             new Basis(Vector3.Right, Mathf.Pi / 2) * Basis.FromScale(new Vector3(2 * r, высота, 2 * r)),
             низ + new Vector3(0, 0, высота / 2));
+
+    private MeshInstance3D? _жар;
+    private StandardMaterial3D? _жаром;
+    private float _жар_r, _жар_на;
+
+    /// <summary>Калёное железо: свечение от круга радиусом <paramref name="r"/> наружу на <paramref name="на"/>,
+    /// сходит на нет ровно. Одно на кадр.</summary>
+    public void Жар(Vector3 где, float r, float на, Color цвет)
+    {
+        if (!_готов)
+            return;
+        if (_жар is null)
+        {
+            _жаром = new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                VertexColorUseAsAlbedo = true,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            };
+            _жар = new MeshInstance3D { MaterialOverride = _жаром, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            _доска.AddChild(_жар);
+        }
+        if (Mathf.Abs(_жар_r - r) > 1e-4f || Mathf.Abs(_жар_на - на) > 1e-3f)
+        {
+            (_жар_r, _жар_на) = (r, на);
+            var ст = new SurfaceTool();
+            ст.Begin(Mesh.PrimitiveType.TriangleStrip);
+            const int КРУГОМ = 64, РЯДОВ = 6;
+            for (int i = 0; i < РЯДОВ; i++)
+                for (int k = 0; k <= КРУГОМ; k++)
+                    for (int d = 0; d < 2; d++)
+                    {
+                        float т = (i + d) / (float)РЯДОВ, а = Mathf.Tau * k / КРУГОМ;
+                        ст.SetColor(new Color(1, 1, 1, (1f - т) * (1f - т)));
+                        ст.AddVertex(new Vector3(Mathf.Cos(а), Mathf.Sin(а), 0) * (r + на * т));
+                    }
+            _жар.Mesh = ст.Commit();
+        }
+        _жар.Visible = true;
+        _жар.Position = где;
+        _жаром!.AlbedoColor = цвет;
+    }
 
     /// <summary>Шестигранная призма стоймя (гайка), повёрнутая вокруг своей оси.</summary>
     public void Шестигранник(Vector3 низ, float r, float высота, float поворот, Color цвет, float свет = 0f, bool металл = true)

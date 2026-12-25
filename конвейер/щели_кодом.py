@@ -209,18 +209,34 @@ def лоскут(мат):
 
 
 def комок(мат):
-    """Затолканный кусок: мятый валик, складки наискось."""
+    """Затолканный кусок: холстину набили пальцем — складка на складку поперёк щели. Во всю длину почти
+    одной толщины, концы ныряют: соседние куски заходят друг на друга, и вдоль щели идёт ткань, а не бусы
+    (F2 25.12, № 11)."""
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
-    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1.0)
-    for v in bm.verts:
-        p = v.co.normalized()
-        складка = 0.10 * math.sin(9 * p.x + 5 * p.z + 3 * noise.noise(p * 1.5)) + 0.22 * noise.noise(p * 2.1) + 0.07 * noise.noise(p * 6)
-        r = 1 + складка
-        v.co = Vector((p.x * 0.072 * r, p.y * 0.034 * r, p.z * 0.036 * r))
-    for f in bm.faces:
-        for l in f.loops:
-            l[uv].uv = (l.vert.co.x * 5 + l.vert.co.y * 2, l.vert.co.z * 5 + l.vert.co.y * 2)
+    n, m = 60, 26
+    кольца = []
+    for i in range(n + 1):
+        x = -1 + 2 * i / n
+        толщ = max(0.0, 1 - abs(x) ** 5) ** 0.5
+        ряд = []
+        for j in range(m):
+            а = 2 * math.pi * j / m
+            c, s = math.cos(а), math.sin(а)
+            мято = noise.noise(Vector((x * 1.7, c * 0.9, s * 0.9 + 2)))
+            наискось = 0.34 * s + 0.20 * c + 1.1 * мято
+            петля = abs(math.sin(math.pi * (x * 4.3 + наискось)))                  # петля ткани, между петлями — острая складка
+            вторая = abs(math.sin(math.pi * (x * 2.1 - 1.3 * s + 1.7 * noise.noise(Vector((x * 2.3, c, s + 7))))))
+            r = толщ * (0.70 + 0.20 * петля ** 0.6 + 0.16 * вторая ** 0.5 + 0.22 * мято)
+            ряд.append(bm.verts.new((x * 0.074, c * 0.031 * r, s * 0.033 * r + 0.0015 * math.sin(7 * x))))
+        кольца.append(ряд)
+    for i in range(n):
+        for j in range(m):
+            k = (j + 1) % m
+            f = bm.faces.new((кольца[i][j], кольца[i + 1][j], кольца[i + 1][k], кольца[i][k]))
+            for l, (ii, jj) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
+                l[uv].uv = (ii / n * 1.7, jj / m * 2.0)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return объект(bm, "RagPlug", мат, True)
 
 

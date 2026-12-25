@@ -248,7 +248,7 @@ public partial class ДомУзел
                 break;
             case "открыть": Ячейка_осмотреть(); break;
             case "ответ": _зал_ui.Ответить(int.Parse(слова[1])); break;
-            case "дальше": _зал_ждёт = 0; _зал_ui.Поторопить(); _зал_ui.Поторопить(); break;
+            case "дальше": _зал_ждёт = 0; _зал_ui.Мимо(); break;
             case "двор" when _мир.Старик_в_окне is Vector3 о:
                 _герой.GlobalPosition = new Vector3(о.X + 1.2f, 0.1f, о.Z - 5.5f);
                 _герой.Глядеть_на = null;

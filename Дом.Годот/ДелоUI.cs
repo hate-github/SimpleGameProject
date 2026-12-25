@@ -119,6 +119,9 @@ public partial class ДелоUI : Control
     private Дом.Экран.Сценка? _последняя;
     /// <summary>Сценка, что идёт сейчас (проба через MCP целится по ней).</summary>
     public Дом.Экран.Сценка? сценка => _ситуация;
+    /// <summary>Сценка пошла и сценка кончилась (доделал — `Сценка.кончен`): чья рука — знает узел
+    /// (`ДомУзел.Сноровка.cs`).</summary>
+    public event System.Action<Дом.Экран.Сценка>? Сценка_пошла, Сценка_прошла;
     private СитуацияUI _вид = null!;
     private double _после_конца;
     /// <summary>Сколько сценка висит после конца — последний отклик («вбит», «готово»,
@@ -246,7 +249,7 @@ public partial class ДелоUI : Control
         _как_бросить.AddThemeFontSizeOverride("font_size", 13);
         AddChild(_как_бросить);
 
-        _вид = new СитуацияUI { Visible = false };
+        _вид = new СитуацияUI { Visible = false, За_окном = () => За_окном?.Invoke() };
         AddChild(_вид);
         MoveChild(_вид, 0);             // сценка во весь экран — под шкалой дела, а не поверх
 
@@ -344,6 +347,8 @@ public partial class ДелоUI : Control
         _после_конца = 0;
         играл |= дело.ситуация is not null;
         _вид.этап = дело.ситуация;
+        if (дело.ситуация is { } началась)
+            Сценка_пошла?.Invoke(началась);
         _вид.Visible = дело.ситуация is not null;
         Разложить(_окно == Vector2.Zero ? GetParentControl()?.Size ?? GetViewportRect().Size : _окно);
         Visible = true;
@@ -361,6 +366,9 @@ public partial class ДелоUI : Control
         Под_дорожку();
         Показать();
     }
+
+    /// <summary>Погода и час за окном — сценкам у окна (ставит узел).</summary>
+    public System.Func<УлицаСейчас>? За_окном;
 
     /// <summary>Проба: вид сценки (`СитуацияUI.Проба_вид`).</summary>
     public string Проба_вид() => _вид.Visible ? _вид.Проба_вид() : "сценки нет";
@@ -461,9 +469,10 @@ public partial class ДелоUI : Control
         _цель = null;
         _ждёт = false;
         Visible = false;
-        if (_ситуация is not null)
+        if (_ситуация is { } прошла)
         {
             _ситуация = null;
+            Сценка_прошла?.Invoke(прошла);
             _вид.этап = null;
             _вид.Visible = false;
             Разложить(_окно);            // шкала — обратно под прицел
@@ -514,7 +523,9 @@ public partial class ДелоUI : Control
                 _прошло = Шкала_сценки();
                 return;
             }
-            _ситуация.Кадр(delta, _вид.Ввод());
+            var ввод = _вид.Ввод();
+            _ситуация.Кадр(delta, ввод);
+            _вид.Палец_кадр(delta, ввод.зажата);
             if (_ситуация.кончен && (_после_конца += delta) >= ПОСЛЕ_КОНЦА)
                 _прошло = _дело!.секунд;
             else
@@ -623,6 +634,9 @@ public partial class ДелоUI : Control
     {
         if (_дело is null || _шкала is null)
             return;
+        // сценка без срока — без полосы: она читалась таймером, а торопиться некуда (F2 25.12); как идёт
+        // дело, видно по вещи
+        _рамка.Visible = _шкала.Visible = _слово.Visible = _ситуация is not { без_срока: true };
         if (_дело.мини is not null)
         {
             float ширина = (float)System.Math.Clamp(_дело.зона, 0.05, 0.9) * ШИРИНА;
