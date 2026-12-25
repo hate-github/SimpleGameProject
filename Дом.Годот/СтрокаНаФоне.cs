@@ -82,6 +82,28 @@ public static class Подложка
         _мерки[id] = (ключ, л.Size, л.Position);
     }
 
+    /// <summary>Самая узкая ширина, при которой строк столько же, сколько при <paramref name="макс"/>:
+    /// тогда они почти равны, и последним не висит одно слово.</summary>
+    public static float Ровно(Label л, string текст, float макс)
+    {
+        var шрифт = л.GetThemeFont(ШРИФТ);
+        int размер = л.GetThemeFontSize(РАЗМЕР);
+        float поля = л.GetThemeStylebox(ФОН).GetMinimumSize().X, широко = макс - поля;
+        float Высота(float ш) => шрифт.GetMultilineStringSize(текст, HorizontalAlignment.Center, ш, размер).Y;
+        if (текст.Length == 0 || шрифт.GetStringSize(текст, HorizontalAlignment.Left, -1, размер).X <= широко)
+            return макс;
+        float цель = Высота(широко) + 0.5f, узко = широко * 0.4f;
+        for (int i = 0; i < 9; i++)
+        {
+            float ш = (узко + широко) / 2;
+            if (Высота(ш) <= цель)
+                широко = ш;
+            else
+                узко = ш;
+        }
+        return Mathf.Min(макс, Mathf.Ceil(широко) + поля + 2f);
+    }
+
     // Имена темы — один раз. Строка, отданная движку там, где он ждёт StringName,
     // каждый вызов становится новым объектом с финализатором: такой переживает
     // сборку и уходит в старшее поколение (ночь 09.12, мусор кадра).

@@ -52,7 +52,8 @@ public partial class Зал3D : Node3D
         public Навык навык;
         public float уровень, цель, вспышка;
         public ShaderMaterial пламя = null!;
-        public StandardMaterial3D угли = null!;
+        public ShaderMaterial угли = null!;
+        public Node3D? пламя_где;
         public MeshInstance3D лампы = null!;
         public OmniLight3D? свет;
         public CpuParticles3D? искры;
@@ -65,7 +66,7 @@ public partial class Зал3D : Node3D
     {
         public Node3D что = null!;
         public Vector3 от, к;
-        public float t, длина;
+        public float t, длина, дуга = 0.55f;
         public System.Action? упал;
     }
 
@@ -129,6 +130,7 @@ uniform vec3 core : source_color = vec3(1.0, 0.93, 0.62);
 uniform vec3 mid : source_color = vec3(1.0, 0.52, 0.12);
 uniform vec3 edge : source_color = vec3(0.62, 0.13, 0.04);
 uniform vec3 root : source_color = vec3(1.0, 0.52, 0.12);
+uniform float flare = 0.0;
 float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 	return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -156,6 +158,9 @@ void fragment() {
 	if (v > 0.20) { c = mid; }
 	if (v > 0.47 && y < 0.72) { c = core; }
 	c = mix(root, c, smoothstep(0.03, mix(0.10, 0.34, calm), y));
+	// вспыхнул — светлеет весь, до белого в середине
+	c = mix(c, core, clamp(flare, 0.0, 1.0) * (v > 0.20 ? 0.9 : 0.55));
+	c = mix(c, vec3(1.0, 0.98, 0.92), clamp(flare - 0.35, 0.0, 1.0) * step(0.47, v) * 0.8);
 	ALBEDO = c;
 }";
 
@@ -197,23 +202,8 @@ void fragment() {
         }
         узел.AddChild(new MeshInstance3D { Name = "железо", Mesh = Чаша_меш(), MaterialOverride = Железо() });
 
-        // угли на дне — светятся и без пламени
-        var угли = new StandardMaterial3D
-        {
-            AlbedoColor = new Color("#1a0d08"), Roughness = 1f, EmissionEnabled = true,
-            Emission = ч.навык == Навык.КАРМАН ? new Color("#8f8a9a") : new Color("#ff5a1a"), EmissionEnergyMultiplier = 0.8f,
-        };
-        for (int k = 0; k < 16; k++)
-        {
-            float а = _бросок.RandfRange(0, Mathf.Tau), r = Mathf.Sqrt(_бросок.Randf()) * (Зал.ЧАША_РАДИУС - 0.13f);
-            узел.AddChild(new MeshInstance3D
-            {
-                Mesh = УГОЛЬ, MaterialOverride = угли,
-                Position = new Vector3(Mathf.Cos(а) * r, Зал.ЧАША_ВЕРХ - 0.13f + _бросок.RandfRange(0, 0.05f), Mathf.Sin(а) * r),
-                Rotation = new Vector3(_бросок.RandfRange(0, 6), _бросок.RandfRange(0, 6), 0),
-                Scale = Vector3.One * _бросок.RandfRange(1.0f, 1.9f),
-            });
-        }
+        // угли на дне — светятся и без пламени (`Зал3D.Угли.cs`)
+        узел.AddChild(Куча(ч.навык, i, out var угли));
 
         var (ядро, тело, край, корень) = ч.навык switch
         {
@@ -239,7 +229,7 @@ void fragment() {
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
 
-        var о = new ШагиОгня { навык = ч.навык, пламя = пламя, угли = угли, зерно = зерно, ядро = new(ядро), тело = new(тело), край = new(край), корень = new(корень) };
+        var о = new ШагиОгня { навык = ч.навык, пламя = пламя, угли = угли, зерно = зерно, пламя_где = узел, ядро = new(ядро), тело = new(тело), край = new(край), корень = new(корень) };
         if (ч.навык == Навык.СМЕКАЛКА)
             узел.AddChild(о.искры = Искры());
         // свет — у всех, кроме кармана: «огонь не отбрасывает света»
@@ -253,7 +243,7 @@ void fragment() {
         {
             Mesh = new PlaneMesh { Size = Vector2.One * (Зал.ЧАША_РАДИУС * 1.75f) },
             MaterialOverride = new ShaderMaterial { Shader = _шейдер_ламп ??= new Shader { Code = ЛАМПЫ } },
-            Position = new Vector3(0, Зал.ЧАША_ВЕРХ - 0.03f, 0), Visible = false,
+            Position = new Vector3(0, Зал.ЧАША_ВЕРХ + 0.008f, 0), Visible = false,
         };
         узел.AddChild(о.лампы);
         о.звук = Звуки.Точка(узел, "огонь_1", new Vector3(0, Зал.ЧАША_ВЕРХ, 0), -20f, 1.6f, 14f, петля: true);
@@ -273,7 +263,6 @@ void fragment() {
 
     private static Shader? _шейдер_пламени, _шейдер_ламп;
     private static StandardMaterial3D? _камень, _железо;
-    internal static readonly BoxMesh УГОЛЬ = new() { Size = new Vector3(0.05f, 0.038f, 0.044f) };
 
     internal static StandardMaterial3D Текстура(string путь, float плитка, Color цвет, float шерох)
     {
@@ -360,17 +349,22 @@ void fragment() {
         }
     }
 
-    /// <summary>Чаша вспыхивает — подношение или подарок.</summary>
-    public void Вспыхнуть(Навык н)
+    /// <summary>Чаша вспыхивает — подношение или подарок; <paramref name="сила"/> — во сколько раз
+    /// против обычного подношения: прибавленное глазом взлетает выше роста.</summary>
+    public void Вспыхнуть(Навык н, float сила = 1f)
     {
         foreach (var о in _огни)
             if (о.навык == н)
             {
-                о.вспышка = 1f;
+                о.вспышка = сила;
+                Сноп(о, сила);
                 if (о.звук?.GetParent() is Node3D узел)
                     Звуки.Точка(узел, "разгорается", new Vector3(0, Зал.ЧАША_ВЕРХ, 0), -7f, 4f).Play();
             }
     }
+
+    /// <summary>Цвет огня чаши — край меню над ней.</summary>
+    public Color Цвет_огня(int i) => _огни[i].навык == Навык.КАРМАН ? _огни[i].ядро : _огни[i].тело;
 
     /// <summary>Где жерло чаши — в осях мира.</summary>
     public Vector3 Жерло(int i) => GlobalPosition + _предметы[i].GetParent<Node3D>().Position + new Vector3(0, Зал.ЧАША_ВЕРХ - 0.05f, 0);
@@ -383,7 +377,7 @@ void fragment() {
         var м = Уголь_горит();
         for (int k = 0; k < сколько; k++)
         {
-            var у = new MeshInstance3D { Mesh = УГОЛЬ, MaterialOverride = м, Visible = false };
+            var у = new MeshInstance3D { Mesh = Отломки[k % Отломки.Length], MaterialOverride = м, Visible = false };
             AddChild(у);
             _летят.Add(new Летит
             {
@@ -396,12 +390,6 @@ void fragment() {
             });
         }
     }
-
-    internal static StandardMaterial3D Уголь_горит(float жар = 1.1f) => new()
-    {
-        AlbedoColor = new Color("#2a0f06"), Roughness = 1f, EmissionEnabled = true,
-        Emission = new Color("#e8480f"), EmissionEnergyMultiplier = жар,
-    };
 
     // ---------------------------------------------------------------- дверь
 
@@ -566,7 +554,7 @@ void fragment() {
     {
         _глаз = new ShaderMaterial { Shader = new Shader { Code = ГЛАЗ } };
         float r = Зал.ГЛАЗ_РАДИУС;
-        var где = new Vector3(0, Зал.ГЛАЗ_Y, Зал.ГЛАЗ_Z);
+        var где = _глаз_дом = new Vector3(0, Зал.ГЛАЗ_Y, Зал.ГЛАЗ_Z);
         _глаз_меш = new MeshInstance3D
         {
             Name = "глаз", Mesh = new QuadMesh { Size = Vector2.One * r * 2f * ЛицоГлаза.РИСУНОК }, MaterialOverride = _глаз,
@@ -615,14 +603,6 @@ void fragment() {
     private Настроение _настроение = Настроение.ПОКОЙ;
     private readonly float[] _лицо = ЛицоГлаза.У(Настроение.ПОКОЙ).Числа(), _лицо_ход = new float[15];
     private float _прищур, _резкость, _свои_часы;
-
-    /// <summary>После подарка огонь Физики — с холодным краем, как у кармана.</summary>
-    public void Физика_и_карман(bool да)
-    {
-        foreach (var о in _огни)
-            if (о.навык == Навык.ФИЗИКА)
-                о.пламя.SetShaderParameter("edge", о.край = new Color(да ? "#46598c" : "#8f1c08"));
-    }
 
     /// <summary>Отводит взгляд — «впервые».</summary>
     public void Отвести(bool да) => _отвёл = да;
@@ -676,7 +656,7 @@ void fragment() {
     private void Коробок_построить()
     {
         _коробок = Спички();
-        _коробок.Position = new Vector3(Зал.КОРОБОК_X, 0.02f, Зал.КОРОБОК_Z);
+        _коробок.Position = new Vector3(Зал.КОРОБОК_X, 0.012f, Зал.КОРОБОК_Z);
         _коробок.RotationDegrees = new Vector3(0, 24, 0);
         _коробок.Visible = false;
         // на чёрном полу коробок иначе не найти
@@ -692,7 +672,7 @@ void fragment() {
         var узел = new Node3D { Name = "спички" };
         void К(Vector3 размер, Vector3 где, string цвет) => узел.AddChild(new MeshInstance3D
         {
-            Mesh = new BoxMesh { Size = размер }, Position = где,
+            Mesh = new BoxMesh { Size = размер * Зал.КОРОБОК_МЕРА }, Position = где * Зал.КОРОБОК_МЕРА,
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(цвет), Roughness = 0.95f },
         });
         К(new Vector3(0.100f, 0.030f, 0.064f), Vector3.Zero, "#b8935a");
@@ -700,8 +680,8 @@ void fragment() {
         К(new Vector3(0.086f, 0.032f, 0.050f), Vector3.Zero, "#a8382a");         // этикетка
         узел.AddChild(new Label3D
         {
-            Text = "СПИЧКИ", FontSize = 40, PixelSize = 0.00042f, Modulate = new Color("#f0e2c0"), OutlineSize = 0,
-            Position = new Vector3(0, 0.0166f, 0), RotationDegrees = new Vector3(-90, 0, 0),
+            Text = "СПИЧКИ", FontSize = 40, PixelSize = 0.00042f * Зал.КОРОБОК_МЕРА, Modulate = new Color("#f0e2c0"), OutlineSize = 0,
+            Position = new Vector3(0, 0.0166f * Зал.КОРОБОК_МЕРА, 0), RotationDegrees = new Vector3(-90, 0, 0),
         });
         return узел;
     }
@@ -773,7 +753,9 @@ void fragment() {
             о.пламя.SetShaderParameter("t", _часы);
             о.пламя.SetShaderParameter("size", new Vector2(г.ширина * (1f + 0.35f * всп), г.высота * (1f + 0.5f * всп) + 0.5f * всп));
             float мерцает = 0.86f + 0.10f * Mathf.Sin(_часы * 9.1f + о.зерно) + 0.06f * Mathf.Sin(_часы * 23.7f + о.зерно * 2f);
-            о.угли.EmissionEnergyMultiplier = (1f - 0.8f * _остыло) * (1.0f + 0.3f * о.уровень + всп) * мерцает;
+            о.пламя.SetShaderParameter(ВСПЫХНУЛ, всп);
+            о.угли.SetShaderParameter(ЖАРКО, (1f - 0.8f * _остыло) * (1.0f + 0.22f * о.уровень + 0.6f * всп) * мерцает);
+            о.угли.SetShaderParameter(ЧАСЫ, _часы);
             if (о.свет is { } с)
             {
                 с.LightEnergy = (1f - 0.45f * _остыло) * (г.свет + 1.6f * всп) * мерцает;
@@ -799,7 +781,7 @@ void fragment() {
                 continue;
             float д = Mathf.Min(л.t / л.длина, 1f);
             л.что.Visible = true;
-            л.что.Position = л.от.Lerp(л.к, д) + Vector3.Up * (0.55f * 4f * д * (1f - д));
+            л.что.Position = л.от.Lerp(л.к, д) + Vector3.Up * (л.дуга * 4f * д * (1f - д));
             л.что.Rotation = new Vector3(л.t * 9f, л.t * 6f, 0);
             if (д < 1f)
                 continue;
@@ -809,6 +791,7 @@ void fragment() {
         }
         Остров_кадр(зал);
         Концы_кадр(dt);
+        Показ_кадр(dt);
         Глаз_кадр(dt, на);
     }
 
@@ -827,8 +810,10 @@ void fragment() {
         _свои_часы += dt;                           // время зала стоит, а он — нет
         // лицо: каждое число — на своей пружине, чуть проскакивает и садится
         var цели = ЛицоГлаза.У(_настроение).Числа();
-        int шагов = Mathf.CeilToInt(Mathf.Min(dt, 0.1f) / 0.017f);
-        float ш = Mathf.Min(dt, 0.1f) / Mathf.Max(шагов, 1);
+        // поторопили — и лицо меняется скорее: дойдёт, пока он тараторит
+        float лицу = Mathf.Min(dt, 0.1f) * (_торопят ? 2.4f : 1f);
+        int шагов = Mathf.CeilToInt(лицу / 0.017f);
+        float ш = лицу / Mathf.Max(шагов, 1);
         for (int к = 0; к < шагов; к++)
             for (int i = 0; i < _лицо.Length; i++)
             {
@@ -847,7 +832,7 @@ void fragment() {
         float зрачок_цель = _резкость > 0f ? 0.16f : Mathf.Clamp(л_.зрачок + _зрачок_цель, 0.10f, 0.70f);
         _зрачок = Mathf.MoveToward(_зрачок, зрачок_цель, dt * 0.9f);
         // взгляд — за героем, скачком, когда тот ушёл с точки
-        var л = _глаз_меш.GlobalTransform.AffineInverse() * на;
+        var л = _глаз_меш.GlobalTransform.AffineInverse() * Взгляд_на(на);
         var цель = _отвёл ? new Vector2(0.95f, 0.55f) : new Vector2(Mathf.Clamp(л.X / 9f, -1f, 1f), Mathf.Clamp(л.Y / 9f, -1f, 1f));
         if ((цель - _взгляд_цель).Length() > 0.07f)
             _взгляд_цель = цель;
@@ -872,9 +857,14 @@ void fragment() {
 
     private const float ГУЛ = -13f;
 
-    /// <summary>Глаз говорит — бездна притихает: слушает и она.</summary>
-    public void Говорит(bool да)
+    private bool _торопят;
+    private static readonly StringName ВСПЫХНУЛ = "flare", ЖАРКО = "heat", ЧАСЫ = "t";
+
+    /// <summary>Глаз говорит — бездна притихает: слушает и она. <paramref name="скороговоркой"/> —
+    /// игрок поторопил: лицо успевает смениться за короткую фразу.</summary>
+    public void Говорит(bool да, bool скороговоркой = false)
     {
+        _торопят = да && скороговоркой;
         if (_гул is { } г)
             г.VolumeDb = Mathf.MoveToward(г.VolumeDb, да ? ГУЛ - 7f : ГУЛ, 0.35f);
     }

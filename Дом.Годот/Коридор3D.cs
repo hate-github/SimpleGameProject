@@ -304,10 +304,21 @@ public partial class Коридор3D : Место3D
     }
 
     private bool _снят;
-    /// <summary>Ключ взяли: второго не повесят.</summary>
-    public void Взяли_ключ()
+    /// <summary>Ключ взяли: второго не повесят. <paramref name="в_карман"/> — прямо с гвоздя
+    /// вне времени: сжался и вспыхнул, как коробок в зале (`ВещьУходит`).</summary>
+    public void Взяли_ключ(bool в_карман = false)
     {
         _снят = true;
+        if (в_карман && IsInstanceValid(_ключ_вещь) && _ключ_вещь!.GetNodeOrNull<Node3D>("ключ_12") is { } к)
+        {
+            var гвоздь = _ключ_вещь;
+            var уходит = new ВещьУходит(к);
+            гвоздь.AddChild(уходит);
+            var т = CreateTween();
+            т.TweenMethod(Callable.From<float>(уходит.В), 0f, 1f, Дом.Экран.УходВКарман.СЕКУНД);
+            т.TweenCallback(Callable.From(() => { к.QueueFree(); уходит.QueueFree(); }));
+            _ключ_вещь = null;              // гвоздь остаётся в стене
+        }
         Снять_ключ();
     }
 

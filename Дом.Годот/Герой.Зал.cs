@@ -41,7 +41,7 @@ public partial class Герой
 				float а = i * 2.399963f, r = 0.047f * Mathf.Sqrt(1f - доля) * (0.35f + 0.65f * ((i * 7 % 5) / 4f));
 				_горсть.AddChild(new MeshInstance3D
 				{
-					Mesh = Зал3D.УГОЛЬ, MaterialOverride = жар[i % жар.Length],
+					Mesh = Зал3D.Отломки[i % Зал3D.Отломки.Length], MaterialOverride = жар[i % жар.Length],
 					Position = Горсть_где + new Vector3(Mathf.Cos(а) * r, -0.022f + доля * 0.062f, Mathf.Sin(а) * r),
 					Rotation = new Vector3(i * 1.3f, i * 2.1f, i * 0.7f),
 					Scale = Vector3.One * (0.38f + 0.10f * (i % 3)),
@@ -55,10 +55,24 @@ public partial class Герой
 		}
 	}
 
+	private float _ниже;
+
+	/// <summary>Глаз говорит — рука опускается: слова ложатся там, где она была.</summary>
+	public void Рука_ниже(bool да, float dt)
+	{
+		_ниже = Mathf.MoveToward(_ниже, да ? 1f : 0f, dt * 2.6f);
+		if (_горсть is { } г)
+			г.Position = Опущена;
+		if (_коробок is { } к && _уходит is null)
+			к.Position = Опущена;
+	}
+
+	private Vector3 Опущена => new(0, -0.085f * _ниже * _ниже * (3f - 2f * _ниже), 0);
+
 	private static Vector3 Горсть_где => new(Хват.СНЕЖОК.x, Хват.СНЕЖОК.y, Хват.СНЕЖОК.z);
 
 	/// <summary>Откуда летят угли и где коробок — в осях мира.</summary>
-	public Vector3 Горсть => _у_глаз.ToGlobal(Горсть_где);
+	public Vector3 Горсть => _у_глаз.ToGlobal(Горсть_где + (_горсть?.Position ?? Vector3.Zero));
 
 	private Node3D? _коробок;
 
@@ -80,15 +94,22 @@ public partial class Герой
 			к.Position = Горсть_где + new Vector3(0, 0.005f, 0);
 			к.RotationDegrees = new Vector3(62, -14, 6);
 			_коробок.AddChild(к);
+			_уходит = null;
 		}
 	}
 
-	/// <summary>Коробок уходит в карман: доля 0 — в руке, 1 — его нет.
-	/// Складывается в точку, а не падает и не гаснет.</summary>
+	private ВещьУходит? _уходит;
+
+	/// <summary>Коробок уходит в карман: доля 0 — в руке, 1 — его нет, и рука опустилась.
+	/// Как именно — `Дом.Экран.УходВКарман`: сжался в черту, черта — в точку, точка вспыхнула.</summary>
 	public void Коробок_уходит(float доля)
 	{
-		if (_коробок?.GetNodeOrNull<Node3D>("вещь") is { } к)
-			к.Scale = Vector3.One * Mathf.Max(0.001f, 1f - доля * доля);
+		if (_коробок is not { } рука || рука.GetNodeOrNull<Node3D>("вещь") is not { } к)
+			return;
+		if (_уходит is null)
+			рука.AddChild(_уходит = new ВещьУходит(к));
+		_уходит.В(доля);
+		рука.Position = Опущена + new Vector3(0, -0.34f * УходВКарман.В(доля).рука, 0);
 	}
 
 	private Node3D? _рука_12;

@@ -48,6 +48,9 @@ public partial class ЗалUI : Control
     /// <summary>Строка печатается или дочитывается.</summary>
     public bool Говорит => _печать >= 0f || _держит > 0;
 
+    /// <summary>Слова глаза ещё на экране — договорил он или нет.</summary>
+    public bool Слова_глаза => _глаз.GetTotalCharacterCount() > 0;
+
     /// <summary>Глаз говорит — гул зала гуще; герой думает — слышен голос мысли.</summary>
     public bool Говорит_глаз => _печать >= 0f && ReferenceEquals(_пишет, _глаз);
     public bool Печатает_мысль => _печать >= 0f && ReferenceEquals(_пишет, _мысль) && _чужой is null;
@@ -68,15 +71,23 @@ public partial class ЗалUI : Control
         _тьма = new ColorRect { Color = new Color(0, 0, 0, 0), MouseFilter = MouseFilterEnum.Ignore };
         _тьма.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_тьма);
+        // подложки — под строками: корка у глаза, дым у мысли (`ПлашкаUI`)
+        AddChild(_под_глазом = new ПлашкаUI());
+        AddChild(_под_мыслью = new ПлашкаUI { Плотно = 0.66f });
         _глаз = Строка(new Color("#f0dfbd"), 30, 0.12f, 0.88f, 0.68f);
         _глаз.AddThemeFontOverride("font", ШРИФТ);
         _глаз.AddThemeConstantOverride("outline_size", 9);
-        // чёрная полоса под словами: пол под глазом светлый, буквы на нём тонут
-        Подложка.Дать(_глаз, 0.86f);
+        Поля(_глаз);
         _мысль = Строка(new Color("#d9cfb8"), 20, 0.2f, 0.8f, 0.80f);
         _жми = Строка(new Color("#e8e2d0"), 18, 0.25f, 0.75f, 0.60f);
         Подложка.Дать(_жми, 0.6f);
-        Подложка.Дать(_мысль, 0.5f);
+        Поля(_мысль);
+        AddChild(_чаша = new ЧашаUI());
+        AddChild(_озарение = new ОзарениеUI());
+        _углей = Строка(new Color("#ffd9a0"), 34, 0f, 0f, 0f);
+        _углей.AutowrapMode = TextServer.AutowrapMode.Off;
+        _углей.AddThemeFontOverride("font", Стиль.Буквы);
+        _углей.AddThemeConstantOverride("outline_size", 10);
         _выбор = new VBoxContainer { Visible = false };
         _выбор.AddThemeConstantOverride("separation", 8);
         _выбор.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -92,6 +103,54 @@ public partial class ЗалUI : Control
         for (int i = 0; i < _голос.Length; i++)
             AddChild(_голос[i] = new AudioStreamPlayer { Bus = Шины.ШАГИ, Name = $"голос_глаза{i}" });
         Visible = false;
+    }
+
+    private ПлашкаUI _под_глазом = null!, _под_мыслью = null!;
+    private ЧашаUI _чаша = null!;
+    private ОзарениеUI _озарение = null!;
+    private Label _углей = null!;
+    private string _просит = "";
+
+    /// <summary>Место вокруг букв — под край подложки; рисует её `ПлашкаUI`.</summary>
+    private static void Поля(Label л) => л.AddThemeStyleboxOverride("normal", new StyleBoxEmpty
+    {
+        ContentMarginLeft = ПлашкаСлов.ПОЛЕ_X, ContentMarginRight = ПлашкаСлов.ПОЛЕ_X, ContentMarginTop = 6, ContentMarginBottom = 6,
+    });
+
+    /// <summary>Меню чаши под прицелом; null — ни на одну не смотрит.</summary>
+    public void Чаша(МенюЧаши? меню, Vector2 над, Color цвет, string клавиша, double dt) => _чаша.Кадр(меню, над, цвет, клавиша, (float)dt);
+
+    /// <summary>Ширина фразы: считается раз — по новой фразе или новому окну.</summary>
+    private float Ровно(Label л, float доля, ref (string текст, float экран, float ширина) была)
+    {
+        if (была.экран != Size.X || !string.Equals(была.текст, л.Text, StringComparison.Ordinal))
+            была = (л.Text, Size.X, Подложка.Ровно(л, л.Text, Size.X * доля));
+        return была.ширина;
+    }
+
+    private (string, float, float) _глазу = ("", 0f, 0f), _мысли = ("", 0f, 0f);
+    private int _было_углей = -1;
+    private float _углей_миг, _углей_видно = 1f;
+
+    /// <summary>Сколько углей в горсти — числом над ней; ноль — горсти нет.</summary>
+    public void Углей(int сколько, Vector2 над, double dt)
+    {
+        if (сколько != _было_углей)
+        {
+            _углей.Text = сколько > 0 ? сколько.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+            _углей_миг = 1f;
+            _было_углей = сколько;
+        }
+        if (сколько <= 0)
+            return;
+        _углей_миг = Mathf.MoveToward(_углей_миг, 0f, (float)dt * 2.6f);
+        _углей.ResetSize();
+        _углей.PivotOffset = _углей.Size / 2;
+        _углей.Position = над - new Vector2(_углей.Size.X / 2, _углей.Size.Y);
+        _углей.Scale = Vector2.One * (1f + 0.55f * _углей_миг * _углей_миг);
+        // глаз говорит — слова ложатся поверх руки: число им не мешает
+        _углей_видно = Mathf.MoveToward(_углей_видно, Слова_глаза ? 0f : 1f, (float)dt * 5f);
+        _углей.Modulate = Colors.White.Lerp(new Color(1.0f, 0.80f, 0.55f), 1f - _углей_миг) with { A = _углей_видно };
     }
 
     private Label Строка(Color цвет, int размер, float слева, float справа, float сверху)
@@ -145,6 +204,7 @@ public partial class ЗалUI : Control
     {
         Печатать(_глаз, что, ГолосГлаза.Печать(чем));
         _чем = чем;
+        _под_глазом.Вид(ПлашкаСлов.У(чем));
     }
 
     public void Мысль(string что) => Печатать(_мысль, "— " + что, Зал.ПЕЧАТЬ_МЫСЛИ);
@@ -160,6 +220,8 @@ public partial class ЗалUI : Control
 
     private void Печатать(Label куда, string что, double знаков)
     {
+        что = Зал.На_экран(что);            // последней точки не видно
+        _спешит = false;
         _глаз.Text = "";
         _мысль.Text = "";
         куда.Text = что;
@@ -174,7 +236,18 @@ public partial class ЗалUI : Control
         _держит = Зал.Дочитать(что);
     }
 
-    /// <summary>Клавиша действия: допечатать, а допечатано — дальше.</summary>
+    private bool _спешит;
+    private float _слогу;                           // сколько молчать до следующего слога скороговоркой
+
+    /// <summary>Игрок поторопил: фраза досказывается скороговоркой.</summary>
+    public bool Спешит => _спешит && _печать >= 0f;
+
+    /// <summary>Пробел или Enter — то же, что поторопить (замечание автора № 45).</summary>
+    public static bool Торопят(InputEvent e)
+        => e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Space or Key.Enter or Key.KpEnter };   // клавиша: «дальше», как между жизнями
+
+    /// <summary>Договорить: первый раз — скороговоркой, второй — всё сразу, а сказано — дальше.
+    /// Фразу не обрывает: голос и лицо глаза за ней успевают.</summary>
     public void Поторопить()
     {
         if (Титры_идут)
@@ -184,6 +257,13 @@ public partial class ЗалUI : Control
         }
         if (_печать >= 0f && _пишет is { } л)
         {
+            if (!_спешит)
+            {
+                _спешит = true;
+                _знаков = Зал.Быстро(л.Text);
+                _молчит = 0f;
+                return;
+            }
             л.VisibleCharacters = -1;
             _печать = -1f;
         }
@@ -191,8 +271,19 @@ public partial class ЗалUI : Control
             _держит = 0;
     }
 
-    /// <summary>Подсказка под прицелом или просьба нажать клавишу.</summary>
-    public void Жми(string что) => _жми.Text = что;
+    /// <summary>Проба: пропустить фразу целиком.</summary>
+    public void Мимо()
+    {
+        for (int i = 0; i < 3; i++)
+            Поторопить();
+    }
+
+    /// <summary>Подсказка под прицелом; <paramref name="озарением"/> — просьба, что вспыхивает в голове.</summary>
+    public void Жми(string что, bool озарением = false)
+    {
+        _жми.Text = озарением ? "" : что;
+        _просит = озарением ? что : "";
+    }
 
     public void Молчать()
     {
@@ -249,6 +340,11 @@ public partial class ЗалUI : Control
     {
         Молчать();
         Жми("");
+        Чаша(null, default, Colors.White, "", 1.0);
+        Углей(0, default, 0);
+        _озарение.Кадр("", default, 1f, 1f);
+        _под_глазом.Обнять(_глаз, 1f, 1f);
+        _под_мыслью.Обнять(_мысль, 1f, 1f);
         _выбор.Visible = false;
         _выбрал = null;
         _поле_слова.Visible = false;
@@ -264,9 +360,10 @@ public partial class ЗалUI : Control
         if (_тьма_скорость > 0f)
             _тьма.Color = _цвет with { A = Mathf.MoveToward(_тьма.Color.A, _тьма_цель, (float)dt * _тьма_скорость) };
         Титры_кадр((float)dt);
-        Подложка.По_тексту(_глаз, Size.X * 0.74f, Size.X / 2, Size.Y * 0.67f);
-        Подложка.По_тексту(_мысль, Size.X * 0.6f, Size.X / 2, Size.Y * 0.80f);
+        Подложка.По_тексту(_глаз, Ровно(_глаз, 0.74f, ref _глазу), Size.X / 2, Size.Y * 0.67f);
+        Подложка.По_тексту(_мысль, Ровно(_мысль, 0.6f, ref _мысли), Size.X / 2, Size.Y * 0.80f);
         Подложка.По_тексту(_жми, Size.X * 0.5f, Size.X / 2, Size.Y * 0.57f);
+        _озарение.Кадр(_просит, new Vector2(Size.X * 0.5f, Size.Y * 0.44f), Mathf.Max(Size.Y / 1080f, 0.62f), (float)dt);
         if (_печать >= 0f && _пишет is { } л)
         {
             if (_молчит > 0f)
@@ -285,13 +382,16 @@ public partial class ЗалUI : Control
         }
         else if (_держит > 0)
             _держит -= dt;                  // строка остаётся до следующей: вопрос глаза виден, пока отвечают
+        _под_глазом.Обнять(_глаз, 1f, (float)dt);
+        _под_мыслью.Обнять(_мысль, 1f, (float)dt);
     }
 
     /// <summary>Напечатанное — вслух: слог на гласной, вдох на точке. За кадр —
     /// не больше одного слога: на просадке кадров слоги не ложатся аккордом.</summary>
     private void Проговорить(string текст, Настроение чем)
     {
-        bool звучал = false;
+        // скороговоркой слог звучит не на каждой гласной, а не чаще, чем слышно
+        bool звучал = _спешит && (_слогу -= (float)GetProcessDeltaTime()) > 0f;
         for (; _сказано < Mathf.Min((int)_печать, текст.Length); _сказано++)
         {
             if (!звучал && ГолосГлаза.На_знаке(текст, _сказано, чем) is { } с && Звуки.Взять(с.запись) is { } поток)
@@ -303,8 +403,9 @@ public partial class ЗалUI : Control
                 г.Play();
                 Слогов++;
                 звучал = true;
+                _слогу = Зал.СЛОГ_НЕ_ЧАЩЕ;
             }
-            if (ГолосГлаза.Пауза(текст, _сказано) is > 0f and var п)
+            if (!_спешит && ГолосГлаза.Пауза(текст, _сказано) is > 0f and var п)
             {
                 _молчит = п;
                 _печать = ++_сказано;               // печать встала здесь же
@@ -318,7 +419,7 @@ public partial class ЗалUI : Control
 
     /// <summary>Проба: что на экране словами.</summary>
     public string Сейчас()
-        => $"глаз «{_глаз.Text}», мысль «{_мысль.Text}», жми «{_жми.Text}», тьма {_тьма.Color.A:0.00}, "
+        => $"глаз «{_глаз.Text}», мысль «{_мысль.Text}», жми «{_жми.Text}{_просит}», тьма {_тьма.Color.A:0.00}, "
            + $"слогов {Слогов}, "
            + (Титры_идут ? $"титры {_титры_t:0.0}: {string.Join(" | ", _титры.GetChildren().OfType<Label>().Select(л => $"{л.Text}@{л.Modulate.A:0.0}"))}, " : "")
            + (Пишет ? "просит слово" : Выбирает ? "выбор: " + string.Join(" / ", _выбор.GetChildren().OfType<Button>().Select(к => к.Text)) : "без выбора");
