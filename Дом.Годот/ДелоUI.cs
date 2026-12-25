@@ -249,7 +249,7 @@ public partial class ДелоUI : Control
         _как_бросить.AddThemeFontSizeOverride("font_size", 13);
         AddChild(_как_бросить);
 
-        _вид = new СитуацияUI { Visible = false };
+        _вид = new СитуацияUI { Visible = false, За_окном = () => За_окном?.Invoke() };
         AddChild(_вид);
         MoveChild(_вид, 0);             // сценка во весь экран — под шкалой дела, а не поверх
 
@@ -366,6 +366,9 @@ public partial class ДелоUI : Control
         Под_дорожку();
         Показать();
     }
+
+    /// <summary>Погода и час за окном — сценкам у окна (ставит узел).</summary>
+    public System.Func<УлицаСейчас>? За_окном;
 
     /// <summary>Проба: вид сценки (`СитуацияUI.Проба_вид`).</summary>
     public string Проба_вид() => _вид.Visible ? _вид.Проба_вид() : "сценки нет";

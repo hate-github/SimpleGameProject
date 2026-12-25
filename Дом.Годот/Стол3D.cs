@@ -214,12 +214,14 @@ public partial class Стол3D : SubViewportContainer
         _пол = null;
         Шов_начать();
         Верёвки_начать();
+        Окно_сначала();
     }
 
     /// <summary>Кончить кадр: что не поставлено в этом кадре — спрятать.</summary>
     public void Кончить()
     {
         Частицы_кадр();
+        Окно_кончить();
         if (_основа is not null)
             _основа.Visible = _основа_в_кадре;
         for (int ф = 0; ф < _пул.Length; ф++)
