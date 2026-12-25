@@ -596,18 +596,28 @@ public static class ВещиНаДоске
     /// <summary>Лицо полотна в осях `door.glb` (м).</summary>
     public const float ДВЕРЬ_ЛИЦО = 0.049f;
 
-    /// <summary>Держак и электрод: кончик электрода — в точке, электрод уходит от неё вниз-вправо к нам.</summary>
-    public const float ЭЛЕКТРОД_ДЛИНА = 0.27f, ДЕРЖАК_МЕРА = 1.2f;
-    public static readonly Vector3 ЭЛЕКТРОД_ОТ_ШВА = Vector3.Normalize(new(0.52f, -0.20f, 0.83f)),
-                                   ДЕРЖАК_РУЧКОЙ = Vector3.Normalize(new(0.52f, -0.66f, 0.54f)),
-                                   ЭЛЕКТРОД_У_ПОЛА = Vector3.Normalize(new(0.50f, 0.34f, 0.80f)),
-                                   РУЧКОЙ_У_ПОЛА = Vector3.Normalize(new(0.76f, 0.02f, 0.65f));
+    /// <summary>
+    /// Держак и электрод: кончик электрода — в точке, электрод уходит от неё вправо к нам, а ручка —
+    /// поперёк электрода, вправо. Рука идёт к ней снизу, поперёк (`Локоть_сварки`): раньше ручка смотрела
+    /// туда же, куда локоть, и кисть висела на ней боком (автор 25.12: «как будто бы набок держит»,
+    /// «опять обратный хват»).
+    /// </summary>
+    public const float ЭЛЕКТРОД_ДЛИНА = 0.27f, ОГАРОК = 0.08f, ДЕРЖАК_МЕРА = 1.2f;
+    public static readonly Vector3 ЭЛЕКТРОД_ОТ_ШВА = Vector3.Normalize(new(0.36f, -0.16f, 0.92f)),
+                                   ДЕРЖАК_РУЧКОЙ = Vector3.Normalize(new(0.95f, 0.03f, -0.05f)),
+                                   ЭЛЕКТРОД_У_ПОЛА = Vector3.Normalize(new(0.40f, 0.40f, 0.82f)),
+                                   РУЧКОЙ_У_ПОЛА = Vector3.Normalize(new(0.93f, 0.10f, -0.05f)),
+                                   ЛОКОТЬ_СВАРКИ = Vector3.Normalize(new(0.34f, -0.80f, 0.50f)),
+                                   ЛОКОТЬ_У_ПОЛА = Vector3.Normalize(new(0.30f, -0.16f, 0.94f));
+
+    /// <summary>Откуда рука тянется к держаку: снизу и к нам; у пола — от нас, над полом.</summary>
+    public static Vector3 Локоть_сварки(float низко) => Vector3.Normalize(Vector3.Lerp(ЛОКОТЬ_СВАРКИ, ЛОКОТЬ_У_ПОЛА, низко));
 
     /// <summary>Куда от шва смотрит электрод: у пола — вверх, держак над полом.</summary>
     public static Vector3 Электрод(float низко) => Vector3.Normalize(Vector3.Lerp(ЭЛЕКТРОД_ОТ_ШВА, ЭЛЕКТРОД_У_ПОЛА, низко));
 
-    /// <summary>Где у держака кончается свой кабель — дальше его ведёт сценка за край кадра.</summary>
-    public static readonly Vector3 КАБЕЛЬ_КОНЕЦ = new(0.396f, -0.183f, -0.048f);
+    /// <summary>Хвост ручки держака и низ рукояти дрели: отсюда выходит провод (`Провод`).</summary>
+    public static readonly Vector3 КАБЕЛЬ_КОНЕЦ = new(0.198f, 0f, 0f), ШНУР_ДРЕЛИ = new(0f, -0.080f, 0.022f);
 
     /// <summary>Держак: губки — на конце электрода длиной <paramref name="длина"/>.</summary>
     public static Место? Держаком(Vector3 кончик, float длина, float низко = 0f)

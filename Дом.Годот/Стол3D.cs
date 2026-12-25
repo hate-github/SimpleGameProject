@@ -46,16 +46,17 @@ public partial class Стол3D : SubViewportContainer
     private Вид _как = Вид.СТОЛ;
     private bool _готов;
 
-    private const int ШАР = 0, ЦИЛИНДР = 1, БРУС = 2, ШЕСТЬ = 3;
+    private const int ШАР = 0, ЦИЛИНДР = 1, БРУС = 2, ШЕСТЬ = 3, КЛУБ = 4;
     private static readonly Mesh[] МЕШИ =
     {
         new SphereMesh { Radius = 0.5f, Height = 1f, RadialSegments = 24, Rings = 12 },
         new CylinderMesh { TopRadius = 0.5f, BottomRadius = 0.5f, Height = 1f, RadialSegments = 20, Rings = 1 },
         new BoxMesh { Size = Vector3.One },
         new CylinderMesh { TopRadius = 0.5f, BottomRadius = 0.5f, Height = 1f, RadialSegments = 6, Rings = 1 },
+        new QuadMesh { Size = Vector2.One },
     };
-    private readonly List<MeshInstance3D>[] _пул = { new(), new(), new(), new() };
-    private readonly int[] _занято = new int[4];
+    private readonly List<MeshInstance3D>[] _пул = { new(), new(), new(), new(), new() };
+    private readonly int[] _занято = new int[5];
     private readonly Dictionary<long, StandardMaterial3D> _краски = new();
 
     // ---- сок (вечер 10.12) ----
@@ -70,10 +71,11 @@ public partial class Стол3D : SubViewportContainer
     private readonly RandomNumberGenerator _сл = new();
     private struct Частица
     {
-        public Vector3 где, скорость;
-        public float жить, всего, размер, тяжесть;
+        public Vector3 где, скорость, ось;
+        public float жить, всего, размер, угол;
         public Color цвет;
-        public bool светится;
+        public ВидЧастицы вид;
+        public bool лежит;
     }
     private readonly List<Частица> _частицы = new();
     private MeshInstance3D? _основа;
@@ -95,7 +97,7 @@ public partial class Стол3D : SubViewportContainer
     private readonly Dictionary<string, Модели> _модели = new(System.StringComparer.Ordinal);
 
     /// <summary>Фигур в кадре — сколько поставлено (проба).</summary>
-    public int Фигур => _занято[0] + _занято[1] + _занято[2] + _занято[3] + _тел + _ломоть + _клубней + _брусков + _стволов;
+    public int Фигур => _занято[0] + _занято[1] + _занято[2] + _занято[3] + _занято[4] + _тел + _ломоть + _клубней + _брусков + _стволов;
 
     /// <summary>Моделей в кадре — по файлу (проба).</summary>
     public string Моделей()
@@ -205,6 +207,8 @@ public partial class Стол3D : SubViewportContainer
         foreach (var м in _модели.Values)
             м.занято = 0;
         _правых = _левых = 0;
+        _пол = null;
+        Шов_начать();
     }
 
     /// <summary>Кончить кадр: что не поставлено в этом кадре — спрятать.</summary>
@@ -228,6 +232,7 @@ public partial class Стол3D : SubViewportContainer
         for (int i = _брусков; i < _бруски.Count; i++)
             _бруски[i].узел.Visible = false;
         Стволы_кончить();
+        Шов_кончить();
         for (int i = _правых; i < _правые.Count; i++)
             _правые[i].узел.Visible = false;
         for (int i = _левых; i < _левые.Count; i++)
@@ -1408,43 +1413,34 @@ void fragment() {
         Брызнуть(о.ещё, о.ещё_сколько, П(x, y, h), крошки);
     }
 
+    private float? _пол;
+
+    /// <summary>Пол в кадре стены (y доски): долетевшее ложится на него, а не гаснет в воздухе. Зовут каждый кадр.</summary>
+    public void Пол(float y) => _пол = y;
+
+    /// <summary>Чем летит и как выглядит — `Дом.Экран.Частички`; здесь — только случай.</summary>
     private void Брызнуть(Частицы что, int сколько, Vector3 где, Color? крошки)
     {
-        if (что == Частицы.НЕТ || сколько <= 0)
+        if (сколько <= 0 || Частички.Для(что) is not { } в)
             return;
+        var цвет = в.своим && крошки is { } к ? к : new Color(в.цвет.r, в.цвет.g, в.цвет.b, в.цвет.a);
         // у стола «вверх» — к зрителю (z доски), у стены — z тоже на зрителя,
         // а тяжесть тянет вниз по y доски
         for (int i = 0; i < сколько && _частицы.Count < 160; i++)
         {
-            var (цвет, размер, скорость, вверх, жить, тяжесть, светится) = что switch
-            {
-                Частицы.КРОШКИ => (крошки ?? new Color("#e8d8a8"), 0.008f, 0.5f, 0.55f, 0.55f, 2.6f, false),
-                Частицы.СТРУЖКА => (крошки ?? new Color("#7d5a32"), 0.007f, 0.35f, 0.6f, 0.5f, 2.2f, false),
-                Частицы.ИСКРЫ => (new Color(1f, 0.78f, 0.35f), 0.004f, 1.6f, 0.9f, 0.35f, 3.0f, true),
-                Частицы.ЩЕПКИ => (new Color("#b98a52"), 0.01f, 0.9f, 0.8f, 0.7f, 3.2f, false),
-                Частицы.БРЫЗГИ => (new Color(0.98f, 0.85f, 0.42f), 0.005f, 0.9f, 1.0f, 0.45f, 3.0f, false),
-                Частицы.ПАР => (new Color(0.92f, 0.92f, 0.9f, 0.16f), 0.02f, 0.12f, 1.0f, 1.0f, -0.2f, false),
-                Частицы.ПЫЛЬ => (new Color(0.78f, 0.72f, 0.62f, 0.75f), 0.006f, 0.35f, 0.5f, 0.8f, 0.6f, false),
-                Частицы.СКОРЛУПА => (new Color("#f1ead6"), 0.007f, 0.6f, 0.7f, 0.6f, 3.0f, false),
-                Частицы.ДЫМ => (new Color(0.3f, 0.29f, 0.28f, 0.34f), 0.018f, 0.08f, 1.0f, 1.3f, -0.22f, false),
-                // снег из щели рамы (ночь 11.12): вылетает к зрителю и оседает по стене
-                Частицы.СНЕГ => (new Color(0.95f, 0.97f, 1f, 0.9f), 0.0045f, 0.25f, 0.9f, 1.1f, 0.35f, false),
-                Частицы.ОПИЛКИ => (крошки ?? new Color("#d9bd84"), 0.0032f, 0.32f, 0.5f, 0.7f, 2.6f, false),
-                _ => (Colors.White, 0.005f, 0.4f, 0.5f, 0.5f, 1f, false),
-            };
             float угол = _сл.RandfRange(0, Mathf.Tau);
-            float в_бок = _сл.RandfRange(0.3f, 1f) * скорость;
-            var v = new Vector3(Mathf.Cos(угол) * в_бок, Mathf.Sin(угол) * в_бок, вверх * скорость * _сл.RandfRange(0.5f, 1.2f));
+            float в_бок = _сл.RandfRange(0.3f, 1f) * в.скорость, жить = в.жить * _сл.RandfRange(0.7f, 1.2f);
             _частицы.Add(new Частица
             {
                 где = где + new Vector3(_сл.RandfRange(-0.01f, 0.01f), _сл.RandfRange(-0.01f, 0.01f), 0),
-                скорость = v,
-                жить = жить * _сл.RandfRange(0.7f, 1.2f),
+                скорость = new Vector3(Mathf.Cos(угол) * в_бок, Mathf.Sin(угол) * в_бок, в.вверх * в.скорость * _сл.RandfRange(0.5f, 1.2f)),
+                ось = new Vector3(_сл.RandfRange(-1f, 1f), _сл.RandfRange(-1f, 1f), _сл.RandfRange(-1f, 1f) + 0.01f).Normalized(),
+                угол = _сл.RandfRange(0, Mathf.Tau),
+                жить = жить,
                 всего = жить,
-                размер = размер * _сл.RandfRange(0.7f, 1.4f),
-                тяжесть = тяжесть,
+                размер = в.размер * _сл.RandfRange(0.7f, 1.4f),
                 цвет = цвет,
-                светится = светится,
+                вид = в,
             });
         }
     }
@@ -1460,8 +1456,8 @@ void fragment() {
             Брызнуть(что, 1, где, цвет);
     }
 
-    /// <summary>Частицы за кадр: летят, падают (у стола — на стол, у стены — вниз
-    /// по стене), гаснут; рисуются фигурами пула.</summary>
+    /// <summary>Частицы за кадр: летят, падают (у стола — на стол, у стены — вниз по стене, а есть
+    /// пол — на пол), гаснут; рисуются фигурами пула.</summary>
     private void Частицы_кадр()
     {
         float dt = Mathf.Min((float)GetProcessDeltaTime(), 0.05f);
@@ -1475,19 +1471,162 @@ void fragment() {
                 _частицы.RemoveAt(i);
                 continue;
             }
-            ч.скорость += вниз * ч.тяжесть * dt;
-            ч.скорость *= 1f - 1.5f * dt;
-            ч.где += ч.скорость * dt;
+            bool тяжёлая = ч.вид.тяжесть > 1f;
+            if (!ч.лежит)
+            {
+                ч.скорость += вниз * ч.вид.тяжесть * dt;
+                ч.скорость *= 1f - 1.5f * dt;
+                ч.где += ч.скорость * dt;
+                ч.угол += ч.вид.вертится * dt;
+            }
             if (_как == Вид.СТОЛ && ч.где.Z < 0.002f)
             {
                 ч.где.Z = 0.002f;               // легла на стол
                 ч.скорость = new Vector3(ч.скорость.X * 0.3f, ч.скорость.Y * 0.3f, 0);
             }
+            else if (_пол is { } пол && тяжёлая && !ч.лежит && ч.где.Y < пол + ч.размер)
+            {
+                ч.где.Y = пол + ч.размер * 0.6f;
+                if (ч.скорость.Y < -0.5f && !ч.вид.светится)
+                    ч.скорость = new Vector3(ч.скорость.X * 0.5f, -ч.скорость.Y * 0.25f, ч.скорость.Z * 0.5f);   // подскочила
+                else
+                {
+                    ч.лежит = true;
+                    ч.всего = ч.жить = ч.вид.светится ? 0.12f : Частички.ЛЕЖИТ;
+                }
+            }
+            else if (_пол is not null && тяжёлая && !ч.лежит && !ч.вид.светится)
+                ч.жить = Mathf.Max(ч.жить, 0.1f);        // до пола — не гаснет
             _частицы[i] = ч;
-            var цвет = ч.цвет;
-            цвет.A *= Mathf.Clamp(ч.жить / (ч.всего * 0.4f), 0f, 1f);
-            Шар(ч.где, ч.размер, цвет, ч.светится ? 2.2f / Mathf.Max(0.2f, Подсветка) : 0f);
+            Частицу(ч);
         }
+    }
+
+    private void Частицу(in Частица ч)
+    {
+        var цвет = ч.цвет;
+        float гаснет = Mathf.Clamp(ч.жить / (ч.всего * 0.4f), 0f, 1f), р = ч.размер;
+        switch (ч.вид.форма)
+        {
+            case ФормаЧастицы.ЧЕРТА:                      // искра: чертой по лёту, чем быстрее — тем длиннее
+            {
+                var хвост = ч.скорость * ч.вид.вытянута * (0.5f + 0.5f * гаснет);
+                цвет = цвет.Lerp(new Color(1f, 0.36f, 0.08f), 1f - гаснет);
+                Палка(ч.где, ч.где - хвост, р * (0.5f + 0.5f * гаснет), цвет, 2.6f / Mathf.Max(0.2f, Подсветка));
+                break;
+            }
+            case ФормаЧастицы.ОСКОЛОК:
+                р *= гаснет;                               // мельчает, а не тает: непрозрачному таять нечем
+                Брус(new Transform3D(new Basis(ч.ось, ч.угол), ч.где), new Vector3(р * 2f * ч.вид.вытянута, р * 1.3f, р * 0.55f), цвет);
+                break;
+            case ФормаЧастицы.ЗАВИТОК:
+                Завиток(new Transform3D(new Basis(ч.ось, ч.угол).Scaled(Vector3.One * (р / 0.006f) * гаснет), ч.где), 0.55f, цвет);
+                break;
+            case ФормаЧастицы.КЛУБ:
+            {
+                float рос = 1f - ч.жить / ч.всего;
+                цвет.A *= гаснет * Mathf.Min(1f, рос * 8f + 0.3f);
+                Клуб(ч.где, р * Mathf.Lerp(1f, ч.вид.пухнет, рос), цвет);
+                break;
+            }
+            default:
+            {
+                цвет.A *= гаснет;
+                var v = ч.скорость;
+                Шар(ч.где, new Vector3(р, р, р) * (1f + 0.15f * Mathf.Min(1f, v.Length())), цвет);
+                break;
+            }
+        }
+    }
+
+    // ---- мягкое пятно и завиток железа ----
+
+    private static GradientTexture2D? _мягкое;
+    private readonly Dictionary<long, StandardMaterial3D> _клубы = new();
+
+    /// <summary>Мягкое пятно лицом к глазу: дым, пар, пыль, снежинка; <paramref name="горит"/> — свет, складывается.</summary>
+    public void Клуб(Vector3 ц, float r, Color цвет, bool горит = false)
+    {
+        // доли прозрачности — по шестнадцатым: материалов немного, а таяния не видно ступеньками
+        цвет.A = Mathf.Round(Mathf.Clamp(цвет.A, 0f, 1f) * 32f) / 32f;
+        if (!_готов || цвет.A <= 0f || r <= 0f)
+            return;
+        long ключ = ((long)цвет.ToRgba32() << 1) | (горит ? 1L : 0L);
+        if (!_клубы.TryGetValue(ключ, out var м))
+        {
+            _мягкое ??= new GradientTexture2D
+            {
+                Width = 48, Height = 48,
+                Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1f, 0.5f),
+                Gradient = new Gradient { Colors = new[] { Colors.White, new Color(1, 1, 1, 0.55f), new Color(1, 1, 1, 0) }, Offsets = new[] { 0f, 0.45f, 1f } },
+            };
+            _клубы[ключ] = м = new StandardMaterial3D
+            {
+                AlbedoColor = цвет, AlbedoTexture = _мягкое,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                BlendMode = горит ? BaseMaterial3D.BlendModeEnum.Add : BaseMaterial3D.BlendModeEnum.Mix,
+                ShadingMode = горит ? BaseMaterial3D.ShadingModeEnum.Unshaded : BaseMaterial3D.ShadingModeEnum.PerVertex,
+                BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled, BillboardKeepScale = true,
+                DisableReceiveShadows = true,
+            };
+        }
+        var н = Взять(КЛУБ, Colors.White, 0f, false);
+        н.MaterialOverride = м;
+        н.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        н.Transform = new Transform3D(Basis.FromScale(Vector3.One * r * 2f), ц);
+    }
+
+    /// <summary>Стальная стружка завитком: начало — в нуле места, вьётся вдоль +Z; <paramref name="доля"/> — сколько уже вышло.</summary>
+    public void Завиток(Transform3D место, float доля, Color цвет)
+    {
+        int n = Mathf.Clamp(Mathf.CeilToInt(доля * 10f), 0, 10);
+        if (!_готов || n == 0)
+            return;
+        if (_завитки[n] is not { } сетка)
+            _завитки[n] = сетка = Завитком(n / 10f);
+        if (_тел == _телом.Count)
+        {
+            var н = new MeshInstance3D();
+            _доска.AddChild(н);
+            _телом.Add(н);
+        }
+        var м = _телом[_тел++];
+        м.Visible = true;
+        м.Mesh = сетка;
+        м.Transform = место;
+        м.SetSurfaceOverrideMaterial(0, Краска(цвет, 0f, true));
+    }
+
+    private readonly ArrayMesh?[] _завитки = new ArrayMesh?[11];
+
+    /// <summary>Лента спиралью, с обеих сторон: виток 6 мм, шаг 7 мм, к концу — шире и рыхлее.</summary>
+    private static ArrayMesh Завитком(float доля)
+    {
+        const int НА_ВИТОК = 9;
+        const float ВИТКОВ = 4.2f;
+        int звеньев = Mathf.CeilToInt(ВИТКОВ * доля * НА_ВИТОК);
+        (Vector3 а, Vector3 б, Vector3 нар) Звено(int i)
+        {
+            float в = (float)i / НА_ВИТОК, а = в * Mathf.Tau, r = 0.0042f + 0.0009f * в + 0.0006f * Mathf.Sin(в * 5f), z = 0.0072f * в;
+            float шир = 0.0021f * Mathf.Min(1f, 0.3f + i * 0.4f);
+            var нар = new Vector3(Mathf.Cos(а), Mathf.Sin(а), 0);
+            return (нар * r + new Vector3(0, 0, z - шир), нар * (r + 0.0006f) + new Vector3(0, 0, z + шир), нар);
+        }
+        var ст = new SurfaceTool();
+        ст.Begin(Mesh.PrimitiveType.Triangles);
+        for (int i = 0; i < звеньев; i++)
+        {
+            var (а0, б0, н0) = Звено(i);
+            var (а1, б1, н1) = Звено(i + 1);
+            foreach (float с in new[] { 1f, -1f })
+                foreach (var (т, н) in с > 0 ? new[] { (а0, н0), (б0, н0), (б1, н1), (а0, н0), (б1, н1), (а1, н1) }
+                                             : new[] { (а0, н0), (б1, н1), (б0, н0), (а0, н0), (а1, н1), (б1, н1) })
+                {
+                    ст.SetNormal(н * с);
+                    ст.AddVertex(т);
+                }
+        }
+        return ст.Commit();
     }
 
     /// <summary>Камера: дышит едва (рука держит, а не штатив) и вздрагивает от толчка.</summary>

@@ -13,6 +13,8 @@ public sealed class Сварка : Сценка
     public readonly Железо вид;
     /// <summary>Середины клеток шва по порядку и куда шов идёт.</summary>
     public readonly IReadOnlyList<(float x, float y, float dx, float dy)> клетки;
+    /// <summary>Длина каждой клетки вдоль шва.</summary>
+    public readonly IReadOnlyList<float> длины;
     /// <summary>Чей это шов: у печи линий несколько, между ними дуга не тянется.</summary>
     public readonly IReadOnlyList<int> линия;
     /// <summary>Сколько металла легло: 1 — провар, меньше — тонко, больше — наплыв.</summary>
@@ -51,6 +53,7 @@ public sealed class Сварка : Сценка
         this.вид = вид;
         var к = new List<(float, float, float, float)>();
         var чья = new List<int>();
+        var дл_ = new List<float>();
         var линии = Пути(вид);
         for (int л = 0; л < линии.Count; л++)
         for (int i = 0; i + 1 < линии[л].Count; i++)
@@ -62,9 +65,10 @@ public sealed class Сварка : Сценка
             {
                 к.Add((п[i].x + dx * дл * (j + 0.5f) / n, п[i].y + dy * дл * (j + 0.5f) / n, dx, dy));
                 чья.Add(л);
+                дл_.Add(дл / n);
             }
         }
-        (клетки, линия) = (к, чья);
+        (клетки, линия, длины) = (к, чья, дл_);
         (металл, жар, дыра) = (new double[к.Count], new double[к.Count], new bool[к.Count]);
     }
 
