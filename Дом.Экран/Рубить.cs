@@ -24,7 +24,7 @@ public sealed class Рубить : Сценка
     /// <summary>Докуда достаёт топор: ниже — снег, выше — не замахнуться.</summary>
     public const float НИЗКО = -0.33f, ВЫСОКО = 0.16f;
     /// <summary>С какой стороны рубят — туда же и упадёт.</summary>
-    public static readonly Vector3 СБОКУ = Vector3.Normalize(new(0.80f, 0, 0.60f));
+    public static readonly Vector3 СБОКУ = Vector3.Normalize(new(0.90f, 0, 0.44f));
     /// <summary>Насколько глубоко надо зарубить (м): дальше не держит.</summary>
     public const float ГЛУБОКО = 0.175f;
     /// <summary>Ударов в одну зарубку; сколько зарубок помнит ствол.</summary>
