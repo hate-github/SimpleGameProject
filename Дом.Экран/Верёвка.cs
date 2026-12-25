@@ -51,16 +51,4 @@ public static class Верёвка
         }
     }
 
-    /// <summary>Петля вокруг трубы или воротника: замкнутое кольцо радиуса <paramref name="R"/> поперёк <paramref name="ось"/>.</summary>
-    public static void Петлёй(Vector3 где, Vector3 ось, float R, float наклон, Span<Vector3> точки)
-    {
-        var а = Vector3.Normalize(ось);
-        var u = Vector3.Normalize(Vector3.Cross(а, MathF.Abs(а.Z) < 0.9f ? Vector3.UnitZ : Vector3.UnitX));
-        var v = Vector3.Cross(а, u);
-        for (int i = 0; i < точки.Length; i++)
-        {
-            float t = i / (точки.Length - 1f) * MathF.Tau;
-            точки[i] = где + (u * MathF.Cos(t) + v * MathF.Sin(t)) * R + а * (наклон * MathF.Sin(t));
-        }
-    }
 }

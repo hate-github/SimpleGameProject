@@ -103,6 +103,51 @@ public partial class Мир
             _дым_комнаты.Emitting = п.дымит;
     }
 
+    // ---- несут (`ДомУзел.ПечьНесут.cs`) ----
+
+    private enum Несут { НЕТ, В_РУКАХ, СТОИТ }
+    private Несут _печь_несут;
+    private Дом.Экран.Комната? _дома_видно;
+
+    /// <summary>Откуда и куда несут печь: пол под ней и её поворот, дверца — к +Z. Null — нести нечего.</summary>
+    public (Transform3D откуда, Transform3D куда)? Печь_нести
+        => _печь_кладовки is { Visible: true } к && IsInstanceValid(к) && _печь_старая is { } с && IsInstanceValid(с)
+            ? (к.GlobalTransform * new Transform3D(Basis.Identity, new Vector3(0, -0.375f, 0)), с.GlobalTransform) : null;
+
+    /// <summary>Взяли: в кладовке её больше нет, а эта — у камеры.</summary>
+    public Node3D Печь_в_руки()
+    {
+        var м = (Node3D)_печь_кладовки!.GetChildren().OfType<Node3D>().First(н => н is not CollisionShape3D && н is not Предмет).Duplicate();
+        м.Transform = Transform3D.Identity;
+        _печь_несут = Несут.В_РУКАХ;
+        Дома_заново();
+        return м;
+    }
+
+    /// <summary>Поставили — стоит у окна, хотя дом ещё не ответил.</summary>
+    public void Печь_поставлена()
+    {
+        _печь_несут = Несут.СТОИТ;
+        Дома_заново();
+    }
+
+    /// <summary>Дальше — как скажет дом.</summary>
+    public void Печь_отпустить() => _печь_несут = Несут.НЕТ;
+
+    private void Дома_заново()
+    {
+        if (_дома_видно is { } к)
+            Дома(к);
+    }
+
+    /// <summary>Пока печь в руках или уже стоит, а дом о ней не знает, комната — с этой поправкой.</summary>
+    private Дом.Экран.Комната С_печью_в_руках(Дом.Экран.Комната к) => _печь_несут switch
+    {
+        Несут.В_РУКАХ => к with { печка = (к.печка ?? Дом.Экран.ПечьДома.ПРЕЖНЯЯ) with { в_кладовке = false } },
+        Несут.СТОИТ => к with { печь = true, печка = new Дом.Экран.ПечьДома(Дом.Ядро.Печка.КЛАДОВКА, false, false, false, false, false) },
+        _ => к,
+    };
+
     /// <summary>Печь в углу кладовки, за стеллажом: дверцей к двери, на боку сажа и дыра.
     /// Стеллаж стоит спиной к наружной стене (`lx` больше), угол — у дальней от двери стены.</summary>
     private void Печь_в_кладовку(float с, float lx, float z, float y)

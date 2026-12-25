@@ -26,7 +26,7 @@ public partial class Стол3D
     private ShaderMaterial? _след_краска;
     private bool _след_в_кадре;
     private static readonly StringName ТОЧКИ = "pts", ТОЛЩИНА = "radius", ДЛИНА = "len", ЦВЕТ = "tint",
-                                       СЛЕД_ОТ = "from_x", СЛЕД_ДО = "to_x", СЛЕД_Y = "at_y", СЛЕД_ШИРЕ = "half_w", СЛЕД_ПЕЧЬ = "stove";
+                                       СЛЕД_ОТ = "from_x", СЛЕД_ДО = "to_x", СЛЕД_Y = "at_y", СЛЕД_ШИРЕ = "half_w";
 
     private const string ВИТАЯ = @"shader_type spatial;
 render_mode cull_back;
@@ -71,7 +71,6 @@ uniform float from_x = 0.0;
 uniform float to_x = 0.0;
 uniform float at_y = 0.0;
 uniform float half_w = 0.06;
-uniform float stove = 0.0;
 varying vec2 p;
 float hash(vec2 q) { return fract(sin(dot(q, vec2(41.3, 289.1))) * 43758.5); }
 float noise(vec2 q) {
@@ -83,20 +82,11 @@ void fragment() {
     float ends = smoothstep(from_x - 0.01, from_x + 0.03, p.x) * (1.0 - smoothstep(to_x - 0.05, to_x + 0.05 + 0.04 * noise(p * 40.0), p.x));
     float y = p.y - at_y + 0.010 * (noise(vec2(p.x * 7.0, 1.0)) - 0.5);
     float streak = noise(vec2(p.x * 9.0, y * 330.0)) * 0.6 + noise(vec2(p.x * 31.0, y * 900.0)) * 0.4;
-    if (stove < 0.5) {
-        // пыль стёрта: посередине пол чище и темнее, по краям её сдвинуло валиком
-        float d = abs(y) / half_w * (0.90 + 0.25 * noise(p * vec2(16.0, 30.0)));
-        float inside = 1.0 - smoothstep(0.55, 0.95, d), rim = smoothstep(0.70, 0.98, d) * (1.0 - smoothstep(1.0, 1.35, d));
-        ALBEDO = mix(vec3(0.030, 0.024, 0.020), vec3(0.34, 0.29, 0.23), step(inside * 0.9, rim));
-        ALPHA = ends * max(inside * (0.12 + 0.26 * streak), rim * 0.17 * noise(p * 70.0));
-    } else {
-        // ножки: две царапины до светлого, и сажа между ними
-        float g = min(abs(y - half_w * 0.72), abs(y + half_w * 0.66));
-        float cut = (1.0 - smoothstep(0.0012, 0.0030, g)) * smoothstep(0.25, 0.55, noise(vec2(p.x * 24.0, sign(y) * 5.0)) + 0.25);
-        float soot = (1.0 - smoothstep(0.6, 1.1, abs(y) / half_w)) * (0.06 + 0.26 * streak * noise(p * vec2(12.0, 40.0)));
-        ALBEDO = mix(vec3(0.02), vec3(0.50, 0.42, 0.32), cut);
-        ALPHA = ends * max(cut * 0.55, soot);
-    }
+    // пыль стёрта: посередине пол чище и темнее, по краям её сдвинуло валиком
+    float d = abs(y) / half_w * (0.90 + 0.25 * noise(p * vec2(16.0, 30.0)));
+    float inside = 1.0 - smoothstep(0.55, 0.95, d), rim = smoothstep(0.70, 0.98, d) * (1.0 - smoothstep(1.0, 1.35, d));
+    ALBEDO = mix(vec3(0.030, 0.024, 0.020), vec3(0.34, 0.29, 0.23), step(inside * 0.9, rim));
+    ALPHA = ends * max(inside * (0.12 + 0.26 * streak), rim * 0.17 * noise(p * 70.0));
     ROUGHNESS = 0.95;
 }";
 
@@ -144,7 +134,7 @@ void fragment() {
     }
 
     /// <summary>След груза на полу: от <paramref name="от"/> до <paramref name="до"/> поля, посередине — <paramref name="y"/>.</summary>
-    public void Следом(float от, float до, float y, float полширины, bool печь)
+    public void Следом(float от, float до, float y, float полширины)
     {
         if (!_готов || до - от < 0.01f)
             return;
@@ -166,7 +156,6 @@ void fragment() {
         _след_краска.SetShaderParameter(СЛЕД_ДО, б.X);
         _след_краска.SetShaderParameter(СЛЕД_Y, а.Y);
         _след_краска.SetShaderParameter(СЛЕД_ШИРЕ, полширины);
-        _след_краска.SetShaderParameter(СЛЕД_ПЕЧЬ, печь ? 1f : 0f);
         _след_в_кадре = true;
     }
 
