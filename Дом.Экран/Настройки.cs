@@ -310,6 +310,10 @@ public sealed class Настройки
     /// нет — пикселями, как был до того.</summary>
     public bool рисованный { get; set; } = true;
 
+    /// <summary>Чему герой уже научился в мини-играх (`ПоказПальцем`): показывают один раз.
+    /// «Сбросить управление» — забыть и показать снова.</summary>
+    public SortedSet<string> выучено { get; } = new(StringComparer.Ordinal);
+
     public Настройки()
     {
         СброситьУправление();
@@ -342,6 +346,7 @@ public sealed class Настройки
         колесо_всегда = true;
         пропуск_сценок = false;
         качать_взгляд = true;
+        выучено.Clear();
     }
 
     public void СброситьЭкран()
@@ -471,6 +476,7 @@ public sealed class Настройки
                 ["колесо_всегда"] = колесо_всегда,
                 ["пропуск_сценок"] = пропуск_сценок,
                 ["качать_взгляд"] = качать_взгляд,
+                ["выучено"] = new JsonArray(выучено.Select(в => (JsonNode)в!).ToArray()),
             },
             ["экран"] = new JsonObject
             {
@@ -543,6 +549,10 @@ public sealed class Настройки
                 н.пропуск_сценок = п_;
             if (Да_нет(у, "качать_взгляд", замечания) is bool кв_)
                 н.качать_взгляд = кв_;
+            if (у["выучено"] is JsonArray выучил)
+                foreach (var в in выучил)
+                    if (в is JsonValue сл && сл.TryGetValue(out string? чему))
+                        н.выучено.Add(чему);
         }
         замечания.AddRange(н.Починить());
 
