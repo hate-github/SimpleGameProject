@@ -327,10 +327,18 @@ public partial class Мир
         var ген = Логово.Найти("генератор");
         if (Мебель_в_мир("generator", null, О(ген.x, 0, ген.z), -90f, вписать: new Vector3(0.6f, 0.48f, 0.5f)) is not null)
             _последняя_мебель!.Reparent(_логово);
-        // кухня: тумба с мойкой и плита у стены, столик с табуретом
+        // кухня: мойка (модель, как дома), тумба и плита у стены, столик с табуретом
         var кух = Логово.Найти("кухня");
-        Коробка(шпон, new Vector3(кух.x1 - кух.x0, 0.86f, 1.2f), О(кух.x, 0.43f, кух.z0 + 0.6f)).Reparent(_логово);
-        Меш(железо, new Vector3(0.4f, 0.02f, 0.45f), О(кух.x, 0.87f, кух.z0 + 0.45f)).Reparent(_логово);
+        const float МОЙКА = 0.54f;
+        var мойка = new Node3D { Position = О(кух.x1 - 0.23f, 0, кух.z0 + МОЙКА / 2), RotationDegrees = new Vector3(0, -90f, 0) };
+        _логово.AddChild(мойка);
+        bool есть = Сантехника(мойка, "KitchenSink") && Сантехника(мойка, "SinkBack");
+        if (есть)
+            Твёрдо(мойка, new Vector3(0.5f, 0.86f, 0.46f), new Vector3(0, 0.43f, 0));
+        float тумба_от = есть ? МОЙКА : 0f;
+        Коробка(шпон, new Vector3(кух.x1 - кух.x0, 0.86f, 1.2f - тумба_от), О(кух.x, 0.43f, кух.z0 + (1.2f + тумба_от) / 2)).Reparent(_логово);
+        if (!есть)
+            Меш(железо, new Vector3(0.4f, 0.02f, 0.45f), О(кух.x, 0.87f, кух.z0 + 0.45f)).Reparent(_логово);
         _логово.AddChild(new MeshInstance3D
         {
             Mesh = new CylinderMesh { TopRadius = 0.07f, BottomRadius = 0.09f, Height = 0.2f },
