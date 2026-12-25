@@ -185,9 +185,24 @@ public partial class Стол3D : SubViewportContainer
         {
             _доска.Rotation = Vector3.Zero;
             _камера.Fov = FOV_СТЕНЫ;
-            _камера.LookAtFromPosition(КАМЕРА_СТЕНЫ, new Vector3(0, 0.02f, 0), Vector3.Up);
+            if (_подход is { } п)
+                _камера.LookAtFromPosition(new Vector3(п.глаз.X, п.глаз.Y, п.глаз.Z), new Vector3(п.куда.X, п.куда.Y, п.куда.Z), Vector3.Up);
+            else
+                _камера.LookAtFromPosition(КАМЕРА_СТЕНЫ, new Vector3(0, 0.02f, 0), Vector3.Up);
         }
         _камера_база = _камера.Transform;
+    }
+
+    private Дом.Экран.ВещиНаДоске.Подход? _подход;
+
+    /// <summary>Стена ближе или как обычно (null): у мелкой вещи камера подходит к ней. Звать до <see cref="Начать"/>.</summary>
+    public void Подойти(Дом.Экран.ВещиНаДоске.Подход? куда)
+    {
+        if (куда == _подход)
+            return;
+        _подход = куда;
+        if (_готов)
+            Поставить(_как);
     }
 
     /// <summary>Начать кадр: все фигуры — снова в пул.</summary>
