@@ -268,7 +268,8 @@ public partial class Руки3D : Node3D
         var к_камере = Transform.AffineInverse();      // родитель узла — камера героя
         if (_рукав is not null && _кисть is not null && _поза is not null)
         {
-            Рукавом(_рукав, _кисть, к_камере * new Vector3(Хват.РУКАВ.x, Хват.РУКАВ.y, Хват.РУКАВ.z));
+            var л = Хват.Локоть(_руки.ассет);
+            Рукавом(_рукав, _кисть, к_камере * new Vector3(л.x, л.y, л.z));
         }
         if (_рукав_левой is not null && _левая is not null && _поза is not null)
         {

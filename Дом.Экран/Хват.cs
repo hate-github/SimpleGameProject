@@ -57,6 +57,16 @@ public static class Хват
     public static readonly (float x, float y, float z) РУКАВ_ЛЕВОЙ = (-0.30f, -0.52f, -0.10f);
     public static readonly (float x, float y, float z) РУКАВ_ТАРЫ = (-0.42f, -0.30f, 0.02f);
 
+    /// <summary>Локоть при вещи — где рукав уходит за кадр. У стволов кисть лежит на
+    /// шейке вдоль ружья, и предплечье идёт назад и вправо, а не вниз: с общим локтем
+    /// запястье ломалось, и у рукава чернел открытый торец (25.12).</summary>
+    public static readonly IReadOnlyDictionary<string, (float x, float y, float z)> ЛОКОТЬ = new Dictionary<string, (float, float, float)>(StringComparer.Ordinal)
+    {
+        ["Shotgun"] = (0.44f, -0.36f, 0.14f), ["Rifle"] = (0.44f, -0.40f, 0.12f),
+    };
+
+    public static (float x, float y, float z) Локоть(string? ассет) => ассет is not null && ЛОКОТЬ.TryGetValue(ассет, out var л) ? л : РУКАВ;
+
     /// <summary>Рукав куртки — модель (`модели/руки/Sleeve.glb`, `конвейер/рукав_кодом.py`):
     /// длина и радиус обшлага и дальнего конца, м.</summary>
     public const float РУКАВ_ДЛИНА = 0.50f, ОБШЛАГ = 0.0435f, РУКАВ_У_КРАЯ = 0.078f;
