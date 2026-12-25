@@ -20,7 +20,8 @@ namespace Дом.Годот;
 public readonly record struct МестоМузыки(bool в_меню, bool до_метели, double час,
                                           bool радио, bool сирена, bool разговор, bool дело,
                                           bool тревога = false, bool смерть = false,
-                                          ЧужоеМесто чужое = ЧужоеМесто.НЕТ, int день = 0);
+                                          ЧужоеМесто чужое = ЧужоеМесто.НЕТ, int день = 0,
+                                          bool под_небом = false);
 
 public partial class Музыкант : Node
 {
@@ -34,6 +35,9 @@ public partial class Музыкант : Node
     private double _время, _тишина_до = Музыка.ПЕРВАЯ_ЧЕРЕЗ;
     private int _пауз;
     private float _доля;                      // громкость сейчас, линейно
+    private float _открыто = 1f;              // 0 — улица в метель, 1 — под крышей (`Музыка.Открыть`)
+    private int _шина;
+    private AudioEffectLowPassFilter _срез = null!;
 
     /// <summary>Что играет — или null, тишина (для проб и журнала).</summary>
     public string? играет => _играет;
@@ -45,6 +49,8 @@ public partial class Музыкант : Node
         _игрок = new AudioStreamPlayer { Bus = Шины.МУЗЫКА, VolumeDb = Музыка.МОЛЧИТ_ДБ, Name = "музыка" };
         AddChild(_игрок);
         _игрок.Finished += Кончилась;
+        _шина = AudioServer.GetBusIndex(Шины.МУЗЫКА);
+        _срез = (AudioEffectLowPassFilter)AudioServer.GetBusEffect(_шина, 0);
     }
 
     private AudioStream? Пьеса(string имя)
@@ -79,7 +85,7 @@ public partial class Музыкант : Node
         }
         _игрок.Stream = поток;
         _доля = Mathf.DbToLinear(Цель());
-        _игрок.VolumeDb = Mathf.LinearToDb(_доля);
+        _игрок.VolumeDb = Mathf.LinearToDb(_доля) + Музыка.Тише(_открыто);
         _игрок.Play();
         _играет = имя;
         _начиналась[имя] = раз + 1;
@@ -109,13 +115,26 @@ public partial class Музыкант : Node
     {
         var м = Место();
         // тревога идёт под окно вопроса — его не притушивает: беда и есть разговор
-        return Музыка.ГРОМКОСТЬ_ДБ + Музыка.Притушить(м.радио, м.сирена, м.разговор && !м.тревога, м.дело, м.смерть);
+        return Музыка.Своя(_играет) + Музыка.Притушить(м.радио, м.сирена, м.разговор && !м.тревога, м.дело, м.смерть);
+    }
+
+    /// <summary>Улица и крыша: пьеса та же и идёт дальше, меняется срез шины и громкость.</summary>
+    private void Открыть(МестоМузыки м, float delta)
+    {
+        float стало = Музыка.Открыть(_открыто, Музыка.Глухо(м.под_небом, м.до_метели, м.в_меню), delta);
+        if (стало == _открыто)
+            return;
+        if (_открыто >= 1f || стало >= 1f)
+            AudioServer.SetBusEffectEnabled(_шина, 0, стало < 1f);
+        _открыто = стало;
+        _срез.CutoffHz = Музыка.Срез(стало);
     }
 
     public override void _Process(double delta)
     {
         _время += delta;
         var м = Место();
+        Открыть(м, (float)delta);
         string нужна = Какая(м);
         if (Музыка.Чужая(нужна) && (_нужна_была is null || !Музыка.Чужая(_нужна_была)))
             _тишина_до = System.Math.Min(_тишина_до, _время + Музыка.ВЫЛАЗКА_ЧЕРЕЗ);
@@ -133,10 +152,10 @@ public partial class Музыкант : Node
         // вниз — быстро (радио заговорило), вверх — медленно; гаснет — за ГАСНЕТ,
         // а под беду и после неё — быстрее
         double гаснет_за = нужна == Музыка.ТРЕВОГА || _играет == Музыка.ТРЕВОГА ? Музыка.ГАСНЕТ_ТРЕВОГА : Музыка.ГАСНЕТ;
-        float скорость = _гаснет ? (float)(Mathf.DbToLinear(Музыка.ГРОМКОСТЬ_ДБ) / гаснет_за)
+        float скорость = _гаснет ? (float)(Mathf.DbToLinear(Музыка.Своя(_играет)) / гаснет_за)
                        : цель < _доля ? 0.6f : 0.08f;
         _доля = Mathf.MoveToward(_доля, цель, скорость * (float)delta);
-        _игрок.VolumeDb = _доля <= 0.0005f ? -80f : Mathf.LinearToDb(_доля);
+        _игрок.VolumeDb = _доля <= 0.0005f ? -80f : Mathf.LinearToDb(_доля) + Музыка.Тише(_открыто);
         if (_гаснет && _доля <= 0.0005f)
         {
             _игрок.Stop();

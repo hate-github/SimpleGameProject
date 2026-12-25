@@ -258,6 +258,12 @@ public static class Шины
                 {
                     CutoffHz = ЗвукUI.ЧАСТОТА_ДОМА,
                 });
+            // и на музыке: на улице в метель она глуше (`Музыка.Срез`); открыта — фильтр выключен
+            if (имя == МУЗЫКА)
+            {
+                AudioServer.AddBusEffect(шина, new AudioEffectLowPassFilter { CutoffHz = Музыка.СРЕЗ_ОТКРЫТ });
+                AudioServer.SetBusEffectEnabled(шина, 0, false);
+            }
         }
         if (AudioServer.GetBusIndex(ЭХО) < 0)
         {
