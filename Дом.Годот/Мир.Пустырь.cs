@@ -57,17 +57,34 @@ public partial class Мир
         foreach (var с in Пустырь.Сугробы())
             AddChild(new MeshInstance3D
             {
-                Mesh = new SphereMesh { Radius = 1, Height = 2, RadialSegments = 14, Rings = 7 },
-                MaterialOverride = снег, Position = О(с.x, -0.06f, с.z), Scale = new Vector3(с.rx, с.h, с.rz),
+                Mesh = Сугроб_сетка(new Vector3(с.rx * 2.4f, с.h, с.rz * 2.4f), false, О(с.x, 0, с.z)),
+                MaterialOverride = снег, Position = О(с.x, с.h / 2, с.z),
             });
+        // снег не столом: заструги по ветру — только вид, ходят по ровному
+        AddChild(new MeshInstance3D
+        {
+            Name = "пустырь_снег", MaterialOverride = снег, Position = ПУСТЫРЬ,
+            Mesh = Снег_сеткой(140, 107, new Vector2(Пустырь.ШИРИНА, Пустырь.ГЛУБИНА), Пустырь.Рельеф, 0),
+        });
+        // за краем: котельная с трубой, уголь, состав на насыпи
+        foreach (var (папка, файл, x, y, z, рыск) in Пустырь.ДАЛЬ)
+            Вещь_здания(файл, О(x, y, z), рыск, папка);
+        // сухостой — пачкой каждого вида; тонет в снегу вместе с мелочью
+        foreach (var вид in Пустырь.Сухостой().GroupBy(р => р.какой))
+        {
+            string имя = Пустырь.СУХОСТОЙ[вид.Key];
+            if (Пачкой(имя, вид.Select(р => new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(р.рыск)).Scaled(Vector3.One * р.рост), О(р.x, 0, р.z))).ToList(),
+                       "res://модели/пустырь/") is { } пачка)
+                _тонет.Add((пачка, 0));
+        }
 
         // насыпь железной дороги на севере: откос, рельсы, столбы забора из гаражей не нужны
         var откос = new MeshInstance3D { Mesh = new PrismMesh { Size = new Vector3(9, 2.6f, ш * 2 + 40) }, MaterialOverride = снег,
-                                         Position = О(0, 1.2f, -г - 5), Rotation = new Vector3(0, Mathf.Pi / 2, 0) };
+                                         Position = О(0, 1.2f, -г - Пустырь.НАСЫПЬ), Rotation = new Vector3(0, Mathf.Pi / 2, 0) };
         AddChild(откос);
         foreach (float z in new[] { -0.75f, 0.75f })
-            Меш(ржа, new Vector3(ш * 2 + 40, 0.14f, 0.08f), О(0, 2.36f, -г - 5 + z));
-        Меш(снег, new Vector3(ш * 2 + 40, 0.3f, 2.6f), О(0, 2.18f, -г - 5));
+            Меш(ржа, new Vector3(ш * 2 + 40, 0.14f, 0.08f), О(0, Пустырь.РЕЛЬС - 0.07f, -г - Пустырь.НАСЫПЬ + z));
+        Меш(снег, new Vector3(ш * 2 + 40, 0.3f, 2.6f), О(0, 2.18f, -г - Пустырь.НАСЫПЬ));
         for (int i = -5; i <= 5; i++)
             Меш(бетон, new Vector3(0.22f, 6.5f, 0.22f), О(i * 11 + 3, 3.2f, -г - 7.6f));
 

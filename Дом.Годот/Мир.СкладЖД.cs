@@ -190,9 +190,9 @@ public partial class Мир
     }
 
     /// <summary>Одна модель много раз — пачкой.</summary>
-    private MultiMeshInstance3D? Пачкой(string файл, IReadOnlyList<Transform3D> где)
+    private MultiMeshInstance3D? Пачкой(string файл, IReadOnlyList<Transform3D> где, string папка = СКЛАД_GLB)
     {
-        string путь = СКЛАД_GLB + файл + ".glb";
+        string путь = папка + файл + ".glb";
         if (!ResourceLoader.Exists(путь) || GD.Load<PackedScene>(путь)?.Instantiate() is not Node3D сцена)
         {
             GD.PrintErr($"нет модели {путь}");
@@ -208,7 +208,7 @@ public partial class Мир
         var пачка = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = меш, InstanceCount = где.Count };
         for (int i = 0; i < где.Count; i++)
             пачка.SetInstanceTransform(i, где[i]);
-        var узел = new MultiMeshInstance3D { Name = "склад_" + имя, Multimesh = пачка, MaterialOverride = м };
+        var узел = new MultiMeshInstance3D { Name = "пачка_" + имя, Multimesh = пачка, MaterialOverride = м };
         AddChild(узел);
         return узел;
     }
