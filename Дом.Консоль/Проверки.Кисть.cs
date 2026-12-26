@@ -379,10 +379,11 @@ public static partial class Проверки
         return плохо;
     }
 
-    /// <summary>Вершины и углы треугольников всех сеток модели.</summary>
-    private static IEnumerable<(float[] мест, int[] углы)> Треугольники_glb((JsonNode j, byte[] б, int данные) г)
+    /// <summary>Вершины и углы треугольников всех сеток модели — или узлов с
+    /// <paramref name="часть"/> в имени.</summary>
+    private static IEnumerable<(float[] мест, int[] углы)> Треугольники_glb((JsonNode j, byte[] б, int данные) г, string? часть = null)
     {
-        foreach (var м in Сетки_glb(г.j, null))
+        foreach (var м in Сетки_glb(г.j, часть))
             foreach (var п in м["primitives"]?.AsArray() ?? new JsonArray())
             {
                 if (п?["indices"] is not { } ин)

@@ -18,7 +18,7 @@ public partial class Мир
     private CpuParticles3D? _пар_доширака;
 
     /// <summary>Батон на доске — длина настоящего (30 см); модель магазина — 17 см (`ВИД_ТОВАРА`).</summary>
-    public const float БАТОН_ДЛИНА = 0.30f, БАТОН_МОДЕЛЬ = 0.17f;
+    public const float БАТОН_ДЛИНА = 0.30f, БАТОН_МОДЕЛЬ = 0.28f;
 
     /// <summary>Пар над дошираком — столько секунд после того, как заварили.</summary>
     public const float ПАР_СЕКУНД = 70f;

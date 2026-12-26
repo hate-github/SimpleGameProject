@@ -182,6 +182,8 @@ public partial class Мир
             }
             if (вид)
                 continue;
+            if (часть == "твердь")
+                Препятствия_сетке(меш, где);
             for (int i = 0; i < меш.GetSurfaceCount(); i++)
             {
                 if (Форма(меш, i) is not { } форма)
@@ -201,9 +203,39 @@ public partial class Мир
         }
         сцена.QueueFree();
         Магазин_по_точкам();
+        Лента_завести();
         Сетка_зала();                   // покупатели ходят по своей сетке (`Мир.Покупатели.cs`)
         GD.Print($"{МАГАЗИН_МОДЕЛЬ}: сеток {сеток}, твёрдых поверхностей {тел}, точек {_точки_магазина.Count}");
         return true;
+    }
+
+    private readonly List<Rect2> _твердь_зала = new();
+
+    /// <summary>Каждая коробка тверди — препятствие сетке ходьбы: коробки пустые, и сетка
+    /// стелила пол внутри стеллажа и по крышке поддона — покупатель шёл туда за товаром
+    /// (26.12, № 23, 24, 30, 31). От края препятствия сетка отступает, как от стены.</summary>
+    private void Препятствия_сетке(Mesh меш, Transform3D где)
+    {
+        for (int i = 0; i < меш.GetSurfaceCount(); i++)
+        {
+            var части = меш.SurfaceGetArrays(i);
+            var точки = части[(int)Mesh.ArrayType.Vertex].AsVector3Array().Select(т => где * т).Select(т => (т.X, т.Y, т.Z)).ToList();
+            foreach (var (от, до) in Дом.Экран.Коробки.Из_сетки(точки, части[(int)Mesh.ArrayType.Index].AsInt32Array()))
+            {
+                var середина = new Vector3((от.x + до.x) / 2, МАГАЗИН.Y - 0.2f, (от.z + до.z) / 2);
+                float х = (до.x - от.x) / 2, z = (до.z - от.z) / 2;
+                _твердь_зала.Add(new Rect2(от.x, от.z, х * 2, z * 2));
+                AddChild(new NavigationObstacle3D
+                {
+                    Name = "препятствие_зала",
+                    Position = середина,
+                    Vertices = new[] { new Vector3(-х, 0, -z), new Vector3(х, 0, -z), new Vector3(х, 0, z), new Vector3(-х, 0, z) },
+                    Height = 3f,
+                    AvoidanceEnabled = false,
+                    AffectNavigationMesh = true,
+                });
+            }
+        }
     }
 
     /// <summary>Что мир ставит по точкам: лампы, надписи, еду, кассиршу,

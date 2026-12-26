@@ -48,6 +48,9 @@ public partial class Сосед3D
     public static System.Func<string, string>? Голос_чей { get; set; }
 
     private const float БУБНИТ_ДБ = -15f, ССОРЯТСЯ_ДБ = -7f, ССОРУ_СЛЫШНО = 24f;
+    // ссора в зале магазина: через полки её слышно раньше, чем видно (26.12, № 33)
+    private const float СПОР_ДБ = 1f, СПОР_ВБЛИЗИ = 5f;
+    private bool _спор_вслух;
     private AudioStreamPlayer3D? _бубнит;
     private string _бубнит_чем = "";
 
@@ -71,7 +74,9 @@ public partial class Сосед3D
             }
             if (!_бубнит.Playing && _бубнит.Stream is { } запись)
                 _бубнит.Play((float)GD.RandRange(0.0, System.Math.Max(0.0, запись.GetLength() - 0.6)));
-            _бубнит.VolumeDb = _ссорится > 0f ? ССОРЯТСЯ_ДБ : БУБНИТ_ДБ;
+            _бубнит.VolumeDb = _спор_вслух ? СПОР_ДБ : _ссорится > 0f ? ССОРЯТСЯ_ДБ : БУБНИТ_ДБ;
+            if (_спор_вслух)
+                _бубнит.UnitSize = СПОР_ВБЛИЗИ;
             if (_ссорится > 0f)
                 _бубнит.MaxDistance = ССОРУ_СЛЫШНО;
         }
@@ -152,11 +157,13 @@ public partial class Сосед3D
         _речь_пары = true;
         _бубнит_чем = голос;
         _ссорится = с._ссорится = секунд + 2f;
+        _спор_вслух = true;
     }
 
     public void Помириться()
     {
         Замолчать();
+        _спор_вслух = false;
         _ссорится = 0f;
         _говорит = 0f;
     }

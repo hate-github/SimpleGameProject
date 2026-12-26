@@ -796,6 +796,7 @@ public partial class Герой : CharacterBody3D
 					var (x, y, z) = Дом.Экран.Касса.В_корзинке(i);
 					var вещь = Мир.Модель_товара(товары[i]);
 					вещь.Position = new Vector3(x, y, z);
+					вещь.Scale = Vector3.One * Дом.Экран.Касса.В_КОРЗИНКЕ_МЕЛЬЧЕ;
 					вещь.RotationDegrees = new Vector3(0, (i * 37) % 30 - 15, 0);
 					корзинка.AddChild(вещь);
 				}
