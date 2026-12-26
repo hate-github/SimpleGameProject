@@ -47,10 +47,10 @@ public partial class КартаПоходаUI : Control
     /// <summary>Развернуть: путь к месту <paramref name="id"/>, метка идёт от доли
     /// <paramref name="от"/> до <paramref name="до"/> (домой — от единицы к нулю).</summary>
     public void Показать(string id, string слово, string внизу, double от, double до,
-                         IReadOnlyList<(КартаПохода.Место, КартаПохода.Знание)> места)
+                         IReadOnlyList<(КартаПохода.Место, КартаПохода.Знание)> места, string? из = null)
     {
         куда = id;
-        _путь = КартаПохода.Путь(id);
+        _путь = КартаПохода.Путь(id, из);          // от нового жилья — от него (`Дом.Ядро.Жильё`)
         if (_путь.Count < 2)
             return;
         _штрихи = КартаПохода.Пунктир(_путь);

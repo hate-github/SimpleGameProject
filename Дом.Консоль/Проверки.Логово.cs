@@ -677,7 +677,7 @@ public static partial class Проверки
                 && герой.Contains("Логово.ВЗГЛЯД_ВНИЗ, Логово.ВЗГЛЯД_ВВЕРХ);\n\t\t\t_глаза.Basis = Голова();\n\t\t\treturn;", StringComparison.Ordinal)
                 && герой.Contains("if (e is InputEventMouseMotion м && Свободен && !Скован && !Связан && _с_захвата > 0.25", StringComparison.Ordinal)),
             ("логово — не двор; фигура сцены — та, что зовут по id",
-                мир.Contains("&& !ВБункере(где) && !ВСтроении(где) && !ВЛогове(где);", StringComparison.Ordinal)
+                мир.Contains("&& !ВБункере(где) && !ВСтроении(где) && !ВЛогове(где) && !ВЖилье(где);", StringComparison.Ordinal)
                 && мир.Contains("=> (Логово_псих is { } л && string.Equals(л.id, id, StringComparison.Ordinal) ? л : null)", StringComparison.Ordinal)),
         })
             if (!есть)

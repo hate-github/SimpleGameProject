@@ -625,6 +625,31 @@ public partial class Герой : CharacterBody3D
 		_толчок_t = 0f;
 	}
 
+	// ---------- на верёвке и «нет» ----------
+
+	/// <summary>Висит за окном (`ДомУзел.Побег.cs`): ни тяжести, ни шага, ни стен — ведёт узел.</summary>
+	public bool Висит
+	{
+		get => _висит;
+		set
+		{
+			if (_висит == value)
+				return;
+			_висит = value;
+			if (value)
+				_маска_была = CollisionMask;
+			CollisionMask = value ? 0u : _маска_была;
+			Velocity = Vector3.Zero;
+		}
+	}
+	private bool _висит;
+	private uint _маска_была;
+
+	private float _нет_t = -1f;
+
+	/// <summary>Помотать головой: туда он не пойдёт.</summary>
+	public void Нет() => _нет_t = 0f;
+
 	/// <summary>Движения руки: достать, убрать, бить по замку, шаг (п. 21).</summary>
 	public Аниматор аниматор { get; private set; } = null!;
 
@@ -1172,6 +1197,13 @@ public partial class Герой : CharacterBody3D
 		_глаза.HOffset = h;
 		_глаза.VOffset = v;
 		var r = _глаза.Rotation;
+		if (_нет_t >= 0f)
+		{
+			_нет_t += (float)delta;
+			r.Y = _нет_t >= Тянется.НЕТ_ДЛИНА ? 0f : Тянется.Нет(_нет_t);
+			if (_нет_t >= Тянется.НЕТ_ДЛИНА)
+				_нет_t = -1f;
+		}
 		if (!Связан)
 			_глаза.Rotation = new Vector3(r.X, r.Y, крен);
 		Кадр_кадр((float)delta);
@@ -1352,6 +1384,8 @@ public partial class Герой : CharacterBody3D
 		_глаза.Fov = Mathf.Lerp(_глаза.Fov, (Бежит ? 77f : 72f) - уже, 1f - Mathf.Exp(-6f * (float)delta));
 		Люди_снова();
 
+		if (_висит)
+			v = Vector3.Zero;
 		Хочет = new Vector3(v.X, 0, v.Z);
 		Velocity = v;
 		UpDirection = Vector3.Up;

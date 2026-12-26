@@ -133,12 +133,28 @@ public static class КартаПохода
 
     public static Место? Место_(string id) => МЕСТА.FirstOrDefault(м => м.id == id);
 
-    /// <summary>Путь от дома до места: углы улиц, скруглённые (срезание углов, два раза).</summary>
-    public static IReadOnlyList<Точка> Путь(string id)
+    /// <summary>Углы пути от <paramref name="из"/> (null — от дома) до места: оба пути идут от дома, и общее
+    /// их начало не проходят — от нового жилья выходят сразу на ту улицу, где пути расходятся.</summary>
+    public static IReadOnlyList<Точка> Углы(string id, string? из = null)
     {
         if (Место_(id) is not { } м)
             return Array.Empty<Точка>();
-        IReadOnlyList<Точка> путь = м.углы;
+        if (из is null || Место_(из) is not { } откуда)
+            return м.углы;
+        if (из == id)
+            return м.углы.TakeLast(2).ToList();             // обшарить дома вокруг своего угла
+        int общих = 0;
+        while (общих < м.углы.Count && общих < откуда.углы.Count && м.углы[общих] == откуда.углы[общих])
+            общих++;
+        return откуда.углы.Skip(Math.Max(0, общих - 1)).Reverse().Concat(м.углы.Skip(общих)).ToList();
+    }
+
+    /// <summary>Путь от дома (или от нового жилья) до места: углы улиц, скруглённые (срезание углов, два раза).</summary>
+    public static IReadOnlyList<Точка> Путь(string id, string? из = null)
+    {
+        var путь = Углы(id, из);
+        if (путь.Count < 2)
+            return путь;
         for (int раз = 0; раз < 2; раз++)
         {
             var новый = new List<Точка> { путь[0] };

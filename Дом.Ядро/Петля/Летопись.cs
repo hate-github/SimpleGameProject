@@ -164,6 +164,9 @@ public sealed class Летопись
     /// <summary>Бункер: сколько часов ждёт на пустыре тот, кто входа не знает, — для «успеешь ли до ночи».</summary>
     public double бункер_искать { get; private set; }
 
+    /// <summary>Куда герою бежать, когда свою квартиру не удержать (`Жильё`).</summary>
+    public IReadOnlyList<ДанныеЖилья> жильё { get; private set; } = Array.Empty<ДанныеЖилья>();
+
     /// <summary>Что внутри бункера (`Бункер`) — или null: внутрь не ходят.</summary>
     public ДанныеБункера? убежище { get; private set; }
 
@@ -408,6 +411,8 @@ public sealed class Летопись
                     throw new InvalidDataException($"мир.json: поход «{п.id}» — часы больше нуля, вид — магазин, строительный, промзона, бункер, участок, здание или квартал");
                 л._походы.Add(п);
             }
+        if (корень.TryGetProperty("жильё", out var жл))
+            л.жильё = ДанныеЖилья.Прочитать(жл, л._походы);
         if (корень.TryGetProperty("участок", out var уч))
             л.участок = ДанныеУчастка.Прочитать(уч);
         if (корень.TryGetProperty("пустая_квартира", out var пк))
