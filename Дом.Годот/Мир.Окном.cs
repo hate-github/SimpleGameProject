@@ -30,15 +30,15 @@ public partial class Мир
         }
     }
 
-    /// <summary>Где проснуться: на ногах, у стены против окна — откуда его видно.</summary>
-    public (Vector3 где, float рыск)? Против_окна()
+    /// <summary>Где проснуться: на ногах, у стены против окна — откуда его видно. За решёткой видно хуже: ближе.</summary>
+    public (Vector3 где, float рыск)? Против_окна(bool решётка = false)
     {
         if (Вход_в_окно is not var (_, _, _, стекло) || _навигация is null)
             return null;
         var внутрь = Окно_комнаты_внутрь;
         var вбок = внутрь.Cross(Vector3.Up);
         float пол = _окно_комнаты!.Value.Y - 1.5f;
-        foreach (float даль in new[] { 2.9f, 2.5f, 2.1f, 1.7f })
+        foreach (float даль in решётка ? new[] { 1.7f, 1.5f, 1.9f, 2.2f, 2.5f } : new[] { 2.9f, 2.5f, 2.1f, 1.7f })
             foreach (float сбоку in new[] { 0f, 0.4f, -0.4f, 0.8f, -0.8f })
             {
                 var где = (_окно_комнаты.Value + внутрь * даль + вбок * сбоку) with { Y = пол };
@@ -127,18 +127,37 @@ public partial class Мир
         return ф;
     }
 
-    /// <summary>Доля спуска: 0 — над окном, 1 — против стекла.</summary>
-    public void Висит_у_окна(Сосед3D ф, double доля, double t)
+    /// <summary>Доля спуска: 0 — над окном, 1 — против стекла. <paramref name="прильнул"/> — упёрся в раму, лицо у стекла.</summary>
+    public void Висит_у_окна(Сосед3D ф, double доля, double t, double прильнул = 0)
     {
         if (Вход_в_окно is not var (висит, _, _, _) || !IsInstanceValid(ф))
             return;
         var вдоль = Окно_комнаты_внутрь.Cross(Vector3.Up);
         ф.Position = висит + Vector3.Up * СПУСК_С * (float)(1 - доля) + вдоль * 0.05f * Mathf.Sin((float)t * 2.1f)
-                     - Окно_комнаты_внутрь * 0.28f;
+                     + Окно_комнаты_внутрь * Mathf.Lerp(-0.28f, -0.14f, (float)прильнул);
         // перехватывает: руки по очереди выше головы, на верёвке
         var верёвка = висит with { Y = ф.Position.Y };
         float ход = 0.11f * Mathf.Sin((float)t * 5.2f);
         ф.Висит_за = (верёвка + Vector3.Up * (1.78f + ход) + вдоль * 0.03f, верёвка + Vector3.Up * (1.66f - ход) - вдоль * 0.03f);
+    }
+
+    /// <summary>Решётка окна комнаты вздрогнула: ногами в раму.</summary>
+    public void Решётка_дрогнула()
+    {
+        if (_окно_комнаты is not Vector3 о)
+            return;
+        foreach (var (что, id) in _свои_укрепления)
+        {
+            if (id != "решётка" || !IsInstanceValid(что) || !что.IsVisibleInTree() || что.GetChildOrNull<Node3D>(0) is not { } прут
+                || прут.GlobalPosition.DistanceTo(о) > 2.5f)
+                continue;
+            var где = что.Position;
+            var вдоль = Окно_комнаты_внутрь;
+            var ход = что.CreateTween();
+            foreach (float на in new[] { 0.022f, -0.012f, 0.007f, -0.003f })
+                ход.TweenProperty(что, "position", где + вдоль * на, 0.045);
+            ход.TweenProperty(что, "position", где, 0.05);
+        }
     }
 
     /// <summary>Выбил окно: стекла нет, доски и плёнка — в сторону; осколки в комнату. Как стало, скажет дом (`Ковёр_дома`).</summary>
