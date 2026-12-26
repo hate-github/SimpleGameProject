@@ -91,6 +91,23 @@ public static partial class Проверки
                         плохо.Add($"{Path.GetFileName(файл)}: звук «{м.Groups[1].Value}…» — таких записей нет");
                 }
             }
+        // половицы скрипят по-разному (F2 26.12, № 4): прошлый скрип не повторяется, звучат все
+        {
+            var были = new HashSet<string>(StringComparer.Ordinal);
+            string? прошлый = null;
+            var случай = new Random(5);
+            for (int i = 0; i < 400; i++)
+            {
+                string с = Слух.Скрип(прошлый, i == 0 ? 1f : случай.NextSingle());
+                if (с == прошлый)
+                    плохо.Add($"скрип пола: «{с}» два раза подряд");
+                были.Add(прошлый = с);
+            }
+            if (были.Count != Слух.СКРИПЫ.Count || были.Count < 4)
+                плохо.Add($"скрип пола: звучит {были.Count} из {Слух.СКРИПЫ.Count}");
+            if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Шаги.cs")).Contains("Играть(_скрип, Звуки.Взять(_скрипнуло), УДАР_СКРИП, -12f);", StringComparison.Ordinal))
+                плохо.Add("скрип пола: под ногой всё та же запись");
+        }
         // что играет сам слух: его строки после списка записей
         string слух = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Экран", "Слух.cs"));
         int после = слух.IndexOf("public const int РАЗОМ", StringComparison.Ordinal);
