@@ -60,6 +60,18 @@ public sealed partial class Осада
     private readonly object _замок = new();
     private readonly Queue<ВестьОсады> _вести = new();
     private РучкиПетли? _ручки;
+    private readonly SortedSet<int> _ломились = new();
+
+    /// <summary>Ломились ли в этот день к нему: иначе соседи «слышали, как он ломал замок» (`Сеанс.Заметили`).</summary>
+    public bool Ломились(int день) => _ломились.Contains(день);
+
+    /// <summary>Ломают у героя: шумит его квартира — и дом это слышит.</summary>
+    private void Грохот(House h, NPC я, int громко)
+    {
+        _ломились.Add(h.day);
+        Социальное.emit(h, я, громко, "взлом", night: true);
+    }
+
     private int _раз;                           // который налёт за жизнь: два броска в день — разные
 
     public Осада(long зерно) => _зерно = зерно;
@@ -142,7 +154,7 @@ public sealed partial class Осада
             секунд = Р("осада_секунд_настежь");
         else if (предупредил is not null || поднял is not null)
             секунд += Р("осада_секунд_знал");           // слышал их ещё на лестнице
-        Социальное.emit(h, я, 5, "взлом", night: true);
+        Грохот(h, я, 5);
 
         var было = new HashSet<string>(StringComparer.Ordinal);
         while (true)
@@ -499,7 +511,7 @@ public sealed partial class Осада
     {
         var о = new JsonObject
         {
-            ["раз"] = _раз, ["дверь"] = дверь_выломана, ["очнулся"] = очнулся, ["брошен"] = дом_брошен, ["потеряли"] = потеряли,
+            ["раз"] = _раз, ["ломились"] = new JsonArray(_ломились.Select(x => (JsonNode?)x).ToArray()), ["дверь"] = дверь_выломана, ["очнулся"] = очнулся, ["брошен"] = дом_брошен, ["потеряли"] = потеряли,
         };
         Караул_сложить(о);
         return о;
@@ -511,6 +523,9 @@ public sealed partial class Осада
         lock (_замок)
             _вести.Clear();
         _раз = о?["раз"]?.GetValue<int>() ?? 0;
+        _ломились.Clear();
+        foreach (var x in о?["ломились"]?.AsArray() ?? new JsonArray())
+            _ломились.Add(x!.GetValue<int>());
         дверь_выломана = о?["дверь"]?.GetValue<bool>() ?? false;
         очнулся = о?["очнулся"]?.GetValue<bool>() ?? false;
         дом_брошен = о?["брошен"]?.GetValue<bool>() ?? false;

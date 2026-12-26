@@ -23,9 +23,10 @@ public partial class Мир
     private readonly Dictionary<Лаз, Пробоина> _пробоины = new();
     private StandardMaterial3D? _мат_кладки, _мат_бетона_лома;
 
-    /// <summary>Новая жизнь: стены целы.</summary>
+    /// <summary>Новая жизнь: стены и окно целы.</summary>
     public void Проломы_сначала()
     {
+        Окном_сначала();                                // `Мир.Окном.cs`
         foreach (var п in _пробоины.Values)
             if (IsInstanceValid(п.узел))
                 п.узел.QueueFree();
