@@ -2652,14 +2652,12 @@ public partial class Мир : Node3D
             bool сидит = false;
             if (м.StartsWith("двор", StringComparison.Ordinal) && _урны.Count > 0)
             {
-                var урна = _урны[у_урн % _урны.Count].полная;
-                if (!GodotObject.IsInstanceValid(урна))
+                // первый у бака — спереди, второй — сбоку; роются стоя (`ДворВещи.У_бака`)
+                var (бак, у_x, у_z) = Дом.Экран.ДворВещи.У_бака(у_урн++, _урны.Count);
+                if (!GodotObject.IsInstanceValid(_урны[бак].полная))
                     continue;
-                // второй у той же урны встаёт с другой стороны
-                float сторона = (у_урн / _урны.Count) % 2 == 0 ? 1f : -1f;
-                у_урн++;
-                к_чему = урна.GlobalPosition;
-                где = к_чему + new Vector3(0.75f * сторона, 0, 0.55f);
+                к_чему = _урны_где[бак].Origin;
+                где = _урны_где[бак] * new Vector3(у_x, 0, у_z);
             }
             else if (м == Дом.Экран.ПрологБыт.СКАМЕЙКА && _скамейки.Count > 0)
             {
