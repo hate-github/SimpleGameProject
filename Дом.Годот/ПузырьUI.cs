@@ -3,9 +3,12 @@
 // Бумага с неровным краем и толстой чёрной обводкой, хвост — острым углом
 // к голове. Где встать и что в нём написано, решает `Дом.Экран.Пузырь`; здесь —
 // размер по словам и рисунок. Размер берётся сразу по всей реплике: она
-// печатается по буквам, а пузырь при этом не растёт. Голова кивает — хвост
+// печатается по буквам, а пузырь при этом не растёт, и строки её посчитаны
+// сразу (`Дом.Экран.Перенос`): слово не начинается в одной и не перескакивает
+// в другую (26.12, замечание автора № 70). Голова кивает — хвост
 // идёт за ней, а сам пузырь стоит: слова на ходу не прочесть.
 
+using System.Linq;
 using Godot;
 using Дом.Экран;
 
@@ -24,11 +27,12 @@ public partial class ПузырьUI : Control
     private const float СТОИТ = 14f;           // голова качнулась меньше этого — пузырь на месте
     private static readonly Color ОБВОДКА = new("#0a0908");
 
-    // неровный край: доли ширины и высоты, по кругу
-    private static readonly Vector2[] КРАЙ =
+    // неровный край по кругу: доля размера и сколько отступить внутрь — в точках, а не
+    // в долях: у большого пузыря доля съедала поле, и нижняя строка упиралась в край
+    private static readonly (Vector2 доля, Vector2 внутрь)[] КРАЙ =
     {
-        new(0.01f, 0.05f), new(0.42f, 0f), new(0.945f, 0.03f), new(1f, 0.11f), new(0.985f, 0.84f),
-        new(0.96f, 0.97f), new(0.5f, 1f), new(0.04f, 0.96f), new(0f, 0.88f),
+        (new(0f, 0f), new(3, 4)), (new(0.42f, 0f), new(0, 0)), (new(1f, 0f), new(-9, 3)), (new(1f, 0f), new(0, 13)),
+        (new(1f, 1f), new(-3, -12)), (new(1f, 1f), new(-11, -2)), (new(0.5f, 1f), new(0, 0)), (new(0f, 1f), new(9, -3)), (new(0f, 1f), new(0, -12)),
     };
 
     /// <summary>Где на экране лицо собеседника и половина головы, точки; null — не видно.</summary>
@@ -46,7 +50,7 @@ public partial class ПузырьUI : Control
         Стиль.Заголовком(_кто, 18);
         _кто.AddThemeColorOverride("font_color", Стиль.КРАСНОЕ);
         AddChild(_кто);
-        _слова = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore };
+        _слова = new Label { MouseFilter = MouseFilterEnum.Ignore };
         _слова.AddThemeColorOverride("font_color", Стиль.ЧЕРНИЛА);
         _слова.AddThemeConstantOverride("line_spacing", 0);   // `Измерить` считает строки без зазора
         _слова.AddThemeFontOverride("font", new FontVariation { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = 0.35f });
@@ -57,7 +61,7 @@ public partial class ПузырьUI : Control
     /// не видно (трубка, дверь). Слов нет — пузыря нет.</summary>
     public void Сказать(string слова, string кто)
     {
-        _слова.Text = слова;
+        _реплика = _слова.Text = слова;
         _кто.Text = кто;
         _встал = false;
         _появился = 0f;
@@ -75,6 +79,9 @@ public partial class ПузырьUI : Control
 
     private float Поле => Size.Y * 0.032f;
 
+    /// <summary>Сверху и снизу — на глаз столько же: у строки свой воздух над буквами и под ними.</summary>
+    private float ПолеY => Поле * 0.78f;
+
     /// <summary>Размер по словам: коротко — в строку, длинно — шире и мельче.</summary>
     private void Измерить()
     {
@@ -83,19 +90,23 @@ public partial class ПузырьUI : Control
         float шире_не = Size.X * Пузырь.ШИРЕ_НЕ - 2 * Поле;
         int кегль = 0;
         var т = Vector2.Zero;
+        System.Collections.Generic.IReadOnlyList<string> строки = System.Array.Empty<string>();
         foreach (float доля in new[] { 0.029f, 0.025f, 0.021f })
         {
             кегль = Mathf.Max(14, Mathf.RoundToInt(Size.Y * доля));
             foreach (float ш in new[] { 0.6f, 0.8f, 1f })
             {
-                т = шрифт.GetMultilineStringSize(_слова.Text, HorizontalAlignment.Left, шире_не * ш, кегль);
-                if (т.Y <= кегль * 1.45f * 4)
-                    break;                     // до четырёх строк — уже хорошо
+                float Ширина(string с) => шрифт.GetStringSize(с, HorizontalAlignment.Left, -1, кегль).X;
+                строки = Перенос.Поровну(_реплика, Ширина, шире_не * ш);
+                т = new Vector2(строки.Max(Ширина), строки.Count * шрифт.GetHeight(кегль));
+                if (строки.Count <= 3)
+                    break;                     // до трёх строк — уже хорошо
             }
             if (т.Y <= Size.Y * 0.3f)
                 break;
         }
         _слова.AddThemeFontSizeOverride("font_size", кегль);
+        _слова.Text = string.Join("\n", строки);
         _кто.Visible = _кто.Text.Length > 0 && Голова is null;
         float имя = 0f;
         if (_кто.Visible)
@@ -106,11 +117,14 @@ public partial class ПузырьUI : Control
             т.X = Mathf.Max(т.X, и.X);
         }
         _слова.Size = new Vector2(т.X + 4, т.Y);
-        _размер = new Vector2(т.X + 4 + 2 * Поле, т.Y + имя + 1.5f * Поле);
+        _размер = new Vector2(т.X + 2 * Поле, т.Y + имя + 2 * ПолеY);
         _имя = имя;
+        // над буквами в строке воздуха больше, чем под ними: на глаз поля равны так
+        _подъём = кегль * 0.16f;
     }
 
-    private float _имя;
+    private float _имя, _подъём;
+    private string _реплика = "";              // слова как сказаны, без переводов строк
 
     public override void _Process(double delta)
     {
@@ -127,8 +141,8 @@ public partial class ПузырьUI : Control
             _где = _где.Lerp(цель, 1f - Mathf.Exp(-(float)delta * 8f));
         _встал = true;
         _хвост = м.хвост is var (хx, хy) ? new Vector2(хx, хy) : null;
-        _кто.Position = _где + new Vector2(Поле, Поле * 0.7f);
-        _слова.Position = _где + new Vector2(Поле, Поле * 0.75f + _имя);
+        _кто.Position = _где + new Vector2(Поле, ПолеY);
+        _слова.Position = _где + new Vector2(Поле, ПолеY + _имя - _подъём);
         _появился = Mathf.Min(1f, _появился + (float)delta * 9f);
         PivotOffset = _хвост ?? _где + _размер / 2;
         Scale = Vector2.One * Mathf.Lerp(0.86f, 1f, _появился);
@@ -136,7 +150,7 @@ public partial class ПузырьUI : Control
     }
 
     /// <summary>Проба: где стоит, какого размера и куда хвост.</summary>
-    public string Проба() => Visible ? $"«{_слова.Text}» {_где:0} {_размер:0}, хвост {(_хвост is Vector2 х ? $"{х:0}" : "нет")}" : "нет";
+    public string Проба() => Visible ? $"«{_реплика}» {_где:0} {_размер:0}, хвост {(_хвост is Vector2 х ? $"{х:0}" : "нет")}" : "нет";
 
     public override void _Draw()
     {
@@ -147,8 +161,8 @@ public partial class ПузырьUI : Control
         for (int i = 0; i < КРАЙ.Length; i++)
         {
             // у каждой реплики край чуть свой
-            float дрожь = ((_зерно * (i + 3) * 37) % 100 / 100f - 0.5f) * 0.035f;
-            бумага[i] = _где + new Vector2(КРАЙ[i].X * _размер.X, (КРАЙ[i].Y + дрожь) * _размер.Y);
+            float дрожь = ((_зерно * (i + 3) * 37) % 100 / 100f - 0.5f) * 4f;
+            бумага[i] = _где + КРАЙ[i].доля * _размер + КРАЙ[i].внутрь + new Vector2(0, дрожь);
         }
         Vector2[]? хвост = null;
         if (_хвост is Vector2 х)

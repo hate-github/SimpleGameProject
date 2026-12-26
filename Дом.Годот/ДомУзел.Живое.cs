@@ -47,7 +47,7 @@ public partial class ДомУзел
     private bool Держит_дверь(double сейчас)
         => _держит_дверь_с >= 0 && сейчас - _держит_дверь_с >= Дом.Экран.Фон.ДЕРЖИТ_ДВЕРЬ_С;
     private readonly Dictionary<string, double> _мимо_молчит = new(System.StringComparer.Ordinal);
-    private Label? _на_ходу;
+    private МысльUI? _на_ходу;
     private double _на_ходу_ещё;
 
     // Важная мысль (заметки автора 03.12.2026: «когда возникают важные мысли гг,
@@ -116,7 +116,9 @@ public partial class ДомУзел
             _панели.AddChild(_мысль_тень);
             _панели.MoveChild(_мысль_тень, _на_ходу.GetIndex());    // под строкой
         }
-        float а = Mathf.MoveToward(_мысль_тень.Color.A, Мысль_держит ? 0.3f : 0f, (float)delta * 0.9f);
+        // важная мысль — темнеет весь экран: смотреть на слова (26.12, замечание автора № 3);
+        // думает на ходу — слабее, дорогу видно
+        float а = Mathf.MoveToward(_мысль_тень.Color.A, Мысль_держит ? 0.46f : Мысль_печатается ? 0.2f : 0f, (float)delta * 0.9f);
         _мысль_тень.Color = new Color(0, 0, 0, а);
         _мысль_тень.Visible = а > 0.001f;
     }
@@ -962,12 +964,12 @@ public partial class ДомУзел
             // посередине над полосой — собеседник (`Кадр_беседы`): реплика — сбоку, как совет
             bool сбоку = _кадр_кто is not null;
             if (_окно.открыт || _вопрос.Верх_полосы is not null)
-                Подложка.По_тексту(_на_ходу, _панели.Size.X * (сбоку ? 0.24f : 0.7f), _панели.Size.X * (сбоку ? 0.15f : 0.5f),
+                _на_ходу.Лечь(_панели.Size.X * (сбоку ? 0.24f : 0.5f), _панели.Size.X * (сбоку ? 0.15f : 0.5f),
                                    _совет is { Visible: true } совет && совет.GetTotalCharacterCount() > 0
                                        ? Mathf.Max(104, совет.Position.Y + совет.Size.Y + 6) : 104);
             else
-                // телефон достали — он справа и закрывал конец мысли (24.12, проба: «сегодня уже…»)
-                Подложка.По_тексту(_на_ходу, _панели.Size.X * (_телефон.открыт ? 0.58f : 0.7f), _панели.Size.X * (_телефон.открыт ? 0.32f : 0.5f),
+                // телефон достали — он справа: строка у́же, но с места не съезжает (26.12, № 3)
+                _на_ходу.Лечь(_телефон.открыт ? Mathf.Max(300, 2 * (_телефон.Position.X - _панели.Size.X / 2) - 40) : _панели.Size.X * 0.5f, _панели.Size.X * 0.5f,
                                    // шкала дела внизу (мини-игра) — строка встаёт над ней: мамино
                                    // сообщение ложилось на «ломаю дверь» (24.12, проба)
                                    _дело is { занят: true, Visible: true } && _дело.Position.Y > _панели.Size.Y * 0.7f
@@ -2598,22 +2600,12 @@ public partial class ДомУзел
         _мысль_идя = идя;
         if (_на_ходу is null)
         {
-            _на_ходу = new СтрокаНаФоне
-            {
-                HorizontalAlignment = HorizontalAlignment.Center,
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                MouseFilter = Control.MouseFilterEnum.Ignore,
-            };
-            _на_ходу.AddThemeColorOverride("font_color", new Color("#d9cfb8"));
-            _на_ходу.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.85f));
-            _на_ходу.AddThemeConstantOverride("outline_size", 4);
-            _на_ходу.AddThemeFontSizeOverride("font_size", 17);
-            Подложка.Дать(_на_ходу);          // мысль читается и на побелке, и на снегу
+            _на_ходу = new МысльUI();
             _панели.AddChild(_на_ходу);
         }
         _на_ходу.Text = что;
         _на_ходу_ещё = секунд;
-        _на_ходу.AddThemeFontSizeOverride("font_size", важно ? 20 : 17);
+        _на_ходу.Вид(важно, _панели.Size.Y);
         _на_ходу.VisibleCharacters = важно ? 0 : -1;
         _мысль_печать = важно ? 0f : -1f;
         _мысль_держит = 0;

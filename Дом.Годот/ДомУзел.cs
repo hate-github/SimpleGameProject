@@ -268,7 +268,7 @@ public partial class ДомУзел : Node
     private int? _цель;                    // мысль, выбранная в телефоне: её и делать у места
     private string? _цель_имя;             // по имени она переживает новый вопрос
     private string _цель_где = "";
-    private Label _цель_строка = null!;
+    private ЦельUI _цель_строка = null!;
     private IReadOnlyList<ЖилецНаПлане> _план_вопроса =
         System.Array.Empty<ЖилецНаПлане>();
     private IReadOnlyList<Дом.Экран.ВПодъезде> _в_подъезде =
@@ -2751,9 +2751,8 @@ public partial class ДомУзел : Node
             _подсказка.Text = "";            // в логове психа подсказок нет: сцена
         if (_в_логове)
             _прицел.Visible = false;
-        // плашка подсказки — по тексту, под прицелом; выбранная мысль — наверху
+        // плашка подсказки — по тексту, под прицелом
         Подложка.По_тексту(_подсказка, _панели.Size.X * 0.76f, _панели.Size.X / 2, _панели.Size.Y * 0.54f);
-        Подложка.По_тексту(_цель_строка, _панели.Size.X * 0.8f, _панели.Size.X / 2, 10);
         т = Куски.Отметить(т, "кадр: мышь, прицел, дело");
         Время(delta);
         Телефон_кадр();
@@ -5012,16 +5011,8 @@ public partial class ДомУзел : Node
         };
         _панели.AddChild(_телом);
 
-        // выбранная мысль — строкой наверху, пока не сделана
-        _цель_строка = new СтрокаНаФоне
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        _цель_строка.AddThemeColorOverride("font_color", new Color("#e8d8a8"));
-        _цель_строка.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.8f));
-        _цель_строка.AddThemeConstantOverride("outline_size", 3);
-        Подложка.Дать(_цель_строка, 0.5f);   // читается и на светлом потолке
+        // выбранная мысль — бугром верхней рамки, пока не сделана (`ЦельUI`)
+        _цель_строка = new ЦельUI();
         _панели.AddChild(_цель_строка);
 
         // что несёт — строкой над телом, пока несёт
@@ -5143,11 +5134,6 @@ public partial class ДомУзел : Node
         {
             _ноша.Position = new Vector2(0, р.Y - 56);
             _ноша.Size = new Vector2(р.X, 24);
-        }
-        if (_цель_строка is not null)
-        {
-            _цель_строка.Position = new Vector2(0, 14);
-            _цель_строка.Size = new Vector2(р.X, 24);
         }
     }
 

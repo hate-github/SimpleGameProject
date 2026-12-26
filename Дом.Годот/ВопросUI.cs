@@ -40,8 +40,9 @@
 //
 // **Собеседник** (24.12.2026; прежнюю чёрную полосу с фотографией автор
 // не принял). Есть с кем говорить — вопрос стоит, как беседа (`ПоходUI`):
-// без плашки, поверх мира, слева внизу, и человек виден целиком. Вопрос
-// без собеседника — по-прежнему посередине.
+// поверх мира, слева внизу, и человек виден целиком; ответы — на той же туши
+// и под той же стрелкой (`СтолбецОтветов`). Вопрос без собеседника — по-прежнему
+// посередине.
 //
 // **Поверх вопроса открыли окно** (каким тоном соврать, беседа) — вопрос
 // уступает ему место: лежат они в одном углу, и слова ложились друг на друга
@@ -62,7 +63,7 @@ public partial class ВопросUI : PanelContainer
     private Label _подвал = null!;
     private Сцена? _сцена;
     private ScrollContainer _окно = null!;
-    private VBoxContainer _кнопки = null!;
+    private СтолбецОтветов _кнопки = null!;
     private StyleBoxFlat _рамка = null!;
     private readonly StyleBoxEmpty _без_рамки = new();
     private bool _разговор;
@@ -137,7 +138,8 @@ public partial class ВопросUI : PanelContainer
         };
         столбец.AddChild(_окно);
 
-        _кнопки = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        // вопрос приходит сам, посреди чужого дела: клавиша, нажатая не ему, не ответ
+        _кнопки = new СтолбецОтветов { SizeFlagsHorizontal = SizeFlags.ExpandFill, Не_сразу = 0.9 };
         _кнопки.AddThemeConstantOverride("separation", 2);
         _окно.AddChild(_кнопки);
 
@@ -210,12 +212,15 @@ public partial class ВопросUI : PanelContainer
         foreach (var (л, цвет) in new[] { (_что, new Color(_разговор ? "#ece4cf" : "#e8d8a8")), (_мысль, new Color("#b9a4c8")) })
         {
             if (_разговор)
-                Стиль.Над_ответами(л, кегль, цвет);
+                Стиль.Над_ответами(л, кегль, цвет, Стиль.Слева(Экран.X), Слов);
             else
             {
-                Стиль.По_миру(л, кегль, цвет);
-                л.AddThemeConstantOverride("outline_size", 0);
+                л.AddThemeFontSizeOverride("font_size", кегль);
+                л.AddThemeColorOverride("font_color", цвет);
+                л.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                л.SizeFlagsHorizontal = SizeFlags.Fill;
                 л.RemoveThemeStyleboxOverride("normal");
+                л.GetNodeOrNull("тушь")?.Free();
             }
         }
         _подвал.Text = $"день {_текущий.день} · ответ — щелчком или цифрой";
@@ -232,16 +237,23 @@ public partial class ВопросUI : PanelContainer
                 CustomMinimumSize = new Vector2(0, ВЫСОТА_КНОПКИ - 2),
             };
             if (_разговор)
-                Стиль.Ответом(кнопка, Пузырь.Цифра_ответа(i), кегль, Ширина, тихо: false);
+            {
+                кнопка.CustomMinimumSize = Vector2.Zero;
+                _кнопки.Ответ(кнопка, Пузырь.Цифра_ответа(i), кегль, Стиль.Слева(Экран.X), Слов, тихо: false);
+            }
+            else
+                _кнопки.AddChild(кнопка);
             кнопка.Pressed += () => _ответить?.Invoke(номер);
-            _кнопки.AddChild(кнопка);
         }
         Лечь();
     }
 
     private Vector2 Экран => GetParentControl()?.Size ?? GetViewportRect().Size;
 
-    private float Ширина => _разговор ? Mathf.Max(360, Экран.X * 0.36f) : Mathf.Min(760, Экран.X * 0.62f);
+    /// <summary>Шире этого слова разговора не идут — переносятся.</summary>
+    private float Слов => Mathf.Max(360, Экран.X * 0.34f);
+
+    private float Ширина => _разговор ? Стиль.Слева(Экран.X) + Слов + 110 : Mathf.Min(760, Экран.X * 0.62f);
 
     /// <summary>Посередине экрана, а разговор — слева внизу; высота —
     /// по числу вариантов, но не выше экрана.</summary>
@@ -254,7 +266,7 @@ public partial class ВопросUI : PanelContainer
         _окно.CustomMinimumSize = new Vector2(0, список);
         float высота = Mathf.Min(экран.Y - 80, GetCombinedMinimumSize().Y);
         Size = new Vector2(ширина, высота);
-        Position = _разговор ? new Vector2(экран.X * 0.075f, экран.Y * 0.93f - высота)
+        Position = _разговор ? new Vector2(0, экран.Y * 0.93f - высота)
                              : new Vector2((экран.X - ширина) / 2, (экран.Y - высота) / 2);
     }
 
@@ -271,6 +283,7 @@ public partial class ВопросUI : PanelContainer
     /// вместе с теми кнопками, которых уже нет.</summary>
     private void Очистить()
     {
+        _кнопки.Сначала();
         foreach (var узел in _кнопки.GetChildren())
         {
             _кнопки.RemoveChild(узел);
@@ -281,8 +294,14 @@ public partial class ВопросUI : PanelContainer
     /// <summary>Цифра — вариант. Повтор клавиши отбрасывается.</summary>
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!Visible || _текущий is null || e is not InputEventKey к
-            || !к.Pressed || к.Echo)
+        if (!Visible || _текущий is null || e is not InputEventKey к)
+            return;
+        if (_разговор && _кнопки.Ввод(e))
+        {
+            AcceptEvent();
+            return;
+        }
+        if (!к.Pressed || к.Echo)
             return;
         int номер = к.Keycode switch
         {

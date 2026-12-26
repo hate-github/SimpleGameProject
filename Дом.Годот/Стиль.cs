@@ -88,36 +88,36 @@ public static class Стиль
         к.AddThemeConstantOverride("outline_size", 6);
     }
 
-    /// <summary>Ответ героя в разговоре — его словами поверх мира (24.12.2026, макет
-    /// «пузырь у головы»): обычные буквы с чёрной обводкой, наведён — косая красная
-    /// плашка; <paramref name="номер"/> — клавиша, тише слов. Длинный — переносится.</summary>
-    public static void Ответом(Button к, string номер, int кегль, float шире_не, bool тихо)
+    /// <summary>Ответ героя в разговоре — его словами на полосе туши, растущей из рамки
+    /// (26.12.2026, замечание № 2; выбирает и красит `СтолбецОтветов`). <paramref name="слева"/> —
+    /// от края экрана до цифры; <paramref name="номер"/> — клавиша, тише слов. Длинный — в две
+    /// строки поровну; кавычек вокруг слов нет (`Пузырь.Без_кавычек`).</summary>
+    public static (ТушьUI тушь, Label? номер) Ответом(Button к, string номер, int кегль, float слева, float шире_не, bool тихо)
     {
-        string слова = к.Text;
-        Словом(к, кегль);
-        к.RemoveThemeFontOverride("font");
-        int отступ = Mathf.RoundToInt(кегль * 1.7f);
-        foreach (string вид in new[] { "normal", "disabled", "hover", "pressed" })
-        {
-            var п = (StyleBoxFlat)к.GetThemeStylebox(вид).Duplicate();
-            п.ContentMarginLeft = отступ;
-            к.AddThemeStyleboxOverride(вид, п);
-        }
-        if (тихо)
-            к.AddThemeColorOverride("font_color", new Color("#b9ad92"));
-        к.AddThemeColorOverride("font_disabled_color", new Color("#8d8573"));
+        var шрифт = ThemeDB.FallbackFont;
+        float отступ = слева + кегль * 1.6f;
+        к.Text = string.Join("\n", Дом.Экран.Перенос.Поровну(Дом.Экран.Пузырь.Без_кавычек(к.Text),
+            с => шрифт.GetStringSize(с, HorizontalAlignment.Left, -1, кегль).X, шире_не));
+        к.Alignment = HorizontalAlignment.Left;
+        к.AddThemeFontSizeOverride("font_size", кегль);
+        var поля = new StyleBoxEmpty { ContentMarginLeft = отступ, ContentMarginRight = 10, ContentMarginTop = 6, ContentMarginBottom = 6 };
+        foreach (string вид in new[] { "normal", "disabled", "hover", "pressed", "focus" })
+            к.AddThemeStyleboxOverride(вид, поля);
+        к.AddThemeColorOverride("font_color", new Color(тихо ? "#b9ad92" : "#ece4cf"));
+        foreach (string вид in new[] { "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
+            к.AddThemeColorOverride(вид, new Color("#fff6df"));
+        к.AddThemeColorOverride("font_disabled_color", new Color("#7d7565"));
         к.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
         к.FocusMode = Control.FocusModeEnum.None;
-        if (ThemeDB.FallbackFont.GetStringSize(слова, HorizontalAlignment.Left, -1, кегль).X > шире_не - отступ - 14)
-        {
-            к.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            к.CustomMinimumSize = new Vector2(шире_не, 0);
-        }
+        var тушь = new ТушьUI { Зерно = (int)(GD.Hash(к.Text) % 97), Стрелка = слева + кегль * 0.35f };
+        к.AddChild(тушь);
         if (номер.Length == 0)
-            return;
-        var н = new Label { Text = номер, Position = new Vector2(кегль * 0.55f, 4), MouseFilter = Control.MouseFilterEnum.Ignore };
-        По_миру(н, кегль, new Color("#b9ad92"));
+            return (тушь, null);
+        var н = new Label { Text = номер, Position = new Vector2(слева + кегль * 0.45f, 6), MouseFilter = Control.MouseFilterEnum.Ignore };
+        н.AddThemeFontSizeOverride("font_size", кегль);
+        н.AddThemeColorOverride("font_color", new Color("#8f866f"));
         к.AddChild(н);
+        return (тушь, н);
     }
 
     /// <summary>Надпись поверх мира, без плашки: чёрная обводка.</summary>
@@ -129,12 +129,27 @@ public static class Стиль
         л.AddThemeConstantOverride("outline_size", 6);
     }
 
-    /// <summary>То же — над ответами разговора: в одну линию с их цифрами.</summary>
-    public static void Над_ответами(Label л, int кегль, Color цвет)
+    /// <summary>Строка над ответами разговора: в одну линию с их цифрами, на той же туши;
+    /// строки — поровну и сразу по всей фразе, как бы она ни печаталась.</summary>
+    public static void Над_ответами(Label л, int кегль, Color цвет, float слева, float шире_не)
     {
-        По_миру(л, кегль, цвет);
-        л.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginLeft = кегль * 0.55f });
+        var шрифт = ThemeDB.FallbackFont;
+        л.Text = string.Join("\n", Дом.Экран.Перенос.Поровну(л.Text,
+            с => шрифт.GetStringSize(с, HorizontalAlignment.Left, -1, кегль).X, шире_не));
+        л.AutowrapMode = TextServer.AutowrapMode.Off;
+        л.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        л.AddThemeFontSizeOverride("font_size", кегль);
+        л.AddThemeColorOverride("font_color", цвет);
+        л.AddThemeStyleboxOverride("normal", new StyleBoxEmpty
+        {
+            ContentMarginLeft = слева + кегль * 0.45f, ContentMarginRight = 12, ContentMarginTop = 7, ContentMarginBottom = 7,
+        });
+        if (л.GetNodeOrNull("тушь") is null)
+            л.AddChild(new ТушьUI { Name = "тушь", Зерно = (int)(л.GetInstanceId() % 97) });
     }
+
+    /// <summary>От края экрана до цифры ответа: тушь растёт из рамки, слова — чуть отступив.</summary>
+    public static float Слева(float ширина) => Mathf.Max(20, ширина * 0.028f);
 
     /// <summary>Кегль слов разговора — по высоте экрана.</summary>
     public static int Кегль_разговора(float высота, int ответов)

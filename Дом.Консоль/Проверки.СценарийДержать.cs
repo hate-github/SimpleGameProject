@@ -455,8 +455,8 @@ public static partial class Проверки
                 && окна.Contains("_свои_окна.MinBy(о => о.DistanceSquaredTo(у.где));", StringComparison.Ordinal)
                 && Код("Дом.Годот", "Мир.cs").Contains("_окна_внутрь[_свои_окна[^1]] = вдоль_z ? new Vector3(-с, 0, 0) : new Vector3(0, 0, z > 0 ? -1 : 1);", StringComparison.Ordinal)
                 && Код("Дом.Годот", "Мир.cs").Contains("        _свои_окна.Clear();\n        _окна_внутрь.Clear();\n", StringComparison.Ordinal)),
-            ("мысль на ходу — левее достанного телефона, а не под ним",
-                Код("Дом.Годот", "ДомУзел.Живое.cs").Contains("_панели.Size.X * (_телефон.открыт ? 0.58f : 0.7f), _панели.Size.X * (_телефон.открыт ? 0.32f : 0.5f),", StringComparison.Ordinal)),
+            ("мысль на ходу — у́же, когда достали телефон, а не под ним",
+                Код("Дом.Годот", "ДомУзел.Живое.cs").Contains("_телефон.открыт ? Mathf.Max(300, 2 * (_телефон.Position.X - _панели.Size.X / 2) - 40) :", StringComparison.Ordinal)),
             ("в прологе о снах молчит, а страница мыслей — о деле сценария",
                 Код("Дом.Годот", "ДомУзел.Сон.cs").Contains("_сон_текст = _пролог is null && _сценарий is not { кончен: false }", StringComparison.Ordinal)
                 && Код("Дом.Годот", "ДомУзел.Телефон.cs").Contains("=> _сценарий is not { кончен: false } с ? null", StringComparison.Ordinal)
