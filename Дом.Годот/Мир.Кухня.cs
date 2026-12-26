@@ -25,6 +25,7 @@ public partial class Мир
     private MeshInstance3D? _столб_воды, _круги_воды;
     private Tween? _ход_струи, _ход_дверец;
     private readonly List<(Node3D узел, float открыта)> _дверцы_мойки = new();
+    private static readonly (string имя, float угол)[] ДВЕРЦЫ_МОЙКИ = { ("KitchenSinkDoorL", -108f), ("KitchenSinkDoorR", 104f) };
 
     // излив и дно чаши модели `KitchenSink` в её осях: откуда и докуда падает вода
     private const float ИЗЛИВ_Y = 1.028f, ДНО_ЧАШИ_Y = 0.712f, ИЗЛИВ_Z = -0.024f, ДНО_ТУМБЫ = 0.09f;
@@ -57,7 +58,7 @@ public partial class Мир
             // в ближней мойка стоит под окном — спинка встала бы поперёк стекла
             if (дальняя)
                 Сантехника(мойка, "SinkBack");
-            foreach (var (имя, угол) in new[] { ("KitchenSinkDoorL", -108f), ("KitchenSinkDoorR", 104f) })
+            foreach (var (имя, угол) in ДВЕРЦЫ_МОЙКИ)
                 if (мойка.FindChild(имя, true, false) is Node3D дверца)
                     _дверцы_мойки.Add((дверца, угол));
             Ведро(место + new Vector3(0, ДНО_ТУМБЫ, 0));

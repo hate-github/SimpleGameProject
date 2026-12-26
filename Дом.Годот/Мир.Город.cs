@@ -1118,6 +1118,13 @@ public partial class Мир
             case "плита":
                 Модель_города(куда, "кухня/GasStove", null, 0f);
                 break;
+            case "мойка":
+                // та же раковина, что у героя, — под ней тоже можно порыться (F2 № 8)
+                if (Сантехника(куда, "KitchenSink"))
+                    foreach (var (имя, угол) in ДВЕРЦЫ_МОЙКИ)
+                        if (куда.FindChild(имя, true, false) is Node3D дверца_мойки)
+                            дверцы.Add((дверца_мойки, Vector3.Zero, new Vector3(0, угол, 0)));
+                break;
             case "ванна":
                 Ванна(куда, дальняя: false);
                 break;
