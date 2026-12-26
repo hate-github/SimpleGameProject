@@ -125,10 +125,29 @@ public static partial class Проверки
         if (!зал.Contains("_выбор.Ответ(к, ", StringComparison.Ordinal) || !зал.Contains("        if (_выбор.Ввод(e))\n            return true;", StringComparison.Ordinal))
             плохо.Add("зал: ответы глазу — не столбцом со стрелкой");
         var слова_зала = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Пути.Данные, "зал.json")))!.AsObject();
+        // мысль — следом за своими словами глаза, где бы она ни стояла: в сцене или внутри ответа
+        int переспросил = 0;
+        void Переспросил(string сцена, System.Text.Json.Nodes.JsonNode? узел)
+        {
+            if (узел is System.Text.Json.Nodes.JsonObject о)
+                foreach (var (_, внутри) in о)
+                    Переспросил(сцена, внутри);
+            if (узел is not System.Text.Json.Nodes.JsonArray ряд)
+                return;
+            for (int i = 0; i < ряд.Count; i++)
+            {
+                Переспросил(сцена, ряд[i]);
+                if (ряд[i] is not System.Text.Json.Nodes.JsonObject ш || !(ш["мысль"]?.ToString() ?? "").StartsWith("В другой раз", StringComparison.Ordinal))
+                    continue;
+                переспросил++;
+                if (i == 0 || ряд[i - 1] is not System.Text.Json.Nodes.JsonObject до || !(до["глаз"]?.ToString() ?? "").Contains("в другой раз", StringComparison.Ordinal))
+                    плохо.Add($"зал: «В другой раз?..» в «{сцена}» звучит и тому, кому глаз этого не говорил");
+            }
+        }
         foreach (var (сцена, шаги) in слова_зала)
-            if (шаги is System.Text.Json.Nodes.JsonArray ряд
-                && ряд.Any(ш => ш is System.Text.Json.Nodes.JsonObject о && (о["мысль"]?.ToString() ?? "").StartsWith("В другой раз", StringComparison.Ordinal)))
-                плохо.Add($"зал: «В другой раз?..» в «{сцена}» звучит и тому, кому глаз этого не говорил");
+            Переспросил(сцена, шаги);
+        if (переспросил == 0)
+            плохо.Add("зал: «В другой раз?..» пропало");
         // стёкла: ни телевизора синим, ни лестницы зелёным — у горящих окон цвет один
         string шейдер = Код("ФонМенюUI");
         if (System.Text.RegularExpressions.Regex.Matches(шейдер, @"\bglass = (mix\()?vec3\(").Count != 2)
