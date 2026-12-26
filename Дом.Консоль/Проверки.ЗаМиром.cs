@@ -437,6 +437,18 @@ public static partial class Проверки
             Беда("ячейка: у куба-заглушки есть слова, память или находка");
         if (File.ReadAllText(Path.Combine(Пути.Данные, ЗаМиром.ФАЙЛ)).Contains("(дёрнуть рубильник)", StringComparison.Ordinal) || ниша.Contains("рычаг", StringComparison.Ordinal))
             Беда("ячейка: рубильник вернулся");
+        // выпал из мира посреди похода — поход кончился у постели: иначе он вечно «в лавке», и пролог стоит (27.12.2026)
+        string очнулся = узлы[узлы.IndexOf("private void Очнуться_дома(", StringComparison.Ordinal)..];
+        очнулся = очнулся[..очнулся.IndexOf("    private void К_воротам_из_поля", StringComparison.Ordinal)];
+        int кончил = очнулся.IndexOf("            Поход_кончить(п);\n            Сценарий_событие(\"вернулся:\" + п.id);", StringComparison.Ordinal);
+        if (кончил < 0 || кончил > очнулся.IndexOf("if (ушёл)", StringComparison.Ordinal)
+            || !очнулся[..кончил].EndsWith("if (_в_походе is { } п)\n        {\n", StringComparison.Ordinal))
+            Беда("за миром: очнулся дома, а поход не кончен — игра держит его в лавке, и сценарий ждёт вечно");
+        string кончить = узлы[узлы.IndexOf("private string Поход_кончить(", StringComparison.Ordinal)..];
+        кончить = кончить[..кончить.IndexOf("return видели;", StringComparison.Ordinal)];
+        foreach (string что in new[] { "о.Вернулся(", "сеанс.я.away = false;", "Расставить_заново();", "_в_походе = null;", "_отстоял = false;", "Корзину_сбросить();" })
+            if (!кончить.Contains(что, StringComparison.Ordinal))
+                Беда($"за миром: поход кончен не весь — нет «{что}»");
         if ((узел + встал).Contains("Прожить(", StringComparison.Ordinal))
             Беда("за миром: часы идут — а они там же, где стояли");
         w($"  за миром: сцен {ЗаМиром.СЦЕНЫ.Count}, ходов насквозь {ходов}, дверей на клетку {(double)дверей / клеток:0.0}");

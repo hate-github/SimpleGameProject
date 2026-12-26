@@ -3398,7 +3398,8 @@ public partial class Мир : Node3D
         => Встречные_фигуры.FirstOrDefault(ф => ф.id == id)                    // застал в чужом доме (`Мир.ЛюдиГорода.cs`)
            ?? (В_зале_по_id(id) is { } в ? в : null) ?? Сосед_по_id(id)
            ?? (_уходят.TryGetValue(id, out var у) && IsInstanceValid(у) ? у : null)
-           ?? (_кассирша is { } к && IsInstanceValid(к) && к.id == id ? к : null);
+           ?? (_кассирша is { } к && IsInstanceValid(к) && к.id == id ? к : null)
+           ?? (_продавец is { } п && IsInstanceValid(п) && п.id == id ? п : null);
 
     /// <summary>С этим жильцом герой сейчас говорит: открыто окно, вопрос или колесо
     /// с его лицом, или дом считает его ответ (ставит узел, `ДомУзел.Говорит_с`).</summary>

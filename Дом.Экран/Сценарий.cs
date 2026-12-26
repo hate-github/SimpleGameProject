@@ -243,6 +243,10 @@ public sealed class Сценарий
     /// <summary>Приставка события мира: сосед шага «подходит» дошёл до героя.</summary>
     public const string ПОДОШЁЛ = "подошёл:";
 
+    /// <summary>«лицо» без портрета в `лица.json`, но с фигурой: облачко встаёт у его
+    /// головы (`Мир.Собеседник_по_id`), а не в пустом углу. Портрет продавца даст автор.</summary>
+    public static readonly IReadOnlySet<string> БЕЗ_ПОРТРЕТА = new HashSet<string>(StringComparer.Ordinal) { "продавец" };
+
     /// <summary>На что, кроме соседа, смотрит шаг «смотреть»: «выход» — дверь
     /// подъезда изнутри. Закрытый список, как «вести».</summary>
     public static readonly IReadOnlySet<string> СМОТРЕТЬ_НА = new HashSet<string>(StringComparer.Ordinal) { "выход", "дым", "окно", "продавец", "забор" };
