@@ -843,7 +843,7 @@ public static partial class Проверки
         foreach (var файл in Directory.EnumerateFiles(папка, "*.cs"))
             foreach (System.Text.RegularExpressions.Match м in
                      System.Text.RegularExpressions.Regex.Matches(
-                         File.ReadAllText(файл), @"ручки\[""([^""]+)""\]|(?<!h\.B\[)""((?:печка|тело)_[а-яё_]+)"""))      // печь и тело читают свои по имени (`Р`)
+                         File.ReadAllText(файл), @"ручки\[""([^""]+)""\]|(?<!h\.B\[)""((?:печка|тело|осада)_[а-яё_]+)"""))      // печь, тело и осада читают свои по имени (`Р`)
                 читают.Add(м.Groups[1].Value + м.Groups[2].Value);
 
         foreach (var к in читают)

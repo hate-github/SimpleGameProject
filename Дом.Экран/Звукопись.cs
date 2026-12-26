@@ -69,6 +69,10 @@ public static class Звукопись
     public static bool Внутрь(bool герой_дома, float от_своей_двери, float выше)
         => герой_дома && от_своей_двери <= СВОЯ_ДВЕРЬ && Math.Abs(выше) <= ЭТАЖОМ;
 
+    /// <summary>Во сколько раз крупнее в <paramref name="метров"/> от глаз: вдали слово не мельчает до точки, а вплотную
+    /// не закрывает того, по чему бьют (налёт: дверь трескается на глазах, 26.12).</summary>
+    public static float Вдали(float метров) => 0.2f + 1.4f * Math.Clamp(метров / ДАЛЬШЕ_НЕ, 0f, 1f);
+
     /// <summary>Размер в миг <paramref name="t"/>: выскочило, осело, тает.</summary>
     public static float Размах(float t)
         => t < 0f || t >= ЖИВЁТ ? 0f

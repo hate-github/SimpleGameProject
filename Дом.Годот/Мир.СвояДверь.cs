@@ -233,6 +233,9 @@ public partial class Мир
         _своя_полный = _своя_знак * в_дом * Дом.Экран.СвояДверь.ХОД;
         _своя_открыта = 1f;
         _своя_косо = 0f;
+        _выбита = false;                          // новая дверь: ни трещин, ни пролома (`Мир.Осада.cs`)
+        _побита = 0f;
+        _трещины.Clear();
         створка.CollisionLayer = СЛОЙ_ДВЕРЕЙ;
         _своя_слой = СЛОЙ_ДВЕРЕЙ;
         _своя_сразу = true;
@@ -254,12 +257,12 @@ public partial class Мир
     /// в ней ему нельзя.</summary>
     private void Своя_поставить()
     {
-        if (_своя_створка is null || !GodotObject.IsInstanceValid(_своя_створка))
-            return;
+        if (_своя_створка is null || !GodotObject.IsInstanceValid(_своя_створка) || _выбита)
+            return;                               // выломанная лежит, где упала (`Мир.Осада.cs`)
         float к = _своя_открыта;
         float плавно = к * к * (3f - 2f * к);
         float полный = Mathf.Abs(_своя_полный);
-        float угол = Mathf.Min(полный * плавно + Mathf.DegToRad(Mathf.Abs(_своя_косо) + Дрожь_удара()), полный);
+        float угол = Mathf.Min(полный * плавно + Mathf.DegToRad(Mathf.Abs(_своя_косо) + _побита * ПОБИТАЯ_ВИСИТ + Дрожь_удара()), полный);
         var поворот = new Basis(Vector3.Up, Mathf.Sign(_своя_полный) * угол);
         var середина = _своя_петля + поворот * (_своя_в_проёме.Origin - _своя_петля);
         _своя_створка.Transform = new Transform3D(поворот * _своя_в_проёме.Basis, середина);
@@ -393,7 +396,7 @@ public partial class Мир
 
     public void Своя_дверь_кадр(double dt, bool заперта, Vector3 герой, float? ведут_до)
     {
-        if (_своя_створка is null || !GodotObject.IsInstanceValid(_своя_створка))
+        if (_своя_створка is null || !GodotObject.IsInstanceValid(_своя_створка) || _выбита)
             return;
         Щеколда_кадр(dt);
         // дребезг от удара затухает сам: створку ставит каждый кадр, пока он есть

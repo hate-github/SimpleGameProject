@@ -59,8 +59,7 @@ public partial class СловоЗвука : Label3D
             Font = Шрифт(), FontSize = 96, OutlineSize = 34, PixelSize = 0.0022f, Shaded = false,
             NoDepthTest = true, RenderPriority = 20, OutlineRenderPriority = 19,
             Modulate = с.громкое ? new Color("#e8432a") : new Color("#f2e6b8"), OutlineModulate = new Color("#060507"),
-            // вдали слово не мельчает до точки: крупнее с расстоянием, но слабее, чем убывает
-            _размер = с.размер * Mathf.Lerp(0.55f, 1.6f, Mathf.Clamp(к.Length() / Звукопись.ДАЛЬШЕ_НЕ, 0f, 1f)),
+            _размер = с.размер * Звукопись.Вдали(к.Length()),
             Scale = Vector3.One * 0.01f,
         };
         // прямо перед стеной, а не в ней: к глазам на ладонь
