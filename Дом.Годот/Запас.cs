@@ -6,7 +6,8 @@
 // дочитали, — остальное прочтёт сама постройка, как прежде.
 //
 // Потоками (`LoadThreadedRequest`) не читать: движок падал в меню в двух запусках
-// из восьми — нарушение доступа внутри него самого.
+// из восьми — нарушение доступа внутри него самого. И порядок не менять: прочитанные
+// первыми тяжёлые (шкаф, магазин, гараж) замедляют все следующие вдвое — 8,4 с против 4,5.
 
 using Godot;
 
@@ -34,9 +35,19 @@ public static class Запас
 
     private static readonly Queue<string> _ждут = new();
     private static readonly List<Resource> _держим = new();
-    private static bool _готово, _начали;
+    private static bool _готово = true;
     private static int _отдых;
     private static double _всего, _худший;
+
+    /// <summary>До меню: список файлов — обход папок стоит двести миллисекунд.</summary>
+    public static void Начать()
+    {
+        foreach (string папка in ПАПКИ)
+            foreach (string файл in ResourceLoader.ListDirectory(папка.Length == 0 ? МОДЕЛИ : МОДЕЛИ + "/" + папка))
+                if (файл.EndsWith(".glb", System.StringComparison.Ordinal) || файл.EndsWith(".fbx", System.StringComparison.Ordinal))
+                    _ждут.Enqueue(папка.Length == 0 ? $"{МОДЕЛИ}/{файл}" : $"{МОДЕЛИ}/{папка}/{файл}");
+        _готово = _ждут.Count == 0;
+    }
 
     /// <summary>Кадр меню. Дочитали — одна проверка и выход.</summary>
     public static void Кадр()
@@ -44,15 +55,7 @@ public static class Запас
         if (_готово || _отдых-- > 0)
             return;
         ulong т = Time.GetTicksUsec();
-        if (!_начали)
-        {
-            _начали = true;
-            foreach (string папка in ПАПКИ)
-                foreach (string файл in ResourceLoader.ListDirectory(папка.Length == 0 ? МОДЕЛИ : МОДЕЛИ + "/" + папка))
-                    if (файл.EndsWith(".glb", System.StringComparison.Ordinal) || файл.EndsWith(".fbx", System.StringComparison.Ordinal))
-                        _ждут.Enqueue(папка.Length == 0 ? $"{МОДЕЛИ}/{файл}" : $"{МОДЕЛИ}/{папка}/{файл}");
-        }
-        else if (GD.Load<PackedScene>(_ждут.Dequeue()) is { } есть)
+        if (GD.Load<PackedScene>(_ждут.Dequeue()) is { } есть)
             _держим.Add(есть);
         double мс = (Time.GetTicksUsec() - т) / 1000.0;
         _всего += мс;
