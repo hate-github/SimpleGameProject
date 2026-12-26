@@ -34,6 +34,7 @@ public partial class ГлавноеМенюUI : PanelContainer
 
     /// <summary>«Настройки» — те же, что по Esc в игре.</summary>
     public System.Action Настройки { get; set; } = () => { };
+    public System.Action Выход { get; set; } = () => { };
 
     /// <summary>«Пролог по сценарию» — пролог автора отдельной кнопкой
     /// (заметки 02.12.2026), со своими сохранениями.</summary>
@@ -134,7 +135,7 @@ public partial class ГлавноеМенюUI : PanelContainer
         _меню.AddChild(под);
         _меню.AddChild(Кнопка("Новая игра", К_человеку));
         _меню.AddChild(Кнопка("Настройки", () => Настройки()));
-        _меню.AddChild(Кнопка("Выход", () => GetTree().Quit()));
+        _меню.AddChild(Кнопка("Выход", () => Выход()));
 
         _весть = new Label
         {
