@@ -37,9 +37,9 @@ public static partial class Проверки
             ("стеллажи", Прям(-4.05, 4.05, -Г, -Г + 0.8)),
             ("продавец", Прям(-0.85, -0.35, -2.35, -1.85)),
         };
-        if (!строит.Contains("продавец.Встать(О(-0.6f, 0, -2.1f), 180", StringComparison.Ordinal))
+        if (!строит.Contains("Продавец_стройки = О(-0.6f, 0, -2.1f);", StringComparison.Ordinal))
             Беда("продавец стоит не там, где его считает раздел");
-        static bool В_стене(ВещьКомнаты в) => в.файл is "ShopWindow" or "ShopDoor" or "ToolBoard";
+        static bool В_стене(ВещьКомнаты в) => в.файл is "ShopWindow" or "ShopDoor" or "ToolBoard" or "SnowshoeWall";
         var твёрдое = Расставлено(Хозмаг.ВЕЩИ, папка, Ш, Г, В, занято, В_стене, Беда);
         if (Хозмаг.ВЕЩИ.Any(в => в.твёрдо.Length == 0 && в.y == 0 && !В_стене(в)))
             Беда("сквозь вещь проходят");

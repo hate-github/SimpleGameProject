@@ -27,6 +27,7 @@ public static class Хозмаг
         new("CementStack", -2.9f, 0, 3.45f, 0, (0, 0.25f, 0, 1.2f, 0.5f, 0.8f)),
         new("PaintPyramid", 4.82f, 0, 0.1f, -90, (0, 0.42f, 0, 0.98f, 0.84f, 0.2f)),
         new("Plumbing", 4.65f, 0, 2.75f, -90, (0, 0.4f, 0, 1.2f, 0.8f, 0.5f)),
+        new("SnowshoeWall", 4.985f, 1.15f, 2.7f, -90),
         new("ShopWindow", -3.0f, 1.05f, 3.98f, 180),
         new("ShopWindow", 3.0f, 1.05f, 3.98f, 180),
         new("ShopDoor", 0, 0, 4.08f, 180),                         // твёрдость — коробкой мира
