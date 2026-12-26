@@ -445,6 +445,8 @@ public static partial class Проверки
             ("дым в окне — у самого стекла, своей камерой",
                 Код("Дом.Годот", "ДомУзел.Выглянуть.cs") is var стекло
                 && стекло.Contains("_смотрит == \"дым\" && !_герой.Ведут", StringComparison.Ordinal)
+                && стекло.Contains("Far = ДымЗавода.ДО * 1.2f", StringComparison.Ordinal)      // дым в полукилометре — дальше своих глаз
+                && сц.Contains(": на == \"дым\" ? _мир.Дым_вполоборота(_герой.глаза.GlobalPosition)", StringComparison.Ordinal)
                 && стекло.Contains("глаза.Current = true;", StringComparison.Ordinal)
                 && стекло.Contains("_у_стекла.Current = true;", StringComparison.Ordinal)
                 && узел.Contains("        Выглянуть_кадр(delta);", StringComparison.Ordinal)),

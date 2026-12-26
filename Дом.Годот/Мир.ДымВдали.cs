@@ -1,10 +1,11 @@
 // Дым за городом в прологе (автор 24.12: «выглянул в окно, я как игрок ничего
-// не увидел, а персонаж говорил про дым»). Столб ставится туда, куда смотрит окно,
-// у которого стоит герой, — выше крыш напротив и без тумана: сквозь пелену его
-// было бы не разглядеть. Цвет — не дымный: с зеленью, снизу зарево.
+// не увидел, а персонаж говорил про дым»; 26.12, F2 № 58: стоял за домом напротив, а горит на
+// «Векторе-3»). Где он — `Дом.Экран/ДымЗавода.cs`: далеко, справа, из-за своего дома. Полоса
+// с нарисованной струёй, без тумана места: дымка — в самой краске.
 
 using System.Linq;
 using Godot;
+using Дом.Экран;
 
 namespace Дом.Годот;
 
@@ -12,12 +13,23 @@ public partial class Мир
 {
     private Node3D? _дым_вдали;
 
-    /// <summary>Как далеко и как высоко стоит дым, м: дом напротив закрывает из окна
-    /// всё, что ниже градусов двадцати, — столб выше.</summary>
-    private const float ДЫМ_ДАЛЬ = 95f, ДЫМ_ВЫСОТА = 80f;
+    /// <summary>Куда смотреть на дым; его нет — некуда. Чуть ниже середины струи: в кадре остаются крыши.</summary>
+    public Vector3? Дым_где
+    {
+        get
+        {
+            if (_дым_вдали is not { } д || !IsInstanceValid(д))
+                return null;
+            var (x, z) = ДымЗавода.Струя(ДымЗавода.ГЛЯДЯТ);
+            return new Vector3(x, ДымЗавода.ВЫСОТА * 0.27f, z);
+        }
+    }
 
-    /// <summary>Куда смотреть на дым; его нет — некуда.</summary>
-    public Vector3? Дым_где => _дым_вдали is { } д && IsInstanceValid(д) ? д.GlobalPosition + Vector3.Up * (ДЫМ_ВЫСОТА * 0.5f) : null;
+    /// <summary>Куда поворачивается сам герой у окна: вправо, но не в стену — остальное доделает
+    /// взгляд от стекла (`ДомУзел.Выглянуть.cs`).</summary>
+    public Vector3? Дым_вполоборота(Vector3 глаз)
+        => Дым_где is { } дым && У_своего_окна(глаз) is { } у
+           ? глаз + ((у.лицом - у.где) with { Y = 0 }).Normalized() + ((дым - глаз) with { Y = 0 }).Normalized() * 0.6f : null;
 
     /// <summary>Встать у своего окна, ближнего к <paramref name="где"/>: в шаге от стекла, лицом к нему.</summary>
     public (Vector3 где, Vector3 лицом)? У_своего_окна(Vector3 где)
@@ -65,47 +77,62 @@ public partial class Мир
         return окно + наружу * 0.22f + new Vector3(наружу.Z, 0, -наружу.X) * 0.3f + Vector3.Up * 0.25f;
     }
 
-    /// <summary>Поставить дым за окном, у которого стоит герой (<paramref name="глаз"/>);
-    /// уже стоит — пусть стоит.</summary>
-    public void Дым_вдали(Vector3 глаз)
+    /// <summary>Струя: клубы, что ползут по ветру, сверху светлее, к концу редеет. Цвет — «странный»:
+    /// грязно-жёлтый с зеленью; дымка даль съедает сама (доля прозрачности).</summary>
+    private const string СТРУЯ_ДЫМА = """
+        shader_type spatial;
+        render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_disabled;
+        uniform vec3 dark : source_color;
+        uniform vec3 light : source_color;
+        float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+        float n(vec2 p) {
+            vec2 i = floor(p), f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        float puff(vec2 p) { return n(p) * 0.5 + n(p * 2.1 + 3.7) * 0.27 + n(p * 4.3 + 9.1) * 0.15 + n(p * 8.9) * 0.08; }
+        void fragment() {
+            float u = UV.x, v = 1.0 - UV.y;
+            vec2 p = vec2(u * 2.8 - TIME * 0.014, v);
+            float axis = 0.06 + 0.8 * u + (n(vec2(u * 7.0 - TIME * 0.03, 1.0)) - 0.5) * 0.1;
+            float wide = 0.06 + 0.42 * u;
+            float w = puff(p * 3.0);
+            float big = n(p * 6.0 + w) * 0.55 + n(p * 13.0 + vec2(w * 2.0, 0.0)) * 0.3;
+            float k = big + n(p * 27.0) * 0.15;
+            // свет сверху: клуб сравнивается с тем, что чуть выше
+            vec2 q = p + vec2(0.012, 0.03);
+            float over = n(q * 6.0 + w) * 0.55 + n(q * 13.0 + vec2(w * 2.0, 0.0)) * 0.3;
+            float d = 1.0 - abs(v - axis) / wide + (k - 0.5) * 1.9;
+            float up = clamp((v - axis) / wide * 0.4 + 0.5 + (big - over) * 2.2, 0.0, 1.0);
+            ALBEDO = mix(dark, light, smoothstep(0.1, 0.9, up));
+            ALPHA = smoothstep(0.05, 0.55, d) * (0.95 - 0.95 * smoothstep(0.25, 0.95, u)) * smoothstep(0.0, 0.04, v) * smoothstep(1.0, 0.9, v);
+        }
+        """;
+
+    /// <summary>Поставить дым над городом; уже стоит — пусть стоит.</summary>
+    public void Дым_вдали()
     {
-        if (Дым_где is not null || _свои_окна.Count == 0)
+        if (Дым_где is not null)
             return;
-        var окно = _свои_окна.MinBy(о => о.DistanceSquaredTo(глаз));
-        var туда = new Vector3(окно.X - глаз.X, 0, окно.Z - глаз.Z);
-        // наружу — по оси стены, в которой окно
-        туда = Mathf.Abs(туда.X) > Mathf.Abs(туда.Z) ? new Vector3(Mathf.Sign(туда.X), 0, 0) : new Vector3(0, 0, Mathf.Sign(туда.Z));
-        var д = new Node3D { Name = "дым_вдали", Position = new Vector3(окно.X, 0, окно.Z) + туда * ДЫМ_ДАЛЬ };
-        var цвет = new Gradient();
-        цвет.SetColor(0, new Color("#c08a4a", 0f));
-        цвет.SetColor(1, new Color("#8fa39a", 0f));
-        цвет.AddPoint(0.06f, new Color("#8a6a3a", 0.8f));
-        цвет.AddPoint(0.22f, new Color("#33473a", 0.92f));
-        цвет.AddPoint(0.7f, new Color("#4a6355", 0.7f));
-        var рост = new Curve { MaxValue = 4f };
-        рост.AddPoint(new Vector2(0, 0.7f));
-        рост.AddPoint(new Vector2(1, 3.4f));
-        var вбок = new Vector3(туда.Z, 0, -туда.X);
-        д.AddChild(new CpuParticles3D
+        var (x, z0) = ДымЗавода.Струя(ДымЗавода.ОТ);
+        float z1 = ДымЗавода.Струя(ДымЗавода.ДО).z, верх = ДымЗавода.ВЫСОТА;
+        var лист = new SurfaceTool();
+        лист.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (var (z, y, uv) in new[] { (z0, 0f, new Vector2(0, 1)), (z0, верх, new Vector2(0, 0)), (z1, верх, new Vector2(1, 0)), (z1, 0f, new Vector2(1, 1)) })
         {
-            Name = "столб", Amount = 120, Lifetime = 20, Preprocess = 20,
-            Direction = Vector3.Up + вбок * 0.12f, Spread = 5, InitialVelocityMin = 3.6f, InitialVelocityMax = 4.4f,
-            Gravity = вбок * 0.05f, ScaleAmountMin = 0.8f, ScaleAmountMax = 1.3f, ScaleAmountCurve = рост, ColorRamp = цвет,
-            AngleMin = 0, AngleMax = 360, AngularVelocityMin = -8, AngularVelocityMax = 8,
+            лист.SetUV(uv);
+            лист.AddVertex(new Vector3(x, y, z));
+        }
+        foreach (int i in new[] { 0, 1, 2, 0, 2, 3 })
+            лист.AddIndex(i);
+        var краска = new ShaderMaterial { Shader = new Shader { Code = СТРУЯ_ДЫМА } };
+        краска.SetShaderParameter("dark", new Color("#4d4a38"));
+        краска.SetShaderParameter("light", new Color("#8c835c"));
+        AddChild(_дым_вдали = new MeshInstance3D
+        {
+            Name = "дым_вдали", Mesh = лист.Commit(), MaterialOverride = краска,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Mesh = new QuadMesh
-            {
-                Size = new Vector2(8f, 8f),
-                Material = new StandardMaterial3D
-                {
-                    AlbedoTexture = Пятно(), VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, DisableFog = true,
-                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                    BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
-                },
-            },
         });
-        AddChild(д);
-        _дым_вдали = д;
     }
 
     /// <summary>Снять дым: новый день, новая жизнь.</summary>

@@ -25,7 +25,7 @@ public partial class ДомУзел
         _у_стекла_доля = Mathf.MoveToward(_у_стекла_доля, надо ? 1f : 0f, (float)delta / К_СТЕКЛУ);
         var глаза = _герой.глаза;
         if (_у_стекла is null || !IsInstanceValid(_у_стекла))
-            AddChild(_у_стекла = new Camera3D { Name = "у_стекла", Far = 220f, Near = 0.03f });
+            AddChild(_у_стекла = new Camera3D { Name = "у_стекла", Far = ДымЗавода.ДО * 1.2f, Near = 0.03f });
         if (_у_стекла_доля <= 0f || _мир.Дым_где is not { } дым || _мир.Стекло_у(_герой.GlobalPosition) is not { } стекло)
         {
             _у_стекла_доля = 0f;
