@@ -1217,7 +1217,7 @@ public partial class СитуацияUI : Control
                 _объём.Палка(я + new Vector3(0, -0.06f, 0.03f), я + new Vector3(0, 0.06f, 0.03f), 0.0025f, new Color("#7a6a50"));
                 if (р.раскрыто > 0.2)
                     _объём.Палка(я + new Vector3(0, 0, -0.035f), я + new Vector3(0, 0, -0.035f - 0.09f * (float)р.раскрыто), 0.007f,
-                                 new Color(0.97f, 0.95f, 0.9f, 0.85f));
+                                 Стол3D.СЫРОЙ_БЕЛОК);
             }
             else
             {

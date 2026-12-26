@@ -81,11 +81,17 @@ void fragment() {
     private readonly Vector4[] _где_яйцо = new Vector4[4], _какое_яйцо = new Vector4[4];
     private StandardMaterial3D? _желтком;
 
+    private int _яйца_грели;
+
+    /// <summary>Первые кадры сценки, пока сковорода пуста: белок без единого яйца и желток под дном. Их шейдеры
+    /// собираются здесь, при открытии, а не под рукой: первое яйцо давало кадр в 84 мс (26.12, F2 № 15).</summary>
+    private bool Яйца_греть => _яйца_грели < ГРЕТЬ_КАДРОВ;
+
     /// <summary>Весь белок в сковороде — одной поверхностью: <paramref name="ц"/> — середина дна,
     /// <paramref name="r"/> — докуда он дотекает.</summary>
     public void Белок(Разбить р, Vector3 ц, float r)
     {
-        if (!_готов || р.в_сковороде.Count == 0)
+        if (!_готов || р.в_сковороде.Count == 0 && !Яйца_греть)
             return;
         if (_белок is null)
         {
@@ -110,7 +116,15 @@ void fragment() {
         _белок_м.SetShaderParameter(П_ГУСТО, Разбить.ГУСТО);
         _белок.Transform = new Transform3D(Basis.FromScale(new Vector3(2 * r, 2 * r, 1f)), ц);
         _белок_виден = true;
+        if (яиц == 0)
+        {
+            _яйца_грели++;
+            Желток(ц - new Vector3(0, 0, 0.05f), 0.004f, 0.004f);
+        }
     }
+
+    /// <summary>Белок, что тянется из надколотого яйца.</summary>
+    public static readonly Color СЫРОЙ_БЕЛОК = new(0.97f, 0.95f, 0.9f, 0.85f);
 
     /// <summary>Целый желток: тугая блестящая шапка.</summary>
     public void Желток(Vector3 ц, float r, float высота)
