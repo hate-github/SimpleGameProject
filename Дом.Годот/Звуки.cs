@@ -228,6 +228,10 @@ public static class Шины
     /// верха и тише. Отдаёт в «шаги и вещи», поэтому громкость у неё та же.</summary>
     public const string ЗА_СТЕНОЙ = "За стеной";
 
+    /// <summary>Динамик приёмника (26.12): песня без низа и верха — слышно, что из радио.
+    /// Отдаёт в «фон», громкость у неё та же.</summary>
+    public const string ПРИЁМНИК = "Приёмник";
+
     /// <summary>Слой области эха: свой, чтобы прицел героя (луч видит области
     /// на первом слое) её не задевал. Источники слушают его маской.</summary>
     public const uint СЛОЙ_ЭХА = 1u << 19;
@@ -277,6 +281,15 @@ public static class Шины
             });
         }
         Завести_глухую();
+        if (AudioServer.GetBusIndex(ПРИЁМНИК) < 0)
+        {
+            AudioServer.AddBus();
+            int динамик = AudioServer.BusCount - 1;
+            AudioServer.SetBusName(динамик, ПРИЁМНИК);
+            AudioServer.SetBusSend(динамик, ФОН);
+            AudioServer.AddBusEffect(динамик, new AudioEffectHighPassFilter { CutoffHz = 330f });
+            AudioServer.AddBusEffect(динамик, new AudioEffectLowPassFilter { CutoffHz = 3400f });
+        }
     }
 
     /// <summary>Глухая шина и ограничитель на общей: выстрел поверх вьюги и музыки

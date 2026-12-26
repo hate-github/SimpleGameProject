@@ -1,7 +1,8 @@
-// Радио на кухне своей квартиры (план ночи 02.12.2026, блок 2): приёмник
-// на стене — коробка с решёткой динамика, ручкой и шнуром. Что передают,
-// решает `Дом.Экран.Радио`, а ведёт узел (`ДомУзел.Радио.cs`); мир держит
-// вещь, её область для прицела и три звука: шорох эфира, голос, музыку.
+// Радио на кухне своей квартиры (план ночи 02.12.2026, блок 2): переносной
+// приёмник на столике под клеёнкой (26.12, F2 № 6; прежде — коробка на стене
+// со шнуром). Что передают, решает `Дом.Экран.Радио`, а ведёт узел
+// (`ДомУзел.Радио.cs`); мир держит вещь, её область для прицела и звуки:
+// шорох эфира, голос, музыку между новостями и песни музыкальной волны.
 // Работает от батареек — тока ему не надо: передача идёт, пока станция
 // в эфире, а дальше — треск.
 
@@ -12,16 +13,10 @@ namespace Дом.Годот;
 public partial class Мир
 {
     /// <summary>Что звучит из приёмника.</summary>
-    public enum ЗвукРадио { ТИХО, ГОЛОС, МУЗЫКА, ТРЕСК }
-
-    // где висит: точка в местной системе заготовки и куда смотрит (рыск
-    // в её осях: 180 — в −z, −90 — в −lx); у дальней — на кухне, на стене
-    // к комнате (лицо 2.837), между плитой и генератором
-    private static readonly (float lx, float y, float z, float рыск) БЛИЖНЯЯ_РАДИО = (4.17f, 1.55f, -3.763f - 0.05f, 180f);
-    private static readonly (float lx, float y, float z, float рыск) ДАЛЬНЯЯ_РАДИО = (2.837f - 0.05f, 1.55f, 4.3f, -90f);
+    public enum ЗвукРадио { ТИХО, ГОЛОС, МУЗЫКА, ТРЕСК, ШОРОХ }
 
     private Node3D? _радио;
-    private AudioStreamPlayer3D? _радио_шорох, _радио_голос, _радио_музыка;
+    private AudioStreamPlayer3D? _радио_шорох, _радио_голос, _радио_музыка, _радио_песня;
 
     /// <summary>Приёмник под прицелом — подсказку и действие ставит узел.</summary>
     public Предмет? Радио { get; private set; }
@@ -31,42 +26,67 @@ public partial class Мир
 
     private void Радио_на_кухне(float с, float y, bool дальняя)
     {
-        var (lx, ry, z, рыск) = дальняя ? ДАЛЬНЯЯ_РАДИО : БЛИЖНЯЯ_РАДИО;
+        var (lx, z, рыск) = Дом.Экран.Радио.СТОЛИК(дальняя);
+        float угол = с > 0 || рыск == 180f ? рыск : -рыск;
+        var столик = new Node3D { Name = "столик_радио", Position = Точка(с, lx, y, z), RotationDegrees = new Vector3(0, угол, 0) };
+        AddChild(столик);
+        if (Модель_кухни(столик, "KitchenTable"))
+        {
+            var тело = new StaticBody3D { CollisionLayer = Хранилище.СЛОЙ_МЕБЕЛИ, Position = new Vector3(0, Дом.Экран.Радио.СТОЛ_ВЫСОТА / 2, 0) };
+            тело.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(Дом.Экран.Радио.СТОЛ_ШИРИНА, Дом.Экран.Радио.СТОЛ_ВЫСОТА, Дом.Экран.Радио.СТОЛ_ГЛУБИНА) } });
+            Поверхность.Пометить(тело, Поверхность.ДЕРЕВО);
+            столик.AddChild(тело);
+        }
+        // приёмник — ближе к стене и чуть вполоборота, как поставили; начало узла — его середина
         _радио = new Node3D
         {
-            Name = "радио",
-            Position = Точка(с, lx, y + ry, z),
-            RotationDegrees = new Vector3(0, с > 0 ? рыск : (рыск == 180f ? 180f : -рыск), 0),
+            Name = "радио", Position = new Vector3(0.02f, Дом.Экран.Радио.СТОЛ_ВЫСОТА + 0.095f, -0.05f), RotationDegrees = new Vector3(0, -9f, 0),
         };
-        AddChild(_радио);
-        var корпус = Материал(new Color("#c9b48a"), 0.6f);
-        var тёмный = Материал(new Color("#2a2622"), 0.8f);
-        Деталь(корпус, new Vector3(0.27f, 0.17f, 0.09f), Vector3.Zero);
-        // решётка динамика: тёмная ткань и полоски
-        Деталь(тёмный, new Vector3(0.15f, 0.12f, 0.004f), new Vector3(-0.045f, 0, 0.046f));
-        for (int i = 0; i < 5; i++)
-            Деталь(корпус, new Vector3(0.15f, 0.006f, 0.006f), new Vector3(-0.045f, -0.048f + i * 0.024f, 0.049f));
-        // шкала и ручка
-        Деталь(Материал(new Color("#e8dfc4"), 0.5f), new Vector3(0.07f, 0.03f, 0.004f), new Vector3(0.085f, 0.04f, 0.046f));
-        var ручка = new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 0.018f, BottomRadius = 0.02f, Height = 0.02f },
-            Position = new Vector3(0.085f, -0.03f, 0.052f),
-            RotationDegrees = new Vector3(90, 0, 0),
-            MaterialOverride = тёмный,
-        };
-        _радио.AddChild(ручка);
-        // шнур — вниз по стене
-        Деталь(тёмный, new Vector3(0.006f, 0.75f, 0.006f), new Vector3(0.11f, -0.46f, -0.04f));
+        столик.AddChild(_радио);
+        var вещь = new Node3D { Position = new Vector3(0, -0.095f, 0) };
+        _радио.AddChild(вещь);
+        Модель_кухни(вещь, "Radio");
 
-        Радио = Предмет.Вокруг(_радио, new Aabb(new Vector3(-0.135f, -0.085f, -0.045f), new Vector3(0.27f, 0.17f, 0.09f)),
+        Радио = Предмет.Вокруг(_радио, new Aabb(new Vector3(-0.15f, -0.095f, -0.05f), new Vector3(0.30f, 0.24f, 0.10f)),
                                0.15f, "радио");
         _радио_шорох = Звуки.Точка(_радио, "радио_помехи", Vector3.Zero, громкость: -20f, размер: 1.2f, дальше_не: 9f, петля: true);
         _радио_голос = Звуки.Точка(_радио, "радио_голос", Vector3.Zero, громкость: -12f, размер: 1.2f, дальше_не: 9f, петля: true);
         _радио_музыка = Звуки.Точка(_радио, "радио_музыка", Vector3.Zero, громкость: -13f, размер: 1.2f, дальше_не: 9f, петля: true);
+        // песни музыкальной волны — той же вещью, но через её динамик (`Шины.ПРИЁМНИК`)
+        _радио.AddChild(_радио_песня = new AudioStreamPlayer3D
+        {
+            Name = "радио_песня", Bus = Шины.ПРИЁМНИК, VolumeDb = 1f, UnitSize = 1.2f, MaxDistance = 11f, AreaMask = 1u | Шины.СЛОЙ_ЭХА,
+        });
+    }
 
-        void Деталь(StandardMaterial3D м, Vector3 размер, Vector3 где)
-            => _радио.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = размер }, Position = где, MaterialOverride = м });
+    /// <summary>Модель из `модели/кухня` в осях узла: низ на нуле, лицом в +Z.</summary>
+    private static bool Модель_кухни(Node3D куда, string файл)
+    {
+        string путь = $"res://модели/кухня/{файл}.glb";
+        if (!ResourceLoader.Exists(путь) || GD.Load<PackedScene>(путь)?.Instantiate() is not Node3D сцена)
+        {
+            GD.PrintErr($"нет модели {путь}");
+            return false;
+        }
+        куда.AddChild(сцена);
+        return true;
+    }
+
+    /// <summary>Играет ли ещё песня (на паузе — тоже да).</summary>
+    public bool Радио_песня_идёт => _радио_песня is not null && IsInstanceValid(_радио_песня) && _радио_песня.Playing;
+
+    /// <summary>Поставить песню на музыкальной волне; null — снять. Ответ — пошла ли.</summary>
+    public bool Радио_песня(string? пьеса)
+    {
+        if (_радио_песня is null || !IsInstanceValid(_радио_песня))
+            return false;
+        _радио_песня.Stop();
+        string путь = $"res://музыка/{пьеса}.ogg";
+        if (пьеса is null || !ResourceLoader.Exists(путь) || GD.Load<AudioStream>(путь) is not { } запись)
+            return false;
+        _радио_песня.Stream = запись;
+        _радио_песня.Play();
+        return true;
     }
 
     /// <summary>Что звучит из приёмника сейчас. Шорох эфира — под всем,
