@@ -417,6 +417,9 @@ public partial class ПоходUI : PanelContainer
         }
     }
 
+    /// <summary>Сколько знаков реплики напечатано; допечатана — все.</summary>
+    public int Напечатано => _видно < 0 ? int.MaxValue : (int)_видно;
+
     /// <summary>Печатается ли ещё реплика.</summary>
     public bool Печатает => Visible && _видно >= 0;
 
