@@ -81,7 +81,7 @@ public partial class ТелефонUI
             string к_ = ключ;
             var к = new Button
             {
-                Text = "«" + слова.Split('.')[0] + "»",
+                Text = слова.Split('.')[0],          // слова героя — без кавычек, как всюду (№ 18)
                 FocusMode = Control.FocusModeEnum.None,
                 TooltipText = "ответить маме",
             };
