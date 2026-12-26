@@ -75,6 +75,7 @@ public partial class Коридор3D : Место3D
         _кладка = Плиткой("res://модели/дом/отделка/brick.jpg", 0.9f, "#b9a98c");
         _глазок = Краска("#8f7a4a", шерох: 0.3f);
         _дверь = ResourceLoader.Exists(МЕБЕЛЬ + "door_apartment.glb") ? GD.Load<PackedScene>(МЕБЕЛЬ + "door_apartment.glb") : null;
+        Баги_загрузить();
         _гул = Гул("лампа", -13f);
         Обставить((0, 0), сразу: true);     // под тёмным экраном — весь разом
     }
@@ -104,6 +105,8 @@ public partial class Коридор3D : Место3D
         Коридор.Очередь(тут, ВИДНО, _клетки.ContainsKey, _ждут);
         while (_ждут.Count > 0 && (сразу || Коридор.Шагов(_ждут[0], тут) <= 1))
             Следующая();
+        while (сразу && _баги_ждут.Count > 0)
+            Следующий_баг();
     }
 
     private void Следующая()
@@ -223,6 +226,8 @@ public partial class Коридор3D : Место3D
             узел.AddChild(new MeshInstance3D { Mesh = меш, MaterialOverride = м });
         Твердь(узел, Поверхность.БЕТОН, твёрдо.ToArray());
         _клетки[к] = клетка;
+        if (БагиМира.У(к.x, к.z).что != БагМира.НЕТ)
+            _баги_ждут.Add(к);                      // `Коридор3D.Баги.cs`
         if (_темно || _гаснет >= 0)
             Гореть(клетка, false);
         Куски.Отметить(т, "клетка коридора");
@@ -241,9 +246,9 @@ public partial class Коридор3D : Место3D
     }
 
     /// <summary>Дверь №12 на стене: петля слева, за полотном — кладка.</summary>
-    private void Дверь(Клетка клетка, Vector3 где, Vector3 лицо)
+    private void Дверь(Клетка клетка, Vector3 где, Vector3 лицо, float боком = 0f)
     {
-        var у = new Node3D { Position = где, Rotation = new(0, Mathf.Atan2(лицо.X, лицо.Z), 0) };
+        var у = new Node3D { Position = где, Basis = new Basis(Vector3.Up, Mathf.Atan2(лицо.X, лицо.Z)) * new Basis(Vector3.Back, Mathf.DegToRad(боком)) };
         клетка.узел.AddChild(у);
         Общий(new(0.86f, 2.0f, 0.01f), new(0, 1.0f, 0.006f), _кладка, у);
         foreach (int с in new[] { -1, 1 })
@@ -419,6 +424,7 @@ public partial class Коридор3D : Место3D
     {
         var мир = GetWorld3D().DirectSpaceState;
         return _клетки.Values.SelectMany(к => к.двери)
+            .Where(п => п.GlobalBasis.Y.Y > 0.9f)       // у двери боком глазок не там
             .Select(п => п.GlobalPosition with { Y = GlobalPosition.Y + 1.5f } + п.GlobalBasis.Z * 0.12f)
             .Where(г => г.DistanceTo(глаза) is > 0.6f and < 9f
                         && мир.IntersectRay(PhysicsRayQueryParameters3D.Create(глаза, г, 1u)).Count == 0)
@@ -432,6 +438,8 @@ public partial class Коридор3D : Место3D
             _был.Add((100 + _был.Count, 100));
         if (_ключ is null)
             Повесить_где_нибудь(тут);
+        if (Ключ is null && _ключ is { } далеко)
+            Обставить(далеко.где, сразу: true);     // проба сейчас встанет туда
     }
 
     /// <summary>Лампы гаснут — от дальней к ближней.</summary>
@@ -489,6 +497,8 @@ public partial class Коридор3D : Место3D
             Обставить(тут);
         else if (_ждут.Count > 0)
             Следующая();
+        else if (_баги_ждут.Count > 0)
+            Следующий_баг();
         if (_ключ is { } висит && Коридор.Шагов(тут, висит.где) > Коридор.ПЕРЕВЕСЯТ)
             Снять_ключ();                           // ушёл совсем не туда — повесят ближе
         if (_ключ is null && !_снят && _гаснет < 0 && _был.Count >= Коридор.ОБОЙТИ)
