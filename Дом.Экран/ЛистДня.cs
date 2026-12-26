@@ -26,6 +26,16 @@ public sealed record ЛистДня(int день, IReadOnlyList<НаПолке> 
     /// <summary>Мысль утра — подписью под листом, или пусто.</summary>
     public string мысль { get; init; } = "";
 
+    /// <summary>Лист не об одних запасах (26.12): утро метели и конец жизни говорят словами —
+    /// крупно под заголовком; <see cref="счёт"/> — что и сколько; <see cref="приписки"/> — мелко внизу.</summary>
+    public IReadOnlyList<string> слова { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<(string что, string сколько)> счёт { get; init; } = Array.Empty<(string, string)>();
+    public IReadOnlyList<string> приписки { get; init; } = Array.Empty<string>();
+
+    /// <summary>Лист одних слов: день — тот, что кончился, под ним откроется следующий.</summary>
+    public static ЛистДня Словами(int день, IReadOnlyList<string> слова)
+        => new(день, Array.Empty<НаПолке>(), null, 0, Array.Empty<string>(), Array.Empty<(string, bool)>()) { слова = слова };
+
     /// <summary>Закрашена ли клетка <paramref name="n"/> (с нуля) и на какую долю.</summary>
     public static double Клетка(double дней, int n) => Math.Clamp(дней - n, 0.0, 1.0);
 

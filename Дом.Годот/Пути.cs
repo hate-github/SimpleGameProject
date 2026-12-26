@@ -166,6 +166,12 @@ public static class Пути
 
     public static bool ЕстьЖизнь => System.IO.File.Exists(Жизнь);
 
+    /// <summary>Жизнь, в которой были последней, — своя или сценария; нет ни одной — null.
+    /// Для ночи за главным меню: из сценария выходят в меню, а его жизнь лежит отдельно.</summary>
+    public static string? Последняя_жизнь
+        => new[] { System.IO.Path.Combine(Папка, "жизнь.json"), System.IO.Path.Combine(Папка, "сценарий", "жизнь.json") }
+            .Where(System.IO.File.Exists).MaxBy(System.IO.File.GetLastWriteTimeUtc);
+
     private static string Найти()
     {
         string корень = OS.HasFeature("editor")

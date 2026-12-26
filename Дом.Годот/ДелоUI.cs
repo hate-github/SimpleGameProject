@@ -87,8 +87,8 @@ public sealed record Долгое(string слово, double секунд, System
 
 public partial class ДелоUI : Control
 {
-    private Panel _рамка = null!;
-    private ColorRect _шкала = null!;
+    private ТушьUI _рамка = null!;
+    private ХодТуши _шкала = null!;
     private Label _слово = null!;
     private Label _как_бросить = null!;
     private Долгое? _дело;
@@ -100,7 +100,7 @@ public partial class ДелоUI : Control
     private bool _ждёт;            // кусок отдан — ждём, пока дом снова уснёт
 
     // мини-игра: дорожка, зона, метка; сколько секунд метка была в зоне из скольких
-    private ColorRect _дорожка = null!;
+    private ТушьUI _дорожка = null!;
     private ColorRect _зона = null!;
     private ColorRect _метка = null!;
     private double _в_зоне, _играно, _фаза;
@@ -200,44 +200,35 @@ public partial class ДелоUI : Control
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
 
-        _рамка = new Panel { MouseFilter = MouseFilterEnum.Ignore };
-        _рамка.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color(0.04f, 0.035f, 0.03f, 0.78f),
-            BorderColor = new Color("#8a8474"),
-            BorderWidthTop = 1,
-            BorderWidthBottom = 1,
-            BorderWidthLeft = 1,
-            BorderWidthRight = 1,
-        });
+        // чёрный мазок с рваными краями, по нему ползёт красный (26.12, замечание
+        // автора № 46: полоса с рамкой в одну точку была из другой игры)
+        _рамка = new ТушьUI { ShowBehindParent = false, Слева_рвано = true, Зерно = 11, Хвост = 10f };
+        _рамка.SetAnchorsPreset(LayoutPreset.TopLeft);
         AddChild(_рамка);
 
-        _шкала = new ColorRect
-        {
-            Color = new Color(0.85f, 0.78f, 0.6f, 0.85f),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
+        _шкала = new ХодТуши();
         AddChild(_шкала);
 
-        // слово поверх заполнения: с обводкой, чтобы читалось и на светлой
-        // части полосы, и на тёмной
+        // слово поверх заполнения: своими буквами и с обводкой
         _слово = new Label
         {
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
+        Стиль.Заголовком(_слово, 20);
         _слово.AddThemeColorOverride("font_color", new Color("#f4efe2"));
         _слово.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.9f));
         _слово.AddThemeConstantOverride("outline_size", 5);
-        _слово.AddThemeFontSizeOverride("font_size", 17);
+        _слово.VisibleCharactersBehavior = TextServer.VisibleCharactersBehavior.CharsAfterShaping;
         AddChild(_слово);
 
-        _дорожка = new ColorRect { Color = new Color(0.05f, 0.05f, 0.05f, 0.8f), MouseFilter = MouseFilterEnum.Ignore };
+        _дорожка = new ТушьUI { ShowBehindParent = false, Слева_рвано = true, Зерно = 29, Хвост = 8f };
+        _дорожка.SetAnchorsPreset(LayoutPreset.TopLeft);
         AddChild(_дорожка);
-        _зона = new ColorRect { Color = new Color(0.78f, 0.82f, 0.62f, 0.75f), MouseFilter = MouseFilterEnum.Ignore };
+        _зона = new ColorRect { Color = new Color(Стиль.БУМАГА, 0.8f), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_зона);
-        _метка = new ColorRect { Color = new Color("#f4efe2"), MouseFilter = MouseFilterEnum.Ignore };
+        _метка = new ColorRect { Color = new Color("#d8452c"), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_метка);
 
         _как_бросить = new Label
@@ -245,8 +236,7 @@ public partial class ДелоUI : Control
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        _как_бросить.AddThemeColorOverride("font_color", new Color("#a8a294"));
-        _как_бросить.AddThemeFontSizeOverride("font_size", 13);
+        Стиль.По_миру(_как_бросить, 14, new Color("#cfc6b0"));
         AddChild(_как_бросить);
 
         _вид = new СитуацияUI { Visible = false, За_окном = () => За_окном?.Invoke() };
@@ -645,10 +635,13 @@ public partial class ДелоUI : Control
             _метка.Size = new Vector2(3, ДОРОЖКА + 4);
         }
         int точек = 1 + (int)(_прошло / ТОЧКИ) % 3;
-        _слово.Text = _ждёт ? _дело.слово + " …" : _дело.слово + new string('.', точек);
+        // точки прибавляются, а слово стоит: место под все три занято сразу
+        _слово.Text = _ждёт ? _дело.слово + " …" : _дело.слово + "...";
+        _слово.VisibleCharacters = _ждёт ? -1 : _дело.слово.Length + точек;
         float доля = (float)System.Math.Clamp(_прошло / _дело.секунд, 0, 1);
-        // заполнение — внутри рамки, на пиксель от края
-        _шкала.Position = new Vector2(1, 1);
-        _шкала.Size = new Vector2((ШИРИНА - 2) * доля, ВЫСОТА - 2);
+        // заполнение — внутри мазка: чёрный край остаётся со всех сторон
+        _шкала.Position = new Vector2(1, 4);
+        _шкала.Size = new Vector2(ШИРИНА, ВЫСОТА - 8);
+        _шкала.Доля = доля;
     }
 }

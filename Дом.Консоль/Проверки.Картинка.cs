@@ -133,7 +133,7 @@ public static partial class Проверки
         if (!переход.Contains("var фон = new StyleBoxFlat { BgColor = new Color(\"#12110f\") };", StringComparison.Ordinal)
             || Regex.IsMatch(переход + меню, @"\bModulate\b|SelfModulate|CreateTween"))
             Беда("экран перехода или меню стал прозрачным или затухает — а мир под ним не рисуется");
-        if (!меню.Contains("AddChild(new ФонМенюUI", StringComparison.Ordinal))
+        if (!меню.Contains("        AddChild(_фон);\n", StringComparison.Ordinal))
             Беда("главное меню без фона во весь экран — а мир под ним не рисуется");
         string фон = Файл("ФонМенюUI.cs");
         if (!фон.Contains("public partial class ФонМенюUI : TextureRect", StringComparison.Ordinal)

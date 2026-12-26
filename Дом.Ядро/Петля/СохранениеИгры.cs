@@ -23,7 +23,13 @@ namespace Дом.Ядро;
 
 /// <summary>Что лежит в сохранении сверху: кем, в каком мире, какой день.</summary>
 public sealed record ЗаголовокСохранения(ПрофильГероя? герой, string кто, long зерно, int дней, int день,
-                                         bool пролог, int пролог_день);
+                                         bool пролог, int пролог_день)
+{
+    /// <summary>Сколько жильцов в доме (живы и не изгнаны, с героем) и дают ли ток —
+    /// по ним горят окна главного меню (`Дом.Экран.НочьМеню`).</summary>
+    public int живых { get; init; }
+    public bool свет { get; init; } = true;
+}
 
 public static class СохранениеИгры
 {
@@ -75,7 +81,12 @@ public static class СохранениеИгры
         return new ЗаголовокСохранения(
             г is null ? null : new ПрофильГероя(г["имя"]!.GetValue<string>(), г["пол"]!.GetValue<string>()),
             о["кто"]!.GetValue<string>(), о["зерно"]!.GetValue<long>(), о["дней"]!.GetValue<int>(),
-            о["день"]!.GetValue<int>(), п is not null, п?["день"]?.GetValue<int>() ?? 0);
+            о["день"]!.GetValue<int>(), п is not null, п?["день"]?.GetValue<int>() ?? 0)
+        {
+            живых = (о["дом"]?["люди"] as JsonObject)?.Count(ч => ч.Value?["alive"]?.GetValue<bool>() == true
+                                                                  && ч.Value["exiled"]?.GetValue<bool>() != true) ?? 0,
+            свет = о["дом"]?["мир"]?["power_on"]?.GetValue<bool>() ?? true,
+        };
     }
 
     /// <summary>Прогон того же мира с тем же героем — и дом из сохранения.</summary>

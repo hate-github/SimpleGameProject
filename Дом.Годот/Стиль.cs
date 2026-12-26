@@ -120,6 +120,39 @@ public static class Стиль
         return (тушь, н);
     }
 
+    /// <summary>Единственная кнопка экрана — «дальше», «спать» (26.12.2026, замечание автора № 48):
+    /// слово буквами игры на красном мазке, рядом клавиша на клочке бумаги. Стоит по середине,
+    /// по слову, а не во всю ширину.</summary>
+    public static void Дальше(Button к, string клавиша, int кегль = 30)
+    {
+        float бирка = клавиша.Length > 0 ? БиркаUI.Ширина(клавиша, (int)(кегль * 0.8f)) + кегль * 0.45f : 0;
+        к.AddThemeFontOverride("font", Буквы);
+        к.AddThemeFontSizeOverride("font_size", кегль);
+        к.Alignment = HorizontalAlignment.Left;
+        var поля = new StyleBoxEmpty
+        {
+            ContentMarginLeft = кегль * 0.75f, ContentMarginRight = кегль * 0.75f + бирка,
+            ContentMarginTop = кегль * 0.26f, ContentMarginBottom = кегль * 0.26f,
+        };
+        foreach (string вид in new[] { "normal", "disabled", "hover", "pressed", "focus" })
+            к.AddThemeStyleboxOverride(вид, поля);
+        foreach (string вид in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color" })
+            к.AddThemeColorOverride(вид, new Color("#fff6df"));
+        к.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+        к.FocusMode = Control.FocusModeEnum.None;
+        var тушь = new ТушьUI { Зерно = 41, Слева_рвано = true, Краска = new Color("#6f1a10") };
+        к.AddChild(тушь);
+        к.MouseEntered += () => тушь.Выбрать(true);
+        к.MouseExited += () => тушь.Выбрать(false);
+        if (клавиша.Length == 0)
+            return;
+        var б = new БиркаUI(клавиша, (int)(кегль * 0.8f)) { Rotation = 0.05f };
+        к.AddChild(б);
+        void Место() => б.Position = new Vector2(к.Size.X - кегль * 0.7f - б.Size.X, (к.Size.Y - б.Size.Y) / 2);
+        к.Resized += Место;
+        Место();
+    }
+
     /// <summary>Надпись поверх мира, без плашки: чёрная обводка.</summary>
     public static void По_миру(Label л, int кегль, Color цвет)
     {

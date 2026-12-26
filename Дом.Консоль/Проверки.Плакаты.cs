@@ -93,7 +93,7 @@ public static partial class Проверки
 
         // ---- 5. фон главного меню (`ФонМенюUI`) ----
         string меню = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ГлавноеМенюUI.cs"));
-        if (!меню.Contains("new ФонМенюUI", StringComparison.Ordinal))
+        if (!меню.Contains("ФонМенюUI _фон = new()", StringComparison.Ordinal))
             плохо.Add("главное меню без фона: ФонМенюUI не ставится");
         string фон = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ФонМенюUI.cs"));
         int от = фон.IndexOf("КОД = \"\"\"", StringComparison.Ordinal), до = фон.LastIndexOf("\"\"\";", StringComparison.Ordinal);

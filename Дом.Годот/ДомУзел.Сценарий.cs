@@ -1194,6 +1194,23 @@ public partial class ДомУзел
         ход.TweenCallback(Callable.From(() => _затемнение.Visible = false));
     }
 
+    /// <summary>Темнеет и так и остаётся, без слов: конец жизни (`Ждать_дом`).
+    /// Уже темно — не светлеет ни на кадр.</summary>
+    private void Потемнеть(double секунд)
+    {
+        if (_затемнение is { Visible: true } т)
+        {
+            _затемнение_строка!.Text = "";
+            _затемнение_ход?.Kill();
+            if (т.Modulate.A < 1f)
+                (_затемнение_ход = CreateTween()).TweenProperty(т, "modulate:a", 1f, секунд * (1f - т.Modulate.A));
+            return;
+        }
+        Затемнить("", 0, сразу: true);
+        _затемнение!.Modulate = new Color(1, 1, 1, 0);
+        (_затемнение_ход = CreateTween()).TweenProperty(_затемнение, "modulate:a", 1f, секунд);
+    }
+
     /// <summary>Экран чёрный в тот же кадр, на нём слова; держится <paramref name="держать"/> с
     /// и светлеет — тогда же <paramref name="после"/> (арест: где герой, видно уже потом).</summary>
     private void Из_темноты(string строка, double держать, System.Action после)

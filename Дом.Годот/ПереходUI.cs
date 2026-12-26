@@ -15,12 +15,17 @@
 // и навыки в игре не росли. Кнопки берутся только мышью — пробел и Enter
 // здесь значат «дальше».
 //
+// Чем кончилась жизнь — не строками, а листком календаря (26.12.2026, замечание
+// автора № 75): его дают готовым (`лист`), он встаёт вместо заголовка и строк.
+// И темнота (№ 74): жизнь кончилась, дом досчитывает метель — экран чёрный и немой.
+//
 // Чего этот экран не делает: не показывает рассудок числом. Ни на смерти,
 // ни на старте — нигде. Он показывает, из чего рассудок сложился («видел
 // расправу», «был один»), и этого достаточно: игрок должен заметить,
 // что с героем стало, а не прочитать цифру.
 
 using Godot;
+using Дом.Экран;
 
 namespace Дом.Годот;
 
@@ -35,6 +40,10 @@ public partial class ПереходUI : PanelContainer
     private Button _дальше = null!;
     private System.Action<string>? _ответ;
     private ФонМенюUI? _фон;
+    private ColorRect _чёрное = null!;
+    private Control? _лист;
+    private ulong _показан;                          // когда встал: клавиша, которой сюда пришли, его не закроет
+    private const ulong НЕ_СРАЗУ = 350;              // мс
 
     /// <summary>Сколько метели на фоне экрана: 0 — ещё обычный ноябрь.</summary>
     public float Метель_на_фоне { set { if (_фон is not null) _фон.Метель = value; } }
@@ -89,15 +98,29 @@ public partial class ПереходUI : PanelContainer
         _поле.TextSubmitted += с => Дальше(с);
         _столбец.AddChild(_поле);
 
+        _столбец.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
         _дальше = new Button { Text = "дальше" };
+        Стиль.Дальше(_дальше, Управление.Имя(Клавиши.ДЕЙСТВИЕ));
         _дальше.Pressed += () => Дальше(_поле.Visible ? _поле.Text : "");
         _столбец.AddChild(_дальше);
+
+        _чёрное = new ColorRect { Color = Colors.Black, Visible = false, MouseFilter = MouseFilterEnum.Ignore };
+        _чёрное.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_чёрное);
+    }
+
+    /// <summary>Чёрный экран без единого слова: жизнь кончилась, дом досчитывает метель
+    /// молча (`ДомУзел.Ждать_дом`) — чем кончилось для дома, игроку знать неоткуда.</summary>
+    public void Темнота()
+    {
+        Показать("", System.Array.Empty<string>(), null);
+        _чёрное.Visible = true;
+        _фон!.Visible = false;
     }
 
     /// <summary>
-    /// Экран без ответа: жизнь кончилась, а дом ещё доживает метель
-    /// (`ДомУзел.Ждать_дом`). Ни кнопки, ни пробела — разбор встанет
-    /// на его место сам, обычным `Показать`.
+    /// Экран без ответа: герой уходит из игры, а дом ещё доживает его день
+    /// (`ДомУзел.Уход`). Ни кнопки, ни пробела.
     /// </summary>
     public void Ждать(string заголовок, IEnumerable<string> строки)
         => Показать(заголовок, строки, null);
@@ -107,8 +130,20 @@ public partial class ПереходUI : PanelContainer
     /// ожидания: кнопки нет, пробел и Enter ничего не делают.</summary>
     public void Показать(string заголовок, IEnumerable<string> строки,
                          System.Action<string>? ответ, bool спросить_слово = false,
-                         System.Func<IReadOnlyList<(string текст, string? кнопка, bool можно, System.Action? сделать)>>? ряды = null)
+                         System.Func<IReadOnlyList<(string текст, string? кнопка, bool можно, System.Action? сделать)>>? ряды = null,
+                         Control? лист = null)
     {
+        _чёрное.Visible = false;
+        _фон!.Visible = true;
+        _показан = Time.GetTicksMsec();
+        _лист?.QueueFree();
+        _лист = лист;
+        _заголовок.Visible = лист is null;
+        if (лист is not null)
+        {
+            _столбец.AddChild(лист);
+            _столбец.MoveChild(лист, 0);
+        }
         _ряды_дай = ряды;
         Ряды();
         _заголовок.Text = заголовок;
@@ -132,15 +167,12 @@ public partial class ПереходUI : PanelContainer
         if (ответ is null)
             return;                 // ждать: фокус некуда ставить — кнопки нет
 
-        // Пока спрашивают слово, кнопку нельзя брать клавишей: фокус после
-        // показа встаёт не сразу, и пробел уходил на кнопку — вместе с тем,
-        // что успело набраться в поле. Так «нирвана» включалась сама,
-        // без единого осмысленного нажатия. Мышью кнопка работает по-прежнему
-        _дальше.FocusMode = спросить_слово ? Control.FocusModeEnum.None
-                                           : Control.FocusModeEnum.All;
-        // и фокус ставится отложенно: в том же кадре, где узел только стал
-        // видимым, он не берётся
-        (спросить_слово ? (Control)_поле : _дальше).CallDeferred(Control.MethodName.GrabFocus);
+        // Кнопку клавишей не берут вовсе (фокуса у неё нет): пробел уходил на неё
+        // вместе с тем, что успело набраться в поле, и «нирвана» включалась сама.
+        // Клавиши слушает сам экран — и только без поля. Полю фокус — отложенно:
+        // в том же кадре, где узел только стал видимым, он не берётся
+        if (спросить_слово)
+            _поле.CallDeferred(Control.MethodName.GrabFocus);
     }
 
     public void Убрать()
@@ -202,7 +234,7 @@ public partial class ПереходUI : PanelContainer
     }
 
     /// <summary>
-    /// Пробел или Enter — дальше. Цифры нарочно не годятся: этот экран
+    /// Пробел, Enter или клавиша действия — дальше. Цифры нарочно не годятся: этот экран
     /// стоит между жизнями, а цифры на нём означали бы ровно то же, что
     /// в вопросе, — и первый же зажатый «0» пролистал бы и смерть тоже.
     /// </summary>
@@ -211,8 +243,11 @@ public partial class ПереходUI : PanelContainer
         if (!Visible || _поле.Visible || _ответ is null || e is not InputEventKey к
             || !к.Pressed || к.Echo)
             return;
-        if (к.Keycode is Key.Space or Key.Enter or Key.KpEnter)   // клавиша: «дальше» между жизнями — не действие игры
+        if (к.Keycode is Key.Space or Key.Enter or Key.KpEnter   // клавиша: «дальше» между жизнями — не действие игры
+            || Управление.Нажато(e, Клавиши.ДЕЙСТВИЕ))
         {
+            if (Time.GetTicksMsec() - _показан < НЕ_СРАЗУ)
+                return;
             Дальше("");
             AcceptEvent();
         }

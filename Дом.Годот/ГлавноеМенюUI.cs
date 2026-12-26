@@ -20,6 +20,7 @@
 // новую игру поверх старой. Имя набирается в поле, Enter — начать.
 
 using Godot;
+using Дом.Экран;
 
 namespace Дом.Годот;
 
@@ -45,8 +46,8 @@ public partial class ГлавноеМенюUI : PanelContainer
     /// <summary>Что о герое известно до имени (`Герой.Шаблон`).</summary>
     public (int квартира, int этаж, int возраст, string роль)? Шаблон { get; set; }
 
-    /// <summary>Сколько жизней прожито — столько зарубок под названием.</summary>
-    public int Жизней { get; set; }
+    /// <summary>Ночь за меню: сколько окон горит и сколько намело — по сохранению.</summary>
+    public НочьМеню Ночь { set => _фон.Ночь = value; }
 
     public bool открыт => Visible;
 
@@ -56,7 +57,7 @@ public partial class ГлавноеМенюUI : PanelContainer
 
     private VBoxContainer _меню = null!;
     private VBoxContainer _сбоку = null!;
-    private Зарубки _зарубки = null!;
+    private readonly ФонМенюUI _фон = new() { Name = "фон" };
     private VBoxContainer _человек = null!;
     private Button _продолжить = null!;
     private Label _что_продолжить = null!;
@@ -76,7 +77,7 @@ public partial class ГлавноеМенюUI : PanelContainer
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color("#12110f") });
         // за меню — ночная хрущёвка в метель (`ФонМенюUI`, один шейдер)
-        AddChild(new ФонМенюUI { Name = "фон" });
+        AddChild(_фон);
 
         // слева темнее: меню стоит на ночи, а не в коробке посреди неё
         AddChild(new TextureRect
@@ -120,8 +121,6 @@ public partial class ГлавноеМенюUI : PanelContainer
         имя_игры.AddThemeConstantOverride("shadow_offset_y", 5);
         имя_игры.AddThemeConstantOverride("line_spacing", -34);
         _меню.AddChild(имя_игры);
-        _зарубки = new Зарубки();
-        _меню.AddChild(_зарубки);
         _меню.AddChild(new Control { CustomMinimumSize = new Vector2(0, 26) });
 
         _продолжить = Кнопка("Продолжить", () => Продолжить());
@@ -220,7 +219,6 @@ public partial class ГлавноеМенюUI : PanelContainer
         _забудется.Text = забудется is null ? "" : $"Прошлая петля забудется: {забудется}.";
         _забудется.Visible = забудется is not null;
         _весть.Text = весть;
-        _зарубки.Поставить(Жизней);
         К_меню();
         Visible = true;
     }

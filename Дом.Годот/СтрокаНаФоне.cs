@@ -1,8 +1,8 @@
 // Подложка под строку поверх мира (просьба автора 02.12.2026: «для мыслей
 // добавь задний фон, чтобы текст лучше читался»). Мысль героя, реплика
 // на ходу, весть о поступке и подсказка прицела лежали прямо на подъезде —
-// на побелке и снеге обводка не спасала. Теперь у строки тёмная плашка
-// по размеру самого текста, а не во всю ширину, где строка может лечь.
+// на побелке и снеге обводка не спасала. Теперь у строки тёмная подложка (с 26.12 —
+// тушь, `ТушьUI`) по размеру самого текста, а не во всю ширину, где строка может лечь.
 
 using Godot;
 
@@ -28,18 +28,16 @@ public partial class СтрокаНаФоне : Label
 
 public static class Подложка
 {
-    /// <summary>Дать строке плашку: тёмную, со скруглением и полями.</summary>
-    public static void Дать(Label л, float тёмность = 0.62f)
+    /// <summary>Дать строке тушь с рваными краями — ту же, что у ответов и цели
+    /// (26.12: серая плашка со скруглением рядом с ними была из другой игры).</summary>
+    public static void Дать(Label л, float тёмность = 0.86f)
     {
-        var сб = new StyleBoxFlat
+        л.AddThemeStyleboxOverride("normal", new StyleBoxEmpty
         {
-            BgColor = new Color(0.05f, 0.045f, 0.04f, тёмность),
-            CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6,
-            CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6,
             ContentMarginLeft = 14, ContentMarginRight = 14,
             ContentMarginTop = 6, ContentMarginBottom = 6,
-        };
-        л.AddThemeStyleboxOverride("normal", сб);
+        });
+        л.AddChild(new ТушьUI { Слева_рвано = true, Хвост = 7f, Зерно = 53, Краска = ТушьUI.ТУШЬ with { A = тёмность } });
     }
 
     /// <summary>

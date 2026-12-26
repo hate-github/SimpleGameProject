@@ -3,6 +3,8 @@
 // еда, вода и топливо клетками по дням, под ними — что ещё сменилось на полке,
 // что с телом и что заметили соседи, внизу — мысль утра. Что на листе —
 // `Дом.Экран.ЛистДня`; стоит он в окне `ПоходUI` вместо заголовка и текста.
+// Тем же листом — утро метели и конец жизни (26.12, замечания автора № 60 и 75):
+// там вместо клеток слова и счёт (`ЛистДня.слова`), а конец жизни — в `ПереходUI`.
 //
 // Всё рисуется одним `_Draw`; тем же проходом без рисования меряется высота.
 
@@ -14,7 +16,7 @@ namespace Дом.Годот;
 public partial class ЛистДняUI : Control
 {
     private const float ШИРИНА = 860, ЛИСТ_X = 262, ПОЛЕ = 46, КЛЕТКА = 17;
-    private const float ОТОРВАТЬ = 0.75f, ПАДАЕТ = 0.7f, СТРОКА_ЧЕРЕЗ = 0.12f;
+    private const float ПАДАЕТ = 0.7f, СТРОКА_ЧЕРЕЗ = 0.12f;
     private static readonly Color СЕТКА = new(0.36f, 0.5f, 0.62f, 0.22f);
     private static readonly Color КАРАНДАШ = new("#4b463d");
     private static readonly Vector2 ЛИСТОК = new(206, 262);
@@ -22,7 +24,7 @@ public partial class ЛистДняUI : Control
     private readonly string _заголовок;
     private readonly ЛистДня _л;
     private readonly Листок _вчера, _сегодня;
-    private readonly float _высота;
+    private readonly float _высота, ОТОРВАТЬ;
     private float _t, _y;
     private int _строка;
     private bool _рисую, _порвал;
@@ -30,8 +32,11 @@ public partial class ЛистДняUI : Control
     public ЛистДняUI() : this("", new ЛистДня(1, System.Array.Empty<НаПолке>(), null, 0, System.Array.Empty<string>(),
         System.Array.Empty<(string, bool)>()), Календарь.На_день(1), Календарь.На_день(2)) { }
 
-    public ЛистДняUI(string заголовок, ЛистДня л, Листок вчера, Листок сегодня)
+    /// <summary><paramref name="оторвать"/> — через сколько секунд отходит верхний листок:
+    /// день смерти держится дольше, его надо успеть прочесть.</summary>
+    public ЛистДняUI(string заголовок, ЛистДня л, Листок вчера, Листок сегодня, float оторвать = 0.75f)
     {
+        ОТОРВАТЬ = оторвать;
         (_заголовок, _л, _вчера, _сегодня) = (заголовок, л, вчера, сегодня);
         Name = "лист_дня";
         MouseFilter = MouseFilterEnum.Ignore;
@@ -42,7 +47,7 @@ public partial class ЛистДняUI : Control
 
     public override void _Process(double delta)
     {
-        if (_t > 4f)
+        if (_t > 4f + ОТОРВАТЬ)
             return;
         _t += (float)delta;
         if (!_порвал && _t > ОТОРВАТЬ)
@@ -139,6 +144,27 @@ public partial class ЛистДняUI : Control
         _y = 52;
         Слово(_заголовок, Стиль.Буквы, 38, x, Стиль.ЧЕРНИЛА);
         _y += 14;
+        foreach (string с in _л.слова)
+        {
+            _строка++;
+            _y += 12;
+            Абзац(с, 20, x, право, Стиль.ЧЕРНИЛА);
+        }
+        foreach (var (что, сколько) in _л.счёт)
+        {
+            _строка++;
+            _y += 42;
+            Слово(что, Стиль.Буквы, 23, x, КАРАНДАШ);
+            Слово(сколько, Стиль.Буквы, 31, x + 250, Стиль.ЧЕРНИЛА);
+        }
+        if (_л.приписки.Count > 0)
+            _y += 16;
+        foreach (string с in _л.приписки)
+        {
+            _строка++;
+            _y += 7;
+            Абзац(с, 16, x, право, КАРАНДАШ);
+        }
         foreach (var р in _л.полка)
             if (р.дней is double дней)
                 Днями(р, дней, x, право);
