@@ -1642,6 +1642,7 @@ public partial class Мир : Node3D
                            .OrderByDescending(г => г.где.Basis.Scale.X).Select(г => г.имя).FirstOrDefault();
         // окно печи — ближнее к ней: туда труба, там и форточка (`Дом.Экран/ТрубаПечи.cs`)
         Дом.Экран.ТрубаПечи.Окно? окно_печи = null;
+        _печь_гнездо = null;
         foreach (var (имя, где) in з.гнёзда.Where(г => г.имя.StartsWith("печь", StringComparison.Ordinal)))
         {
             var (px, pz) = _расстановка.Где(дальняя, имя) is { } п ? (п.lx, п.z) : (где.Origin.X, где.Origin.Z);
@@ -1649,6 +1650,7 @@ public partial class Мир : Node3D
                 з.гнёзда.Where(г => г.имя.StartsWith("окно", StringComparison.Ordinal))
                         .Select(г => new Дом.Экран.ТрубаПечи.Окно(г.имя, г.где.Origin.X, г.где.Origin.Z, г.где.Basis.Scale.X,
                                                                   Mathf.Abs(Mathf.Sin(г.где.Basis.GetEuler().Y)) > 0.5f)), px, pz);
+            _печь_гнездо = (px, pz);
             _труба_рядом = окно_печи is { } о && Дом.Экран.ТрубаПечи.Рядом(о, px, pz);
             _печь_вдоль = окно_печи?.Вдоль(px, pz) ?? 0f;
         }
@@ -1673,6 +1675,7 @@ public partial class Мир : Node3D
                 float ширина = где.Basis.Scale.X;
                 Окно(с, z, lx, ширина, y, вдоль_z: вдоль_z);
                 var стена = new У_окна(с, lx, z, вдоль_z);
+                Трубы_под_окном(з, стена, y, ширина, дальняя);   // стояк и подводки (`Мир.Трубы.cs`)
                 if (имя == окно_печи?.имя)
                     Окно_трубы(стена, y, ширина, имя == главное ? Простенки(з, стена) : null);
                 if (имя == главное)
