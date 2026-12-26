@@ -50,6 +50,8 @@ public sealed record МигИгры
     public IReadOnlyList<string> экраны { get; init; } = Array.Empty<string>();
     public string мини_игра { get; init; } = "";
     public string сценарий { get; init; } = "";
+    /// <summary>Недавние просадки кадра (`Просадки`); не было — пусто.</summary>
+    public string кадр { get; init; } = "";
     /// <summary>Почему обстановка не прочлась, если не прочлась.</summary>
     public string беда { get; init; } = "";
 }
@@ -153,6 +155,7 @@ public static class Замечание
             о["экраны"] = new JsonArray(миг.экраны.Select(э => (JsonNode?)JsonValue.Create(э)).ToArray());
         Слово(о, "мини-игра", миг.мини_игра);
         Слово(о, "сценарий", миг.сценарий);
+        Слово(о, "кадр", миг.кадр);
         Слово(о, "беда", миг.беда);
         return о.ToJsonString(КАК_ПИСАТЬ);
     }
