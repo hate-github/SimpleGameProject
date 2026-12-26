@@ -404,7 +404,8 @@ public partial class Мир
         _огонь_в_щелях.AlbedoColor = топится ? new Color("#ff9a40") : new Color("#140c08");
     }
 
-    // Ведро у печи (план ночи 30.11, блок 14): вода в шкафу была только числом.
+    // Ведро (план ночи 30.11, блок 14): вода в шкафу была только числом. Стоит под раковиной,
+    // за дверцами (26.12, F2 № 11; прежде — у печи, перед батареей): прицел — `Мир.Кухня.cs`.
     // С 03.12 ведро — модель автора (`bucket.glb`, `конвейер/мебель_текстуры.py`):
     // оцинкованное, и в файле пять вёдер в одной точке — `bucket_0` пустое,
     // `bucket_1` … `bucket_4` от четверти до полного; вода у автора своя,
@@ -418,20 +419,14 @@ public partial class Мир
     private Color _вода_цвет = Colors.White;
     private float _вода_шерох = 0.1f;
 
-    /// <summary>Ведро под прицелом — «посмотреть» ставит узел (вечер 02.12).</summary>
-    public Предмет? Ведро_предмет { get; private set; }
-
-    /// <summary>Ведро с водой у печи.</summary>
+    /// <summary>Ведро с водой — под раковиной.</summary>
     private void Ведро(Vector3 где)
     {
         _вёдра.Clear();
         _вода_мат = null;
-        Ведро_предмет = null;
         if (Мебель_в_мир("bucket", null, где, 15, твёрдо: false) is null)
             return;
         var опора = _последняя_мебель!;
-        Ведро_предмет = Предмет.Вокруг(this, new Aabb(где + new Vector3(-0.16f, 0, -0.16f), new Vector3(0.32f, 0.34f, 0.32f)),
-                                       0.06f, "ведро");
         _вёдра.AddRange(опора.FindChildren("bucket_*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()
                              .OrderBy(в => в.Name.ToString(), StringComparer.Ordinal));
         foreach (var в in _вёдра)

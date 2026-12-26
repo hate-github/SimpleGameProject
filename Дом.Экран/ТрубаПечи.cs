@@ -26,9 +26,9 @@ public static class ТрубаПечи
     /// <summary>Выход трубы от края окна, м.</summary>
     public const float ОТ_КРАЯ = 0.35f;
 
-    /// <summary>Обкладка кирпичом шире печи (`Brick` в `печь_кодом.py`): между ним и батареей, ведром, соседней
+    /// <summary>Обкладка кирпичом шире печи (`Brick` в `печь_кодом.py`): между ним и батареей, соседней
     /// вещью остаётся место, м.</summary>
-    public const float КИРПИЧ_ПОЛОВИНА = 0.34f, ДО_ВЕДРА = 0.5f;
+    public const float КИРПИЧ_ПОЛОВИНА = 0.34f;
 
     public readonly record struct Окно(string имя, float x, float z, float ширина, bool вдоль_z)
     {
@@ -55,13 +55,4 @@ public static class ТрубаПечи
     public static bool Рядом(Окно о, float px, float pz)
         => MathF.Abs(о.Поперёк(px, pz)) < РЯДОМ_СТЕНА
            && MathF.Abs(о.Вдоль(px, pz)) < о.ширина / 2 - ОТ_КРАЯ + РЯДОМ_ВДОЛЬ;
-
-    /// <summary>Ведро при печи: у окна — под ним, перед батареей; нет — рядом, где стояло всегда.</summary>
-    public static (float x, float z) Ведро(Окно? окно, float px, float pz)
-    {
-        if (окно is not { } о || !Рядом(о, px, pz))
-            return (px + 0.45f, pz + 0.05f);
-        float к_окну = о.Вдоль(px, pz) > 0 ? -ДО_ВЕДРА : ДО_ВЕДРА, в_комнату = о.Поперёк(px, pz) > 0 ? 0.24f : -0.24f;
-        return о.вдоль_z ? (px + в_комнату, pz + к_окну) : (px + к_окну, pz + в_комнату);
-    }
 }

@@ -213,6 +213,9 @@ class Вещь:
         if ТОЛЬКО and с.имя not in ТОЛЬКО:
             с.bm.free()
             return
+        с.записать(с.объект())
+
+    def объект(с):
         # фаска перебирает рёбра по адресам в памяти: порядок — от места, а не от сборки
         def место(т):
             return tuple(round(k, 6) for k in т)
@@ -235,13 +238,18 @@ class Вещь:
             me.materials.append(МАТ[м])
         о = bpy.data.objects.new(с.имя, me)
         bpy.context.scene.collection.objects.link(о)
+        return о
+
+    def записать(с, о):
+        """Объект и то, что на нём висит (дверцы), — одним файлом."""
         for другой in bpy.context.view_layer.objects:
             другой.select_set(False)
-        о.select_set(True)
+        for свой in [о, *о.children]:
+            свой.select_set(True)
         bpy.context.view_layer.objects.active = о
         путь = os.path.join(куда, с.имя + ".glb")
         bpy.ops.export_scene.gltf(filepath=путь, export_format="GLB", use_selection=True, export_image_format="JPEG")
-        print(f"[замки] {с.имя}: треугольников {sum(len(p.vertices) - 2 for p in me.polygons)} → {путь}")
+        print(f"[замки] {с.имя}: треугольников {sum(len(p.vertices) - 2 for p in о.data.polygons)} → {путь}")
 
 
 def лист(в, x0, x1, z0, z1, y, мат, мера):
