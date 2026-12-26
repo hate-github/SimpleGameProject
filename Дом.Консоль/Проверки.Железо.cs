@@ -628,8 +628,8 @@ public static partial class Проверки
         foreach (string id in new[] { "Drill", "Welder" })
         {
             string путь = Path.Combine(Пути.Корень, "Дом.Годот", "модели", "в_руках", "код", id + ".glb");
-            if (!File.Exists(путь) || !Код("Мир.Касса.cs").Contains($"(\"{id}\", ", StringComparison.Ordinal))
-                Беда($"«{id}»: модели нет или на ленте кассы она пустая");
+            if (!File.Exists(путь) || !Код("Руки3D.cs").Contains($"case \"{id}\":", StringComparison.Ordinal))
+                Беда($"«{id}»: модели нет или в руке она пустая");
         }
         w($"  железо: поз вещей {поз}; в городе лежат{доли}");
         return плохо;
