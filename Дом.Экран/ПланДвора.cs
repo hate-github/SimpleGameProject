@@ -50,6 +50,40 @@ public static class ПланДвора
         return (Math.Min(а.x, б.x), Math.Min(а.z, б.z), Math.Max(а.x, б.x), Math.Max(а.z, б.z));
     }
 
+    /// <summary>Снег двора: сколько его за боками квартала, перед ним и за первым домом.</summary>
+    public const float СНЕГ_ЗА_КРАЙ = 2f, СНЕГ_ДО = ДЛИНА + 1.5f, СНЕГ_ОТ = -10.5f;
+
+    /// <summary>
+    /// Снег лежит только снаружи: плита двора без следов домов. Одной плитой он тянулся под
+    /// домом вровень с полом подъезда — пол рябил снегом, и шаги в квартире хрустели
+    /// (F2 ночь 26.12, № 6–7). Режется сперва по бокам дома, потом спереди и сзади:
+    /// двор между домами остаётся одним куском, без швов под ногами.
+    /// </summary>
+    public static IReadOnlyList<(float x0, float z0, float x1, float z1)> Снег(int домов)
+    {
+        var куски = new List<(float x0, float z0, float x1, float z1)>
+            { (-КРЫЛО - СНЕГ_ЗА_КРАЙ, СНЕГ_ОТ, КРЫЛО + СНЕГ_ЗА_КРАЙ, СНЕГ_ДО) };
+        foreach (var м in Места(домов))
+        {
+            var д = След(м);
+            var после = new List<(float x0, float z0, float x1, float z1)>();
+            foreach (var к in куски)
+            {
+                if (д.x1 <= к.x0 || д.x0 >= к.x1 || д.z1 <= к.z0 || д.z0 >= к.z1)
+                {
+                    после.Add(к);
+                    continue;
+                }
+                float x0 = Math.Max(к.x0, д.x0), x1 = Math.Min(к.x1, д.x1);
+                foreach (var о in new[] { (к.x0, к.z0, x0, к.z1), (x1, к.z0, к.x1, к.z1), (x0, к.z0, x1, д.z0), (x0, д.z1, x1, к.z1) })
+                    if (о.Item3 - о.Item1 > 0.01f && о.Item4 - о.Item2 > 0.01f)
+                        после.Add(о);
+            }
+            куски = после;
+        }
+        return куски;
+    }
+
     /// <summary>Просветы вдоль боковой стороны двора — там сугробы, дальше хода нет.</summary>
     public static IReadOnlyList<(float от, float до)> Просветы(int домов, int сторона)
     {

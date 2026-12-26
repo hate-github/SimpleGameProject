@@ -177,6 +177,7 @@ public static partial class Проверки
         // ---- 3. планировки ----
         foreach (var п in д.планировки.Values)
             плохо.AddRange(ПланКвартиры.Беды(д, п).Select(б => "планировка: " + б));
+        плохо.AddRange(Город_под_ногами(д, w));            // `Проверки.ГородПодНогами.cs`
 
         // ---- живой дом ----
         const string КТО = "лида";
@@ -391,7 +392,7 @@ public static partial class Проверки
             {
                 int с = мир.IndexOf($"            case \"{что}\":", StringComparison.Ordinal);
                 int по = с < 0 ? -1 : мир.IndexOf("                break;", с, StringComparison.Ordinal);
-                if (с >= 0 && (по < 0 || !(мир[с..по].Contains("Дверца(", StringComparison.Ordinal) || мир[с..по].Contains("дверцы.Add(", StringComparison.Ordinal))))
+                if (с >= 0 && (по < 0 || !(мир[с..по].Contains("Дверцы(", StringComparison.Ordinal) || мир[с..по].Contains("дверцы.Add(", StringComparison.Ordinal))))
                     плохо.Add($"мир: «{что}» обыскивают, а раскрыть у неё нечего");
             }
             foreach (string ф in System.Text.RegularExpressions.Regex.Matches(мир, "Г_(ОТДЕЛКА|ДОМ|ПРИХОЖАЯ) \\+ \"([a-z_]+)\"").Select(м =>
