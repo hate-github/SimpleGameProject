@@ -28,6 +28,9 @@ public partial class Мир
     /// куда приходят марши, свободны.</summary>
     private static readonly (float x, float z)[] ЖДУТ_У_ОКНА = { (-0.45f, 0.27f), (0.35f, 0.27f) };
 
+    /// <summary>Места на площадке ему не хватило — стоит у окна полэтажом ниже: из глазка его не видно.</summary>
+    public bool Ждёт_у_окна(string id) => _места.TryGetValue(id, out var м) && м.ждёт;
+
     private static Дом.Экран.МестаПлощадки.Точка Точкой(Vector3 в) => new(в.X, в.Y, в.Z);
 
     /// <summary>Порядок, в каком раздают места: налёт и сосед на пороге,
