@@ -132,6 +132,17 @@ public static partial class Проверки
         return л;
     }
 
+    /// <summary>В какую сторону от рукояти согнут указательный — от оси к его второй фаланге, градусы
+    /// вокруг +Y хвата, как считает поворот Godot (0 — к +Z).</summary>
+    private static double Куда_костяшка(СкелетКисти с, in ПозаКисти поза)
+    {
+        var т = с.Палец(0, поза, левая: false);
+        var к = В3.Lerp(т[1], т[2], ДОЛЯ_ФАЛАНГИ);
+        return Math.Atan2(к.X, к.Z) * 180 / Math.PI;
+    }
+
+    private const float ДОЛЯ_ФАЛАНГИ = 0.5f;
+
     public static List<string> Кисть_(Action<string> w)
     {
         var плохо = new List<string>();

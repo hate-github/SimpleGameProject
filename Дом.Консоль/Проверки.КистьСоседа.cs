@@ -65,7 +65,7 @@ public static partial class Проверки
                 }
                 else if (Градусы(конец, В3.UnitX) is < 10f or > 32f)
                     Беда($"сосед: «{а}» рабочим концом не к большому пальцу ({Градусы(конец, В3.UnitX):0}°) — рукоять держат наискось");
-                else if (а is "Hammer" or "Axe" or "Crowbar" && в.X.Y < 0.7f)
+                else if (а is "Axe" or "Crowbar" && в.X.Y < 0.7f || а is "Hammer" && в.X.Y > -0.7f)
                     Беда($"сосед: «{а}» в кулаке боком — бьёт обухом или щекой");
                 string путь = Path.Combine(годот, "модели", "в_руках", "код", а + ".glb");
                 if (ствол || а == "BoltCutter" || !File.Exists(путь) || Glb_части(путь) is not { } г)
