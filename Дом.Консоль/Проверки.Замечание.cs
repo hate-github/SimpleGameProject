@@ -194,6 +194,8 @@ public static partial class Проверки
         string[] Список(string имя) => Regex.Match(запас, имя + @" =\s*\{([^}]*)\}").Groups[1].Value.Split(',')
             .Select(с => с.Trim()).Where(с => с.Length > 1).Select(с => с.Trim('"')).ToArray();
         string[] впрок = Список("ПАПКИ"), позже = Список("ПОЗЖЕ");
+        if (Regex.IsMatch(запас, @"ResourceLoader\.LoadThreaded"))
+            Беда("модели читают потоками — движок от этого падает в меню");
         foreach (string папка in впрок.Concat(позже))
             if (!Directory.Exists(Path.Combine(модели, папка)))
                 Беда($"запас читает папку «{папка}», а её нет");

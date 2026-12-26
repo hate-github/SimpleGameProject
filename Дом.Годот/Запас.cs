@@ -1,9 +1,12 @@
 // Модели мира читаются с диска впрок (27.12.2026). Мир строится одним кадром, и две
 // трети этого кадра — чтение файлов: жизнь начиналась семь секунд чёрного экрана, и
 // каждая следующая — столько же, потому что между жизнями прежний мир всё отпускал.
-// Теперь их читают потоки, пока игрок в меню, и держат до выхода из игры: столько же
-// памяти, сколько мир и так занимает всю жизнь. Нажал «дальше» раньше, чем дочитали, —
-// остальное прочтёт сама постройка, как прежде.
+// Теперь их читают в меню по одной, с передышкой, и держат до выхода из игры: столько
+// же памяти, сколько мир и так занимает всю жизнь. Нажал «дальше» раньше, чем
+// дочитали, — остальное прочтёт сама постройка, как прежде.
+//
+// Потоками (`LoadThreadedRequest`) не читать: движок падал в меню в двух запусках
+// из восьми — нарушение доступа внутри него самого.
 
 using Godot;
 
@@ -23,23 +26,24 @@ public static class Запас
     /// <summary>Этих впрок не держат: берут по одному, когда дошло, и не посреди шага.</summary>
     public static readonly string[] ПОЗЖЕ = { "зал", "колония", "сценки" };
 
-    /// <summary>Столько файлов читается разом: больше — меню дёргается.</summary>
-    public const int РАЗОМ = 4;
+    /// <summary>Файл читался столько миллисекунд — столько кадров и отдыхают, делённых на это:
+    /// в среднем на кадр меню приходится не больше.</summary>
+    public const double НА_КАДР_МС = 8.0;
 
     private const string МОДЕЛИ = "res://модели";
 
     private static readonly Queue<string> _ждут = new();
-    private static readonly List<string> _читают = new();
     private static readonly List<Resource> _держим = new();
     private static bool _готово, _начали;
-
-    public static string Сколько => $"держим {_держим.Count}, читают {_читают.Count}, ждут {_ждут.Count}";
+    private static int _отдых;
+    private static double _всего, _худший;
 
     /// <summary>Кадр меню. Дочитали — одна проверка и выход.</summary>
     public static void Кадр()
     {
-        if (_готово)
+        if (_готово || _отдых-- > 0)
             return;
+        ulong т = Time.GetTicksUsec();
         if (!_начали)
         {
             _начали = true;
@@ -48,23 +52,14 @@ public static class Запас
                     if (файл.EndsWith(".glb", System.StringComparison.Ordinal) || файл.EndsWith(".fbx", System.StringComparison.Ordinal))
                         _ждут.Enqueue(папка.Length == 0 ? $"{МОДЕЛИ}/{файл}" : $"{МОДЕЛИ}/{папка}/{файл}");
         }
-        for (int i = _читают.Count - 1; i >= 0; i--)
-        {
-            var как = ResourceLoader.LoadThreadedGetStatus(_читают[i]);
-            if (как == ResourceLoader.ThreadLoadStatus.InProgress)
-                continue;
-            if (как == ResourceLoader.ThreadLoadStatus.Loaded && ResourceLoader.LoadThreadedGet(_читают[i]) is { } есть)
-                _держим.Add(есть);
-            _читают.RemoveAt(i);
-        }
-        while (_читают.Count < РАЗОМ && _ждут.Count > 0)
-        {
-            string путь = _ждут.Dequeue();
-            if (ResourceLoader.LoadThreadedRequest(путь) == Error.Ok)
-                _читают.Add(путь);
-        }
-        _готово = _читают.Count == 0 && _ждут.Count == 0;
+        else if (GD.Load<PackedScene>(_ждут.Dequeue()) is { } есть)
+            _держим.Add(есть);
+        double мс = (Time.GetTicksUsec() - т) / 1000.0;
+        _всего += мс;
+        _худший = System.Math.Max(_худший, мс);
+        _отдых = (int)(мс / НА_КАДР_МС);
+        _готово = _ждут.Count == 0;
         if (_готово)
-            GD.Print($"[запас] моделей мира прочитано впрок: {_держим.Count}, через {Time.GetTicksMsec()} мс от запуска");
+            GD.Print($"[запас] моделей мира прочитано впрок: {_держим.Count} за {_всего:0} мс, дольше всего одна {_худший:0}; через {Time.GetTicksMsec()} мс от запуска");
     }
 }
