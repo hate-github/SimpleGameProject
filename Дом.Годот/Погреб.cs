@@ -472,45 +472,34 @@ public partial class Погреб : Хранилище
     /// </summary>
     private sealed class Доски
     {
-        private readonly SurfaceTool _ст = new();
+        private readonly Склейка _ст = new();
         private readonly RandomNumberGenerator _кость = new();
         private readonly Color[] _тона;
-        private int _вершин;
 
         public Доски(int зерно, Color[] тона)
         {
             _кость.Seed = (ulong)(uint)зерно;
             _тона = тона;
-            _ст.Begin(Mesh.PrimitiveType.Triangles);
         }
 
         public void Брус(Vector3 центр, Vector3 размер, Color? цвет = null)
-            => Форма(new BoxMesh { Size = размер }, центр, цвет);
+            => _ст.Коробка(размер, центр, Тон(цвет));
 
         public void Форма(PrimitiveMesh форма, Vector3 где, Color? цвет = null)
+            => _ст.Форма(форма, где, Тон(цвет));
+
+        private Color Тон(Color? цвет)
         {
-            var м = форма.GetMeshArrays();
-            var точки = м[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-            var нормали = м[(int)Mesh.ArrayType.Normal].AsVector3Array();
-            var номера = м[(int)Mesh.ArrayType.Index].AsInt32Array();
             var тон = цвет ?? _тона[_кость.RandiRange(0, _тона.Length - 1)];
             // и в одном тоне доска доске не ровня: чуть светлее, чуть темнее
             if (цвет is null)
                 тон = тон.Lightened(_кость.RandfRange(0f, 0.08f)).Darkened(_кость.RandfRange(0f, 0.08f));
-            _ст.SetColor(тон);
-            for (int i = 0; i < точки.Length; i++)
-            {
-                _ст.SetNormal(нормали[i]);
-                _ст.AddVertex(точки[i] + где);
-            }
-            foreach (int н in номера)
-                _ст.AddIndex(_вершин + н);
-            _вершин += точки.Length;
+            return тон;
         }
 
         public MeshInstance3D Меш(string имя, Material материал)
         {
-            var меш = _ст.Commit();
+            var меш = _ст.Готово();
             if (меш.GetSurfaceCount() > 0)
                 меш.SurfaceSetMaterial(0, материал);
             return new MeshInstance3D { Name = имя, Mesh = меш };

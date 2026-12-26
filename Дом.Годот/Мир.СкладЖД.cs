@@ -218,11 +218,10 @@ public partial class Мир
     {
         if (коробки.Count == 0)
             return;
-        var нить = new SurfaceTool();
-        нить.Begin(Mesh.PrimitiveType.Triangles);
+        var нить = new Склейка();
         foreach (var (размер, где) in коробки)
-            нить.AppendFrom(new BoxMesh { Size = размер }, 0, где);
-        AddChild(new MeshInstance3D { Mesh = нить.Commit(), MaterialOverride = материал });
+            нить.Коробка(размер, где);
+        AddChild(new MeshInstance3D { Mesh = нить.Готово(), MaterialOverride = материал });
     }
 
     private void Склад_лестница(Func<float, float, float, Vector3> О, StandardMaterial3D бетон, StandardMaterial3D ржа, StandardMaterial3D снег)

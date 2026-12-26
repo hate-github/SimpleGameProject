@@ -33,7 +33,7 @@ public partial class Колония3D : Место3D
 
     private StandardMaterial3D _кафель = null!, _краска = null!, _побелка = null!, _линолеум = null!, _плитка_пола = null!, _бетон = null!,
                                _сталь = null!, _тёмное = null!, _лампа = null!, _лампа_тухнет = null!, _стекло = null!, _полоса = null!, _свет_снаружи = null!;
-    private readonly Dictionary<(Material, int), SurfaceTool> _куски = new();
+    private readonly Dictionary<(Material, int), Склейка> _куски = new();
     private readonly List<(Vector3, Vector3)> _твёрдо = new();
     private readonly List<(MeshInstance3D экран, ShaderMaterial м, string картина)> _экраны = new();
     private readonly List<StandardMaterial3D> _огоньки = new();
@@ -97,7 +97,7 @@ public partial class Колония3D : Место3D
             Палата_чужая(п);
         Пост();
         foreach (var ((м, _), что) in _куски)
-            AddChild(new MeshInstance3D { Mesh = что.Commit(), MaterialOverride = м });
+            AddChild(new MeshInstance3D { Mesh = что.Готово(), MaterialOverride = м });
         _куски.Clear();
         Твердь(this, Поверхность.БЕТОН, _твёрдо.ToArray());
         Лежак(true);
@@ -112,10 +112,9 @@ public partial class Колония3D : Место3D
         var ключ = (м, Mathf.FloorToInt((где.Z - 0.01f) / План.ПАЛАТА) * 3 + Math.Sign(где.X) * (Mathf.Abs(где.X) > П + 0.3f ? 1 : 0));
         if (!_куски.TryGetValue(ключ, out var что))
         {
-            _куски[ключ] = что = new SurfaceTool();
-            что.Begin(Mesh.PrimitiveType.Triangles);
+            _куски[ключ] = что = new Склейка();
         }
-        что.AppendFrom(new BoxMesh { Size = размер }, 0, new Transform3D(Basis.Identity, где));
+        что.Коробка(размер, где);
         if (твёрд)
             _твёрдо.Add((размер, где));
     }

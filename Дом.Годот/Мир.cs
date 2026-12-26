@@ -3501,7 +3501,7 @@ public partial class Мир : Node3D
         var тело = new StaticBody3D { Position = где };
         тело.AddChild(new MeshInstance3D
         {
-            Mesh = new BoxMesh { Size = размер },
+            Mesh = Склейка.Общая(размер),
             MaterialOverride = материал,
         });
         тело.AddChild(new CollisionShape3D
@@ -3517,7 +3517,7 @@ public partial class Мир : Node3D
     {
         var м = new MeshInstance3D
         {
-            Mesh = new BoxMesh { Size = размер },
+            Mesh = Склейка.Общая(размер),
             MaterialOverride = материал,
             Position = где,
         };

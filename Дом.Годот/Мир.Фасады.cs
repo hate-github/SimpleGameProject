@@ -20,11 +20,10 @@ public partial class Мир
     {
         if (коробки.Count == 0)
             return;
-        var нить = new SurfaceTool();
-        нить.Begin(Mesh.PrimitiveType.Triangles);
+        var нить = new Склейка();
         foreach (var (размер, где) in коробки)
-            нить.AppendFrom(new BoxMesh { Size = размер }, 0, new Transform3D(Basis.Identity, где));
-        AddChild(new MeshInstance3D { Mesh = нить.Commit(), MaterialOverride = материал });
+            нить.Коробка(размер, где);
+        AddChild(new MeshInstance3D { Mesh = нить.Готово(), MaterialOverride = материал });
     }
 
     /// <summary>Поставить модель нулём файла в точку, лицом (+Z файла) по рыску.</summary>
