@@ -53,6 +53,10 @@ public static class Осаде
         return @out.Count == 0 ? null : string.Join(" · ", @out.TakeLast(2));
     }
 
+    /// <summary>Кто сторожит — у двери героя, где бы его ни видела хроника; прочие — где были.</summary>
+    public static IReadOnlyList<СоседГде> У_двери_сидит(IReadOnlyList<СоседГде> кто_где, string кто, int квартира, int этаж)
+        => кто_где.Select(с => с.id == кто ? с with { где = Где.УДвери, квартира = квартира, этаж = этаж, ключ = "караул", место = null } : с).ToList();
+
     /// <summary>Сколько секунд между сериями ударов: к концу бьют чаще.</summary>
     public static double Пауза(double обычная, double доля) => обычная * (0.62 - 0.27 * Math.Clamp(доля, 0.0, 1.0));
 }

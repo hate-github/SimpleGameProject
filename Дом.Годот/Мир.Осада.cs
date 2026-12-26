@@ -194,9 +194,10 @@ public partial class Мир
 
     /// <summary>
     /// Бежит к герою от <paramref name="откуда"/> и встаёт в <paramref name="не_ближе"/> метрах, лицом к нему.
-    /// Пути по сетке нет — встаёт сразу перед ним, где можно встать.
+    /// Пути по сетке нет — встаёт сразу перед ним, где можно встать. Лезет через дыру или окно —
+    /// сперва оказывается на <paramref name="ступил"/>: спрыгнул сверху, вылез снизу, шагнул из стены.
     /// </summary>
-    public Сосед3D Ворваться(string id, string имя, Дом.Экран.Руки руки, Vector3 откуда, Vector3 герой, float не_ближе, System.Action дошёл)
+    public Сосед3D Ворваться(string id, string имя, Дом.Экран.Руки руки, Vector3 откуда, Vector3 герой, float не_ближе, System.Action дошёл, Vector3? ступил = null)
     {
         _соседи ??= Узел("соседи");
         _бегут.Add(id);
@@ -208,9 +209,10 @@ public partial class Мир
             _люди[id] = ф;
         }
         ф.Держать(руки, new Дом.Экран.Движение(Дом.Экран.Анимация.Idle, руки.ассет));
-        var путь = _навигация?.Путь(откуда, герой, до_края: true);
-        var @out = new List<Vector3> { откуда };
-        foreach (var т in путь ?? new[] { откуда, герой })
+        var порог = ступил ?? откуда;
+        var путь = _навигация?.Путь(порог, герой, до_края: true);
+        var @out = new List<Vector3> { порог };
+        foreach (var т in путь ?? new[] { порог, герой })
         {
             if (В_плане(т, герой) < не_ближе)
             {
@@ -233,13 +235,35 @@ public partial class Мир
             ф.Встать(ф.Position, лицом, $"сосед_{id}_ворвался", твёрдый: false);
             дошёл();
         }
-        if (@out.Count > 1)
+        void Пошёл()
         {
-            ф.Идти(@out.ToArray(), бегом: true, Встал);
-            ф.Рвётся = true;
+            if (!IsInstanceValid(ф))
+                return;
+            if (@out.Count > 1)
+            {
+                ф.Идти(@out.ToArray(), бегом: true, Встал);
+                ф.Рвётся = true;
+            }
+            else
+                Встал();
         }
-        else
-            Встал();
+        if (ступил is not Vector3 с)
+        {
+            Пошёл();
+            return ф;
+        }
+        // лицом туда, куда лезет; сверху — падает, снизу — подтягивается, из стены и с подоконника — шагает
+        float вниз = откуда.Y - с.Y, туда = В_плане(откуда, с) > 0.2f
+            ? Mathf.RadToDeg(Mathf.Atan2(-(с.X - откуда.X), -(с.Z - откуда.Z))) : лицом;
+        ф.Встать(откуда, туда, $"сосед_{id}_ворвался", твёрдый: false);
+        var лезет = ф.CreateTween();
+        лезет.TweenMethod(Callable.From((float t) =>
+        {
+            float вбок = вниз < -0.5f ? Mathf.SmoothStep(0.6f, 1f, t) : t;
+            float y = вниз > 0.2f ? Mathf.Lerp(откуда.Y, с.Y, t * t) : Mathf.Lerp(откуда.Y, с.Y, Mathf.Min(1f, t / 0.75f));
+            ф.Position = откуда.Lerp(с, вбок) with { Y = y };
+        }), 0f, 1f, вниз < -0.5f ? 1.0f : вниз > 1.2f ? 0.5f : 0.45f);
+        лезет.TweenCallback(Callable.From(Пошёл));
         return ф;
     }
 

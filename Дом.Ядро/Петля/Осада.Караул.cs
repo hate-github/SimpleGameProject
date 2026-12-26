@@ -32,6 +32,7 @@ public sealed partial class Осада
     private readonly List<string> _люди = new();
     private readonly SortedSet<Лаз> _закрыты = new();       // сюда больше не полезут
     private readonly SortedSet<Лаз> _знают = new();         // где уперлись в железо
+    private readonly SortedSet<Лаз> _пробито = new();       // где уже вошли: дыра остаётся и после осады
     private double _был;                                    // до какого часа жизни посчитано
     private double _передышка;                              // до какого часа жизни не работают
     private double _нужно;                                  // рабочих часов на этот лаз
@@ -53,6 +54,22 @@ public sealed partial class Осада
 
     /// <summary>Из какой квартиры ломают: от соседа, сверху, снизу.</summary>
     public int? из_квартиры { get; private set; }
+
+    /// <summary>Где в квартире пробито — и открыто ли ещё: заделывает дом (`flat.дыры`), стена у него одна на троих,
+    /// и открытой считается та, что пробили последней.</summary>
+    public IReadOnlyList<(Лаз лаз, bool открыт)> Пробито(House h, NPC я)
+    {
+        var дыры = new Dictionary<string, int>(StringComparer.Ordinal);
+        var @out = new List<(Лаз, bool)>();
+        foreach (var л in _пробито.Reverse())
+        {
+            string вид = Вид(л);
+            int было = дыры.GetValueOrDefault(вид);
+            дыры[вид] = было + 1;
+            @out.Add((л, h.where(я).дыры.Взять(вид, 0) > было));
+        }
+        return @out;
+    }
 
     /// <summary>Какая часть работы сделана, 0…1 — по ней видна трещина.</summary>
     public double Доля => лаз is null || _нужно <= 0 ? 0.0 : Util.Clamp(_сделано / _нужно, 0.0, 1.0);
@@ -95,6 +112,20 @@ public sealed partial class Осада
         // у двери выдохлись: за стену возьмутся с утра
         _был = _передышка = (h.day + 1) * 24.0 + РАБОТАЮТ_С;
         h.bump("осад_героя");
+    }
+
+    /// <summary>Стенд и проверка: уже сидят и ломают — с этого часа, вот здесь, столько сделано.</summary>
+    public void Сели_стенд(House h, NPC я, IReadOnlyList<NPC> они, Лаз? где, double доля)
+    {
+        Сесть(h, я, они);
+        _был = _передышка = Сейчас(h, я);
+        if (где is not Лаз л)
+            return;
+        (лаз, _нужно, _сделано) = (л, Голая(л), Голая(л) * доля);
+        из_квартиры = л switch
+        {
+            Лаз.СОСЕД => Откуда(h, я, они[^1], "стена"), Лаз.ПОТОЛОК => Откуда(h, я, они[^1], "потолок"), Лаз.ПОЛ => Откуда(h, я, они[^1], "пол"), _ => null,
+        };
     }
 
     /// <summary>Рабочих часов между двумя часами жизни.</summary>
@@ -209,6 +240,7 @@ public sealed partial class Осада
         Социальное.emit(h, я, 5, "пролом", night: true);
         Конфликт.пролом(h, f, Вид(л), из_квартиры is int кв ? h.flats[кв] : null);
         h.journal.line($"В кв.{я.apt} пробили {(Вид(л) == "стена" ? "стену" : Вид(л))}.", 2);
+        _пробито.Add(л);
         Весть(ЧтоОсады.ПРОЛОМИЛИ, они[0].id, л);
         var исход = Прорыв(h, я, они, л);
         h.событие(ВидСобытия.ИСХОД, кто: они.Count > 0 ? они[^1].id : null, кому: я.id, что: Конфликт.Словами(исход), где: я.apt);
@@ -251,7 +283,10 @@ public sealed partial class Осада
         string? чем = ствол ? я.weapon.Текст() : Холодное(я);
         string ответ = спит ? НЕ_УСПЕЛ : Схватка(h, я, new Ворвался(он.id, 1, 0, Лаз.ОКНО, чем, ствол));
         if (ответ != СНЯЛ)
+        {
             Конфликт.пролом(h, h.where(я), "окно");
+            _пробито.Add(Лаз.ОКНО);
+        }
         if (ответ is НЕ_УСПЕЛ or МИМО)
         {
             // впустил остальных
@@ -358,6 +393,7 @@ public sealed partial class Осада
 
     private void Караул_сложить(JsonObject о)
     {
+        о["пробито"] = Лазы(_пробито);
         if (!идёт)
             return;
         о["караул"] = new JsonObject
@@ -371,6 +407,9 @@ public sealed partial class Осада
     private void Караул_разложить(JsonObject? о)
     {
         Кончить();
+        _пробито.Clear();
+        foreach (var x in о?["пробито"]?.AsArray() ?? new JsonArray())
+            _пробито.Add(Enum.Parse<Лаз>(x!.GetValue<string>()));
         if (о?["караул"] is not JsonObject к)
             return;
         _люди.AddRange(к["люди"]!.AsArray().Select(x => x!.GetValue<string>()));
