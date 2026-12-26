@@ -701,13 +701,13 @@ public partial class Мир
     /// <summary>Заслонено ли от <paramref name="от"/> до <paramref name="до"/>:
     /// стена или твердь стеллажа между ними (люди не заслоняют). Луч
     /// не доходит до цели на 0.4 м — в тело героя.</summary>
-    public bool Заслонено(Vector3 от, Vector3 до)
+    public bool Заслонено(Vector3 от, Vector3 до, bool перила = true)
     {
         var к = до - от;
         if (к.Length() < 0.5f)
             return false;
         var конец = до - к.Normalized() * 0.4f;
-        var запрос = PhysicsRayQueryParameters3D.Create(от, конец, 1u | СЛОЙ_ПЕРИЛ);
+        var запрос = PhysicsRayQueryParameters3D.Create(от, конец, перила ? 1u | СЛОЙ_ПЕРИЛ : 1u);
         return GetWorld3D().DirectSpaceState.IntersectRay(запрос).Count > 0;
     }
 

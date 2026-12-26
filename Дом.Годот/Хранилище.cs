@@ -92,6 +92,9 @@ public abstract partial class Хранилище : Node3D
     /// <summary>В каком виде герой — снимок на последнем вопросе.</summary>
     public System.Func<Положение> Как_герой { get; set; } = () => Положение.НОРМА;
     public System.Action<string> Сказать { get; set; } = _ => { };
+
+    /// <summary>Найденное ушло из рук прямо в карман вне времени: чего и сколько.</summary>
+    public System.Action<string, double> Исчезло { get; set; } = (_, _) => { };
     /// <summary>Взлом пошёл сам, без сценки (`ДомУзел.Ролик_дела`).</summary>
     public System.Action Само { get; set; } = () => { };
     public System.Action<Долгое, Предмет> Начать { get; set; } = (_, _) => { };
@@ -519,6 +522,8 @@ public abstract partial class Хранилище : Node3D
                 if (унёс >= всего - 1e-9)
                     Опустошить(i);
                 Обновить(_сеть);
+                if (тара is null && унёс > 0)
+                    Исчезло(взято.Ключи.First(), унёс);
                 string куда = тара is Тара т ? т.Куда() : "в карман вне времени";
                 Сказать(взято.Ключи.Count == 0
                     ? $"не влезло — осталось {внутри} · {часы}"

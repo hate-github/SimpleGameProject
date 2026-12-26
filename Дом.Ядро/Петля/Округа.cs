@@ -184,6 +184,18 @@ public sealed class Округа : IУлицы
     /// <summary>Этот сосед видел, как вещь исчезла в кармане (`Карман.Подозрение`).</summary>
     public void Видел_чудо(string кто) => _видели_чудо.Add(кто);
 
+    private readonly List<Увидел> _увидели = new();
+
+    /// <summary>При ком вещь исчезла в этой жизни — по порядку, каждый по разу (`ПриЛюдях`).</summary>
+    public IReadOnlyList<Увидел> увидели => _увидели;
+
+    /// <summary>Ещё один увидел: считается первый раз.</summary>
+    public void Увидели(Увидел у)
+    {
+        if (!_увидели.Any(в => string.Equals(в.кто, у.кто, StringComparison.Ordinal)))
+            _увидели.Add(у);
+    }
+
     /// <summary>Скажет ли он герою об этом сейчас: видел — и ещё не говорил;
     /// говорит один раз (ГДД 9: «уникальная реплика свидетеля»).</summary>
     public bool Скажет_о_чуде(string кто) => _видели_чудо.Contains(кто) && _сказали_о_чуде.Add(кто);
@@ -739,6 +751,7 @@ public sealed class Округа : IУлицы
             ["город"] = город?.Сложить(),
             ["самоделки"] = самоделки?.Сложить(),
             ["видели_чудо"] = Строки_(_видели_чудо),
+            ["увидели"] = new System.Text.Json.Nodes.JsonArray(_увидели.Select(у => (System.Text.Json.Nodes.JsonNode?)у.Строкой()).ToArray()),
             ["сказали_о_чуде"] = Строки_(_сказали_о_чуде),
             ["разобрано"] = Строки_(_разобрано),
             ["нет_с_дня"] = _нет_с_дня,
@@ -813,6 +826,11 @@ public sealed class Округа : IУлицы
         // в старом сейве их нет — никто ничего не видел
         _видели_чудо.Clear();
         _сказали_о_чуде.Clear();
+        _увидели.Clear();
+        if (о["увидели"] is System.Text.Json.Nodes.JsonArray увидели_)
+            foreach (var x in увидели_)
+                if (Увидел.Из(x!.GetValue<string>()) is { } видел)
+                    _увидели.Add(видел);
         if (о["видели_чудо"] is System.Text.Json.Nodes.JsonArray видели)
             foreach (var x in видели)
                 _видели_чудо.Add(x!.GetValue<string>());

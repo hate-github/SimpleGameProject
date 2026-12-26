@@ -264,6 +264,29 @@ public sealed class Снаряжение
     }
 
     public IReadOnlyCollection<string> с_собой => _с_собой;
+
+    // что из взятого лежит в таре, а не в руке и не под курткой (27.12.2026, `Перекладывание`)
+    private readonly SortedSet<string> _в_таре = new(StringComparer.Ordinal);
+    public IReadOnlyCollection<string> в_таре => _в_таре;
+
+    /// <summary>Убрать взятое в тару: при себе оно по-прежнему, но не в руках и не на виду.</summary>
+    public void В_тару(string id)
+    {
+        if (!_с_собой.Contains(id))
+            return;
+        _в_таре.Add(id);
+        if (в_руках == id)
+            в_руках = null;
+    }
+
+    /// <summary>Достать из тары — или всё, когда её разобрали.</summary>
+    public void Из_тары(string? id = null)
+    {
+        if (id is null)
+            _в_таре.Clear();
+        else
+            _в_таре.Remove(id);
+    }
     public IReadOnlyCollection<string> дома => _дома;
 
     /// <summary>Что в руках — id предмета (инструмент или оружие), или
@@ -305,6 +328,7 @@ public sealed class Снаряжение
     {
         if (!_с_собой.Remove(id))
             return false;
+        _в_таре.Remove(id);
         if (в_руках == id)
             в_руках = null;
         return true;
@@ -324,6 +348,7 @@ public sealed class Снаряжение
         var @out = _с_собой.Concat(_дома).Distinct(StringComparer.Ordinal).ToList();
         _с_собой.Clear();
         _дома.Clear();
+        _в_таре.Clear();
         в_руках = null;
         return @out;
     }
@@ -334,6 +359,7 @@ public sealed class Снаряжение
     {
         if (!(_с_собой.Remove(id) && _дома.Add(id)))
             return false;
+        _в_таре.Remove(id);
         if (в_руках == id)
             в_руках = null;
         return true;
@@ -377,6 +403,7 @@ public sealed class Снаряжение
         if (в_руках is string держит && держит != id && Тяжёлое(держит, каталог))
             return $"{Имя(держит, каталог)} не спрятать — только положить дома у полки";
         в_руках = id;
+        _в_таре.Remove(id);
         return null;
     }
 
@@ -403,6 +430,8 @@ public sealed class Снаряжение
             return "в руки взять нечего";
         int i = в_руках is null ? -1 : можно.ToList().IndexOf(в_руках);
         в_руках = i + 1 < можно.Count ? можно[i + 1] : null;
+        if (в_руках is string взял)
+            _в_таре.Remove(взял);
         return null;
     }
 
@@ -436,6 +465,7 @@ public sealed class Снаряжение
         ["с_собой"] = new System.Text.Json.Nodes.JsonArray(_с_собой.Select(x => (System.Text.Json.Nodes.JsonNode?)x).ToArray()),
         ["дома"] = new System.Text.Json.Nodes.JsonArray(_дома.Select(x => (System.Text.Json.Nodes.JsonNode?)x).ToArray()),
         ["в_руках"] = в_руках,
+        ["в_таре"] = new System.Text.Json.Nodes.JsonArray(_в_таре.Select(x => (System.Text.Json.Nodes.JsonNode?)x).ToArray()),
     };
 
     public void Разложить(System.Text.Json.Nodes.JsonObject о)
@@ -447,5 +477,9 @@ public sealed class Снаряжение
         foreach (var x in о["дома"]!.AsArray())
             _дома.Add(x!.GetValue<string>());
         в_руках = о["в_руках"]?.GetValue<string>();
+        _в_таре.Clear();
+        foreach (var x in о["в_таре"]?.AsArray() ?? new System.Text.Json.Nodes.JsonArray())      // в старом сейве нет
+            if (_с_собой.Contains(x!.GetValue<string>()))
+                _в_таре.Add(x!.GetValue<string>());
     }
 }

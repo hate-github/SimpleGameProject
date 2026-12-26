@@ -151,14 +151,15 @@ public partial class Герой
 			.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
 	}
 
-	private Node3D Рука_зала(string имя)
+	private Node3D Рука_зала(string имя, bool свет = true)
 	{
 		var узел = new Node3D { Name = имя };
 		Руки3D.Кисть_с_рукавом(узел, левая: false,
 							   new Transform3D(Руки3D.ГОРСТЬЮ, Горсть_где),
 							   new Vector3(Хват.РУКАВ.x, Хват.РУКАВ.y, Хват.РУКАВ.z), Кисть.ГОРСТЬ);
 		// в зале темно — рука чуть освещена, иначе вещь в ней чёрная
-		узел.AddChild(new OmniLight3D
+		if (свет)
+			узел.AddChild(new OmniLight3D
 		{
 			LightColor = new Color("#ffb070"), LightEnergy = 0.35f, OmniRange = 0.9f, Position = Горсть_где + new Vector3(-0.12f, 0.16f, 0.22f),
 		});

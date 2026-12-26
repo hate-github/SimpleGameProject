@@ -72,10 +72,12 @@ public static partial class Проверки
         }
 
         // ---- 4. экран ----
-        string ui = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "КарманUI.cs"));
-        if (!ui.Contains("Инвентарь.Упорядочить(Инвентарь.Ячейки(продукты, где, Порция()), _порядок, _найти)", StringComparison.Ordinal)
+        string ui = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "КарманUI.cs")),
+               правила = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Экран", "Окошки.cs"));
+        if (!правила.Contains("Инвентарь.Упорядочить(Инвентарь.Ячейки(продукты, м, порция), порядок, найти)", StringComparison.Ordinal)
             || !ui.Contains("PlaceholderText = \"найти…\"", StringComparison.Ordinal)
-            || ui.Split("Where(р => Инвентарь.Найдено(р, _найти))").Length - 1 < 3)
+            || правила.Split("Инвентарь.Найдено(").Length - 1 < 2
+            || !ui.Contains("у_холодильника, _порядок, где == Лежит.ПРИ_СЕБЕ ? null : _найти)", StringComparison.Ordinal))
             плохо.Add("карман: на экране нет порядка или поиска");
 
         w($"  по весу: {Порядок(ПорядокЕды.ВЕС)}; по роду: {Порядок(ПорядокЕды.КАТЕГОРИЯ)}");

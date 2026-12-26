@@ -148,7 +148,14 @@ public static class Стиль
             return;
         var б = new БиркаUI(клавиша, (int)(кегль * 0.8f)) { Rotation = 0.05f };
         к.AddChild(б);
-        void Место() => б.Position = new Vector2(к.Size.X - кегль * 0.7f - б.Size.X, (к.Size.Y - б.Size.Y) / 2);
+        void Место()
+        {
+            // окно открыли снова, и бирка у кнопки уже другая — прежней места не ищут
+            if (GodotObject.IsInstanceValid(б))
+                б.Position = new Vector2(к.Size.X - кегль * 0.7f - б.Size.X, (к.Size.Y - б.Size.Y) / 2);
+            else
+                к.Resized -= Место;
+        }
         к.Resized += Место;
         Место();
     }
