@@ -120,6 +120,15 @@ public static partial class Проверки
                 плохо.Add("узел: " + беда);
         if (меню.Contains("арубк", StringComparison.Ordinal) || File.Exists(Path.Combine(Пути.Корень, "Дом.Годот", "Зарубки.cs")))
             плохо.Add("меню: зарубки под названием вернулись (автор: «какой-то символ, похоже на [»)");
+        // зал: ответы — тем же столбцом, что с соседом; «В другой раз?..» — только на слова «в другой раз» (№ 76)
+        string зал = Код("ЗалUI");
+        if (!зал.Contains("_выбор.Ответ(к, ", StringComparison.Ordinal) || !зал.Contains("        if (_выбор.Ввод(e))\n            return true;", StringComparison.Ordinal))
+            плохо.Add("зал: ответы глазу — не столбцом со стрелкой");
+        var слова_зала = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Пути.Данные, "зал.json")))!.AsObject();
+        foreach (var (сцена, шаги) in слова_зала)
+            if (шаги is System.Text.Json.Nodes.JsonArray ряд
+                && ряд.Any(ш => ш is System.Text.Json.Nodes.JsonObject о && (о["мысль"]?.ToString() ?? "").StartsWith("В другой раз", StringComparison.Ordinal)))
+                плохо.Add($"зал: «В другой раз?..» в «{сцена}» звучит и тому, кому глаз этого не говорил");
         // стёкла: ни телевизора синим, ни лестницы зелёным — у горящих окон цвет один
         string шейдер = Код("ФонМенюUI");
         if (System.Text.RegularExpressions.Regex.Matches(шейдер, @"\bglass = (mix\()?vec3\(").Count != 2)

@@ -15,7 +15,7 @@ public partial class ЗалUI : Control
 {
     private ColorRect _тьма = null!;
     private Label _глаз = null!, _мысль = null!, _жми = null!;
-    private VBoxContainer _выбор = null!;
+    private СтолбецОтветов _выбор = null!;
     private System.Action<int>? _выбрал;
     private float _тьма_цель, _тьма_скорость = 1f;
     private float _печать = -1f;
@@ -88,11 +88,12 @@ public partial class ЗалUI : Control
         _углей.AutowrapMode = TextServer.AutowrapMode.Off;
         _углей.AddThemeFontOverride("font", Стиль.Буквы);
         _углей.AddThemeConstantOverride("outline_size", 10);
-        _выбор = new VBoxContainer { Visible = false };
-        _выбор.AddThemeConstantOverride("separation", 8);
+        // ответы — там же и тем же видом, что в разговоре с соседом (26.12, № 2)
+        _выбор = new СтолбецОтветов { Visible = false };
+        _выбор.AddThemeConstantOverride("separation", 3);
         _выбор.SetAnchorsPreset(LayoutPreset.FullRect);
-        _выбор.AnchorLeft = 0.30f;
-        _выбор.AnchorRight = 0.70f;
+        _выбор.AnchorLeft = 0f;
+        _выбор.AnchorRight = 0.5f;
         // растёт от низа вверх: шесть вопросов к глазу за нижний край не уходят
         _выбор.AnchorTop = _выбор.AnchorBottom = 0.965f;
         _выбор.GrowVertical = GrowDirection.Begin;
@@ -307,16 +308,16 @@ public partial class ЗалUI : Control
             _выбор.RemoveChild(н);
             н.QueueFree();
         }
+        _выбор.Сначала();
         _выбрал = выбрал;
         if (что.Count > 4)
             Молчать();                      // длинный список встаёт на место строки
         for (int i = 0; i < что.Count; i++)
         {
             int номер = i;
-            var к = new Button { Text = $"{i + 1}.  {что[i]}", FocusMode = FocusModeEnum.None, Alignment = HorizontalAlignment.Left };
-            к.AddThemeFontSizeOverride("font_size", 20);
+            var к = new Button { Text = что[i] };
             к.Pressed += () => Выбрать(номер);
-            _выбор.AddChild(к);
+            _выбор.Ответ(к, $"{i + 1}", 20, Стиль.Слева(Size.X), Mathf.Max(360, Size.X * 0.34f), тихо: false);
         }
         _выбор.Visible = true;
     }
@@ -329,9 +330,11 @@ public partial class ЗалUI : Control
         _выбрал?.Invoke(номер);
     }
 
-    /// <summary>Цифра — ответ с этим номером. True — съели клавишу.</summary>
+    /// <summary>Клавиша — ответу: цифра с его номером, стрелки и E — выбранному. True — съели.</summary>
     public bool Цифра(InputEvent e)
     {
+        if (_выбор.Ввод(e))
+            return true;
         if (!Выбирает || e is not InputEventKey { Pressed: true, Echo: false } к)
             return false;
         int n = к.PhysicalKeycode is >= Key.Key1 and <= Key.Key9 ? (int)(к.PhysicalKeycode - Key.Key1)   // клавиша: номер ответа, как в окнах разговора
