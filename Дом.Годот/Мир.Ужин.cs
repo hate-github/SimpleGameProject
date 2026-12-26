@@ -3,7 +3,8 @@
 // «разложить» на разделочной доске — батон и банка тушёнки, на тарелке — пачка
 // доширака; после «заварить» доширак открыт (крышка отогнута, лапша), над ним пар —
 // с минуту, если заварили только что, — а на доске рядом с батоном бутерброд
-// с колбасой. С нового дня стол убран. Что на столе — по ходу сценария
+// с колбасой. Резали бутерброд — батон начат: видно срез, а ломоть под колбасой
+// тот же (26.12, F2 № 45; половина и ломоть — виды модели автора). С нового дня стол убран. Что на столе — по ходу сценария
 // (`Сценарий.Стол_по_ходу`); вещи — на самой посуде, её детьми: разберут стол
 // на дрова — упадут вместе с ней.
 
@@ -19,6 +20,30 @@ public partial class Мир
 
     /// <summary>Батон на доске — длина настоящего (30 см); модель магазина — 17 см (`ВИД_ТОВАРА`).</summary>
     public const float БАТОН_ДЛИНА = 0.30f, БАТОН_МОДЕЛЬ = 0.28f;
+
+    /// <summary>Сколько осталось от батона, с которого срезали ломоть на бутерброд.</summary>
+    public const float НАЧАТ = 0.8f;
+
+    /// <summary>
+    /// Вид батона автора (половина, ломоть), низом в нуле, вдоль X, в мере целого батона длиной
+    /// <paramref name="целый"/>; <paramref name="доля"/> — какой длины этот кусок от целого.
+    /// </summary>
+    private static Node3D Хлеб(string вариант, float целый, float доля)
+    {
+        const string ФАЙЛ = "res://модели/еда/Loaf.fbx";
+        var корень = new Node3D { Name = "хлеб" };
+        if (МоделиАвтора.Меш(ФАЙЛ, "full fresh") is not { } весь || МоделиАвтора.Меш(ФАЙЛ, вариант) is not { } м)
+            return корень;
+        bool по_x = весь.рамка.Size.X >= весь.рамка.Size.Y;
+        float к = целый / Mathf.Max(весь.рамка.Size.X, весь.рамка.Size.Y);
+        float вдоль = целый * доля / (по_x ? м.рамка.Size.X : м.рамка.Size.Y);
+        var ц = м.рамка.GetCenter();
+        // модель — Z вверх: положить, растянуть вдоль батона до своей доли, повернуть длинной стороной по X
+        var узел = new Node3D { Basis = new Basis(Vector3.Up, по_x ? 0f : Mathf.Pi / 2) * new Basis(Vector3.Right, -Mathf.Pi / 2) * Basis.FromScale(по_x ? new Vector3(вдоль, к, к) : new Vector3(к, вдоль, к)) };
+        узел.AddChild(new MeshInstance3D { Mesh = м.меш, Position = new Vector3(-ц.X, -ц.Y, -м.рамка.Position.Z) });
+        корень.AddChild(узел);
+        return корень;
+    }
 
     /// <summary>Пар над дошираком — столько секунд после того, как заварили.</summary>
     public const float ПАР_СЕКУНД = 70f;
@@ -63,12 +88,16 @@ public partial class Мир
         if (Посуда("cutting_board") is { } доска)
         {
             _на_доске = На_посуду(доска, "на_доске", 1f, out float длина, out float ширина);
-            // съедено: на доске горбушка, в тарелке — пустое корытце
+            // съедено: на доске начатый батон, в тарелке — пустое корытце
             // батон — настоящей длины, вдоль доски у её края (замечание автора 11.12:
             // модель магазина в 17 см на доске была «скорее пирожок, чем хлеб»);
             // банка и бутерброд — рядом, по другую сторону ширины
-            var батон = Модель_товара("батон");
-            батон.Scale = Vector3.One * (Mathf.Min(БАТОН_ДЛИНА, длина - 0.06f) / БАТОН_МОДЕЛЬ) * new Vector3(что == "съедено" ? 0.55f : 1f, 1f, 1f);
+            float д_батона = Mathf.Min(БАТОН_ДЛИНА, длина - 0.06f);
+            var батон = что == "покупки" ? Модель_товара("батон") : Хлеб("half fresh", д_батона, НАЧАТ);
+            if (что == "покупки")
+                батон.Scale = Vector3.One * (д_батона / БАТОН_МОДЕЛЬ);
+            else
+                батон.RotationDegrees = new Vector3(0, 180, 0);          // срезом к стулу
             батон.Position = new Vector3(0, 0, -ширина * 0.2f);
             _на_доске.AddChild(батон);
             if (что == "ужин")
@@ -161,31 +190,23 @@ public partial class Мир
         return д;
     }
 
+    private const float ЛОМОТЬ = 0.014f;      // толщина ломтя
+
     /// <summary>Бутерброд: ломоть хлеба и три кружка колбасы.</summary>
     private static Node3D Бутерброд()
     {
         var б = new Node3D { Name = "бутерброд" };
-        // корка — тёмный ломоть, мякиш — светлый поверх, чуть меньше: на светлой доске
-        // одним цветом ломоть с ней сливался (проба ночи 11.12)
-        б.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.097f, 0.012f, 0.077f) },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#a8692e"), Roughness = 0.9f },
-            Position = new Vector3(0, 0.006f, 0),
-        });
-        б.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.087f, 0.004f, 0.067f) },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#f3ead6"), Roughness = 0.95f },
-            Position = new Vector3(0, 0.0125f, 0),
-        });
+        // ломоть того же батона (вид модели автора «slice»), плашмя: срезом вверх, шириной по X
+        var ломоть = Хлеб("slice fresh", БАТОН_ДЛИНА, ЛОМОТЬ / БАТОН_ДЛИНА);
+        ломоть.Transform = new Transform3D(new Basis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)), new Vector3(0, ЛОМОТЬ / 2, -0.026f));
+        б.AddChild(ломоть);
         var колбаса = new StandardMaterial3D { AlbedoColor = new Color("#b8655a"), Roughness = 0.6f };
         for (int i = 0; i < 3; i++)
             б.AddChild(new MeshInstance3D
             {
                 Mesh = new CylinderMesh { TopRadius = 0.021f, BottomRadius = 0.021f, Height = 0.004f, RadialSegments = 12 },
                 MaterialOverride = колбаса,
-                Position = new Vector3(-0.026f + 0.026f * i, 0.016f, i % 2 == 0 ? 0.012f : -0.012f),
+                Position = new Vector3(-0.034f + 0.034f * i, ЛОМОТЬ + 0.002f + 0.0012f * i, i % 2 == 0 ? 0.004f : -0.004f),
             });
         return б;
     }
