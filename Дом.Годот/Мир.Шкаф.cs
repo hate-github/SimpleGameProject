@@ -123,6 +123,16 @@ public partial class Мир
         Шкаф_показать();
     }
 
+    /// <summary>Куда отступить от шкафа, чтобы дверцы не прошли сквозь стоящего у него, — или null.</summary>
+    public Vector3? От_шкафа(Vector3 герой)
+    {
+        if (_шкаф is null || !IsInstanceValid(_шкаф))
+            return null;
+        var м = _шкаф.GlobalTransform.AffineInverse() * герой;
+        return Mathf.Abs(м.Y) < 1.5f && ШкафСОдеждой.Отойти(м.X, м.Z) is { } т
+            ? (_шкаф.GlobalTransform * new Vector3(т.вперёд, м.Y, т.вбок)) with { Y = герой.Y } : null;
+    }
+
     /// <summary>Каждый кадр, пока открыт: держать ли дверцы и твёрдые ли они сейчас
     /// (ведомому сценой — нет: он идёт по своему пути, а не мимо дверец).</summary>
     public void Шкаф_кадр(Vector3 герой, Vector3 взгляд, double delta, bool ведут = false)

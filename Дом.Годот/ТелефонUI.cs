@@ -420,6 +420,7 @@ public partial class ТелефонUI : PanelContainer
 
     /// <summary>Ответить маме (ключ из `Мама.ОТВЕТЫ`) — решает корневой узел.</summary>
     public System.Action<string>? Ответить_маме { get; set; }
+    public System.Action? Отправить { get; set; }
 
     /// <summary>«Позвонить маме» — решает и говорит корневой узел.</summary>
     public System.Action? Позвонить { get; set; }

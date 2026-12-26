@@ -455,13 +455,16 @@ public partial class Сосед3D : StaticBody3D
 
     /// <summary>Кадр узла: ведут ли героя, кого держит сценарий
     /// (<paramref name="держит"/> — id), где герой и его глаза.</summary>
-    internal static void Спрятать_кадр(bool ведут, string? держит, Vector3 герой, Camera3D? глаза, double delta)
+    internal static void Спрятать_кадр(bool ведут, string? держит, Vector3 герой, Camera3D? глаза, double delta,
+                                       System.Func<Vector3, Vector3, bool>? видно_из = null)
     {
         _спрятаны_ждут = ведут ? 0 : _спрятаны_ждут + delta;
         _ведут_сейчас = ведут;
         _держит_сейчас = держит;
         foreach (var ф in _все)
-            if (IsInstanceValid(ф) && ПутьВедомого.Спрятать(ведут, string.Equals(ф.id, держит, StringComparison.Ordinal)))
+            if (ведут && IsInstanceValid(ф) && !_спрятаны.ContainsKey(ф)
+                && ПутьВедомого.Спрятать(ведут, string.Equals(ф.id, держит, StringComparison.Ordinal),
+                                         На_глазах(ф, глаза, видно_из), До_пути(ф._где, герой)))
                 Спрятать_одну(ф);
         if (_спрятаны.Count == 0)
             return;
@@ -480,6 +483,27 @@ public partial class Сосед3D : StaticBody3D
             ф.ProcessMode = было.ход;
             _спрятаны.Remove(ф);
         }
+    }
+
+    /// <summary>Видит ли её герой: в кадре, показана и ничем не заслонена.</summary>
+    private static bool На_глазах(Сосед3D ф, Camera3D? глаза, System.Func<Vector3, Vector3, bool>? видно_из)
+        => ф.Visible && видно_из is not null && глаза is not null && IsInstanceValid(глаза)
+           && глаза.IsPositionInFrustum(ф._где + Vector3.Up) && видно_из(глаза.GlobalPosition, ф._где + new Vector3(0, 1.3f, 0));
+
+    /// <summary>Сколько по полу от <paramref name="я"/> до пути ведомого — весь остаток, на той же высоте.</summary>
+    private static float До_пути(Vector3 я, Vector3 герой)
+    {
+        if (Путь_ведомого is not { } п)
+            return 0f;
+        float ближе = float.MaxValue;
+        var а = герой;
+        for (int i = Точка_ведомого; i < п.Length; а = п[i], i++)
+        {
+            var т = Geometry3D.GetClosestPointToSegment(я, а, п[i]);
+            if (Mathf.Abs(т.Y - я.Y) < 1.0f)
+                ближе = Mathf.Min(ближе, Гор(я - т));
+        }
+        return ближе;
     }
 
     /// <summary>Спрятать одну фигуру, запомнив, какой она была (второй раз — нет).</summary>

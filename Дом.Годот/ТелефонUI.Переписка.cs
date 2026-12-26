@@ -98,6 +98,34 @@ public partial class ТелефонUI
         позвонить.Pressed += () => Позвонить?.Invoke();
         _беседа_низ.AddChild(позвонить);
 
+        // письмо, набранное сценарием: строка с текстом и «отправить» — под письмами
+        _набрано_ряд = new HBoxContainer { Name = "набрано", Visible = false };
+        _набрано_ряд.AddThemeConstantOverride("separation", 4);
+        var поле = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        поле.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color("#1c1a17"),
+            CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10,
+            CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10,
+            ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 6, ContentMarginBottom = 6,
+        });
+        _набрано_слова = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _набрано_слова.AddThemeFontSizeOverride("font_size", 13);
+        _набрано_слова.AddThemeColorOverride("font_color", new Color("#ece6d6"));
+        поле.AddChild(_набрано_слова);
+        _набрано_ряд.AddChild(поле);
+        var отправить = new Button
+        {
+            Name = "отправить",
+            Text = "отправить",
+            FocusMode = Control.FocusModeEnum.None,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkEnd,
+        };
+        отправить.AddThemeFontSizeOverride("font_size", 13);
+        отправить.Pressed += () => Отправить?.Invoke();
+        _набрано_ряд.AddChild(отправить);
+        _беседа.AddChild(_набрано_ряд);
+
         // ушёл со страницы — чат закрыт: вернулся — список
         _вкладки.TabChanged += _ =>
         {
@@ -167,6 +195,27 @@ public partial class ТелефонUI
         Домой();
     }
 
+    private HBoxContainer _набрано_ряд = null!;
+    private Label _набрано_слова = null!;
+    private (string кому, string текст)? _набрано;
+
+    /// <summary>Письмо, набранное сценарием (кому и что) — или null: нет его.</summary>
+    public void Набрано((string кому, string текст)? письмо)
+    {
+        if (_набрано == письмо)
+            return;
+        _набрано = письмо;
+        Набрано_показать();
+    }
+
+    private void Набрано_показать()
+    {
+        bool тут = _набрано is { } н && _чат_открыт == Переписка.Ключ(н.кому);
+        _набрано_ряд.Visible = тут;
+        if (тут)
+            _набрано_слова.Text = _набрано!.Value.текст;
+    }
+
     /// <summary>Открыть чат самому (шаг сценария «телефон»).</summary>
     public void Открыть_чат(string к)
     {
@@ -180,6 +229,7 @@ public partial class ТелефонUI
         _чаты_прокрутка.Visible = false;
         _беседа.Visible = true;
         _беседа_низ.Visible = к == Переписка.МАМА;
+        Набрано_показать();
         Беседу_нарисовать(к);
         Сообщения_метка();                      // открыл — прочитано
         Чаты_нарисовать();
