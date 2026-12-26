@@ -38,11 +38,8 @@ public partial class ДомУзел
     private double _раскачка_после;          // сколько секунд идёт падение (возврат)
     private float _раскачка_от;              // крен, с которого падает (возвращается)
     private bool _раскачка_ударился;
-    private double _раскачка_слово;          // сколько ещё висит «сбил» / «рано»
-    private string _раскачка_слово_текст = "";
     private Control? _раскачка_ui;
-    private ColorRect? _раскачка_метка;
-    private Label? _раскачка_влево, _раскачка_вправо, _раскачка_подсказка, _раскачка_время;
+    private БиркаUI? _раскачка_влево, _раскачка_вправо;
     private const double ПАДАЕТ_СЕКУНД = 0.55;   // со стулом набок — до удара
     private const double ВОЗВРАТ_СЕКУНД = 0.9;   // не упал — стул встаёт на ножки
     private const double ПОСЛЕ_УДАРА = 0.9;      // полежать, прежде чем он заговорит
@@ -232,7 +229,6 @@ public partial class ДомУзел
             _раскачка_шаг = ш;
             _раскачка_итог = null;
             _раскачка_ударился = false;
-            _раскачка_слово = 0;
             _логово_вещь = null;
             _логово_на_него = true;
             if (_настройки.пропуск_сценок)
@@ -300,13 +296,8 @@ public partial class ДомУзел
             case Раскачка.Такт.В_такт:
                 Звуки.Сыграть(this, "мебель", -17f);
                 break;
-            case Раскачка.Такт.Сбил:
-                _раскачка_слово = 0.8;
-                _раскачка_слово_текст = "против хода — сбил";
-                break;
-            case Раскачка.Такт.Лишний:
-                _раскачка_слово = 0.6;
-                _раскачка_слово_текст = "рано — дождись обратного хода";
+            case Раскачка.Такт.Сбил:            // стул встал поперёк хода: глухо, и качка вполовину
+                Звуки.Сыграть(this, "удар", -20f);
                 break;
         }
     }
@@ -327,10 +318,7 @@ public partial class ДомУзел
         if (_раскачка is { } р)
         {
             if (_герой.Свободен)
-            {
                 р.Кадр(delta);
-                _раскачка_слово -= delta;
-            }
             float крен = -(float)р.угол;            // угол — плюс вправо; крен героя — плюс влево
             _герой.Крен = крен;
             _мир.Логово_стул_наклон(крен);
@@ -378,77 +366,32 @@ public partial class ДомУзел
                 _раскачка_ui.Visible = false;
             return;
         }
-        if (_раскачка_ui is null)
-        {
-            const float Ш = 560f, В = 156f;
-            _раскачка_ui = new Control { Size = new Vector2(Ш, В), MouseFilter = Control.MouseFilterEnum.Ignore };
-            _раскачка_ui.AddChild(new ColorRect { Color = new Color(0, 0, 0, 0.62f), Size = new Vector2(Ш, В),
-                                                  MouseFilter = Control.MouseFilterEnum.Ignore });
-            Label Строка(string текст, float y, int кегль, Color цвет)
-            {
-                var л = new Label
-                {
-                    Text = текст,
-                    Position = new Vector2(0, y),
-                    Size = new Vector2(Ш, кегль + 8),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    MouseFilter = Control.MouseFilterEnum.Ignore,
-                };
-                л.AddThemeFontSizeOverride("font_size", кегль);
-                л.AddThemeColorOverride("font_color", цвет);
-                _раскачка_ui!.AddChild(л);
-                return л;
-            }
-            Строка("РАСКАЧАТЬ СТУЛ", 8, 22, new Color("#e8dcc4"));
-            Строка("толкай туда, куда стул качнулся, — посередине хода; против хода — сбиваешь", 38, 15,
-                   new Color("#b8ad98"));
-            // шкала: середина — стоит, края — падает
-            const float x0 = 60f, ширина = Ш - 120f, y = 76f;
-            _раскачка_ui.AddChild(new ColorRect { Color = new Color("#3a342c"), Position = new Vector2(x0, y),
-                                                  Size = new Vector2(ширина, 12), MouseFilter = Control.MouseFilterEnum.Ignore });
-            foreach (float край in new[] { x0, x0 + ширина - 26f })
-                _раскачка_ui.AddChild(new ColorRect { Color = new Color("#8a3a2a"), Position = new Vector2(край, y),
-                                                      Size = new Vector2(26, 12), MouseFilter = Control.MouseFilterEnum.Ignore });
-            _раскачка_ui.AddChild(new ColorRect { Color = new Color("#9a917f"), Position = new Vector2(x0 + ширина / 2 - 1, y - 4),
-                                                  Size = new Vector2(2, 20), MouseFilter = Control.MouseFilterEnum.Ignore });
-            _раскачка_метка = new ColorRect { Color = new Color("#f0e2b0"), Size = new Vector2(10, 26),
-                                              MouseFilter = Control.MouseFilterEnum.Ignore };
-            _раскачка_ui.AddChild(_раскачка_метка);
-            _раскачка_влево = new Label { Position = new Vector2(8, y - 8), MouseFilter = Control.MouseFilterEnum.Ignore };
-            _раскачка_влево.AddThemeFontSizeOverride("font_size", 20);
-            _раскачка_ui.AddChild(_раскачка_влево);
-            _раскачка_вправо = new Label { Position = new Vector2(Ш - 52, y - 8), MouseFilter = Control.MouseFilterEnum.Ignore };
-            _раскачка_вправо.AddThemeFontSizeOverride("font_size", 20);
-            _раскачка_ui.AddChild(_раскачка_вправо);
-            _раскачка_подсказка = Строка("", 100, 18, new Color("#f0e2b0"));
-            _раскачка_время = Строка("", 126, 14, new Color("#9a917f"));
-            _панели.AddChild(_раскачка_ui);
-        }
-        _раскачка_ui.Visible = true;
-        _раскачка_ui.MoveToFront();
+        // заново каждый раз: клавиши между жизнями могли переназначить
+        _раскачка_ui?.QueueFree();
+        _раскачка_ui = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _раскачка_ui.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _раскачка_ui.AddChild(_раскачка_влево = new БиркаUI(Управление.Имя(Клавиши.ВЛЕВО), 34) { Rotation = -0.06f });
+        _раскачка_ui.AddChild(_раскачка_вправо = new БиркаUI(Управление.Имя(Клавиши.ВПРАВО), 34) { Rotation = 0.06f });
+        _панели.AddChild(_раскачка_ui);
     }
 
+    /// <summary>Ни слов, ни шкалы, ни счёта секунд (слово автора о мини-играх): качку видно
+    /// по самой комнате, а на экране — две клавиши по сторонам. Горит та, куда стул идёт
+    /// и куда толчок сейчас в такт; стоит — горят обе.</summary>
     private void Раскачка_ui_кадр(Раскачка р)
     {
-        if (_раскачка_ui is null || _раскачка_метка is null)
+        if (_раскачка_ui is null || _раскачка_влево is null || _раскачка_вправо is null)
             return;
-        _раскачка_ui.Position = new Vector2(_панели.Size.X / 2 - _раскачка_ui.Size.X / 2, _панели.Size.Y - _раскачка_ui.Size.Y - 120);
-        const float x0 = 60f, y = 76f;
-        float ширина = _раскачка_ui.Size.X - 120f;
-        float доля = (float)System.Math.Clamp(р.угол / Раскачка.ПАДАЕТ, -1.0, 1.0);
-        _раскачка_метка.Position = new Vector2(x0 + ширина / 2 + доля * (ширина / 2) - 5, y - 7);
-        // подсказка «сейчас» — подсвечивает клавишу той стороны, куда стул идёт
         int сейчас = р.сейчас;
-        var тихо = new Color("#7a7262");
-        var ярко = new Color("#ffe08a");
-        _раскачка_влево!.Text = Управление.В_скобках(Клавиши.ВЛЕВО);
-        _раскачка_вправо!.Text = Управление.В_скобках(Клавиши.ВПРАВО);
-        _раскачка_влево.AddThemeColorOverride("font_color", сейчас < 0 ? ярко : тихо);
-        _раскачка_вправо.AddThemeColorOverride("font_color", сейчас > 0 ? ярко : тихо);
-        _раскачка_подсказка!.Text = _раскачка_слово > 0 ? _раскачка_слово_текст
-            : р.стоит ? $"толкни — {Управление.В_скобках(Клавиши.ВЛЕВО)} или {Управление.В_скобках(Клавиши.ВПРАВО)}"
-            : сейчас != 0 ? "сейчас!" : "";
-        _раскачка_время!.Text = $"он рядом через {System.Math.Max(0, Раскачка.СРОК - р.прошло):0} с";
+        void Бирка(БиркаUI б, float доля, bool горит)
+        {
+            б.PivotOffset = б.Size / 2;
+            б.Position = new Vector2(_панели.Size.X * доля, _панели.Size.Y * 0.72f) - б.Size / 2;
+            б.Scale = Vector2.One * (горит ? 1.3f : 1f);
+            б.Modulate = new Color(1, 1, 1, горит ? 1f : 0.4f);
+        }
+        Бирка(_раскачка_влево, 0.3f, р.стоит || сейчас < 0);
+        Бирка(_раскачка_вправо, 0.7f, р.стоит || сейчас > 0);
     }
 
     // ---- выстрел ----

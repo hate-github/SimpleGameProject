@@ -92,8 +92,11 @@ public static partial class Проверки
         }
         string итог = Метод(дом, "    private void Итог("), ждать = Метод(дом, "    private void Ждать_дом()");
         if (!итог.Contains("_разбор_потом = () => Показать_лист(Монолог);\n            Дальше();", StringComparison.Ordinal)
-            || !итог.Contains("if (потом is null && !_петля.оборвалась && Жизней == 0)", StringComparison.Ordinal))
-            плохо.Add("конец жизни: листок встаёт раньше острова");
+            || !итог.Contains("if (потом is null && конец is not null && Сюжет.ДОЖИЛ.Contains(конец) && !_петля.оборвалась && Жизней == 0)", StringComparison.Ordinal)
+            || !итог.Contains("            return;\n        }\n        Показать_лист(потом ?? Дальше);", StringComparison.Ordinal))
+            плохо.Add("конец жизни: умершему листок — не до острова (или дожившему — раньше зала)");
+        if (!итог.Contains("На_день(лист.день), float.PositiveInfinity)", StringComparison.Ordinal))
+            плохо.Add("конец жизни: листок дня смерти отрывается, будто за ним есть завтра");
         if (!итог.Contains("ЛистЖизни.Собрать(", StringComparison.Ordinal))
             плохо.Add("конец жизни: что на листке, узел решает сам");
         if (ждать.Contains(".Ждать(", StringComparison.Ordinal) || !ждать.Contains("_переход.Темнота();", StringComparison.Ordinal)

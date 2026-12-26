@@ -732,7 +732,12 @@ public static partial class Проверки
             ("упал — «удача», срок вышел — «неудача»; крен — угол с обратным знаком; на паузе стул стоит",
                 кадр.Contains("            if (р.упал)\n                Раскачка_доиграла(\"удача\", крен);\n            else if (р.вышло_время)\n                Раскачка_доиграла(\"неудача\", крен);", StringComparison.Ordinal)
                 && кадр.Contains("            float крен = -(float)р.угол;", StringComparison.Ordinal)
-                && кадр.Contains("            if (_герой.Свободен)\n            {\n                р.Кадр(delta);", StringComparison.Ordinal)),
+                && кадр.Contains("            if (_герой.Свободен)\n                р.Кадр(delta);", StringComparison.Ordinal)),
+            ("у стула — ни слов, ни шкалы, ни счёта секунд: две клавиши по сторонам",
+                !узел_л.Contains("РАСКАЧАТЬ", StringComparison.Ordinal) && !узел_л.Contains("он рядом через", StringComparison.Ordinal)
+                && !узел_л.Contains("дождись обратного", StringComparison.Ordinal)
+                && узел_л.Contains("        Бирка(_раскачка_влево, 0.3f, р.стоит || сейчас < 0);", StringComparison.Ordinal)
+                && узел_л.Contains("        Бирка(_раскачка_вправо, 0.7f, р.стоит || сейчас > 0);", StringComparison.Ordinal)),
             ("клавиши хода качают стул: влево — минус, вправо — плюс",
                 ввод.Contains("        int куда = Управление.Нажато(e, Клавиши.ВЛЕВО) ? -1 : Управление.Нажато(e, Клавиши.ВПРАВО) ? 1 : 0;", StringComparison.Ordinal)
                 && ввод.Contains("            if (_раскачка is { } р && _герой.Свободен)\n                Толчок(р, куда);", StringComparison.Ordinal)),

@@ -505,7 +505,7 @@ public static partial class Проверки
                 && Тело20(мир, "    public void Подойти_со_спины(").Contains("            ф.Дойти = false;\n            ф.Встать(где", StringComparison.Ordinal)),
             ("посреди сцены сосед говорит своё «на ходу» или «разрешите пройти»",
                 Код("Дом.Годот", "ДомУзел.Живое.cs").Contains("|| _окно.открыт || !_герой.Свободен || Сценарий_держит)", StringComparison.Ordinal)
-                && Код("Дом.Годот", "ДомУзел.Живое.cs").Contains("    private void Просит_пройти(string id)\n    {\n        if (Сценарий_держит)\n            return;", StringComparison.Ordinal)),
+                && Код("Дом.Годот", "ДомУзел.Живое.cs").Contains("    private void Просит_пройти(string id)\n    {\n        if (Сценарий_держит || _в_логове)\n            return;", StringComparison.Ordinal)),
             ("дверь соседа распахивается со звуком — кроме своей, на пороге, забитой, заколоченной и когда заденет героя",
                 открыть.Contains("кв == _своя || _порог?.дверь.квартира == кв", StringComparison.Ordinal)
                 && открыть.Contains("у.доски.Visible", StringComparison.Ordinal)

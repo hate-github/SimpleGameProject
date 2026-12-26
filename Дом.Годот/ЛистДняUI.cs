@@ -32,8 +32,8 @@ public partial class ЛистДняUI : Control
     public ЛистДняUI() : this("", new ЛистДня(1, System.Array.Empty<НаПолке>(), null, 0, System.Array.Empty<string>(),
         System.Array.Empty<(string, bool)>()), Календарь.На_день(1), Календарь.На_день(2)) { }
 
-    /// <summary><paramref name="оторвать"/> — через сколько секунд отходит верхний листок:
-    /// день смерти держится дольше, его надо успеть прочесть.</summary>
+    /// <summary><paramref name="оторвать"/> — через сколько секунд отходит верхний листок;
+    /// бесконечность — не отходит: день смерти последний.</summary>
     public ЛистДняUI(string заголовок, ЛистДня л, Листок вчера, Листок сегодня, float оторвать = 0.75f)
     {
         ОТОРВАТЬ = оторвать;
@@ -47,7 +47,7 @@ public partial class ЛистДняUI : Control
 
     public override void _Process(double delta)
     {
-        if (_t > 4f + ОТОРВАТЬ)
+        if (_t > 4f + (float.IsFinite(ОТОРВАТЬ) ? ОТОРВАТЬ : 0f))
             return;
         _t += (float)delta;
         if (!_порвал && _t > ОТОРВАТЬ)
