@@ -431,6 +431,7 @@ public sealed partial class Осада
         bool насмерть = Б(h, "насмерть", он.id) < Насмерть(я, они, убил, _ручки!);
         Кончить();
         var добыча = Вынесли_всё(h, я, они);
+        (вынесли_день, вынесли_кв) = (h.day, h.where(я).apt);
         Конфликт._house_learns(h, я, они);
         foreach (var p in они)
         {
@@ -461,6 +462,10 @@ public sealed partial class Осада
 
     /// <summary>Очнулся на полу после налёта — экран показывает это один раз и снимает.</summary>
     public bool очнулся { get; set; }
+
+    /// <summary>В какой день и из какой квартиры вынесли всё; null — не выносили. Как это видно — `Экран.Обнесли`.</summary>
+    public int? вынесли_день { get; private set; }
+    public int вынесли_кв { get; private set; }
 
     /// <summary>Вынесли всё: шкаф, тару, оружие, инструмент. Что в кармане — при нём и осталось.</summary>
     private static Словарь<string, double> Вынесли_всё(House h, NPC я, IReadOnlyList<NPC> они)
@@ -514,6 +519,8 @@ public sealed partial class Осада
         {
             ["раз"] = _раз, ["ломились"] = new JsonArray(_ломились.Select(x => (JsonNode?)x).ToArray()), ["дверь"] = дверь_выломана, ["очнулся"] = очнулся, ["брошен"] = дом_брошен, ["потеряли"] = потеряли,
         };
+        if (вынесли_день is int день)
+            (о["вынесли_день"], о["вынесли_кв"]) = (день, вынесли_кв);
         Караул_сложить(о);
         return о;
     }
@@ -529,6 +536,8 @@ public sealed partial class Осада
             _ломились.Add(x!.GetValue<int>());
         дверь_выломана = о?["дверь"]?.GetValue<bool>() ?? false;
         очнулся = о?["очнулся"]?.GetValue<bool>() ?? false;
+        вынесли_день = о?["вынесли_день"]?.GetValue<int>();
+        вынесли_кв = о?["вынесли_кв"]?.GetValue<int>() ?? 0;
         дом_брошен = о?["брошен"]?.GetValue<bool>() ?? false;
         Караул_разложить(о);
         потеряли = о?["потеряли"]?.GetValue<int>() ?? 0;

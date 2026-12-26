@@ -16,7 +16,7 @@ public partial class Мир
 
     /// <summary>Ноутбук своей квартиры — или null (стола нет, стол разобран).</summary>
     public Ноутбук? Ноутбук_героя
-        => _ноутбук is { } н && IsInstanceValid(н) && _на_дрова.TryGetValue("стол", out var с) && с.опора.Visible ? н : null;
+        => _ноутбук is { } н && IsInstanceValid(н) && н.Visible && _на_дрова.TryGetValue("стол", out var с) && с.опора.Visible ? н : null;
 
     /// <summary>Область стола (для дела: шкала и звук — у него).</summary>
     public Предмет? Стол => _на_дрова.TryGetValue("стол", out var с) && с.опора.Visible ? с.п : null;

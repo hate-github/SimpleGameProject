@@ -75,12 +75,12 @@ public partial class Мир
         bool видно = Шкаф_открыт || _шкаф_ход is { } т && т.IsValid();
         foreach (var н in _шкаф_нутро)
             if (IsInstanceValid(н))
-                н.Visible = видно;
+                н.Visible = видно && !(_шкаф_настежь && ШкафСОдеждой.ОДЕЖДА.Contains(н.Name.ToString()));
         foreach (var (узел, (висит, лежит)) in _шкаф_сменное)
         {
             bool есть = _шкаф_висит.Contains(узел);
             if (висит is not null && IsInstanceValid(висит))
-                висит.Visible = видно && есть;
+                висит.Visible = видно && есть && !_шкаф_настежь;
             if (лежит is not null && IsInstanceValid(лежит))
                 лежит.Visible = есть;
         }
@@ -101,6 +101,9 @@ public partial class Мир
         if (_шкаф is null || !IsInstanceValid(_шкаф) || Шкаф_открыт == открыть)
             return;
         Шкаф_открыт = открыть;
+        _шкаф_настежь = false;                           // закрыл сам — одежда с пола уже внутри (`Мир.Обнесли.cs`)
+        if (_шкаф_куча is { } к && IsInstanceValid(к) && _шкаф.Visible)
+            к.Visible = false;
         _шкаф_отвернулся = 0;
         _шкаф_ход?.Kill();
         _шкаф_ход = null;
@@ -124,7 +127,7 @@ public partial class Мир
     /// (ведомому сценой — нет: он идёт по своему пути, а не мимо дверец).</summary>
     public void Шкаф_кадр(Vector3 герой, Vector3 взгляд, double delta, bool ведут = false)
     {
-        if (!Шкаф_открыт || _шкаф is null || !IsInstanceValid(_шкаф))
+        if (!Шкаф_открыт || _шкаф_настежь || _шкаф is null || !IsInstanceValid(_шкаф))
             return;
         // оси шкафа: вперёд — к дверцам (+X опоры), вбок — +Z
         var м = _шкаф.GlobalTransform.AffineInverse() * герой;

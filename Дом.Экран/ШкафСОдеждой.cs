@@ -24,6 +24,9 @@ public static class ШкафСОдеждой
     /// <summary>Нутро: за закрытыми дверцами его не рисуют.</summary>
     public static readonly string[] НУТРО = { "Inside", "Hangers", "Shirt", "Sweater", "Hat" };
 
+    /// <summary>Что из нутра — одежда: после налёта она на полу, а не на плечиках.</summary>
+    public static readonly string[] ОДЕЖДА = { "Shirt", "Sweater", "Hat" };
+
     /// <summary>Дверцы — нулём в петле; куда открывается каждая (знак поворота вокруг вертикали).</summary>
     public static readonly (string узел, int знак)[] ДВЕРЦЫ = { ("DoorA", -1), ("DoorB", 1) };
 

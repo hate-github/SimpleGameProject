@@ -177,7 +177,11 @@ public partial class Мир
         if (к.огонь is not null)
             к.огонь.Visible = топится;
         foreach (var с in к.стёкла)
+        {
+            // ночью иней сам темнеет: белый прямоугольник в тёмной стене — это день
             с.EmissionEnergyMultiplier = 0.04f + 0.6f * (float)день;
+            с.AlbedoColor = new Color("#2c3542").Lerp(new Color("#c9d6de"), (float)день);
+        }
         if (GetNodeOrNull<OmniLight3D>("день_" + вид) is { } свет)
             свет.LightEnergy = 0.6f * (float)день;
     }
