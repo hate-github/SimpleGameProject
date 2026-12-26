@@ -41,7 +41,7 @@ public partial class Мир
             return есть;
         var м = new ShaderMaterial { Shader = _крошка ??= new Shader { Code = КРОШКА } };
         м.SetShaderParameter("ink", new Color(цвет));
-        м.SetShaderParameter("holes", чем switch { Писано.МЕЛ => 0.36f, Писано.КРАСКА => 0.24f, Писано.МАРКЕР => 0.12f, _ => 0f });
+        м.SetShaderParameter("holes", чем switch { Писано.МЕЛ => 0.36f, Писано.КРАСКА => 0.24f, _ => 0f });
         return _чернила[(чем, цвет)] = м;
     }
 
