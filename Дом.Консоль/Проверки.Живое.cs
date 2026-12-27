@@ -199,12 +199,18 @@ public static partial class Проверки
             var игорь = h.people["игорь"];
             игорь.alive = false;
             игорь.died_day = h.day;
-            var о_смерти = Enumerable.Range(0, 10).Select(р => б.Мимоходом(h, я, нина, Где.НаПлощадке, нина.apt, 14, з, 5, р))
-                                     .OfType<string>().ToList();
+            // не узнала — о нём молчит; узнала — говорит
+            List<string> О_смерти() => Enumerable.Range(0, 10).Select(р => б.Мимоходом(h, я, нина, Где.НаПлощадке, нина.apt, 14, з, 5, р))
+                                                 .OfType<string>().ToList();
+            if (О_смерти().FirstOrDefault(р => р.Contains(игорь.@short, StringComparison.Ordinal)) is { } откуда)
+                плохо.Add($"Нина не знает, что Игорь умер, — а говорит: «{откуда}»");
+            нина.знает_о_смерти.Add(игорь.id);
+            var о_смерти = О_смерти();
             if (!о_смерти.Any(р => р.Contains(игорь.@short, StringComparison.Ordinal)))
                 плохо.Add($"Игорь умер сегодня — а Нина за десять встреч о нём ни слова: {string.Join(" / ", о_смерти)}");
             игорь.alive = true;
             игорь.died_day = null;
+            нина.знает_о_смерти.Remove(игорь.id);
             // ноша на виду: свой спросит, чужой покосится
             я.ноша = new Ноша();
             var в_сумке = Словари.Числа();
