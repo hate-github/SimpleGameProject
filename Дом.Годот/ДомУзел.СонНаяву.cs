@@ -72,6 +72,7 @@ public partial class ДомУзел
                          .OrderBy(п => п.DistanceTo(где)).FirstOrDefault(где);
         _солнце_лёг = матрас with { Y = _солнце_встанет.Y + ПОСТЕЛЬ_ВЫШЕ };
         _герой.Velocity = Vector3.Zero;
+        _герой.Сквозь_мебель = true;
         _герой.Лечь();
         _герой.GlobalPosition = _солнце_лёг;
         _герой.Скован = true;
@@ -123,6 +124,7 @@ public partial class ДомУзел
         _герой.Глядеть_на = null;
         _герой.Глядеть_предел = 0f;
         _герой.Встать();
+        _герой.Сквозь_мебель = false;
         _герой.руки.Visible = true;
         if (_партия is not null)
         {

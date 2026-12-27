@@ -492,7 +492,7 @@ public static partial class Проверки
                 && герой.Contains("\tprivate float Доля_взгляда => Глядеть_доля > 0f ? Глядеть_доля : Поворот.ДОЛЯ;", StringComparison.Ordinal)
                 && навести.Contains("рыск = Mathf.Clamp(рыск, -Глядеть_предел * delta, Глядеть_предел * delta);", StringComparison.Ordinal)
                 && навести.Contains("кивок = Mathf.Clamp(кивок, -Глядеть_предел * delta, Глядеть_предел * delta);", StringComparison.Ordinal)
-                && герой.Contains("\t\telse if (Глядеть_на is { } цель && Скован)\n\t\t\tНавести(цель, (float)delta);", StringComparison.Ordinal)
+                && герой.Contains("\t\telse if (Глядеть_на is { } цель && Скован && _ведут is null)\n\t\t\tНавести(цель, (float)delta);", StringComparison.Ordinal)
                 && Тело20(герой, "\tpublic float Угол_до(").Contains("return Mathf.Max(Mathf.Abs(рыск), Mathf.Abs(наклон));", StringComparison.Ordinal)),
             ("мир знает, кто дошёл со спины — или почти на месте рядом с героем",
                 Тело20(мир, "    public bool Дошёл_со_спины(string id)").Contains("=> _дошли.Contains(id)\n           || _со_спины.TryGetValue(id, out var место)", StringComparison.Ordinal)

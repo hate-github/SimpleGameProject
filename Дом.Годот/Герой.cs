@@ -407,6 +407,22 @@ public partial class Герой : CharacterBody3D
 			_глаза.Rotation = new Vector3(1.2f, 0, 0);
 	}
 
+	private bool _сквозь_мебель;
+
+	/// <summary>Мебель тело не держит — для сцены, где героя ведёт она сама: сон ставил его
+	/// встающим с матраса, а матрас выталкивал назад, и взгляд бился между двух мест (№ 38).</summary>
+	public bool Сквозь_мебель
+	{
+		set
+		{
+			_сквозь_мебель = value;
+			if (value)
+				CollisionMask &= ~Хранилище.СЛОЙ_МЕБЕЛИ;
+			else
+				CollisionMask |= Хранилище.СЛОЙ_МЕБЕЛИ;
+		}
+	}
+
 	/// <summary>Встать (шаг, бег, или узел — пролог, новая жизнь): туда, откуда сел,
 	/// если с тех пор не переносили.</summary>
 	public void Встать()
@@ -424,7 +440,8 @@ public partial class Герой : CharacterBody3D
 		if (_сиденье is not null && IsInstanceValid(_сиденье))
 			_луч.RemoveException(_сиденье);
 		_сиденье = null;
-		CollisionMask |= Хранилище.СЛОЙ_МЕБЕЛИ;
+		if (!_сквозь_мебель)
+			CollisionMask |= Хранилище.СЛОЙ_МЕБЕЛИ;
 		if (_встать_на is { } где && на_месте)
 			GlobalPosition = new Vector3(где.X, GlobalPosition.Y, где.Z);
 		_встать_на = null;
@@ -1446,7 +1463,8 @@ public partial class Герой : CharacterBody3D
 				Навести_голову(куда_голову, (float)delta);
 			_глаза.Basis = Голова();
 		}
-		else if (Глядеть_на is { } цель && Скован)
+		// ведомый смотрит, куда идёт: два взгляда разом трясли голову (F2 27.12, № 38)
+		else if (Глядеть_на is { } цель && Скован && _ведут is null)
 			Навести(цель, (float)delta);
 
 		Перед_дверью = null;
