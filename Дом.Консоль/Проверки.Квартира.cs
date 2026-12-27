@@ -618,7 +618,7 @@ public static partial class Проверки
             плохо.Add("занавески: двигаются сами по часу или новая жизнь начинается с задёрнутыми");
         if (!колесо_cs.Contains("? Дело(\"раздвинуть шторы\"", StringComparison.Ordinal)
             || !колесо_cs.Contains(": Дело(\"задёрнуть шторы\"", StringComparison.Ordinal)
-            || !колесо_cs.Contains("                    if (_мир.Шторы_есть)\n", StringComparison.Ordinal))
+            || !колесо_cs.Contains("                    if (_мир.Шторы_у(где.GlobalPosition))\n", StringComparison.Ordinal))
             плохо.Add("занавески: в колесе у окна их не задёрнуть и не раздвинуть");
         // надписи жильцов в подъезде — не у каждого марша, а три на весь подъезд
         // (вечер 09.12, автор: «слишком много надписей, буквально на каждом проёме»)
@@ -671,7 +671,7 @@ public static partial class Проверки
                 плохо.Add("глазок: не по холоду в комнате или до метели есть");
             string живое = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Живое.cs"));
             string иней = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.Иней.cs"));
-            if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Колесо.cs")).Contains("if (Глазок_можно())", StringComparison.Ordinal)
+            if (!File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Колесо.cs")).Contains("if (стекло && Глазок_можно())", StringComparison.Ordinal)
                 || живое.Split("_мир.Продышать(Куда_дышать(окно.GlobalPosition), (float)Дом.Экран.Фон.ГЛАЗОК_СЕКУНД);").Length != 3
                 || !живое.Contains("=> _партия is not null && Дом_спит && _пролог is null", StringComparison.Ordinal)
                 || !иней.Contains("cover *= smoothstep(hole_r * 0.55, hole_r, d);", StringComparison.Ordinal)

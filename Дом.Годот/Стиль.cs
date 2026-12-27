@@ -142,8 +142,14 @@ public static class Стиль
         к.FocusMode = Control.FocusModeEnum.None;
         var тушь = new ТушьUI { Зерно = 41, Слева_рвано = true, Краска = new Color("#6f1a10") };
         к.AddChild(тушь);
-        к.MouseEntered += () => тушь.Выбрать(true);
-        к.MouseExited += () => тушь.Выбрать(false);
+        // кнопку одевают заново на каждом окне, и прежней туши на ней уже нет, а мышь ещё помнит о ней
+        void Навели(bool да)
+        {
+            if (GodotObject.IsInstanceValid(тушь))
+                тушь.Выбрать(да);
+        }
+        к.MouseEntered += () => Навели(true);
+        к.MouseExited += () => Навели(false);
         if (клавиша.Length == 0)
             return;
         var б = new БиркаUI(клавиша, (int)(кегль * 0.8f)) { Rotation = 0.05f };

@@ -192,7 +192,7 @@ public static partial class Действия
                 npc.injuries.Add("ожог руки");
                 npc.health = Util.Clamp(npc.health - h.rng.Uni(8, 18));
                 if (flat.shelter.Взять("утепление", 0.0) > 0)
-                    flat.shelter["утепление"] = flat.shelter.Взять("утепление", 0.0) - 1;
+                    flat.shelter["утепление"] = Math.Max(0.0, flat.shelter.Взять("утепление", 0.0) - 1);
                 flat.вложено = Math.Max(0.0, flat.вложено - 2.0);
                 npc.panic = Util.Clamp(npc.panic + 20);
                 h.journal.line($"В кв.{flat.apt} занялось. {npc.@short} "
@@ -340,8 +340,9 @@ public static partial class Действия
         {
             var b = h.B;
             string? said = null;
-            Ресурсы.Spend(h, npc, "материалы", b["утепление_материалы"]);
-            вложить(h, npc, b["утепление_материалы"]);
+            double нужно = ОкнаДома.Нужно(h, npc, дыра: h.where(npc).дыр() > 0);
+            Ресурсы.Spend(h, npc, "материалы", нужно);
+            вложить(h, npc, нужно);
             var flat = h.where(npc);
             string? дыра = null;
             foreach (string в in new[] { "окно", "стена", "потолок", "пол" })
@@ -362,8 +363,10 @@ public static partial class Действия
             }
             else if (npc.shelter.Взять("утепление", 0.0) < b["максимум_утепления"])
             {
-                npc.shelter["утепление"] = npc.shelter.Взять("утепление", 0.0) + 1;
-                said = $"{npc.@short} {Util.Vb(npc.sex, "утеплил")} окна "
+                double слой = ОкнаДома.Слой(h, npc);        // у героя окна — каждое само по себе
+                npc.shelter["утепление"] = npc.shelter.Взять("утепление", 0.0) + слой;
+                said = слой < 1.0 ? $"{npc.@short} {Util.Vb(npc.sex, "утеплил")} окно"
+                       : $"{npc.@short} {Util.Vb(npc.sex, "утеплил")} окна "
                        + $"(уровень {Текст.G(npc.shelter.Взять("утепление", 0.0))})";
             }
             return said;

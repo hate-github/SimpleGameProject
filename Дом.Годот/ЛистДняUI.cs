@@ -6,7 +6,10 @@
 // Тем же листом — утро метели и конец жизни (26.12, замечания автора № 60 и 75):
 // там вместо клеток слова и счёт (`ЛистДня.слова`), а конец жизни — в `ПереходUI`.
 //
-// Всё рисуется одним `_Draw`; тем же проходом без рисования меряется высота.
+// Нарисовано раз, а дальше только движется: бумага, каждая строка, каждый листок и жестянка — свой слой.
+// Прежде всё это рисовалось заново каждый кадр четыре секунды подряд, и кадр шёл 24 мс вместо 10
+// (27.12.2026, F2 вечером № 58). Строки считает один проход `Страница`: слой рисует из него свою,
+// а тем же проходом без рисования меряется высота.
 
 using Godot;
 using Дом.Экран;
@@ -26,8 +29,12 @@ public partial class ЛистДняUI : Control
     private readonly Листок _вчера, _сегодня;
     private readonly float _высота, ОТОРВАТЬ;
     private float _t, _y;
-    private int _строка;
-    private bool _рисую, _порвал;
+    private int _строка, _чья;                  // какая строка идёт и чью рисует слой
+    private bool _порвал;
+    private Control? _холст;                    // слой, на котором рисуют; null — только меряют
+    private readonly List<(Control слой, int строка)> _строки = new();
+    private Control _листок = null!;
+    private Vector2 _место;
 
     public ЛистДняUI() : this("", new ЛистДня(1, System.Array.Empty<НаПолке>(), null, 0, System.Array.Empty<string>(),
         System.Array.Empty<(string, bool)>()), Календарь.На_день(1), Календарь.На_день(2)) { }
@@ -43,6 +50,50 @@ public partial class ЛистДняUI : Control
         Страница();
         _высота = Mathf.Max(_y + 26, 400);
         CustomMinimumSize = new Vector2(ШИРИНА, _высота + 10);
+
+        _место = new Vector2(20, 24);
+        Слой(Бумага);
+        for (int n = 0, всего = _строка; n <= всего; n++)
+        {
+            int чья = n;
+            _строки.Add((Слой(() => { _чья = чья; Страница(); }), чья));
+        }
+        if (_л.тепло is not null)
+            _строки.Add((Слой(Тепло), 1));
+        var под = Слой(() => Лист_календаря(_сегодня));
+        (под.Position, под.Rotation) = (_место, НАКЛОН);
+        _листок = Слой(() => Лист_календаря(_вчера));
+        var жесть = Слой(Жестянка);
+        (жесть.Position, жесть.Rotation) = (_место, НАКЛОН);
+        Поставить();
+    }
+
+    private const float НАКЛОН = -0.035f;
+
+    private Control Слой(System.Action рисует)
+    {
+        var слой = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        слой.Draw += () =>
+        {
+            _холст = слой;
+            рисует();
+            _холст = null;
+        };
+        AddChild(слой);
+        return слой;
+    }
+
+    /// <summary>Где что в этот миг: строки проступают по очереди, верхний листок отходит углом и падает.</summary>
+    private void Поставить()
+    {
+        foreach (var (слой, строка) in _строки)
+            слой.Modulate = new Color(1, 1, 1, Видно(строка));
+        float п = Mathf.Clamp((_t - ОТОРВАТЬ) / ПАДАЕТ, 0f, 1f);
+        _листок.Visible = п < 1f;
+        float рывок = Mathf.Clamp(п / 0.25f, 0f, 1f), вниз = Mathf.Max(0f, п - 0.25f) / 0.75f;
+        _листок.Position = _место + new Vector2(-26 * вниз, 14 * рывок + 260 * вниз * вниз);
+        _листок.Rotation = НАКЛОН + 0.10f * рывок + 0.35f * вниз;
+        _листок.Modulate = new Color(1, 1, 1, 1f - вниз * вниз);
     }
 
     public override void _Process(double delta)
@@ -57,52 +108,40 @@ public partial class ЛистДняUI : Control
             AddChild(звук);
             звук.Play();
         }
-        QueueRedraw();
+        Поставить();
     }
 
-    public override void _Draw()
+    private void Бумага()
     {
-        // ---- тетрадный лист ----
         var лист = new Rect2(ЛИСТ_X, 4, ШИРИНА - ЛИСТ_X - 4, _высота);
-        DrawRect(new Rect2(лист.Position + new Vector2(7, 8), лист.Size), new Color(0, 0, 0, 0.5f));
-        DrawColoredPolygon(Рваный(лист), Стиль.БУМАГА);
+        _холст!.DrawRect(new Rect2(лист.Position + new Vector2(7, 8), лист.Size), new Color(0, 0, 0, 0.5f));
+        _холст!.DrawColoredPolygon(Рваный(лист), Стиль.БУМАГА);
         for (float x = лист.Position.X + КЛЕТКА; x < лист.End.X - 2; x += КЛЕТКА)
-            DrawLine(new Vector2(x, лист.Position.Y + 2), new Vector2(x, лист.End.Y - 5), СЕТКА, 1);
+            _холст!.DrawLine(new Vector2(x, лист.Position.Y + 2), new Vector2(x, лист.End.Y - 5), СЕТКА, 1);
         for (float y = лист.Position.Y + КЛЕТКА; y < лист.End.Y - 5; y += КЛЕТКА)
-            DrawLine(new Vector2(лист.Position.X + 5, y), new Vector2(лист.End.X - 2, y), СЕТКА, 1);
-        DrawLine(new Vector2(лист.Position.X + 34, лист.Position.Y + 2), new Vector2(лист.Position.X + 34, лист.End.Y - 5),
+            _холст!.DrawLine(new Vector2(лист.Position.X + 5, y), new Vector2(лист.End.X - 2, y), СЕТКА, 1);
+        _холст!.DrawLine(new Vector2(лист.Position.X + 34, лист.Position.Y + 2), new Vector2(лист.Position.X + 34, лист.End.Y - 5),
                  new Color(Стиль.КРАСНОЕ, 0.45f), 1.5f);
-        _рисую = true;
-        Страница();
-        _рисую = false;
+    }
 
-        // ---- календарь ----
-        var место = new Vector2(20, 24);
-        if (_л.тепло is double тепло)
-        {
-            float y = место.Y + ЛИСТОК.Y + 40, видно = Видно(1);
-            По_центру($"{Дом.Ядро.Текст.Знак(тепло, 0)}°", Стиль.Буквы, 62, 14, y + 52, ЛИСТОК.X + 10, new Color(Градус(тепло), видно));
-            double d = тепло - _л.тепло_было;
-            string как = System.Math.Abs(d) < 1.0 ? "дома, как вчера"
-                : $"дома; вчера было {Дом.Ядро.Текст.Знак(_л.тепло_было, 0)}°";
-            По_центру(как, ThemeDB.FallbackFont, 15, 14, y + 76, ЛИСТОК.X + 10, new Color(Стиль.СВЕТЛО, 0.8f * видно));
-        }
-        Лист_календаря(_сегодня, место, -0.035f, 1f);
-        float п = Mathf.Clamp((_t - ОТОРВАТЬ) / ПАДАЕТ, 0f, 1f);
-        if (п < 1f)
-        {
-            // сперва отходит углом, потом падает
-            float рывок = Mathf.Clamp(п / 0.25f, 0f, 1f), вниз = Mathf.Max(0f, п - 0.25f) / 0.75f;
-            Лист_календаря(_вчера, место + new Vector2(-26 * вниз, 14 * рывок + 260 * вниз * вниз),
-                           -0.035f + 0.10f * рывок + 0.35f * вниз, 1f - вниз * вниз);
-        }
-        // жестянка, на которой висит отрывной блок
-        DrawSetTransform(место, -0.035f, Vector2.One);
-        DrawRect(new Rect2(-4, -10, ЛИСТОК.X + 8, 20), new Color("#5b4a34"));
-        DrawRect(new Rect2(-4, -10, ЛИСТОК.X + 8, 4), new Color("#87704d"));
+    private void Тепло()
+    {
+        double тепло = _л.тепло!.Value;
+        float y = _место.Y + ЛИСТОК.Y + 40;
+        По_центру($"{Дом.Ядро.Текст.Знак(тепло, 0)}°", Стиль.Буквы, 62, 14, y + 52, ЛИСТОК.X + 10, Градус(тепло));
+        double d = тепло - _л.тепло_было;
+        string как = System.Math.Abs(d) < 1.0 ? "дома, как вчера"
+            : $"дома; вчера было {Дом.Ядро.Текст.Знак(_л.тепло_было, 0)}°";
+        По_центру(как, ThemeDB.FallbackFont, 15, 14, y + 76, ЛИСТОК.X + 10, new Color(Стиль.СВЕТЛО, 0.8f));
+    }
+
+    /// <summary>Жестянка, на которой висит отрывной блок.</summary>
+    private void Жестянка()
+    {
+        _холст!.DrawRect(new Rect2(-4, -10, ЛИСТОК.X + 8, 20), new Color("#5b4a34"));
+        _холст.DrawRect(new Rect2(-4, -10, ЛИСТОК.X + 8, 4), new Color("#87704d"));
         foreach (float x in new[] { 22f, ЛИСТОК.X - 22 })
-            DrawCircle(new Vector2(x, 1), 4, new Color("#1d1812"));
-        DrawSetTransform(Vector2.Zero);
+            _холст.DrawCircle(new Vector2(x, 1), 4, new Color("#1d1812"));
     }
 
     private static Color Градус(double т) => т < 5 ? new Color("#9cc4dd") : т < 14 ? new Color("#c9d3d0") : new Color("#e8b77a");
@@ -118,24 +157,24 @@ public partial class ЛистДняUI : Control
         return т.ToArray();
     }
 
-    private void Лист_календаря(Листок л, Vector2 где, float наклон, float видно)
+    private void Лист_календаря(Листок л)
     {
-        DrawSetTransform(где, наклон, Vector2.One);
-        DrawRect(new Rect2(5, 6, ЛИСТОК.X, ЛИСТОК.Y), new Color(0, 0, 0, 0.45f * видно));
-        DrawRect(new Rect2(Vector2.Zero, ЛИСТОК), new Color("#efe8d4", видно));
-        DrawRect(new Rect2(8, 14, ЛИСТОК.X - 16, ЛИСТОК.Y - 22), new Color(Стиль.ЧЕРНИЛА, 0.35f * видно), false, 1.5f);
-        bool красный = л.день_недели is "суббота" or "воскресенье";
-        var цвет = new Color(красный ? Стиль.КРАСНОЕ : Стиль.ЧЕРНИЛА, видно);
+        _холст!.DrawRect(new Rect2(5, 6, ЛИСТОК.X, ЛИСТОК.Y), new Color(0, 0, 0, 0.45f));
+        _холст.DrawRect(new Rect2(Vector2.Zero, ЛИСТОК), new Color("#efe8d4"));
+        _холст.DrawRect(new Rect2(8, 14, ЛИСТОК.X - 16, ЛИСТОК.Y - 22), new Color(Стиль.ЧЕРНИЛА, 0.35f), false, 1.5f);
+        var цвет = л.день_недели is "суббота" or "воскресенье" ? Стиль.КРАСНОЕ : Стиль.ЧЕРНИЛА;
         По_центру(л.месяц, Стиль.Буквы, 30, 0, 52, ЛИСТОК.X, цвет);
         По_центру($"{л.число}", Стиль.Буквы, 150, 0, 188, ЛИСТОК.X, цвет);
         По_центру(л.день_недели, Стиль.Буквы, 23, 0, 232, ЛИСТОК.X, цвет);
-        DrawSetTransform(Vector2.Zero);
     }
 
     // ---------- страница: один проход и меряет, и рисует ----------
 
     /// <summary>Строка <paramref name="n"/> проступает своей очередью.</summary>
     private float Видно(int n) => Mathf.Clamp((_t - 0.15f - n * СТРОКА_ЧЕРЕЗ) / 0.25f, 0f, 1f);
+
+    /// <summary>Рисует ли сейчас слой именно эту строку.</summary>
+    private bool Рисую => _холст is not null && _чья == _строка;
 
     private void Страница()
     {
@@ -202,8 +241,8 @@ public partial class ЛистДняUI : Control
         {
             _строка++;
             _y += 14;
-            if (_рисую)
-                Глаз(new Vector2(x + 9, _y + 11), Видно(_строка));
+            if (Рисую)
+                Глаз(new Vector2(x + 9, _y + 11));
             Абзац(с, 16, x + 28, право, Стиль.ЧЕРНИЛА);
         }
         if (_л.мысль.Length > 0)
@@ -223,10 +262,10 @@ public partial class ЛистДняUI : Control
         Слово(р.что, Стиль.Буквы, 26, x, Стиль.ЧЕРНИЛА);
         Слово(Сколько(р.есть), Стиль.Буквы, 29, x + 142, мало ? Стиль.КРАСНОЕ : Стиль.ЧЕРНИЛА);
         Сдвиг(р.сдвиг, x + 204);
-        if (!_рисую)
+        if (!Рисую)
             return;
-        float видно = Видно(_строка), кл = 22, от = право - ЛистДня.КЛЕТОК * (кл + 5);
-        var цвет = new Color(мало ? Стиль.КРАСНОЕ : КАРАНДАШ, видно);
+        float кл = 22, от = право - ЛистДня.КЛЕТОК * (кл + 5);
+        var цвет = мало ? Стиль.КРАСНОЕ : КАРАНДАШ;
         for (int n = 0; n < ЛистДня.КЛЕТОК; n++)
         {
             var к = new Rect2(от + n * (кл + 5), _y - 20, кл, кл);
@@ -236,9 +275,9 @@ public partial class ЛистДняUI : Control
             {
                 float x1 = Mathf.Min(ш, полна), x0 = Mathf.Max(0, ш - кл);
                 if (x1 > x0)
-                    DrawLine(к.Position + new Vector2(x0, Mathf.Min(кл, ш - x0)), к.Position + new Vector2(x1, ш - x1), цвет, 2.2f, true);
+                    _холст!.DrawLine(к.Position + new Vector2(x0, Mathf.Min(кл, ш - x0)), к.Position + new Vector2(x1, ш - x1), цвет, 2.2f, true);
             }
-            DrawRect(к, new Color(цвет, 0.75f * видно), false, 1.6f);
+            _холст!.DrawRect(к, new Color(цвет, 0.75f), false, 1.6f);
         }
     }
 
@@ -253,24 +292,23 @@ public partial class ЛистДняUI : Control
 
     private void Слово(string что, Font шрифт, int кегль, float x, Color цвет)
     {
-        if (_рисую)
-            DrawString(шрифт, new Vector2(x, _y), что, HorizontalAlignment.Left, -1, кегль, new Color(цвет, Видно(_строка)));
+        if (Рисую)
+            _холст!.DrawString(шрифт, new Vector2(x, _y), что, HorizontalAlignment.Left, -1, кегль, цвет);
     }
 
     private void Абзац(string что, int кегль, float x, float право, Color цвет)
     {
         var ш = ThemeDB.FallbackFont;
-        if (_рисую)
-            DrawMultilineString(ш, new Vector2(x, _y + ш.GetAscent(кегль)), что, HorizontalAlignment.Left, право - x, кегль, -1,
-                                new Color(цвет, Видно(_строка)));
+        if (Рисую)
+            _холст!.DrawMultilineString(ш, new Vector2(x, _y + ш.GetAscent(кегль)), что, HorizontalAlignment.Left, право - x, кегль, -1, цвет);
         _y += ш.GetMultilineStringSize(что, HorizontalAlignment.Left, право - x, кегль).Y;
     }
 
     private void По_центру(string что, Font шрифт, int кегль, float x, float y, float ширина, Color цвет)
-        => DrawString(шрифт, new Vector2(x, y), что, HorizontalAlignment.Center, ширина, кегль, цвет);
+        => _холст!.DrawString(шрифт, new Vector2(x, y), что, HorizontalAlignment.Center, ширина, кегль, цвет);
 
     /// <summary>Глаз на полях: это видели или слышали другие.</summary>
-    private void Глаз(Vector2 где, float видно)
+    private void Глаз(Vector2 где)
     {
         var т = new Vector2[17];
         for (int i = 0; i < т.Length; i++)
@@ -278,8 +316,8 @@ public partial class ЛистДняUI : Control
             float a = Mathf.Tau * i / 16;
             т[i] = где + new Vector2(10 * Mathf.Cos(a), 5.5f * Mathf.Sin(a) * Mathf.Abs(Mathf.Sin(a)));
         }
-        var ц = new Color(КАРАНДАШ, видно);
-        DrawPolyline(т, ц, 1.6f, true);
-        DrawCircle(где, 2.8f, ц);
+        var ц = КАРАНДАШ;
+        _холст!.DrawPolyline(т, ц, 1.6f, true);
+        _холст!.DrawCircle(где, 2.8f, ц);
     }
 }

@@ -89,7 +89,7 @@ public sealed record ДанныеСтроения(string id, string имя, stri
         var таблица = new Dictionary<string, (int, int)>(StringComparer.Ordinal);
         foreach (var п in т.EnumerateObject())
         {
-            if (!Ресурсы.ВСЕ.Contains(п.Name, StringComparer.Ordinal))
+            if (!Припасы.Знает(п.Name))
                 throw new InvalidDataException($"мир.json: здание «{id}», {что} «{п.Name}» — такого ресурса в доме нет");
             var пара = п.Value.EnumerateArray().Select(x => x.GetInt32()).ToList();
             if (пара.Count != 2 || пара[0] < 0 || пара[1] < пара[0])
@@ -199,7 +199,7 @@ public sealed class Строение
     private readonly long _зерно;
     private readonly SortedSet<int> _обшарены = new();
     private readonly SortedDictionary<int, int> _разобрано = new();
-    private readonly SortedDictionary<int, Словарь<string, double>> _у_стены = new();
+    private readonly SortedDictionary<int, Вместилище> _у_стены = new();
     private readonly SortedSet<int> _открыты = new();
     private readonly Dictionary<int, int> _попыток = new();
 
@@ -228,13 +228,18 @@ public sealed class Строение
 
     /// <summary>Что напилено и сложено у стены этой комнаты (не влезло в тару).</summary>
     public Словарь<string, double> У_стены(int номер)
-    {
-        var @out = Словари.Числа();
-        if (_у_стены.TryGetValue(номер, out var к))
-            foreach (var р in к.Ключи)
-                @out[р] = к[р];
-        return @out;
-    }
+        => _у_стены.TryGetValue(номер, out var к) ? к.Числа() : Словари.Числа();
+
+    /// <summary>Лежит ли у стены хоть что-нибудь — и инструмент тоже.</summary>
+    public bool Сложено(int номер) => _у_стены.TryGetValue(номер, out var к) && !к.пусто;
+
+    // у стены места хватает: штабель — не шкаф
+    private const double КУЧА_МЕСТ = 60.0;
+
+    /// <summary>Всё, что в комнате нашёл, напилил и сложил у стены, — её окошко (№ 32 27.12): забирают и кладут руками.</summary>
+    public Вместилище Куча(int номер, int день)
+        => _у_стены.TryGetValue(номер, out var к) ? к
+         : _у_стены[номер] = new Вместилище(Комната_(номер)?.имя ?? "у стены", КУЧА_МЕСТ, "магазин", день);
 
     /// <summary>Чем заперто: ограда (`ОГРАДА`) или комната; нет замка — null.</summary>
     public string? Замок(int номер) => номер == ОГРАДА ? данные.ограда?.замок : Комната_(номер)?.замок;
@@ -287,7 +292,8 @@ public sealed class Строение
     /// всё равно обшарена). Опасная комната задевает с шансом «задеть» — и
     /// обшаренная тоже: воздух тот же. Записка — знание в округу.
     /// </summary>
-    public ОбыскКомнаты Обыскать(House h, NPC я, int номер, Округа о, РучкиПетли ручки)
+    /// <param name="руками">Игрок выбирает сам: найденное ложится в `Куча`, а в тару не идёт ничего.</param>
+    public ОбыскКомнаты Обыскать(House h, NPC я, int номер, Округа о, РучкиПетли ручки, bool руками = false)
     {
         var к = Комната_(номер) ?? throw new ArgumentException($"комнаты {номер} в «{данные.id}» нет");
         var нашёл = Словари.Числа();
@@ -306,7 +312,10 @@ public sealed class Строение
                 if (сколько > 0)
                     нашёл[что] = сколько;
             }
-            унёс = В_тару(h, я, нашёл, ручки);
+            if (руками)
+                Сложить_у_стены(номер, нашёл, унёс, h.day);
+            else
+                унёс = В_тару(h, я, нашёл, ручки);
             if (к.узнаёшь is string что_узнал && !о.Знает(что_узнал))
             {
                 о.Узнал(что_узнал);
@@ -345,7 +354,7 @@ public sealed class Строение
                 нашёл[что] = сколько;
         }
         var унёс = В_тару(h, я, нашёл, ручки);
-        Сложить_у_стены(номер, нашёл, унёс);
+        Сложить_у_стены(номер, нашёл, унёс, h.day);
         return new РазборКомнаты(к, нашёл, унёс, У_стены(номер), Осталось(номер));
     }
 
@@ -356,21 +365,19 @@ public sealed class Строение
         var к = Комната_(номер) ?? throw new ArgumentException($"комнаты {номер} в «{данные.id}» нет");
         var было = У_стены(номер);
         var унёс = В_тару(h, я, было, ручки);
-        _у_стены.Remove(номер);
-        Сложить_у_стены(номер, было, унёс);
+        foreach (var р in унёс.Ключи)
+            _у_стены[номер].Вынуть(р, унёс[р]);
         return new РазборКомнаты(к, Словари.Числа(), унёс, У_стены(номер), Осталось(номер));
     }
 
-    private void Сложить_у_стены(int номер, Словарь<string, double> было, Словарь<string, double> унёс)
+    private void Сложить_у_стены(int номер, Словарь<string, double> было, Словарь<string, double> унёс, int день)
     {
         foreach (var р in было.Ключи.OrderBy(x => x, StringComparer.Ordinal))
         {
             double лишнее = было[р] - унёс.Взять(р, 0.0);
             if (лишнее <= 1e-9)
                 continue;
-            if (!_у_стены.TryGetValue(номер, out var куча))
-                _у_стены[номер] = куча = Словари.Числа();
-            куча[р] = куча.Взять(р, 0.0) + лишнее;
+            Куча(номер, день).Добавить(р, лишнее);
         }
     }
 
@@ -379,7 +386,7 @@ public sealed class Строение
         if (нашёл.Ключи.Count == 0)
             return Словари.Числа();
         я.ноша ??= new Ноша();
-        var унёс = я.ноша.Положить(я.ноша.тара ?? Тара.РЮКЗАК, нашёл, ручки);
+        var унёс = я.ноша.Положить(ТараДома.Какую(h, я, Тара.РЮКЗАК), нашёл, ручки);
         foreach (var р in унёс.Ключи)
             h.stats["принесено_" + р] = h.stats.Взять("принесено_" + р, 0.0) + унёс[р];
         return унёс;
@@ -391,8 +398,8 @@ public sealed class Строение
     {
         var у_стены = new JsonObject();
         foreach (var (номер, куча) in _у_стены)
-            у_стены[номер.ToString(System.Globalization.CultureInfo.InvariantCulture)] =
-                Карман.Числа_в(куча.Ключи.Select(к => new KeyValuePair<string, double>(к, куча[к])));
+            if (!куча.пусто)
+                у_стены[номер.ToString(System.Globalization.CultureInfo.InvariantCulture)] = куча.Сложить();
         return new JsonObject
         {
             ["обшарены"] = new JsonArray(_обшарены.Select(н => (JsonNode?)н).ToArray()),
@@ -419,12 +426,12 @@ public sealed class Строение
         if (о["у_стены"] is JsonObject у)
             foreach (var (номер, куча) in у)
             {
-                var числа = Словари.Числа();
-                foreach (var (ресурс, v) in куча?.AsObject() ?? new JsonObject())
-                    if (v!.GetValue<double>() > 1e-9)
-                        числа[ресурс] = v.GetValue<double>();
-                if (числа.Ключи.Count > 0)
-                    _у_стены[int.Parse(номер, System.Globalization.CultureInfo.InvariantCulture)] = числа;
+                int н = int.Parse(номер, System.Globalization.CultureInfo.InvariantCulture);
+                if (куча?["вещи"] is not null)
+                    _у_стены[н] = Вместилище.Из(куча.AsObject());
+                else                        // до 27.12 — одни числа
+                    foreach (var (ресурс, v) in куча?.AsObject() ?? new JsonObject())
+                        Куча(н, 0).Добавить(ресурс, v!.GetValue<double>());
             }
     }
 }

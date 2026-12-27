@@ -35,6 +35,7 @@ void fragment() {
 
     public Вещица в { get; }
     public System.Action<ВещицаUI> Выбрали { get; set; } = _ => { };
+    public System.Action<ВещицаUI> Дважды { get; set; } = _ => { };
 
     private readonly TextureRect? _картинка;
     private readonly IReadOnlyList<string> _имя;
@@ -106,6 +107,12 @@ void fragment() {
 
     public override void _GuiInput(InputEvent e)
     {
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true, DoubleClick: true })
+        {
+            AcceptEvent();                   // до дела: переложенная ячейка из окна уже ушла
+            Дважды(this);
+            return;
+        }
         // выбор — по отпусканию: с нажатия вещь ещё могут понести
         if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } && new Rect2(Vector2.Zero, Size).HasPoint(GetLocalMousePosition()))
         {

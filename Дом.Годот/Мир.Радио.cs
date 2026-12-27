@@ -53,6 +53,7 @@ public partial class Мир
         _радио_голос = Звуки.Точка(_радио, "радио_голос", Vector3.Zero, громкость: -12f, размер: 1.2f, дальше_не: 9f, петля: true);
         _радио_музыка = Звуки.Точка(_радио, "радио_музыка", Vector3.Zero, громкость: -13f, размер: 1.2f, дальше_не: 9f, петля: true);
         // песни музыкальной волны — той же вещью, но через её динамик (`Шины.ПРИЁМНИК`)
+        _радио_тише = 0f;
         _радио.AddChild(_радио_песня = new AudioStreamPlayer3D
         {
             Name = "радио_песня", Bus = Шины.ПРИЁМНИК, VolumeDb = 1f, UnitSize = 1.2f, MaxDistance = 11f, AreaMask = 1u | Шины.СЛОЙ_ЭХА,
@@ -70,6 +71,22 @@ public partial class Мир
         }
         куда.AddChild(сцена);
         return true;
+    }
+
+    private float _радио_тише;
+
+    /// <summary>Приёмник тише на столько децибел — плавно, по кадрам (`Радио.ПОД_ТРЕВОГУ_ДБ`).</summary>
+    public void Радио_тише(float на, float dt)
+    {
+        float стало = Mathf.MoveToward(_радио_тише, на, 14f * dt);
+        if (стало == _радио_тише || _радио_песня is null || !IsInstanceValid(_радио_песня))
+            return;
+        float сдвиг = стало - _радио_тише;
+        _радио_тише = стало;
+        _радио_песня.VolumeDb += сдвиг;
+        _радио_шорох!.VolumeDb += сдвиг;
+        _радио_голос!.VolumeDb += сдвиг;
+        _радио_музыка!.VolumeDb += сдвиг;
     }
 
     /// <summary>Играет ли ещё песня (на паузе — тоже да).</summary>
@@ -99,9 +116,9 @@ public partial class Мир
         Петля(_радио_голос!, что == ЗвукРадио.ГОЛОС, -12f);
         Петля(_радио_музыка!, что == ЗвукРадио.МУЗЫКА, -13f);
 
-        static void Петля(AudioStreamPlayer3D п, bool играть, float громкость)
+        void Петля(AudioStreamPlayer3D п, bool играть, float громкость)
         {
-            п.VolumeDb = громкость;
+            п.VolumeDb = громкость + _радио_тише;
             if (играть && !п.Playing)
                 п.Play();
             else if (!играть && п.Playing)

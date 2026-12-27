@@ -23,6 +23,8 @@ public sealed class Просадки
     public const double ПЕРЕРЫВ = 1500.0;
     /// <summary>Длиннее в сглаженный не идёт: иначе один рывок в полсекунды сам сошёл бы за просадку, мс.</summary>
     public const double РЫВОК = 70.0;
+    /// <summary>Кадр длиннее — стоял: о нём отдельная строка, что его держало, мс.</summary>
+    public const double СТОЯЛ = 120.0;
     /// <summary>Доля нового кадра в сглаженном.</summary>
     public const double ДОЛЯ = 0.12;
     /// <summary>Сколько строк помнить для замечания и сколько секунд они ещё к месту.</summary>
@@ -32,6 +34,9 @@ public sealed class Просадки
     private double _ср, _идёт, _худший, _всего;
     private int _кадров;
     private readonly List<(double когда, string слова)> _были = new();
+
+    /// <summary>Стоял ли кадр — рывок, видный глазом.</summary>
+    public static bool Стоял(double мс) => мс >= СТОЯЛ;
 
     /// <summary>Сглаженный кадр, мс.</summary>
     public double Сейчас => _ср;
@@ -70,10 +75,22 @@ public sealed class Просадки
     {
         string слова = string.Create(CultureInfo.InvariantCulture,
             $"{_идёт:0.0} с по {_идёт * 1000.0 / Math.Max(1, _кадров):0} мс, худший {_худший:0}: {где}");
+        Помнить(слова);
+        return слова;
+    }
+
+    /// <summary>Один долгий кадр (`Стоял`): что его держало. В замечание — рядом с просадками.</summary>
+    public string Рывок(string что)
+    {
+        Помнить("рывок " + что);
+        return что;
+    }
+
+    private void Помнить(string слова)
+    {
         _были.Add((_всего, слова));
         if (_были.Count > ПОМНИТЬ)
             _были.RemoveAt(0);
-        return слова;
     }
 
     /// <summary>Свежие просадки — для замечания; не было — пусто.</summary>

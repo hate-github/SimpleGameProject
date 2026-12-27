@@ -59,6 +59,8 @@ public partial class Мир
         public Сосед3D? кто;                       // вышел — закрыть, когда отошёл; входит — когда шагнул
         public bool входит;                        // закрывает шаг в проём, а не уход
         public bool закрывается;
+        public float до = 1f;                      // щель, а не настежь (`Приоткрыть`)
+        public double щель_сек;
     }
 
     private readonly Dictionary<int, Распах> _распахи = new();
@@ -148,7 +150,9 @@ public partial class Мир
         if (_распахи.TryGetValue(кв, out var был))
         {
             был.сек = 0;
-            if (был.закрывается)
+            bool щель = был.до < 1f;               // выходит тот, кто только что выглядывал: щель — в распах
+            был.до = 1f;
+            if (был.закрывается || щель)
             {
                 был.закрывается = false;
                 был.ход?.Kill();
@@ -197,6 +201,22 @@ public partial class Мир
         р.ход.TweenMethod(Callable.From<float>(к => Створка_распаха(р, к)), 0f, 1f, ПОРОГ_ОТКРЫТЬ)
              .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
         return р;
+    }
+
+    /// <summary>
+    /// Дверь приоткрыли на щель, посмотрели и закрыли: стучат чужие (F2 27.12, № 41). Чего нельзя распаху,
+    /// нельзя и щели; уже открыта — ничего.
+    /// </summary>
+    public bool Приоткрыть(int кв, Vector3 герой)
+    {
+        if (_распахи.ContainsKey(кв) || Распах_открыть(кв, герой) is not { } р)
+            return false;
+        (р.до, р.щель_сек) = (Дом.Экран.ЧужиеУДвери.ЩЕЛЬ, Дом.Экран.ЧужиеУДвери.ЩЕЛЬ_СЕКУНД);
+        р.ход?.Kill();
+        р.ход = CreateTween();
+        р.ход.TweenMethod(Callable.From<float>(к => Створка_распаха(р, к)), 0f, р.до, ПОРОГ_ОТКРЫТЬ)
+             .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+        return true;
     }
 
     /// <summary>Стоит ли герой (или сосед) там, куда идёт полотно: на площадке
@@ -266,7 +286,7 @@ public partial class Мир
             if (р.закрывается)
                 continue;
             р.сек += dt;
-            bool пора = р.сек > СТВОРКА_СРОК;
+            bool пора = р.сек > (р.до < 1f ? р.щель_сек : СТВОРКА_СРОК);
             if (!р.входит && р.открыта >= 0.999f)
                 пора |= р.кто is not { } ф || !GodotObject.IsInstanceValid(ф) || !ф.IsInsideTree()
                         || new Vector2(ф.Position.X - р.петля.X, ф.Position.Z - р.петля.Z).Length() > СТВОРКА_ОТОШЁЛ;

@@ -56,7 +56,7 @@ public sealed record ДанныеВектора(string имя, double задет
             var находка = new Dictionary<string, (int, int)>(StringComparer.Ordinal);
             foreach (var п in к.GetProperty("находка").EnumerateObject())
             {
-                if (!Ресурсы.ВСЕ.Contains(п.Name, StringComparer.Ordinal))
+                if (!Припасы.Знает(п.Name))
                     throw new InvalidDataException($"мир.json: в корпусе находка «{п.Name}» — такого ресурса в доме нет");
                 var пара = п.Value.EnumerateArray().Select(x => x.GetInt32()).ToList();
                 if (пара.Count != 2 || пара[0] < 0 || пара[1] < пара[0])
@@ -177,7 +177,7 @@ public sealed class Вектор
             if (нашёл.Ключи.Count > 0)
             {
                 я.ноша ??= new Ноша();
-                унёс = я.ноша.Положить(я.ноша.тара ?? Тара.РЮКЗАК, нашёл, ручки);
+                унёс = я.ноша.Положить(ТараДома.Какую(h, я, Тара.РЮКЗАК), нашёл, ручки);
                 foreach (var р in унёс.Ключи)
                     h.stats["принесено_" + р] = h.stats.Взять("принесено_" + р, 0.0) + унёс[р];
             }

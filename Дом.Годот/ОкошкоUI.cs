@@ -77,7 +77,7 @@ public partial class ОкошкоUI : Control
             Вид.ПАКЕТ => new Rect2(32, 122, ш - 64, в - 122 - 44),
             Вид.КАРМАН => new Rect2(44, 78, ш - 88, в - 78 - 62),
             Вид.ПРИ_СЕБЕ => new Rect2(14, 32, ш - 28, в - 40),
-            _ => new Rect2(26, 52, ш - 52, в - 52 - 26),
+            _ => new Rect2(26, 52, ш - 52, в - 52 - 46),
         };
     }
 
@@ -332,6 +332,7 @@ public partial class ОкошкоUI : Control
         DrawColoredPolygon(Рукой(new[] { (н.Position.X, н.Position.Y, r * 0.5f), (н.End.X, н.Position.Y, r * 0.5f), (н.End.X, н.End.Y, r * 0.5f), (н.Position.X, н.End.Y, r * 0.5f) }, 1.0f, 21), нутро);
         Обвести(т, _над ? 8 : 6, _над ? Стиль.КРАСНОЕ : null);
         Имя(new Vector2(0, 39), 26, холод ? Стиль.ЧЕРНИЛА : Стиль.СВЕТЛО);
+        Засечки(в - 32, холод ? new Color("#26221d") : new Color("#e6ddc3"), холод ? new Color(1, 1, 1, 0.45f) : new Color(0, 0, 0, 0.35f));
     }
 
     /// <summary>Дыра: край рваный и живой, вдоль него — холодный свет; внутри идут кольца, медленно:

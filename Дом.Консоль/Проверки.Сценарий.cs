@@ -738,7 +738,7 @@ public static partial class Проверки
             if (!узел.Contains("        if (_сценарий is null)\n            Мама_кадр();", StringComparison.Ordinal)
                 || !узел.Contains("        if (_сценарий is null)\n            Первые_шаги_кадр(на_улице, delta);\n        else\n            Сценарий_кадр(delta);", StringComparison.Ordinal))
                 нет.Add("мама и советы — не по сценарию (или кадр сценария не зовётся)");
-            if (!колесо.Contains("        if (_сценарий is not null)\n            Сценарий_в_колесо(дела);", StringComparison.Ordinal))
+            if (!колесо.Contains("                 && !_мир.Окно_открыто(п.GlobalPosition)))\n            Сценарий_в_колесо(дела);", StringComparison.Ordinal))
                 нет.Add("колесо не берёт сектор сценария");
             // вещи, у которых сценарий ставит сектор, — мир их ставит
             string мир_мебель = Узел("Мир.Мебель.cs") + Узел("Мир.Шкаф.cs"), мир_вещи = Узел("Мир.cs"), холодильник = Узел("Мир.Холодильник.cs"),
@@ -897,7 +897,7 @@ public static partial class Проверки
             string узел_т = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.cs"));
             string мир_т = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.cs"));
             string стены_т = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.Стены.cs"));
-            if (!узел_т.Contains("_мир.Тряпки_в_раме(Дом.Экран.Фон.Тряпки_в_раме(комната.утепление));", StringComparison.Ordinal)
+            if (!узел_т.Contains("_мир.Тряпки_в_раме(Дом.Экран.Фон.Тряпки_в_раме(комната.Слоёв(0)));", StringComparison.Ordinal)
                 || !мир_т.Contains("Тряпки_построить(стена, y, ширина);", StringComparison.Ordinal)
                 || !стены_т.Contains("кусок.Visible = сторон >= 3 && (сторона != 3 || сторон >= 4);", StringComparison.Ordinal))
                 плохо.Add("сценарий пролога: щели заткнули — а в раме не видно ни тряпки (узел не зовёт, мир не строит или не показывает)");

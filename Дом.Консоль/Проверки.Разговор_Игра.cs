@@ -195,7 +195,7 @@ public static partial class Проверки
                 плохо.Add("разговор: узел считает секунды сам — раньше, чем видно ответы, или с первой");
             if (!игра.Contains("Округа_?.Узнал(Реплики.Знание(и.с, тон))", StringComparison.Ordinal)
                 || !игра.Contains("Реплики.Помнит(з => Округа_?.Знает(з) == true, с)", StringComparison.Ordinal)
-                || !узел.Contains("как с кем говорить: ", StringComparison.Ordinal))
+                || !Дом.Экран.Помню.Словами(new[] { Реплики.ЗНАНИЕ + "пётр:" + Enum.GetValues<Тон>()[0] }).Any(с => с.StartsWith("как с кем говорить: Пётр", StringComparison.Ordinal)))
                 плохо.Add("разговор: попал в тон — не запоминает, не подсказывает или монолог о нём молчит");
             if (!узел.Contains("Разговор_перед_делом(номер, кому, ложь: true);", StringComparison.Ordinal)
                 || !игра.Contains("Реплики.Не_поверил(и.с, _партия.сеанс.я, _ручки);", StringComparison.Ordinal))

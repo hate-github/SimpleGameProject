@@ -72,6 +72,12 @@ public sealed class Карман
         return null;
     }
 
+    /// <summary>Вещь ушла из кармана не в руки — в тару, на полку (`Перекладывание`).</summary>
+    internal bool Отдать(string id) => _инструменты.Remove(id);
+
+    /// <summary>Вещь легла в карман — места ей хватило, это уже проверено.</summary>
+    internal void Принять(string id, double вес) => _инструменты[id] = вес;
+
     /// <summary>Вынуть вещь из кармана — при себе, тяжёлое сразу в руках.
     /// null — вынул; иначе почему нет.</summary>
     public string? Вынуть(NPC я, string id, Инструменты каталог)

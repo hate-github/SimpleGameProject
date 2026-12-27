@@ -89,6 +89,8 @@ public static class Кисть
     public static readonly ПозаКисти ЛАДОНЬ = new(0f, 0.066f, -0.034f, -0.9487f, 0.3083f, 0.06976f, new(6f, 6f, 3f, -2f), new(5f, 5f, 3f), new(6f, 6f, 3f, 1f), new(8f, 8f, 4f), new(-2f, 6f, 4f, -4f));
     /// <summary>Прижала сверху: пальцы чуть согнуты, подушечки — на вещи.</summary>
     public static readonly ПозаКисти ПРИЖАТА = ПозаКисти.Между(ЛАДОНЬ, ПОКОЙ, 0.35f);
+    /// <summary>Держит лист (№ 37 27.12): пальцы под ним, большой прижал сверху.</summary>
+    public static readonly ПозаКисти ЛИСТ = ЛАДОНЬ with { большой = new(30f, 24f, 12f, -18f, -42f) };
     /// <summary>Насколько место хвата раскрытой кисти глубже её ладони.</summary>
     public const float ЛАДОНЬ_НИЖЕ = 0.019f;
     /// <summary>Указательный вытянут: кнопка, звонок.</summary>

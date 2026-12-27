@@ -67,7 +67,7 @@ public sealed record ДанныеБункера(
         var запас = new Dictionary<string, double>(StringComparer.Ordinal);
         foreach (var x in б.GetProperty("запас").EnumerateObject())
         {
-            if (!Ресурсы.ВСЕ.Contains(x.Name, StringComparer.Ordinal))
+            if (!Припасы.Знает(x.Name))
                 throw new InvalidDataException($"мир.json: в запасе бункера «{x.Name}» — такого ресурса в доме нет");
             запас[x.Name] = x.Value.GetDouble();
         }

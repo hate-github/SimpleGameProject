@@ -11,6 +11,8 @@ public static class ВремяНазад
     public const double КАДР_МС = 33;
     /// <summary>Построено: стрелки дощёлкивают до утра, потом картинка уходит, с.</summary>
     public const double ДОХОДЯТ = 0.35, УХОДИТ = 0.35;
+    /// <summary>Дольше этого первого утра не ждут: дом мог и не спросить.</summary>
+    public const double ЖДУТ = 4;
     /// <summary>Во сколько он просыпается — туда стрелки и приходят.</summary>
     public const double ЧАС_УТРА = 7;
     /// <summary>Сколько минут циферблата проходит за секунду: минутная — полтора оборота.</summary>

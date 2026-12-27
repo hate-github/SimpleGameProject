@@ -104,6 +104,33 @@ public partial class Мир
             створка.AddChild(м);
             _трещины.Add((м, т.с_доли));
         }
+        // пробоины: щепа по краю, темнота внутри — веером от середины
+        foreach (var (край, с_доли) in Дом.Экран.Трещины.Пробоины(_своя * 31 + 7, -_своя_знак))
+        {
+            var м = new MeshInstance3D { Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            float cx = край.Average(т => т.вдоль), cy = край.Average(т => т.вверх);
+            foreach (var (доля, над, краска) in new[] { (1f, 0.003f, щепа), (0.68f, 0.0045f, тьма) })
+            {
+                var сетка = new SurfaceTool();
+                сетка.Begin(Mesh.PrimitiveType.Triangles);
+                for (int i = 0; i < край.Count; i++)
+                {
+                    var (x0, y0) = край[i];
+                    var (x1, y1) = край[(i + 1) % край.Count];
+                    foreach (float x in new[] { лицо + над, -лицо - над })
+                    {
+                        сетка.SetNormal(new Vector3(Mathf.Sign(x), 0, 0));
+                        сетка.AddVertex(new Vector3(x, cy, cx));
+                        сетка.AddVertex(new Vector3(x, cy + (y0 - cy) * доля, cx + (x0 - cx) * доля));
+                        сетка.AddVertex(new Vector3(x, cy + (y1 - cy) * доля, cx + (x1 - cx) * доля));
+                    }
+                }
+                сетка.SetMaterial(краска);
+                м.Mesh = сетка.Commit((ArrayMesh?)м.Mesh);
+            }
+            створка.AddChild(м);
+            _трещины.Add((м, с_доли));
+        }
     }
 
     /// <summary>Щепки от удара — внутрь квартиры, от замка.</summary>

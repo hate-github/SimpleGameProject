@@ -40,7 +40,7 @@ public sealed record ДанныеЖилья(string id, string имя, string в�
                 throw new InvalidDataException($"мир.json: жильё «{д.id}» — вид: квартира, класс, бункер или участок");
             if (!походы.Any(п => п.id == д.id))
                 throw new InvalidDataException($"мир.json: жильё «{д.id}» — такого похода нет");
-            if (д.запас.Keys.FirstOrDefault(р => !Ресурсы.ВСЕ.Contains(р, StringComparer.Ordinal)) is string лишний)
+            if (д.запас.Keys.FirstOrDefault(р => !Припасы.Знает(р)) is string лишний)
                 throw new InvalidDataException($"мир.json: в запасе жилья «{д.id}» «{лишний}» — такого ресурса в доме нет");
             if (д.часы.FirstOrDefault(ч => ч.Value <= 0 || !походы.Any(п => п.id == ч.Key)) is { Key: string куда })
                 throw new InvalidDataException($"мир.json: жильё «{д.id}» — дорога до «{куда}»: часы больше нуля и поход, который есть");

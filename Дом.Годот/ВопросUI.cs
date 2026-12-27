@@ -227,6 +227,8 @@ public partial class ВопросUI : PanelContainer
         for (int i = 0; i < _текущий.варианты.Count; i++)
         {
             int номер = i;                         // замыкание берёт копию
+            if (сцена?.нельзя.Contains(i) == true)
+                continue;                          // дать нечего — и ответа нет (`Разговор.Нечем`)
             string строка = сцена is not null && i < сцена.ответы.Count
                 ? сцена.ответы[i] : _текущий.варианты[i].строка;
             var кнопка = new Button

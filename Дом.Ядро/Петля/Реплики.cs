@@ -174,6 +174,15 @@ public static class Реплики
         _ => "тем, чего знать нельзя",
     };
 
+    /// <summary>Каким ответом звучит «отошёл, не соврав»; нет такого — −1.</summary>
+    public static int Не_соврал(IReadOnlyList<ВариантИгроку> варианты)
+    {
+        for (int i = 0; i < варианты.Count; i++)
+            if (string.Equals(варианты[i].ключ, "сказать правду", StringComparison.Ordinal))
+                return i;
+        return -1;
+    }
+
     /// <summary>Соврал неубедительно (ГДД 7, «Разговор»: «отвод подозрений…
     /// провал — падение доверия»): задел или замялся.</summary>
     public static bool Ложь_провалена(double качество) => качество < 0.45;

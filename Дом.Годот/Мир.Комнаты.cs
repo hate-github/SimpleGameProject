@@ -39,6 +39,9 @@ public partial class Мир
         }
     }
 
+    // словами один раз: свечи дрожат, и окна красят каждый кадр — по три новых слова движку на стекло
+    private static readonly StringName К_ВИДНО = "shown", К_СВЕТ = "light_col", К_ПЕЛЕНА = "veil", К_ШТОРЫ = "drawn";
+
     private void Комнаты_кадр(double delta)
     {
         foreach (var (кв, стекло) in _стёкла_квартир)
@@ -71,10 +74,10 @@ public partial class Мир
                 if (!GodotObject.IsInstanceValid(пл))
                     continue;
                 пл.Visible = видно > 0.01f;
-                мат.SetShaderParameter("shown", видно);
-                мат.SetShaderParameter("light_col", свет);
-                мат.SetShaderParameter("veil", пелена);
-                мат.SetShaderParameter("drawn", шторы);
+                мат.SetShaderParameter(К_ВИДНО, видно);
+                мат.SetShaderParameter(К_СВЕТ, свет);
+                мат.SetShaderParameter(К_ПЕЛЕНА, пелена);
+                мат.SetShaderParameter(К_ШТОРЫ, шторы);
             }
         }
     }

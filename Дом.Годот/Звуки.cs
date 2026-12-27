@@ -32,7 +32,9 @@ public static class Звуки
         string путь = Дом.Экран.Слух.КОДОМ.Contains(имя) ? $"res://звуки/код/{имя}.wav" : $"res://звуки/{имя}.mp3";
         if (!_кэш.TryGetValue(путь, out var поток))
         {
+            long т = Куски.Начать();
             поток = ResourceLoader.Exists(путь) ? GD.Load<AudioStream>(путь) : null;
+            Куски.Отметить(т, "звук с диска");
             if (поток is null)
                 GD.PrintErr($"нет звука {путь}");
             _кэш[путь] = поток;

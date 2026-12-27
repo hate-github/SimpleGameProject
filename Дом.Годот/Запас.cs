@@ -5,6 +5,9 @@
 // же памяти, сколько мир и так занимает всю жизнь. Нажал «дальше» раньше, чем
 // дочитали, — остальное прочтёт сама постройка, как прежде.
 //
+// За моделями — звуки и музыка: каждый впервые прозвучавший читался посреди шага, а пьеса
+// меняется как раз в стук, в налёт, на вылазке (F2 27.12 вечером, № 31).
+//
 // Потоками (`LoadThreadedRequest`) не читать: движок падал в меню в двух запусках
 // из восьми — нарушение доступа внутри него самого. И порядок не менять: прочитанные
 // первыми тяжёлые (шкаф, магазин, гараж) замедляют все следующие вдвое — 8,4 с против 4,5.
@@ -25,7 +28,14 @@ public static class Запас
     };
 
     /// <summary>Этих впрок не держат: берут по одному, когда дошло, и не посреди шага.</summary>
-    public static readonly string[] ПОЗЖЕ = { "зал", "колония", "сценки" };
+    public static readonly string[] ПОЗЖЕ = { "зал", "колония" };
+
+    /// <summary>Что звучит: после моделей.</summary>
+    public static readonly string[] ЗВУЧИТ = { "звуки", "звуки/код", "музыка" };
+
+    /// <summary>Столы мини-игр — самыми последними: без них первое касание плиты, замка и
+    /// решётки камеры стояло по полсекунды (F2 27.12 вечером, № 31).</summary>
+    public static readonly string[] СЦЕНКИ = { "сценки" };
 
     /// <summary>Файл читался столько миллисекунд — столько кадров и отдыхают, делённых на это:
     /// в среднем на кадр меню приходится не больше.</summary>
@@ -36,17 +46,29 @@ public static class Запас
     private static readonly Queue<string> _ждут = new();
     private static readonly List<Resource> _держим = new();
     private static bool _готово = true;
-    private static int _отдых;
+    private static int _отдых, _моделей;
     private static double _всего, _худший;
 
     /// <summary>До меню: список файлов — обход папок стоит двести миллисекунд.</summary>
     public static void Начать()
     {
-        foreach (string папка in ПАПКИ)
+        Модели(ПАПКИ);
+        _моделей = _ждут.Count;
+        foreach (string папка in ЗВУЧИТ)
+            foreach (string файл in ResourceLoader.ListDirectory($"res://{папка}"))
+                if (файл.EndsWith(".mp3", System.StringComparison.Ordinal) || файл.EndsWith(".wav", System.StringComparison.Ordinal)
+                    || файл.EndsWith(".ogg", System.StringComparison.Ordinal))
+                    _ждут.Enqueue($"res://{папка}/{файл}");
+        Модели(СЦЕНКИ);
+        _готово = _ждут.Count == 0;
+    }
+
+    private static void Модели(string[] папки)
+    {
+        foreach (string папка in папки)
             foreach (string файл in ResourceLoader.ListDirectory(папка.Length == 0 ? МОДЕЛИ : МОДЕЛИ + "/" + папка))
                 if (файл.EndsWith(".glb", System.StringComparison.Ordinal) || файл.EndsWith(".fbx", System.StringComparison.Ordinal))
                     _ждут.Enqueue(папка.Length == 0 ? $"{МОДЕЛИ}/{файл}" : $"{МОДЕЛИ}/{папка}/{файл}");
-        _готово = _ждут.Count == 0;
     }
 
     /// <summary>Кадр меню. Дочитали — одна проверка и выход.</summary>
@@ -55,14 +77,15 @@ public static class Запас
         if (_готово || _отдых-- > 0)
             return;
         ulong т = Time.GetTicksUsec();
-        if (GD.Load<PackedScene>(_ждут.Dequeue()) is { } есть)
+        if (GD.Load<Resource>(_ждут.Dequeue()) is { } есть)
             _держим.Add(есть);
         double мс = (Time.GetTicksUsec() - т) / 1000.0;
         _всего += мс;
         _худший = System.Math.Max(_худший, мс);
         _отдых = (int)(мс / НА_КАДР_МС);
         _готово = _ждут.Count == 0;
-        if (_готово)
-            GD.Print($"[запас] моделей мира прочитано впрок: {_держим.Count} за {_всего:0} мс, дольше всего одна {_худший:0}; через {Time.GetTicksMsec()} мс от запуска");
+        if (_держим.Count == _моделей || _готово)
+            GD.Print($"[запас] прочитано впрок: {_держим.Count}, из них моделей мира {_моделей}, за {_всего:0} мс, дольше всего одно {_худший:0}; через {Time.GetTicksMsec()} мс от запуска; "
+                     + $"картинки и сетки {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576.0:0} МБ");
     }
 }

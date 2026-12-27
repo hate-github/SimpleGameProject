@@ -534,7 +534,7 @@ public static partial class Проверки
                 })
                 if (!разобрать.Contains(ждём, StringComparison.Ordinal))
                     плохо.Add($"сторож: разбор кабинета — {что}: нет «{ждём}»");
-            if (!Метод(узел, "private void Забрать_сложенное(").Contains("Обставить(здание, номер);", StringComparison.Ordinal))
+            if (!Метод(узел, "private void Кучу_открыть(").Contains("() => Обставить(здание, номер));", StringComparison.Ordinal))
                 плохо.Add("сторож: забрал сложенное — а штабель у стены остался");
             if (!Метод(узел, "private void В_строение(").Contains("Обставить(п.id, к.номер);", StringComparison.Ordinal))
                 плохо.Add("сторож: пришёл к зданию — кабинеты стоят, как были до разбора");

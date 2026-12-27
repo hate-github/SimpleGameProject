@@ -68,6 +68,9 @@ public sealed class ГолосГероя
         => new(JsonNode.Parse(File.ReadAllText(Path.Combine(папка, ФАЙЛ)))!.AsObject());
 
     public IReadOnlyCollection<string> поводы => _фразы.Keys;
+
+    /// <summary>Есть ли у повода фразы: пока автор их не утвердил, повода в файле нет, а место в игре уже есть.</summary>
+    public bool Есть(string повод) => _фразы.ContainsKey(повод);
     public IReadOnlyList<Фраза> Все(string повод) => _фразы[повод];
 
     /// <summary>Что из повода годится сейчас: сперва о том, что давит на тело,

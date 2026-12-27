@@ -116,6 +116,9 @@ public static partial class Конфликт
         var moved = Словари.Строкой<double>();
         foreach (var кто in h.household(victim))
         {
+            // пакеты, что герой оставил у себя на полу, выносят вместе со шкафом (№ 14)
+            if (string.IsNullOrEmpty(кто.living_with) && Округа.У(h) is { } о && string.Equals(о.герой, кто.id, StringComparison.Ordinal))
+                о.тара.Высыпать(h, кто);
             var m = take_from(h, кто, taker, greed, limit);
             foreach (var k in m.Ключи)
                 moved[k] = moved.Взять(k, 0.0) + m.Взять(k, 0.0);
@@ -144,6 +147,9 @@ public static partial class Конфликт
             foreach (var k in m.Ключи)
                 moved[k] = moved.Взять(k, 0.0) + m.Взять(k, 0.0);
         }
+        // печь из кладовки тяжела одному: уносят вдвоём (автор 27.12, № 48)
+        if (всё && Печка.Унести(victim, crew.Count))
+            moved[Печка.РЕЦЕПТ] = 1;
         return moved;
     }
 

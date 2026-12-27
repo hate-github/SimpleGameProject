@@ -37,8 +37,8 @@ public sealed record Подстерёг(string кто, Конфликт.Исхо
 
 public sealed class Ходка
 {
-    /// <summary>Что видно, во что ни положи: доски и дрова торчат.</summary>
-    public static readonly IReadOnlyList<string> КРУПНОЕ = new[] { "материалы", "топливо" };
+    /// <summary>Что видно, во что ни положи: доски, листы и дрова торчат.</summary>
+    public static readonly IReadOnlyList<string> КРУПНОЕ = new[] { "материалы", "железо", "топливо" };
 
     private readonly long _зерно;
     private readonly SortedDictionary<string, SortedSet<int>> _видел = new(StringComparer.Ordinal);

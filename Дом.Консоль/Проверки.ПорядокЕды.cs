@@ -74,7 +74,7 @@ public static partial class Проверки
         // ---- 4. экран ----
         string ui = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "КарманUI.cs")),
                правила = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Экран", "Окошки.cs"));
-        if (!правила.Contains("Инвентарь.Упорядочить(Инвентарь.Ячейки(продукты, м, порция), порядок, найти)", StringComparison.Ordinal)
+        if (!правила.Contains("продукты.В_холодильнике(п) == холодильник), порядок, найти)", StringComparison.Ordinal)
             || !ui.Contains("PlaceholderText = \"найти…\"", StringComparison.Ordinal)
             || правила.Split("Инвентарь.Найдено(").Length - 1 < 2
             || !ui.Contains("у_холодильника, _порядок, где == Лежит.ПРИ_СЕБЕ ? null : _найти)", StringComparison.Ordinal))

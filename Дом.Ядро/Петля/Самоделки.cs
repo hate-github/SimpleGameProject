@@ -27,11 +27,13 @@ namespace Дом.Ядро;
 
 /// <summary>Что можно придумать самому: с какой Смекалки, чего стоит, что даёт;
 /// `знать` — знание (`Округа.знания`), без которого и умный не додумается.</summary>
-public sealed record Самоделка(string id, string имя, int смекалка, double материалов, double часов, string зачем, string? знать = null);
+public sealed record Самоделка(string id, string имя, int смекалка, double материалов, double часов, string зачем, string? знать = null,
+                               string запас = Припасы.ДОСКИ);
 
 /// <summary>Шаг рецепта: что делают, сколько стоит, чем играют (ключ сценки) и чем делают
 /// (null — инструментом рецепта).</summary>
-public sealed record ШагРецепта(string имя, double материалов, double часов, string сценка, string? инструмент = null);
+public sealed record ШагРецепта(string имя, double материалов, double часов, string сценка, string? инструмент = null,
+                                string запас = Припасы.ДОСКИ);
 
 /// <summary>Рецепт: вещь, которая выйдет; книга и деталь — имя и в чём их ищут; инструмент; шаги; с какой
 /// Смекалки по нему выйдет; сохнет ли — следующий шаг только завтра.</summary>
@@ -81,19 +83,25 @@ public sealed class ДанныеСамоделок
     {
         static string С(JsonElement е, string поле) => е.GetProperty(поле).GetString()!;
         static double Ч(JsonElement е, string поле) => е.GetProperty(поле).GetDouble();
+        // из чего: доски, если не сказано иначе («запас»: «железо»)
+        static string Запас(JsonElement е)
+        {
+            string р = е.TryGetProperty("запас", out var з) ? з.GetString()! : Припасы.ДОСКИ;
+            return Припасы.Знает(р) ? р : throw new InvalidDataException($"рецепты.json: запас «{р}» — такого у героя нет");
+        }
         static IReadOnlyList<string> Список(JsonElement е, string поле) => е.GetProperty(поле).EnumerateArray().Select(x => x.GetString()!).ToList();
         var числа = к.GetProperty("числа");
         var д = new ДанныеСамоделок
         {
             самоделки = к.GetProperty("самоделки").EnumerateObject().ToDictionary(п => п.Name, п => new Самоделка(
                 п.Name, С(п.Value, "имя"), п.Value.GetProperty("смекалка").GetInt32(), Ч(п.Value, "материалов"), Ч(п.Value, "часов"), С(п.Value, "зачем"),
-                п.Value.TryGetProperty("знать", out var знать) ? знать.GetString() : null)),
+                п.Value.TryGetProperty("знать", out var знать) ? знать.GetString() : null, Запас(п.Value))),
             газ = ДанныеГаза.Разобрать(к.GetProperty("газ")),
             рецепты = к.GetProperty("рецепты").EnumerateObject().ToDictionary(п => п.Name, п => new РецептВещи(
                 п.Name, С(п.Value, "имя"), С(п.Value, "вещь"), С(п.Value, "книга"), Список(п.Value, "книга_в"),
                 С(п.Value, "деталь"), Список(п.Value, "деталь_в"), С(п.Value, "инструмент"),
                 п.Value.GetProperty("шаги").EnumerateArray().Select(ш => new ШагРецепта(С(ш, "имя"), Ч(ш, "материалов"), Ч(ш, "часов"), С(ш, "сценка"),
-                    ш.TryGetProperty("инструмент", out var чем) ? чем.GetString() : null)).ToList(),
+                    ш.TryGetProperty("инструмент", out var чем) ? чем.GetString() : null, Запас(ш))).ToList(),
                 п.Value.TryGetProperty("смекалка", out var ум) ? ум.GetInt32() : 0, !п.Value.TryGetProperty("сохнет", out var сохнет) || сохнет.GetBoolean())),
             находки = к.GetProperty("находки").EnumerateObject().ToDictionary(п => п.Name, п => Список(к.GetProperty("находки"), п.Name)),
             редкость = к.GetProperty("редкость").EnumerateObject().ToDictionary(п => п.Name, п => п.Value.GetDouble()),
@@ -191,25 +199,21 @@ public sealed class Самоделки
             return "уже есть";
         if (id == ДанныеСамоделок.ОТМЫЧКА && я.снаряжение is null)
             return "положить некуда";
-        return Не_хватает(я, с.материалов, с.часов);
+        return Не_хватает(я, с.запас, с.материалов, с.часов);
     }
 
-    private static string? Не_хватает(NPC я, double материалов, double часов)
+    private static string? Не_хватает(NPC я, string запас, double сколько, double часов)
     {
-        double есть = я.stock.Взять("материалы", 0.0);
-        if (есть < материалов - 1e-9)
-            return $"нужно материалов {Текст.G(материалов)}, есть {Текст.G(Текст.Округлить(есть, 1))}";
+        if (Припасы.Мало(я, запас, сколько) is string мало)
+            return мало;
         return я.time_left < часов - 1e-9 ? $"до ночи не успеть: нужно {Текст.G(часов)} ч" : null;
     }
-
-    private static void Потратить(NPC я, double материалов)
-        => я.stock["материалы"] = Math.Max(0.0, я.stock.Взять("материалы", 0.0) - материалов);
 
     public bool Сделать(House h, NPC я, string id)
     {
         if (Нельзя(я, id) is not null)
             return false;
-        Потратить(я, данные.самоделки[id].материалов);
+        Припасы.Потратить(я, данные.самоделки[id].запас, данные.самоделки[id].материалов);
         if (id == ДанныеСамоделок.ОБМОТКИ)
             _обмоток = данные.обмоток_хватает;
         else if (id == ДанныеСамоделок.ОТМЫЧКА)
@@ -369,12 +373,12 @@ public sealed class Самоделки
             .Where(id => Тут(id) == ключ && !_взято.Contains("инструмент:" + id) && !При_нём(я, id)).ToList();
     }
 
-    /// <summary>Нашёл инструмент — взял с собой.</summary>
-    public IReadOnlyList<string> Взять_инструмент(NPC я, Город г, string ключ)
+    /// <summary>Нашёл инструмент: он в окошке этой вещи, а берут его руками, как всё прочее (№ 32 27.12).</summary>
+    public IReadOnlyList<string> Найти_инструмент(NPC я, Город г, string ключ, Вместилище где, Инструменты каталог, РучкиПетли ручки)
     {
         var что = Лежит_инструмент(я, г, ключ);
         foreach (string id in что)
-            if (я.снаряжение?.Подобрать(id) == true)
+            if (где.Положить(id, каталог.Места(id, ручки)))
                 _взято.Add("инструмент:" + id);
         return что;
     }
@@ -432,7 +436,7 @@ public sealed class Самоделки
             return Инструменты.Нужен(чем);
         if (чем == Укрепления.СВАРКА && Газ.Нечем(h, я) is string газа)
             return газа;
-        return Не_хватает(я, шаг.материалов, шаг.часов);
+        return Не_хватает(я, шаг.запас, шаг.материалов, шаг.часов);
     }
 
     /// <summary>Шаг рецепта: качество — как сыграно. Испортил — часть материала пропала,
@@ -447,10 +451,10 @@ public sealed class Самоделки
             Газ.Сжечь(h, я);                    // испортил — газ сгорел всё равно
         if (качество < данные.испорчено)
         {
-            Потратить(я, шаг.материалов * данные.пропало);
+            Припасы.Потратить(я, шаг.запас, шаг.материалов * данные.пропало);
             return ИсходШага.ИСПОРЧЕН;
         }
-        Потратить(я, шаг.материалов);
+        Припасы.Потратить(я, шаг.запас, шаг.материалов);
         if (н + 1 < р.шаги.Count)
         {
             _рецепты[р.id] = (н + 1, h.day);

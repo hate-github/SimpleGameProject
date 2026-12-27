@@ -18,7 +18,7 @@ public static class ПустаяДома
     public static string Словами(ИтогПустой и, Func<string, string> зовут, Func<string, string> назвал)
     {
         string вынесли = string.Join(", ", ПустойНалёт.ПОРЯДОК.Where(р => и.вынесли.GetValueOrDefault(р) >= 0.05)
-            .Select(р => $"{р} {Текст.G(Текст.Округлить(и.вынесли[р], 1))}"));
+            .Select(р => $"{Припасы.Имя(р)} {Текст.G(Текст.Округлить(и.вынесли[р], 1))}"));
         string кто = Налёт.Кучкой(и.кто.Select(зовут).ToList());
         string вошли = и.ключом ? "дверь открыта ключом" : "дверь взломана";
         string что = и.что switch

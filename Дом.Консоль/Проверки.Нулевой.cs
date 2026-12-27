@@ -665,7 +665,7 @@ public static partial class Проверки
             string узел = Узел("ДомУзел.cs");
             if (!узел.Contains("заражение.Герою_видно(дом_, _партия.сеанс.я, Этаж_где_стою())", StringComparison.Ordinal))
                 плохо.Add("сторож: на вопросе не считается, кого герой слышит больным");
-            if (!узел.Contains("з.StartsWith(Карантин.НУЛЕВОЙ", StringComparison.Ordinal))
+            if (Дом.Экран.Помню.Словами(new[] { Карантин.НУЛЕВОЙ + "руслан" }).ToList() is not [var помнит] || помнит.Contains(':') || !помнит.StartsWith("Руслан", StringComparison.Ordinal))
                 плохо.Add("сторож: память героя не знает «нулевой:» — в монологе висел бы ключ");
             string зараза = Узел("ДомУзел.Зараза.cs");
             if (System.Text.RegularExpressions.Regex.Matches(зараза, @"Убить_больного\(id\)").Count != 1

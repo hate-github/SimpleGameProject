@@ -98,7 +98,7 @@ public sealed class ДанныеГорода
         static IEnumerable<JsonProperty> Поля(JsonElement о) => о.EnumerateObject().Where(п => !п.Name.StartsWith('_'));
         static void Ресурс(string р, string где)
         {
-            if (!Ресурсы.ВСЕ.Contains(р, StringComparer.Ordinal))
+            if (!Припасы.Знает(р))
                 throw Беда($"{где}: «{р}» — такого ресурса в доме нет");
         }
         static (int от, int до) Дни(JsonElement о, string поле)
@@ -159,8 +159,9 @@ public sealed class ДанныеГорода
             {
                 Ресурс(р.Name, $"вещь «{x.Name}»");
                 var п = р.Value.EnumerateArray().Select(v => v.GetInt32()).ToList();
-                if (п.Count != 2 || п[0] < 0 || п[1] < п[0])
-                    throw Беда($"вещь «{x.Name}», «{р.Name}» — от и до, не меньше нуля");
+                // «от» ниже нуля — чаще пусто: у [-1, 1] что-то лежит в одном случае из трёх
+                if (п.Count != 2 || п[1] < 1 || п[1] < п[0])
+                    throw Беда($"вещь «{x.Name}», «{р.Name}» — от и до, до — не меньше единицы");
                 т[р.Name] = (п[0], п[1]);
             }
             double часов = x.Value.GetProperty("часов").GetDouble();
@@ -201,7 +202,7 @@ public sealed class ДанныеГорода
                 : throw Беда($"наводка «{x.Name}» — о жильцах из «уклады» и с номером «{{кв}}»");
         if (прогнали.Count == 0)
             throw Беда("«прогнали» — хоть одна фраза");
-        var разграбление = new ДанныеРазграбления(раз.GetProperty("замок_дольше").GetInt32(), Доля(раз, "остаётся"), Дни(раз, "после_взлома"),
+        var разграбление = new ДанныеРазграбления(раз.GetProperty("замок_дольше").GetInt32(), Доля(раз, "остаётся"), Дни(раз, "после_взлома"), Дни(раз, "растащат"),
             Дни(раз, "жильцы_до"), Доля(раз, "сосед_шанс"), Дни(раз, "сосед_комнат"), Доля(раз, "прогонят"), Доля(раз, "откроют"), прогнали, наводки);
         return new ДанныеГорода
         {
@@ -222,8 +223,8 @@ public sealed partial class Город
     private readonly Dictionary<string, IReadOnlyList<ДомГорода>> _построено = new(StringComparer.Ordinal);
     private readonly SortedSet<string> _сломаны = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, int> _попыток = new(StringComparer.Ordinal);
-    // обысканная вещь → что в ней осталось (пусто — ничего)
-    private readonly SortedDictionary<string, Словарь<string, double>> _обысканы = new(StringComparer.Ordinal);
+    // обысканная вещь → что в ней теперь лежит: оставленное и положенное героем (№ 32 27.12)
+    private readonly SortedDictionary<string, Вместилище> _обысканы = new(StringComparer.Ordinal);
 
     public Город(ДанныеГорода д, long зерно)
     {
@@ -357,21 +358,20 @@ public sealed partial class Город
     /// <summary>Обыскана ли вещь; что в ней осталось — `Осталось`.</summary>
     public bool Обыскана(string ключ) => _обысканы.ContainsKey(ключ);
 
-    /// <summary>Что герой не унёс из обысканной вещи; не обыскивал — пусто: он не знает.</summary>
+    /// <summary>Что лежит в обысканной вещи: не унёс или положил; не обыскивал — пусто: он не знает.</summary>
     public Словарь<string, double> Осталось(string ключ)
-    {
-        var @out = Словари.Числа();
-        if (_обысканы.TryGetValue(ключ, out var о) && !Унесли(ключ))
-            foreach (var р in о.Ключи)
-                @out[р] = о[р];
-        return @out;
-    }
+        => _обысканы.TryGetValue(ключ, out var о) && _день < День_растащат(ключ) ? о.Числа() : Словари.Числа();
+
+    /// <summary>Лежит ли в обысканной вещи хоть что-нибудь — и инструмент тоже.</summary>
+    public bool Лежит(string ключ) => _обысканы.TryGetValue(ключ, out var о) && !о.пусто && _день < День_растащат(ключ);
 
     /// <summary>
-    /// Обыскать вещь (часы уже ушли делом) — или забрать из неё оставленное.
-    /// Что не влезло в тару, лежит там же. В закрытой квартире — null.
+    /// Раскрыть вещь — её окошко (№ 32 27.12): что лежало, что герой оставил и что положил сам. Часы, если её
+    /// ещё не обыскивали, уже ушли делом. <c>было</c> — с чем застал: пусто — и чужие всё вынесли, тоже пусто.
+    /// В закрытой квартире — null.
     /// </summary>
-    public ОбыскВещи? Обыскать(House h, NPC я, string квартал, int дом, int номер, string комната, string вещь, РучкиПетли ручки)
+    public (Вместилище в, Словарь<string, double> было)? Раскрыть(House h, string квартал, int дом, int номер, string комната,
+                                                                  string вещь, РучкиПетли ручки)
     {
         if (!Открыта(квартал, дом, номер) || Квартира(квартал, дом, номер) is not { } кв
             || !данные.вещи.TryGetValue(вещь, out var в)
@@ -379,14 +379,31 @@ public sealed partial class Город
             || !данные.обстановка[где.вид].Contains(вещь, StringComparer.Ordinal))
             return null;
         string ключ = Ключ(квартал, дом, номер, комната, вещь);
-        var было = Обыскана(ключ) ? Осталось(ключ) : Унесли(ключ) ? Словари.Числа() : Лежало(кв, ключ, в);
+        if (!_обысканы.TryGetValue(ключ, out var шкаф))
+        {
+            _обысканы[ключ] = шкаф = new Вместилище(в.имя, ручки["шкаф_мест"], "магазин", h.day);
+            if (!Унесли(ключ))
+                шкаф.Добавить(Лежало(кв, ключ, в));
+        }
+        else if (_день >= День_растащат(ключ))
+            шкаф.Опустошить();
+        шкаф.Тронул(h.day);
+        return (шкаф, шкаф.Числа());
+    }
+
+    /// <summary>
+    /// Обыскать вещь и сразу сложить в тару всё, что влезет, — или забрать из неё оставленное.
+    /// Что не влезло, лежит там же. Так обыскивает счёт вылазок; игрок выбирает сам (`Раскрыть`).
+    /// </summary>
+    public ОбыскВещи? Обыскать(House h, NPC я, string квартал, int дом, int номер, string комната, string вещь, РучкиПетли ручки)
+    {
+        if (Раскрыть(h, квартал, дом, номер, комната, вещь, ручки) is not var (шкаф, было))
+            return null;
+        string ключ = Ключ(квартал, дом, номер, комната, вещь);
         var унёс = Строение.В_тару(h, я, было, ручки);
-        var осталось = Словари.Числа();
-        foreach (var р in было.Ключи)
-            if (было[р] - унёс.Взять(р, 0.0) is > 1e-9 and var лишнее)
-                осталось[р] = лишнее;
-        _обысканы[ключ] = осталось;
-        return new ОбыскВещи(в, было, унёс, Осталось(ключ));
+        foreach (var р in унёс.Ключи)
+            шкаф.Вынуть(р, унёс[р]);
+        return new ОбыскВещи(данные.вещи[вещь], было, унёс, Осталось(ключ));
     }
 
     /// <summary>Сколько в квартире вещей, которые обыскивают.</summary>
@@ -403,7 +420,7 @@ public sealed partial class Город
     {
         var обысканы = new JsonObject();
         foreach (var (к, о) in _обысканы)
-            обысканы[к] = Карман.Числа_в(о.Ключи.Select(р => new KeyValuePair<string, double>(р, о[р])));
+            обысканы[к] = о.Сложить();
         return new JsonObject
         {
             ["сломаны"] = new JsonArray(_сломаны.Select(к => (JsonNode?)к).ToArray()),
@@ -434,11 +451,16 @@ public sealed partial class Город
             _попыток[к] = раз!.GetValue<int>();
         foreach (var (к, куча) in о?["обысканы"]?.AsObject() ?? new JsonObject())
         {
-            var числа = Словари.Числа();
+            if (куча?["вещи"] is not null)
+            {
+                _обысканы[к] = Вместилище.Из(куча.AsObject());
+                continue;
+            }
+            // до 27.12 — одни числа
+            var шкаф = new Вместилище(данные.вещи.GetValueOrDefault(к[(к.LastIndexOf('/') + 1)..])?.имя ?? "", 12, "магазин", 0);
             foreach (var (р, v) in куча?.AsObject() ?? new JsonObject())
-                if (v!.GetValue<double>() > 1e-9)
-                    числа[р] = v.GetValue<double>();
-            _обысканы[к] = числа;
+                шкаф.Добавить(р, v!.GetValue<double>());
+            _обысканы[к] = шкаф;
         }
     }
 }

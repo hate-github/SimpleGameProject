@@ -142,7 +142,7 @@ public static partial class Конфликт
         flat.вложено = Math.Max(0.0, flat.вложено - 2.0);
         if (string.Equals(вид, "окно", StringComparison.Ordinal)
             && flat.shelter.Взять("утепление", 0.0) > 0)
-            flat.shelter["утепление"] = flat.shelter.Взять("утепление", 0.0) - 1;
+            flat.shelter["утепление"] = Math.Max(0.0, flat.shelter.Взять("утепление", 0.0) - 1);
         if (площадка is not null)
         {
             string обратный = Обратный(вид);

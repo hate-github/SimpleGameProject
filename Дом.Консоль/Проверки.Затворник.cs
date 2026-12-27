@@ -406,9 +406,9 @@ public static partial class Проверки
                  "узел не открывает затворника на звонок и на стук (два места)"),
                 (узел.Contains("if (Хозяин_двери(кв) is not NPC с || Округа_?.Затворник(с.id) != true)\n            return false;\n        Сказать(Беседы.ЗАПЕРСЯ_СЛОВА);", StringComparison.Ordinal),
                  "затворник за дверью — своими словами"),
-                (узел.Contains("if (з.StartsWith(Затворник.ЗНАНИЕ, System.StringComparison.Ordinal))\n                continue;", StringComparison.Ordinal),
+                (!Дом.Экран.Помню.Словами(new[] { Затворник.ЗНАНИЕ + "псих" }).Any(),
                  "память героя молчит о «заперся:»"),
-                (узел.Contains("\"псих:частично\" => ", StringComparison.Ordinal),
+                (Дом.Экран.Помню.Словами(new[] { "псих:частично" }).SingleOrDefault() is { } старик && !старик.Contains("псих:", StringComparison.Ordinal),
                  "память героя говорит «псих:частично» словами, а не ключом"),
                 (ночью.Contains("if (p.tonight is Ночь.КРАЖА or Ночь.НАЛЁТ or Ночь.ДЕЖУРИТЬ && Округа.У(h)?.Затворник(p.id) == true)", StringComparison.Ordinal)
                  && ночью.Contains("if (Округа.У(h)?.Затворник(p.id) == true)\n                continue;            // затворник налёт не ведёт", StringComparison.Ordinal),

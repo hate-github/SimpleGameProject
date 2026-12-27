@@ -407,6 +407,8 @@ public partial class Герой : CharacterBody3D
 			_глаза.Rotation = new Vector3(1.2f, 0, 0);
 	}
 
+	private bool _распрямляет;      // встал с пола — и глаза с потолка опускаются сами, пока не повёл мышью
+
 	private bool _сквозь_мебель;
 
 	/// <summary>Мебель тело не держит — для сцены, где героя ведёт она сама: сон ставил его
@@ -433,6 +435,7 @@ public partial class Герой : CharacterBody3D
 		// встал из снега сам (не перенесли) — в сугробе остаётся отпечаток (вечер 02.12)
 		if (Лежит && на_месте)
 			Мир.Отлежали?.Invoke(_где_сел, GlobalRotation.Y);
+		_распрямляет = Лежит && на_месте && _глаза is not null && _глаза.Rotation.X > 0.9f;
 		Сидит = false;
 		Лежит = false;
 		Глядеть_на = null;
@@ -608,7 +611,7 @@ public partial class Герой : CharacterBody3D
 	/// </summary>
 	public void Потянуться(float[]? удары = null)
 	{
-		bool правая_занята = руки.руки.ассет is not null;
+		bool правая_занята = руки.руки.ассет is not null && руки.Visible;     // спрятана (корзинка в руке) — свободна
 		bool левая_занята = _ноша_вид is { } тара && тара != "РЮКЗАК"
 		                    || руки.руки.ассет is { } а && Хват.Героя(а).левая_z is not null;
 		if (Тянется.Левой(правая_занята, левая_занята) is not bool левой)
@@ -616,6 +619,9 @@ public partial class Герой : CharacterBody3D
 		float? до = _луч.IsColliding() ? _глаза.GlobalPosition.DistanceTo(_луч.GetCollisionPoint()) : null;
 		_рука.Тянуться(до, левой, удары);
 	}
+
+	/// <summary>Правая в кадре тянется к вещи: то, что в ней, на этот миг не рисуют — рук две, а не три.</summary>
+	public bool Правая_тянется => _рука.Тянется_какой == false;
 
 	/// <summary>Проба: тянется ли рука героя и какой.</summary>
 	public string Рука_тянется => _рука.Вид;
@@ -928,7 +934,7 @@ public partial class Герой : CharacterBody3D
 		{
 			Position = new Vector3(0, 1.62f, 0),   // рост глаз, не макушки
 			Fov = 72,
-			Far = 60,
+			Far = Дом.Экран.Панелька.ВИДНО,
 		};
 		AddChild(_глаза);
 
@@ -1021,6 +1027,7 @@ public partial class Герой : CharacterBody3D
 	/// на долю пути (`Глядеть_на`).</summary>
 	private void Навести(Vector3 цель, float delta)
 	{
+		_распрямляет = false;           // ведут взгляд — ведут они
 		var к = цель - _глаза.GlobalPosition;
 		float гор = new Vector2(к.X, к.Z).Length();
 		if (гор < 0.05f)
@@ -1092,6 +1099,7 @@ public partial class Герой : CharacterBody3D
 			&& Управление.Захвачена)
 		{
 			float к = Чувствительность * Множитель_мыши;
+			_распрямляет = false;
 			RotateY(-м.Relative.X * к);
 			_глаза.RotateX((Инверсия_мыши ? 1f : -1f) * м.Relative.Y * к);
 			_глаза.Rotation = new Vector3(
@@ -1221,6 +1229,7 @@ public partial class Герой : CharacterBody3D
 		аниматор.Шаг_руки = (Взмах.Шаг(доля, правая, _качка_сила, _бег_сила, Качать), _качка_сила);
 		var л = Взмах.Шаг(доля, !правая, _качка_сила, _бег_сила, Качать);
 		// тара висит: ходит за рукой, но почти не клонится
+		_ноша.Visible = _рука.Тянется_какой != true;      // левая тянется — тара в неё ещё не легла (№ 21 27.12)
 		_ноша.Transform = new Transform3D(НОША_ПОКОЙ.Basis, НОША_ПОКОЙ.Origin + new Vector3(л.x, л.y, л.z * 0.6f));
 		if (_снежок is not null)
 		{
@@ -1306,6 +1315,7 @@ public partial class Герой : CharacterBody3D
 
 	public override void _PhysicsProcess(double delta)
 	{
+		using var _ = Куски.Весь("герой ф");
 		Руки_у_стены();
 		// выдох: раз в три с лишним секунды, запыхался — чаще
 		_до_вдоха -= delta;
@@ -1397,8 +1407,11 @@ public partial class Герой : CharacterBody3D
 
 		// Пол под ногами — тоже касание, и в списке он всегда. Помеха —
 		// это то, что стоит поперёк: у него нормаль почти горизонтальна.
+		// Стоит на месте — спрашивать нечего: каждая запись о касании — новая обёртка движка,
+		// а их потом разбирает сборщик (`Сборщик`). Закрывать запись нельзя: движок отдаёт её снова.
 		Помеха = "";
-		for (int i = 0; i < GetSlideCollisionCount(); i++)
+		bool стоит = _пол_тело != 0 && куда == Vector2.Zero && !Ведут && GlobalPosition.IsEqualApprox(до);
+		for (int i = 0; !стоит && i < GetSlideCollisionCount(); i++)
 		{
 			var с = GetSlideCollision(i);
 			if (Mathf.Abs(с.GetNormal().Y) > 0.7f)
@@ -1412,8 +1425,7 @@ public partial class Герой : CharacterBody3D
 				continue;
 			}
 			if (с.GetCollider() is Node кто)
-				Помеха = Помеха.Length == 0 ? кто.Name.ToString()
-										   : Помеха + "," + кто.Name;
+				Помеха = Помеха.Length == 0 ? Имя_тела(кто) : Помеха + "," + Имя_тела(кто);
 		}
 
 		Выбраться(delta, куда != Vector2.Zero || Ведут, до);
@@ -1469,6 +1481,12 @@ public partial class Герой : CharacterBody3D
 		// ведомый смотрит, куда идёт: два взгляда разом трясли голову (F2 27.12, № 38)
 		else if (Глядеть_на is { } цель && Скован && _ведут is null)
 			Навести(цель, (float)delta);
+		else if (_распрямляет)
+		{
+			float x = Mathf.MoveToward(_глаза.Rotation.X, 0f, (float)delta * 1.7f);
+			_глаза.Rotation = new Vector3(x, 0, 0);
+			_распрямляет = x > 0f;
+		}
 
 		Перед_дверью = null;
 		Перед_выходом = false;
@@ -1481,7 +1499,7 @@ public partial class Герой : CharacterBody3D
 			// «дверь6» — дверь, «дверь6_валя» — Валя у шестой двери, «сосед_валя_идёт» —
 			// на лестнице, «двор_валя» — во дворе (`Дом.Экран.Прицел`, просьба автора 03.12:
 			// «NPC на лестнице не был кликабельным» — луч знал только того, кто у двери)
-			var что = Прицел.Разобрать(узел.Name.ToString());
+			var что = Прицел.Разобрать(Имя_тела(узел));
 			Перед_соседом = что.сосед;
 			Перед_дверью = что.дверь;
 			Перед_выходом = что.выход;
@@ -1491,6 +1509,22 @@ public partial class Герой : CharacterBody3D
 		Окликнуть = null;
 		if (Перед_предметом is null && Перед_соседом is null && Перед_дверью is null && !Перед_выходом
 			&& _луч_даль.IsColliding() && _луч_даль.GetCollider() is Node даль && даль is not Предмет)
-			Окликнуть = Прицел.Разобрать(даль.Name.ToString()).сосед;
+			Окликнуть = Прицел.Разобрать(Имя_тела(даль)).сосед;
+	}
+
+	private readonly System.Collections.Generic.Dictionary<ulong, string> _имена_тел = new();
+
+	/// <summary>Имя тела перед глазами или поперёк пути. Спрашивают каждый кадр, а движок на каждый
+	/// спрос заводит новое слово; стену зовут одинаково от постройки до сноса, а сосед имя меняет.</summary>
+	private string Имя_тела(Node тело)
+	{
+		if (тело is not StaticBody3D || тело is Сосед3D)
+			return тело.Name.ToString();
+		ulong id = тело.GetInstanceId();
+		if (_имена_тел.TryGetValue(id, out var есть))
+			return есть;
+		if (_имена_тел.Count > 400)
+			_имена_тел.Clear();
+		return _имена_тел[id] = тело.Name.ToString();
 	}
 }

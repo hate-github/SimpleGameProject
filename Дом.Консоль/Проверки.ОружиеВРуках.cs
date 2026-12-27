@@ -203,7 +203,7 @@ public static partial class Проверки
             плохо.Add("оружие в руках: впритык к стене кулак за ближней гранью камеры");
         string тело = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Герой.cs")).Replace("\r\n", "\n");
         if (!тело.Contains("_глаза.AddChild(_впритык);\n\t\t_впритык.AddChild(_у_глаз);", StringComparison.Ordinal)
-            || !тело.Contains("(double delta)\n\t{\n\t\tРуки_у_стены();", StringComparison.Ordinal)
+            || !тело.Contains("\");\n\t\tРуки_у_стены();", StringComparison.Ordinal)
             || !тело.Contains("float к = Хват.Впритык(до);", StringComparison.Ordinal))
             плохо.Add("оружие в руках: у стены руки не подъезжают к глазам — ствол в стене, рука в соседе");
         // то, чем бьют, — рабочей стороной туда, где согнут указательный (26.12, F2 № 56, автор: «головка молотка

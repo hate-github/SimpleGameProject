@@ -29,12 +29,20 @@ public partial class Загрузка : CanvasLayer
     /// <summary>Столько шагов было в прошлой постройке — по ним и сходит сугроб.</summary>
     private static int _шагов = 2500;
 
+    /// <summary>Мир построен, а утро ещё не наступило: первый вопрос дома красит все двери разом и
+    /// сам стоит до секунды (F2 27.12 вечером, № 1). Пока так — стрелки идут.</summary>
+    public System.Func<bool>? Рано;
+    private double _построен_с = -1;
+
     /// <summary>Проба: кадр внутри постройки снаружи не снять — отдаётся сюда.</summary>
     public System.Action<int>? Нарисовано;
 
     public int Кадров { get; private set; }
     public double Дольше_всего_мс { get; private set; }
     public int Шагов => _шаг;
+    /// <summary>Сколько из этого рисовали сами часы, мс.</summary>
+    public double Рисовал_мс { get; private set; }
+    private double _мусор_был, _мусор_до;
 
     public override void _Ready()
     {
@@ -69,13 +77,16 @@ public partial class Загрузка : CanvasLayer
 
         public Отпустить(Загрузка чья, Node строится)
         {
-            (_чья, _строится, _шаг) = (чья, строится, _ => чья.Шаг());
+            (_чья, _строится, _шаг) = (чья, строится, у => чья.Шаг(у.Name));
             строится.ChildEnteredTree += _шаг;
+            _идёт = чья;
         }
 
         public void Dispose()
         {
             _строится.ChildEnteredTree -= _шаг;
+            if (IsInstanceValid(_строится))
+                _чья.Надписи(_строится);
             _чья.Кончить();
         }
     }
@@ -85,6 +96,8 @@ public partial class Загрузка : CanvasLayer
     {
         _назад = назад;
         (_шаг, _рисовано_мс, _было_с, _доля, _кончено_с, Кадров, Дольше_всего_мс) = (0, 0, 0, 0, null, 0, 0);
+        Рисовал_мс = 0;
+        _мусор_был = _мусор_до = Миги.Пауз_мс;
         _часы.Restart();
         var размер = GetViewport().GetVisibleRect().Size;
         RenderingServer.CanvasItemClear(_лист);
@@ -95,13 +108,58 @@ public partial class Загрузка : CanvasLayer
         Нарисовать();
     }
 
+    // буквы, которые движок уже нарисовал: у кегля и обводки они свои и живут до выхода из игры
+    private static readonly HashSet<(Rid, int, int, string)> _буквы = new();
+
+    /// <summary>
+    /// Надписи мира — по одной, пока идут часы. Сам движок рисует буквы нового кегля в конце кадра и все
+    /// разом: полторы сотни надписей стояли четыреста миллисекунд — стрелки на это время замирали.
+    /// </summary>
+    private void Надписи(Node мир)
+    {
+        var холст = RenderingServer.CanvasItemCreate();          // ни к чему не привязан: на экране его нет
+        foreach (var у in мир.FindChildren("*", nameof(Label3D), true, false))
+        {
+            if (у is not Label3D л || л.Text.Length == 0)
+                continue;
+            var шрифт = л.Font ?? ThemeDB.FallbackFont;
+            if (!_буквы.Add((шрифт.GetRid(), л.FontSize, л.OutlineSize, л.Text)))
+                continue;
+            foreach (string строка in л.Text.Split('\n'))
+            {
+                if (л.OutlineSize > 0)
+                    шрифт.DrawStringOutline(холст, Vector2.Zero, строка, fontSize: л.FontSize, size: л.OutlineSize);
+                шрифт.DrawString(холст, Vector2.Zero, строка, fontSize: л.FontSize);
+            }
+            Пульс("надпись");
+        }
+        RenderingServer.FreeRid(холст);
+    }
+
+    private static Загрузка? _идёт;
+
+    /// <summary>
+    /// Внутри долгого куска постройки: кадр, если пора (F2 27.12, № 1: «во время загрузки часики подвисают слегка»).
+    /// Узел входит в мир уже собранным, и пока он собирался, стрелки стояли. Когда ничего не грузится, стоит одной проверки.
+    /// </summary>
+    public static void Пульс(string что = "")
+    {
+        if (_идёт is not { } з || OS.GetThreadCallerId() != OS.GetMainThreadId())
+            return;
+        з._шаг--;                              // счёт шагов — по узлам: по нему сходит сугроб
+        з.Шаг(что);
+    }
+
     /// <summary>Шаг постройки позади — кадр, если пора.</summary>
-    private void Шаг()
+    private void Шаг(string что)
     {
         if (!_часы.IsRunning || _кончено_с is not null)
             return;
         _шаг++;
         double прошло = _часы.Elapsed.TotalMilliseconds - _рисовано_мс;
+        if (прошло > 70 && Пути.Песочница)
+            GD.Print($"[загрузка] {прошло:0} мс до «{что}», из них мусор {Миги.Пауз_мс - _мусор_до:0}");
+        _мусор_до = Миги.Пауз_мс;
         Дольше_всего_мс = System.Math.Max(Дольше_всего_мс, прошло);
         if (ВремяНазад.Пора(прошло))
             Нарисовать();
@@ -113,14 +171,83 @@ public partial class Загрузка : CanvasLayer
         if (!_часы.IsRunning)
             return;
         _шагов = System.Math.Max(_шаг, 1);
+        // мир построен, а под часами не видно: запас памяти — на всю дорогу до следующих
+        if (Сборщик.Кадр(не_видно: true) is string сказал)
+            GD.Print($"[память] {сказал}; часы");
+        if (Пути.Песочница)
+            GD.Print($"[загрузка] всего {_часы.ElapsedMilliseconds} мс, кадров {Кадров}, на часы ушло {Рисовал_мс:0} мс, на мусор {Миги.Пауз_мс - _мусор_был:0}");
         _кончено_с = null;
+        _построен_с = -1;
+        Куски.Забыть();
         SetProcess(true);
+    }
+
+    /// <summary>Идёт ли переход часами (`Пропустить`).</summary>
+    public bool Пропуск_идёт => _пропуск is not null;
+    private (double ушёл, double часов, System.Action потом)? _пропуск;
+    private double _пропуск_с;
+
+    /// <summary>
+    /// Ушёл и вернулся: те же ходики, стрелки идут от <paramref name="ушёл"/> на <paramref name="часов"/> вперёд
+    /// (`Дом.Экран.ПереходЧасами`). Мир на это время стоит; <paramref name="потом"/> — когда лист ушёл.
+    /// </summary>
+    public void Пропустить(double ушёл, double часов, System.Action потом)
+    {
+        if (_часы.IsRunning || Пропуск_идёт)
+        {
+            потом();
+            return;
+        }
+        ProcessMode = ProcessModeEnum.Always;
+        (_пропуск, _пропуск_с) = ((ушёл, часов, потом), 0);
+        var размер = GetViewport().GetVisibleRect().Size;
+        RenderingServer.CanvasItemClear(_лист);
+        RenderingServer.CanvasItemAddRect(_лист, new Rect2(Vector2.Zero, размер), Colors.White);
+        _краска.SetShaderParameter("wide", размер.X / Mathf.Max(размер.Y, 1f));
+        _краска.SetShaderParameter("back", 0f);
+        _краска.SetShaderParameter("drift", 0.22f);
+        Кадр_пропуска(0);
+        RenderingServer.CanvasItemSetVisible(_лист, true);
+        GetTree().Paused = true;
+        SetProcess(true);
+    }
+
+    private void Кадр_пропуска(double delta)
+    {
+        var (ушёл, часов, потом) = _пропуск!.Value;
+        _пропуск_с += System.Math.Min(delta, 0.05);         // долгий кадр не съедает часы
+        var (ч, м) = ПереходЧасами.Стрелки(ПереходЧасами.Час(_пропуск_с, ушёл, часов));
+        _краска.SetShaderParameter("t", (float)_пропуск_с);
+        _краска.SetShaderParameter("hours", (float)ч);
+        _краска.SetShaderParameter("mins", (float)м);
+        _краска.SetShaderParameter("seen", (float)ПереходЧасами.Виден(_пропуск_с));
+        if (_пропуск_с < ПереходЧасами.ВСЕГО)
+            return;
+        _пропуск = null;
+        RenderingServer.CanvasItemSetVisible(_лист, false);
+        GetTree().Paused = false;
+        SetProcess(false);
+        потом();
     }
 
     public override void _Process(double delta)
     {
+        if (_пропуск is not null)
+        {
+            Кадр_пропуска(delta);
+            return;
+        }
         double с = _часы.Elapsed.TotalSeconds;
-        _кончено_с ??= с;                       // первый кадр после постройки — самый долгий, он не в счёт
+        if (_построен_с < 0)
+            _построен_с = с;
+        if (_кончено_с is null && с - _построен_с < ВремяНазад.ЖДУТ && Рано?.Invoke() == true)
+        {
+            Поставить(с, с, 0);
+            (_было_с, _рисовано_мс) = (с, _часы.Elapsed.TotalMilliseconds);
+            return;
+        }
+        _идёт = null;                           // пульс — до конца первого утра: этот кадр самый долгий
+        _кончено_с ??= с;                       // и в счёт не идёт
         double после = с - _кончено_с.Value;
         Поставить(с, _кончено_с.Value, после / ВремяНазад.ДОХОДЯТ);
         double ушло = (после - ВремяНазад.ДОХОДЯТ) / ВремяНазад.УХОДИТ;
@@ -140,7 +267,9 @@ public partial class Загрузка : CanvasLayer
         var корень = GetViewport();
         bool было = корень.Disable3D;
         корень.Disable3D = true;
+        double до = _часы.Elapsed.TotalMilliseconds;
         RenderingServer.ForceDraw(true, System.Math.Max(0.001, с - _было_с));
+        Рисовал_мс += _часы.Elapsed.TotalMilliseconds - до;
         корень.Disable3D = было;
         _было_с = с;
         Кадров++;

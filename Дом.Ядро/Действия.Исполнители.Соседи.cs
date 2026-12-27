@@ -85,7 +85,7 @@ public static partial class Действия
             string? если_было = null;
             if (flat.shelter.Взять("утепление", 0.0) > 0)
             {
-                flat.shelter["утепление"] = flat.shelter.Взять("утепление", 0.0) - 1;
+                flat.shelter["утепление"] = Math.Max(0.0, flat.shelter.Взять("утепление", 0.0) - 1);
                 если_было = "рамы";
             }
             else if (flat.shelter.Взять("дверь", 0.0) > 0)

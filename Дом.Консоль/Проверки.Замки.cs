@@ -786,7 +786,8 @@ public static partial class Проверки
             {
                 (new(), Array.Empty<string>()),
                 (new() { ["еда"] = 5 }, new[] { "Canned" }),
-                (new() { ["материалы"] = 3 }, new[] { "CrateNails", "CrateWire", "CrateHinge" }),
+                (new() { ["железо"] = 3 }, new[] { "CrateNails", "CrateWire", "CrateHinge" }),
+                (new() { ["материалы"] = 3 }, Array.Empty<string>()),          // доски — сам ящик
                 (new() { ["топливо"] = 2, ["лекарства"] = 1 }, new[] { "CrateCoal", "CrateMeds" }),
                 (new() { ["еда"] = 40 }, new[] { "Canned" }),
             })

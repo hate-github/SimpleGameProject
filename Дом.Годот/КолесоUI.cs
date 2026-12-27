@@ -1,6 +1,6 @@
 // Колесо действий по E (просьба автора 02.12.2026). Правила — `Дом.Экран.Колесо`:
 // какой сектор под мышью, как разобрать подсказку на дела. Здесь — рисунок
-// и ввод: кольцо секторов вокруг середины экрана, наведённый светлеет,
+// и ввод: мазки туши вокруг середины экрана, наведённый краснеет,
 // под кольцом — что это значит. Щелчок, E или цифра — сделать; Esc, правая
 // кнопка или щелчок мимо — закрыть.
 //
@@ -27,13 +27,10 @@ public partial class КолесоUI : Control
     private bool _сразу;                 // первое дело наведено само (своя дверь)
     private float _раскрыто;              // 0..1 — кольцо разворачивается
 
-    private const float ВНУТРИ = 64, СНАРУЖИ = 196, МЁРТВАЯ = 44, ЗАЗОР = 0.035f;
-    private static readonly Color ФОН = new(0.06f, 0.055f, 0.05f, 0.80f);
-    private static readonly Color НАВЕДЁН = new(0.78f, 0.62f, 0.36f, 0.92f);
-    private static readonly Color КРАЙ = new(0.91f, 0.85f, 0.70f, 0.35f);
-    private static readonly Color БУКВЫ = new("#e8e2d0");
-    private static readonly Color БУКВЫ_НАВЕДЁН = new("#1c1814");
-    private static readonly Color ТУСКЛО = new("#a8a294");
+    private const float ВНУТРИ = 64, СНАРУЖИ = 196, МЁРТВАЯ = 44, ЗАЗОР = 0.03f, ВЫТЯНУТ = 12;
+    private const int КЕГЛЬ = 20;
+    private static readonly string[] НОМЕРА = Enumerable.Range(1, Колесо.БОЛЬШЕ_НЕ).Select(н => н.ToString()).ToArray();
+    private readonly float[] _горит = new float[Колесо.БОЛЬШЕ_НЕ];     // 0..1 — мазок покраснел и вытянулся
     private static readonly Color ЦЕЛЬ = new("#e8c060");
 
     public bool открыт => Visible;
@@ -59,6 +56,7 @@ public partial class КолесоUI : Control
         _заголовок = заголовок;
         _под = сразу ? 0 : -1;
         _раскрыто = 0;
+        System.Array.Clear(_горит);
         Visible = true;
         QueueRedraw();
     }
@@ -83,6 +81,9 @@ public partial class КолесоUI : Control
     {
         _под = i < _дела.Count ? i : -1;
         _раскрыто = 1;
+        System.Array.Clear(_горит);
+        if (_под >= 0)
+            _горит[_под] = 1;
         QueueRedraw();
     }
 
@@ -103,10 +104,18 @@ public partial class КолесоUI : Control
 
     public override void _Process(double delta)
     {
-        if (!Visible || _раскрыто >= 1f)
+        if (!Visible)
             return;
+        bool идёт = _раскрыто < 1f;
         _раскрыто = Mathf.Min(1f, _раскрыто + (float)delta * 9f);
-        QueueRedraw();
+        for (int i = 0; i < _дела.Count; i++)
+        {
+            float цель = i == _под ? 1f : 0f;
+            идёт |= _горит[i] != цель;
+            _горит[i] = Mathf.MoveToward(_горит[i], цель, (float)delta * 9f);
+        }
+        if (идёт)
+            QueueRedraw();
     }
 
     public override void _GuiInput(InputEvent e)
@@ -197,6 +206,13 @@ public partial class КолесоUI : Control
     private static Vector2 На_круге(Vector2 ц, double угол, float r)
         => ц + new Vector2((float)System.Math.Sin(угол), -(float)System.Math.Cos(угол)) * r;
 
+    private static Vector2[] Вокруг(Vector2 ц, (float x, float y)[] край)
+        => System.Array.ConvertAll(край, т => ц + new Vector2(т.x, т.y));
+
+    /// <summary>
+    /// Тушью, как ответы и рамка экрана (F2 27.12 вечером, № 36: «у нас в игре уже есть красивая обводка»):
+    /// каждое дело — мазок по кругу, наведённое краснеет и вытягивается наружу. Край — `Дом.Экран.КрайТуши`.
+    /// </summary>
     public override void _Draw()
     {
         int n = _дела.Count;
@@ -204,104 +220,76 @@ public partial class КолесоUI : Control
             return;
         var ц = Size / 2;
         float м = 0.86f + 0.14f * _раскрыто;
-        float внутри = ВНУТРИ * м, снаружи = СНАРУЖИ * м;
-        var шрифт = GetThemeDefaultFont();
+        float внутри = ВНУТРИ * м;
+        var шрифт = Стиль.Буквы;
         // весь экран чуть темнее: колесо читается поверх любого подъезда
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(0, 0, 0, 0.22f * _раскрыто));
         double шаг = 2 * System.Math.PI / n;
         for (int i = 0; i < n; i++)
         {
             double середина = Колесо.Середина(i, n);
-            double от = середина - шаг / 2 + (n > 1 ? ЗАЗОР : 0);
-            double до = середина + шаг / 2 - (n > 1 ? ЗАЗОР : 0);
-            int точек = System.Math.Max(6, (int)(32 * шаг / System.Math.PI));
-            var многоугольник = new Vector2[(точек + 1) * 2];
-            for (int k = 0; k <= точек; k++)
-            {
-                double у = от + (до - от) * k / точек;
-                многоугольник[k] = На_круге(ц, у, снаружи);
-                многоугольник[(точек + 1) * 2 - 1 - k] = На_круге(ц, у, внутри);
-            }
-            bool под = i == _под;
-            var цвет = под ? НАВЕДЁН : ФОН;
-            DrawColoredPolygon(многоугольник, цвет with { A = цвет.A * _раскрыто });
+            // одно дело — целый круг: кисть обошла его и оторвалась у начала
+            double от = середина - шаг / 2 + ЗАЗОР, до = середина + шаг / 2 - ЗАЗОР;
+            float горит = _горит[i], снаружи = СНАРУЖИ * м + ВЫТЯНУТ * горит;
+            var цвет = ТушьUI.ТУШЬ.Lerp(ТушьUI.ВЫБРАН with { A = 0.97f }, горит);
+            var мазок = Вокруг(ц, КрайТуши.Сектор(от, до, внутри, снаружи, i * 7 + n));
+            DrawColoredPolygon(мазок, цвет with { A = цвет.A * _раскрыто });
             // выбранная в телефоне мысль — золотой рамкой (вечер 02.12)
             if (_дела[i].пункт.имя.Contains("← цель", System.StringComparison.Ordinal) && n > 1)
-            {
-                var рамка = new Vector2[многоугольник.Length + 1];
-                многоугольник.CopyTo(рамка, 0);
-                рамка[^1] = многоугольник[0];
-                DrawPolyline(рамка, ЦЕЛЬ with { A = _раскрыто }, 3f, true);
-            }
-            if (n == 1)
-            {
-                // одно дело — целое кольцо, без шва
-                DrawArc(ц, снаружи, 0, Mathf.Tau, 64, КРАЙ with { A = КРАЙ.A * _раскрыто }, 1.5f, true);
-                DrawArc(ц, внутри, 0, Mathf.Tau, 48, КРАЙ with { A = КРАЙ.A * _раскрыто }, 1.5f, true);
-            }
-            else
-            {
-                var контур = new Vector2[многоугольник.Length + 1];
-                многоугольник.CopyTo(контур, 0);
-                контур[^1] = многоугольник[0];
-                DrawPolyline(контур, КРАЙ with { A = КРАЙ.A * _раскрыто }, 1.5f, true);
-            }
+                DrawPolyline(мазок.Append(мазок[0]).ToArray(), ЦЕЛЬ with { A = _раскрыто }, 3f, true);
 
             // подпись — посередине сектора, в две-три строки
             var где = На_круге(ц, середина, (внутри + снаружи) / 2);
             float ширина = System.Math.Min(150f, n == 1 ? 260f : (float)(шаг * (внутри + снаружи) / 2 * 0.82));
             ширина = System.Math.Max(ширина, 96f);
-            const int РАЗМЕР = 16;
             string имя = _дела[i].пункт.имя;
-            var размер = шрифт.GetMultilineStringSize(имя, HorizontalAlignment.Center, ширина, РАЗМЕР, 3);
+            var размер = шрифт.GetMultilineStringSize(имя, HorizontalAlignment.Center, ширина, КЕГЛЬ, 3);
             // значок над подписью (вечер 02.12): по словам дела (`Колесо.Значок`)
-            var цвет_букв = (под ? БУКВЫ_НАВЕДЁН : БУКВЫ) with { A = _раскрыто };
-            Значок(Колесо.Значок(имя), где + new Vector2(0, -размер.Y / 2 - 6), цвет_букв, под ? НАВЕДЁН : ФОН);
-            var верх = где - размер / 2 + new Vector2(0, 12 + шрифт.GetAscent(РАЗМЕР));
+            var цвет_букв = Стиль.СВЕТЛО.Lerp(new Color("#fff6df"), горит) with { A = _раскрыто };
+            Значок(Колесо.Значок(имя), где + new Vector2(0, -размер.Y / 2 - 6), цвет_букв, цвет);
+            var верх = где - размер / 2 + new Vector2(0, 12 + шрифт.GetAscent(КЕГЛЬ));
             DrawMultilineString(шрифт, new Vector2(где.X - ширина / 2, верх.Y), имя, HorizontalAlignment.Center,
-                                ширина, РАЗМЕР, 3, цвет_букв);
-            // номер — у внешнего края: цифрой тоже можно
-            var номер_где = На_круге(ц, середина, снаружи - 13);
-            DrawString(шрифт, номер_где + new Vector2(-4, 5), (i + 1).ToString(), HorizontalAlignment.Left, -1, 12,
-                       (под ? БУКВЫ_НАВЕДЁН : ТУСКЛО) with { A = 0.8f * _раскрыто });
+                                ширина, КЕГЛЬ, 3, цвет_букв);
+            // номер — у значка: цифрой тоже можно; у края мазка он ложился на слова
+            DrawString(шрифт, где + new Vector2(-29, -размер.Y / 2 - 1), НОМЕРА[i], HorizontalAlignment.Left, -1, 14,
+                       Стиль.ТИХО.Lerp(цвет_букв, горит) with { A = 0.85f * _раскрыто });
         }
 
-        // середина: что это за вещь или кто это
-        DrawCircle(ц, внутри - 6, new Color(0.06f, 0.055f, 0.05f, 0.72f * _раскрыто));
+        // середина: клякса, и от неё стрелка к наведённому — та же, что у ответов (`ТушьUI`)
+        DrawColoredPolygon(Вокруг(ц, КрайТуши.Клякса((внутри - 14) * м, n)), ТушьUI.ТУШЬ with { A = 0.8f * _раскрыто });
         if (_под >= 0)
         {
-            // стрелка к наведённому
-            var к = На_круге(ц, Колесо.Середина(_под, n), внутри - 12);
-            DrawLine(ц, к, НАВЕДЁН with { A = _раскрыто }, 2f, true);
+            double куда = Колесо.Середина(_под, n);
+            DrawColoredPolygon(new[] { На_круге(ц, куда, 34), На_круге(ц, куда + 2.5, 15), ц, На_круге(ц, куда - 2.35, 17) },
+                               new Color("#fff6df") with { A = _раскрыто });
         }
-        DrawCircle(ц, 3, БУКВЫ with { A = 0.7f * _раскрыто });
+        else
+            DrawCircle(ц, 3, Стиль.ТИХО with { A = _раскрыто });
 
-        // заголовок над кольцом
+        // заголовок над кольцом: что это за вещь или кто это
         if (_заголовок.Length > 0)
         {
-            const int Р = 19;
-            float ш = 560;
-            var раз = шрифт.GetMultilineStringSize(_заголовок, HorizontalAlignment.Center, ш, Р, 2);
-            var верх = new Vector2(ц.X - ш / 2, ц.Y - снаружи - 18 - раз.Y + шрифт.GetAscent(Р));
-            Подложка(new Rect2(ц.X - раз.X / 2 - 12, ц.Y - снаружи - 24 - раз.Y, раз.X + 24, раз.Y + 12));
-            DrawMultilineString(шрифт, верх, _заголовок, HorizontalAlignment.Center, ш, Р, 2,
-                                БУКВЫ with { A = _раскрыто });
+            const float Ш = 560;
+            const int Р = 25;
+            var раз = шрифт.GetMultilineStringSize(_заголовок, HorizontalAlignment.Center, Ш, Р, 2);
+            float у = ц.Y - СНАРУЖИ - ВЫТЯНУТ - 26 - раз.Y;
+            Подложка(new Rect2(ц.X - раз.X / 2 - 16, у - 7, раз.X + 32, раз.Y + 14), 11);
+            DrawMultilineString(шрифт, new Vector2(ц.X - Ш / 2, у + шрифт.GetAscent(Р)), _заголовок,
+                                HorizontalAlignment.Center, Ш, Р, 2, Стиль.СВЕТЛО with { A = _раскрыто });
         }
 
-        // под кольцом — что значит наведённое
-        string что = _под >= 0 ? Пояснение(_дела[_под].пункт) : "наведи мышь на дело";
+        // под кольцом — что значит наведённое; пояснения нет — и строки нет: имя уже в мазке
+        if (_под >= 0 && _дела[_под].пункт.что_это.Length > 0)
         {
-            const int Р = 16;
-            float ш = 560;
-            var раз = шрифт.GetMultilineStringSize(что, HorizontalAlignment.Center, ш, Р, 3);
-            float у = ц.Y + снаружи + 22;
-            Подложка(new Rect2(ц.X - раз.X / 2 - 12, у - 6, раз.X + 24, раз.Y + 12));
-            DrawMultilineString(шрифт, new Vector2(ц.X - ш / 2, у + шрифт.GetAscent(Р)), что,
-                                HorizontalAlignment.Center, ш, Р, 3,
-                                (_под >= 0 ? БУКВЫ : ТУСКЛО) with { A = _раскрыто });
-            string как = $"щелчок, {Управление.В_скобках(Клавиши.ДЕЙСТВИЕ)} или цифра — сделать · колесо мыши — выбрать · [Esc] — отмена";
-            DrawString(шрифт, new Vector2(ц.X - 280, у + раз.Y + 30), как, HorizontalAlignment.Center, 560, 13,
-                       ТУСКЛО with { A = 0.85f * _раскрыто });
+            const float Ш = 560;
+            const int Р = 17;
+            var буквы = GetThemeDefaultFont();
+            string что = _дела[_под].пункт.что_это;
+            var раз = буквы.GetMultilineStringSize(что, HorizontalAlignment.Center, Ш, Р, 3);
+            float у = ц.Y + СНАРУЖИ + ВЫТЯНУТ + 20;
+            Подложка(new Rect2(ц.X - раз.X / 2 - 16, у - 7, раз.X + 32, раз.Y + 14), 29);
+            DrawMultilineString(буквы, new Vector2(ц.X - Ш / 2, у + буквы.GetAscent(Р)), что,
+                                HorizontalAlignment.Center, Ш, Р, 3, Стиль.СВЕТЛО with { A = _раскрыто });
         }
     }
 
@@ -378,17 +366,7 @@ public partial class КолесоUI : Control
         }
     }
 
-    private static string Пояснение(ПунктКолеса п)
-        => п.что_это.Length > 0 ? $"{п.имя}: {п.что_это}" : п.имя;
-
-    private void Подложка(Rect2 r)
-    {
-        var сб = new StyleBoxFlat
-        {
-            BgColor = new Color(0.06f, 0.055f, 0.05f, 0.78f * _раскрыто),
-            CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6,
-            CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6,
-        };
-        DrawStyleBox(сб, r);
-    }
+    private void Подложка(Rect2 r, int зерно)
+        => DrawColoredPolygon(Вокруг(r.Position, КрайТуши.Язык(r.Size.X, r.Size.Y, зерно, слева_рвано: true)),
+                              ТушьUI.ТУШЬ with { A = ТушьUI.ТУШЬ.A * _раскрыто });
 }

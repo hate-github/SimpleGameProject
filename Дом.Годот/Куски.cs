@@ -6,10 +6,12 @@ namespace Дом.Годот;
 
 /// <summary>
 /// Замер кусков кадра и памяти (ночь 09.12, план «плавность»): сколько стоит
-/// каждый кусок узла и сколько мусора кадр оставляет сборщику. Выключен —
-/// стоит одну проверку флага на кусок: `Начать` отдаёт ноль, `Отметить`
-/// с нулём не делает ничего. Включает проба песочницы (`ДомУзел.Проба_куски`);
-/// в игре флаг не ставит никто.
+/// каждый кусок узла и сколько мусора кадр оставляет сборщику. Включает его
+/// проба песочницы (`ДомУзел.Проба_куски`); в игре флаг не ставит никто.
+///
+/// Без пробы остаётся свидетель (27.12.2026, F2 вечером № 31, 55, 58): помнит пять самых
+/// дорогих кусков кадра, и кадр дольше `Просадки.СТОЯЛ` пишет их в журнал строкой «[рывок]».
+/// У автора кадр стоял секунду, а повторить её здесь не вышло ни разу: пусть говорит сама игра.
 ///
 /// Зачем навсегда, а не на одну ночь: рывки кадра в этой игре редкие — раз
 /// на вопрос дома, раз на сборку мусора, — и по среднему их не видно. Когда
@@ -47,6 +49,83 @@ internal static class Куски
     private static int _пауза_поколение;
     private static int _пауз_дольше_4;
 
+    // свидетель: самые дорогие куски кадра — без словаря и без мусора
+    private const int ПОМНИТ = 5;
+    private static readonly string[] _чей = new string[ПОМНИТ];
+    private static readonly long[] _сколько = new long[ПОМНИТ];
+    private static long _кадр_от;
+    private static double _пауз_было;
+    private static int _поток;                 // дом считает на своём и кадра не держит
+
+    private static long _граница;
+
+    /// <summary>Границы самого кадра движка: физика с вводом, код всех узлов, рисование — чтобы долгий кадр
+    /// не остался без хозяина, когда держал его не узел игры.</summary>
+    internal static void Следить(Godot.SceneTree дерево)
+    {
+        _граница = Stopwatch.GetTimestamp();
+        дерево.PhysicsFrame += () => Граница("= ввод и сервер физики");
+        дерево.ProcessFrame += () => Граница("= физика узлов");
+        Godot.RenderingServer.FramePreDraw += () => Граница("= код узлов");
+        Godot.RenderingServer.FramePostDraw += () => Граница("= рисование");
+    }
+
+    /// <summary>Мир построен: своё время постройка сказала сама, дальше считать заново.</summary>
+    internal static void Забыть()
+    {
+        System.Array.Clear(_сколько);
+        _граница = Stopwatch.GetTimestamp();
+        Godot.Callable.From(() => Граница("= отложенное постройкой")).CallDeferred();
+    }
+
+    private static void Граница(string имя)
+    {
+        long сейчас = Stopwatch.GetTimestamp();
+        Запомнить(имя, сейчас - _граница);
+        _граница = сейчас;
+    }
+
+    private static void Запомнить(string имя, long т)
+    {
+        if (System.Environment.CurrentManagedThreadId != _поток)
+            return;
+        for (int i = 0; i < ПОМНИТ; i++)
+            if (т > _сколько[i])
+            {
+                for (int k = ПОМНИТ - 1; k > i; k--)
+                    (_чей[k], _сколько[k]) = (_чей[k - 1], _сколько[k - 1]);
+                (_чей[i], _сколько[i]) = (имя, т);
+                return;
+            }
+    }
+
+    /// <summary>Кадр кончился: стоял — чем был занят. Иначе null. Куски вложены: внешний идёт вместе со своим нутром.</summary>
+    internal static string? Рывок()
+    {
+        _поток = System.Environment.CurrentManagedThreadId;
+        long сейчас = Stopwatch.GetTimestamp();
+        double мс = Stopwatch.Frequency / 1000.0, шёл = _кадр_от == 0 ? 0 : (сейчас - _кадр_от) / мс;
+        double пауз = Миги.Пауз_мс, мусор = пауз - _пауз_было;
+        (_кадр_от, _пауз_было) = (сейчас, пауз);
+        string? сказал = null;
+        // идёт замер кадров — подписать и малый рывок, прямо в ряд
+        bool стоял = Дом.Экран.Просадки.Стоял(шёл);
+        if (стоял || (Миги.Идёт is not null && шёл > 48))
+        {
+            сказал = System.FormattableString.Invariant($"{шёл:0} мс, мусор {мусор:0}");
+            for (int i = 0; i < ПОМНИТ && _сколько[i] > 0; i++)
+                сказал += System.FormattableString.Invariant($"; {_чей[i]} {_сколько[i] / мс:0}");
+        }
+        System.Array.Clear(_сколько);
+        if (!стоял)
+        {
+            if (сказал is not null)
+                Миги.Метка(сказал);
+            return null;
+        }
+        return сказал;
+    }
+
     /// <summary>Начать замер — всё с нуля.</summary>
     internal static void Начать_замер()
     {
@@ -68,12 +147,11 @@ internal static class Куски
         Мерить = true;
     }
 
-    /// <summary>Метка начала куска: ноль, если не мерят.</summary>
+    /// <summary>Метка начала куска.</summary>
     internal static long Начать()
     {
-        if (!Мерить)
-            return 0;
-        _байт_от = System.GC.GetAllocatedBytesForCurrentThread();
+        if (Мерить)
+            _байт_от = System.GC.GetAllocatedBytesForCurrentThread();
         return Stopwatch.GetTimestamp();
     }
 
@@ -83,9 +161,11 @@ internal static class Куски
     /// </summary>
     internal static long Отметить(long от, string имя)
     {
-        if (от == 0 || !Мерить)
-            return 0;
         long сейчас = Stopwatch.GetTimestamp();
+        Запомнить(имя, сейчас - от);
+        Загрузка.Пульс(имя);                  // первый кадр жизни длинный: стрелки не стоят и в нём
+        if (!Мерить)
+            return сейчас;
         if (!_куски.TryGetValue(имя, out var к))
         {
             _куски[имя] = к = new Кусок();
@@ -99,6 +179,14 @@ internal static class Куски
         к.худший = System.Math.Max(к.худший, т);
         к.раз++;
         return сейчас;
+    }
+
+    /// <summary>Кусок на весь метод, сколько бы в нём ни было выходов: `using var _ = Куски.Весь("…")`.</summary>
+    internal static Метод Весь(string имя) => new(Начать(), имя);
+
+    internal readonly record struct Метод(long от, string имя) : System.IDisposable
+    {
+        public void Dispose() => Отметить(от, имя);
     }
 
     /// <summary>Кадр узла: сколько главный поток набрал мусора с прошлого.</summary>

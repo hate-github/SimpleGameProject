@@ -55,17 +55,45 @@ public partial class Мир
         return !простр.IntersectShape(запрос, 6).Any(с => с["collider"].As<GodotObject>() is not (Герой or Сосед3D));
     }
 
+    private readonly Dictionary<Лаз, МестоПролома?> _места_лазов = new();
+
+    /// <summary>Где здесь проломят — одно на всю жизнь: туда же герой ставит железо (`Мир.Укрепления.cs`)
+    /// и там же его призрак по плану. null — отсюда не лезут.</summary>
+    public МестоПролома? Место_лаза(Лаз л)
+    {
+        if (!_места_лазов.TryGetValue(л, out var м))
+        {
+            var места = Проломы.Места(л, СвояДверь.Дальняя(_своя));
+            _места_лазов[л] = м = места.FirstOrDefault(Пролому_место) ?? места.FirstOrDefault();
+        }
+        return м;
+    }
+
+    /// <summary>Оси места: начало — середина будущей дыры, +Z — в комнату, +Y — вверх (на полу и потолке — вдоль дома).</summary>
+    private Transform3D Оси_места(МестоПролома м)
+    {
+        var н = Из_пролома(м);
+        var вверх = м.На_стене ? Vector3.Up : Vector3.Forward;
+        return new Transform3D(new Basis(вверх.Cross(н), вверх, н), Пролома(м));
+    }
+
+    /// <summary>Узел, на котором строят укрепления места.</summary>
+    private Node3D? Узел_места(Лаз л)
+    {
+        if (Место_лаза(л) is not { } м)
+            return null;
+        var узел = new Node3D { Name = "place_" + (int)л, Transform = Оси_места(м) };
+        AddChild(узел);
+        return узел;
+    }
+
     private Пробоина? Пробоина_у(Лаз л)
     {
         if (_пробоины.TryGetValue(л, out var была) && IsInstanceValid(была.узел))
             return была;
-        var места = Проломы.Места(л, СвояДверь.Дальняя(_своя));
-        if (места.Count == 0)
+        if (Место_лаза(л) is not { } м)
             return null;
-        var м = места.FirstOrDefault(Пролому_место) ?? места[0];
-        var н = Из_пролома(м);
-        var вверх = м.На_стене ? Vector3.Up : Vector3.Forward;
-        var узел = new Node3D { Name = "breach_" + (int)л, Transform = new Transform3D(new Basis(вверх.Cross(н), вверх, н), Пролома(м)) };
+        var узел = new Node3D { Name = "breach_" + (int)л, Transform = Оси_места(м) };
         AddChild(узел);
         Node3D Слой(string имя)
         {

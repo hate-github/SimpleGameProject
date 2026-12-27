@@ -306,7 +306,7 @@ public static partial class Конфликт
     }
 
     /// <summary>Страх, злость и шум — после любой встречи на площадке.</summary>
-    private static void после_засады(House h, NPC кто, NPC жертва)
+    internal static void после_засады(House h, NPC кто, NPC жертва)
     {
         var b = h.B;
         Социальное.испугался(h, жертва, кто, b["страх_за_насилие"] * 1.3);

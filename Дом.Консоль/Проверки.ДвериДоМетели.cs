@@ -120,7 +120,7 @@ public static partial class Проверки
         // ---- 7. построенное видно (план ночи 30.11, блок 6) ----
         if (!мебель.Contains("_печь.Visible = к.печь;", StringComparison.Ordinal)
             || !мебель.Contains("_построено.Add((_последняя_мебель!, к => к.генератор));", StringComparison.Ordinal)
-            || !мебель.Contains("_построено.Add((плёнка, к => к.утепление >= 1));", StringComparison.Ordinal))
+            || !мебель.Contains("_построено.Add((плёнка, к => к.Слоёв(окно) >= 1));", StringComparison.Ordinal))
             плохо.Add("квартира: буржуйка видна без постройки, или генератор и утепление не видны");
         {
             var п = new Прогон(Пути.Данные, seed: 3, days: 1, журнал: new Журнал(0, false, TextWriter.Null));

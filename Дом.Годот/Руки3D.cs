@@ -311,6 +311,10 @@ public partial class Руки3D : Node3D
         => _вещь is not null && _руки.ассет is string а && ВИСЯТ.Contains(а)
            && левой == (В_ЛЕВОЙ.Contains(а) && Левая is { } л && IsInstanceValid(л));
 
+    /// <summary>Говорит с вещью в правой — рука с ней опущена (`КистьСоседа.Опущена`).</summary>
+    public bool Опущена => _вещь is not null && _руки.ассет is string а && !ВИСЯТ.Contains(а)
+                           && КистьСоседа.Опущена(а, аниматор?.сейчас.что ?? Анимация.Idle);
+
     public override void _Process(double delta)
     {
         if (_обвязка is not null)

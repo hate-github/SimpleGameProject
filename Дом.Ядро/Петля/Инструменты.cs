@@ -46,6 +46,9 @@ public sealed record Приём(double часы, double шанс, int шум, st
 public sealed record Инструмент(string id, string имя, string чем, string как, bool тяжёлый,
                                 IReadOnlyDictionary<string, Приём> замки, string ассет = "", int смекалка = 0)
 {
+    /// <summary>Сколько места просит в таре и в шкафу; ноль — по общему счёту («тара_тяжёлое», «тара_вещь»).</summary>
+    public double места { get; init; }
+
     /// <summary>Умеет ли он этим работать: отмычка в кармане — ещё не умение.</summary>
     public bool Умеет(NPC кто) => смекалка <= 0 || (кто.умения?.наследие.Уровень(Навык.СМЕКАЛКА) ?? 0) >= смекалка;
 
@@ -135,6 +138,11 @@ public sealed class Инструменты
     /// <summary>«нужна пила», «нужен молоток» — чего не хватает для дела.</summary>
     public static string Нужен(string имя) => (имя[^1] is 'а' or 'я' or 'ь' ? "нужна " : "нужен ") + имя;
 
+    /// <summary>Сколько места он займёт в таре, в пакете на полу, в чужом шкафу (27.12.2026, № 20).</summary>
+    public double Места(string id, РучкиПетли ручки)
+        => _все.TryGetValue(id, out var и) && и.места > 0 ? и.места
+         : и?.тяжёлый == true ? ручки["тара_тяжёлое"] : ручки["тара_вещь"];
+
     /// <summary>Какие инструменты берут этот замок — в порядке файла.</summary>
     public IEnumerable<Инструмент> Берут(string замок)
         => _все.Values.Where(и => и.Берёт(замок) is not null);
@@ -173,7 +181,8 @@ public sealed class Инструменты
                                             в.GetProperty("как").GetString()!,
                                             в.GetProperty("тяжёлый").GetBoolean(), приёмы,
                                             Ассет(в, и.Name),
-                                            в.TryGetProperty("смекалка", out var ум) ? ум.GetInt32() : 0);
+                                            в.TryGetProperty("смекалка", out var ум) ? ум.GetInt32() : 0)
+                { места = в.TryGetProperty("места", out var мм) ? мм.GetDouble() : 0.0 };
             if (инструмент.смекалка is < 0 or > 5)
                 throw new InvalidDataException($"инструменты.json: «{и.Name}» — Смекалка от нуля до пяти");
             к._все[и.Name] = инструмент;
@@ -276,13 +285,30 @@ public sealed class Снаряжение
         if (!_с_собой.Contains(id))
             return;
         _в_таре.Add(id);
+        _вес_тары = -1.0;
         if (в_руках == id)
             в_руках = null;
     }
 
+    private double _вес_тары = -1.0;
+
+    /// <summary>Тяжёлое ли это — для `Ноша.Разгрузить`: каталога у ноши нет. Ставит петля.</summary>
+    public Func<string, bool>? тяжёлое_в_таре { get; set; }
+
+    /// <summary>Сколько места в таре заняли инструменты — `Ноша` спрашивает каждый кадр, и потому счёт запомнен.</summary>
+    public double Вес_в_таре(Инструменты каталог, РучкиПетли ручки)
+        => _вес_тары >= 0.0 ? _вес_тары : _вес_тары = _в_таре.Sum(id => каталог.Места(id, ручки));
+
+    /// <summary>Лёг на полку дома — не через руки: принесли в пакете, переложили из тары.</summary>
+    public bool Дома(string id) => _дома.Add(id);
+
+    /// <summary>Взяли с полки — не в руки, а сразу в тару.</summary>
+    public bool Из_дома(string id) => _дома.Remove(id);
+
     /// <summary>Достать из тары — или всё, когда её разобрали.</summary>
     public void Из_тары(string? id = null)
     {
+        _вес_тары = -1.0;
         if (id is null)
             _в_таре.Clear();
         else
@@ -329,7 +355,7 @@ public sealed class Снаряжение
     {
         if (!_с_собой.Remove(id))
             return false;
-        _в_таре.Remove(id);
+        Из_тары(id);
         if (в_руках == id)
             в_руках = null;
         return true;
@@ -349,7 +375,7 @@ public sealed class Снаряжение
         var @out = _с_собой.Concat(_дома).Distinct(StringComparer.Ordinal).ToList();
         _с_собой.Clear();
         _дома.Clear();
-        _в_таре.Clear();
+        Из_тары();
         в_руках = null;
         return @out;
     }
@@ -360,7 +386,7 @@ public sealed class Снаряжение
     {
         if (!(_с_собой.Remove(id) && _дома.Add(id)))
             return false;
-        _в_таре.Remove(id);
+        Из_тары(id);
         if (в_руках == id)
             в_руках = null;
         return true;
@@ -385,11 +411,12 @@ public sealed class Снаряжение
     }
 
     /// <summary>Что можно держать: всё, что при герое, и его оружие —
-    /// в порядке: инструменты по имени, потом оружие.</summary>
+    /// в порядке: инструменты по имени, потом оружие. Сложенное в тару — нет:
+    /// его берут оттуда, откуда лежит (автор 27.12, № 20; `Перекладывание.В_руку`).</summary>
     public IReadOnlyList<string> Можно_держать(NPC я, Инструменты каталог)
     {
         // надетое (снегоступы) в руки не берут
-        var @out = _с_собой.Where(id => !(каталог.в_руках.TryGetValue(id, out var в) && в.носят)).ToList();
+        var @out = _с_собой.Where(id => !_в_таре.Contains(id) && !(каталог.в_руках.TryGetValue(id, out var в) && в.носят)).ToList();
         if (каталог.Оружие_в_руки(я.weapon) is string оружие && !@out.Contains(оружие))
             @out.Add(оружие);
         return @out;
@@ -402,9 +429,8 @@ public sealed class Снаряжение
         if (!Можно_держать(я, каталог).Contains(id))
             return $"{Имя(id, каталог)} — не при себе";
         if (в_руках is string держит && держит != id && Тяжёлое(держит, каталог))
-            return $"{Имя(держит, каталог)} не спрятать — только положить дома у полки";
+            return $"{Имя(держит, каталог)} не спрятать — только в тару";
         в_руках = id;
-        _в_таре.Remove(id);
         return null;
     }
 
@@ -415,7 +441,7 @@ public sealed class Снаряжение
         if (в_руках is not string держит)
             return null;
         if (Тяжёлое(держит, каталог))
-            return $"{Имя(держит, каталог)} не спрятать — только положить дома у полки";
+            return $"{Имя(держит, каталог)} не спрятать — только в тару";
         в_руках = null;
         return null;
     }
@@ -426,13 +452,11 @@ public sealed class Снаряжение
     {
         var можно = Можно_держать(я, каталог);
         if (в_руках is string держит && Тяжёлое(держит, каталог))
-            return $"{Имя(держит, каталог)} не спрятать — только положить дома у полки";
+            return $"{Имя(держит, каталог)} не спрятать — только в тару";
         if (можно.Count == 0)
             return "в руки взять нечего";
         int i = в_руках is null ? -1 : можно.ToList().IndexOf(в_руках);
         в_руках = i + 1 < можно.Count ? можно[i + 1] : null;
-        if (в_руках is string взял)
-            _в_таре.Remove(взял);
         return null;
     }
 
@@ -478,7 +502,7 @@ public sealed class Снаряжение
         foreach (var x in о["дома"]!.AsArray())
             _дома.Add(x!.GetValue<string>());
         в_руках = о["в_руках"]?.GetValue<string>();
-        _в_таре.Clear();
+        Из_тары();
         foreach (var x in о["в_таре"]?.AsArray() ?? new System.Text.Json.Nodes.JsonArray())      // в старом сейве нет
             if (_с_собой.Contains(x!.GetValue<string>()))
                 _в_таре.Add(x!.GetValue<string>());
