@@ -188,9 +188,26 @@ void fragment() {
             _ход_струи.TweenCallback(Callable.From(() => _струя?.Play()));
         }
         _ход_струи.TweenInterval(Mathf.Max(0.1f, ждать));
-        _ход_струи.TweenProperty(_вода_струи, "shader_parameter/tail", 1.01f, 0.16f).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
-        _ход_струи.TweenProperty(_вода_в_чаше, "shader_parameter/amount", 0f, 0.5f);
-        _ход_струи.TweenCallback(Callable.From(() =>
+        Струя_кончается(_ход_струи, столб, круги);
+    }
+
+    /// <summary>Закрыть кран рукой: хвост струи догоняет чашу, шум кончается с ним.</summary>
+    public void Закрыть_кран()
+    {
+        if (!Вода_льётся || _столб_воды is not { } столб || _круги_воды is not { } круги)
+            return;
+        _ход_струи?.Kill();
+        _струя?.Stop();
+        _вода_струи!.SetShaderParameter("head", 1.01f);
+        _ход_струи = CreateTween();
+        Струя_кончается(_ход_струи, столб, круги);
+    }
+
+    private void Струя_кончается(Tween ход, Node3D столб, Node3D круги)
+    {
+        ход.TweenProperty(_вода_струи, "shader_parameter/tail", 1.01f, 0.16f).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
+        ход.TweenProperty(_вода_в_чаше, "shader_parameter/amount", 0f, 0.5f);
+        ход.TweenCallback(Callable.From(() =>
         {
             if (IsInstanceValid(столб))
                 столб.Visible = круги.Visible = false;

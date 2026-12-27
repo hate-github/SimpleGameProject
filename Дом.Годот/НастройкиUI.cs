@@ -60,7 +60,6 @@ public partial class НастройкиUI : PanelContainer
     private HSlider _мышь = null!;
     private Label _мышь_число = null!;
     private CheckBox _инверсия = null!;
-    private CheckBox _колесо = null!;
     private CheckBox _пропуск = null!;
     private CheckBox _качать = null!;
     private OptionButton _режим = null!;
@@ -323,16 +322,6 @@ public partial class НастройкиUI : PanelContainer
         };
         столбец.AddChild(_инверсия);
 
-        // колесо дел по E: всегда — или одно дело сразу (вечер 02.12)
-        _колесо = Галочка("колесо дел по E, даже когда дело одно");
-        _колесо.Toggled += да =>
-        {
-            Настройки.колесо_всегда = да;
-            Записать();
-            Применено();
-        };
-        столбец.AddChild(_колесо);
-
         // пропуск мини-игр (08.12): дело идёт шкалой, выходит «как обычно»
         _пропуск = Галочка("пропускать мини-игры — дело идёт шкалой и выходит как обычно");
         _пропуск.Toggled += да =>
@@ -558,7 +547,6 @@ public partial class НастройкиUI : PanelContainer
         _мышь.SetValueNoSignal(Настройки.чувствительность);
         _мышь_число.Text = "×" + Текст.Ф(Настройки.чувствительность, 2);
         _инверсия.SetPressedNoSignal(Настройки.инверсия);
-        _колесо.SetPressedNoSignal(Настройки.колесо_всегда);
         _пропуск.SetPressedNoSignal(Настройки.пропуск_сценок);
         _качать.SetPressedNoSignal(Настройки.качать_взгляд);
         foreach (var к in Громкость.ВСЕ)
