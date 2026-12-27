@@ -318,7 +318,7 @@ public partial class Мир : Node3D
         Эхо_подъезда(этажей);                   // `Мир.Эфир.cs`
         Приямок();
         for (int э = 1; э < этажей; э++)
-            Лестница(ЭТАЖ * (э - 1));
+            Лестница(ЭТАЖ * (э - 1), верхняя: э == этажей - 1);
         int до_квартиры = GetChildCount();
         Квартира(ЭТАЖ * (Этаж(_своя) - 1));
         Слой_квартиры(до_квартиры);       // свой свет (`Мир.Отделка.cs`)
@@ -1279,7 +1279,7 @@ public partial class Мир : Node3D
     /// на уступ не залезает сам, и по честным ступеням человек упирается
     /// в первую же и стоит.
     /// </summary>
-    private void Лестница(float y)
+    private void Лестница(float y, bool верхняя)
     {
         var ступень = Материал(new Color("#4a4843"), 0.9f);
         var пол = Материал(new Color("#2b2926"), 0.9f);
@@ -1304,7 +1304,39 @@ public partial class Мир : Node3D
             Коробка(пол, new Vector3(ШИРИНА * 2, 0.2f, ПЕРЁД - ПОВОРОТ),
                     new Vector3(0, y + половина - 0.1f, (ПОВОРОТ + ПЕРЁД) / 2));
         Марш(ступень, x2, ширина, y + половина, от2, до2, видно: !файлом, щель: Mathf.Sign(x1 - x2));
-        Перила_в_щели(x1, x2, ширина, y, от1, до1, от2, до2);
+        Перила_в_щели(x1, x2, ширина, y, от1, до1, от2, до2, верхняя);
+        if (верхняя)
+            Перила_поперёк(Дом.Экран.Перила.Поперёк(x1, ширина, y, ЭТАЖ, от1));
+    }
+
+    /// <summary>Край верхней площадки без марша: поручень и стойки, как у маршей.</summary>
+    private void Перила_поперёк(Дом.Экран.Перила.Щель щ)
+    {
+        var тело = new StaticBody3D
+        {
+            Name = "перила_площадки",
+            CollisionLayer = СЛОЙ_ПЕРИЛ,
+            CollisionMask = 0,
+            Position = new Vector3((щ.x0 + щ.x1) / 2, (щ.низ + щ.верх) / 2, (щ.z0 + щ.z1) / 2),
+        };
+        тело.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(щ.x1 - щ.x0, щ.верх - щ.низ, щ.z1 - щ.z0) } });
+        float пол = щ.низ + 0.05f - тело.Position.Y, длина = щ.x1 - щ.x0;
+        var железо = Г_краска(Г_ДОМ + "railing", 0.8f);
+        тело.AddChild(new MeshInstance3D
+        {
+            Mesh = Склейка.Общая(new Vector3(длина, 0.045f, 0.05f)),
+            MaterialOverride = Г_краска(Г_ДОМ + "handrail", 0.8f),
+            Position = new Vector3(0, пол + 0.98f, 0),
+        });
+        int стоек = Mathf.RoundToInt(длина / 0.16f);
+        for (int i = 0; i < стоек; i++)
+            тело.AddChild(new MeshInstance3D
+            {
+                Mesh = Склейка.Общая(new Vector3(0.016f, 0.97f, 0.016f)),
+                MaterialOverride = железо,
+                Position = new Vector3(-длина / 2 + длина * (i + 0.5f) / стоек, пол + 0.48f, 0),
+            });
+        AddChild(тело);
     }
 
     // перила построенного мира — путь ведомого идёт мимо них (`Мимо_перил`)
@@ -1319,9 +1351,9 @@ public partial class Мир : Node3D
     /// `Дом.Экран/Перила.cs`). Видимые перила файла дома без твёрдости.
     /// </summary>
     private void Перила_в_щели(float x1, float x2, float ширина, float y,
-                               float от1, float до1, float от2, float до2)
+                               float от1, float до1, float от2, float до2, bool верхняя)
     {
-        if (Дом.Экран.Перила.Между(x1, x2, ширина, y, ЭТАЖ, от1, до1, от2, до2) is not { } щ)
+        if (Дом.Экран.Перила.Между(x1, x2, ширина, y, ЭТАЖ, от1, до1, от2, до2, верхняя) is not { } щ)
             return;
         _перила.Add(щ);
         var тело = new StaticBody3D
