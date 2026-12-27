@@ -47,11 +47,19 @@ public enum Здание { ЦЕЛО, ГОРИТ, СГОРЕЛО, РАЗРУШЕ�
 public enum Следы { ВИДНЫ, ЗАМЕЛО }
 
 /// <summary>Ступень рассказа знатока: с какого доверия к герою и дня, что
-/// герой узнаёт, что тот говорит, и про снегоступы ли это.</summary>
-public sealed record Ступень(double доверие, int с_дня, string? узнаёшь, string говорит, bool снегоступы);
+/// герой узнаёт, что тот говорит, и про снегоступы ли это. <paramref name="смекалка"/> —
+/// с какой Смекалки героя об этом заговорят; <paramref name="замело"/> — что говорит,
+/// когда бункер уже под снегом (null — то же самое).</summary>
+public sealed record Ступень(double доверие, int с_дня, string? узнаёшь, string говорит, bool снегоступы,
+                             int смекалка = 0, string? замело = null);
 
-/// <summary>Знаток: кто и что по ступеням рассказывает.</summary>
-public sealed record Знаток(string кто, IReadOnlyList<Ступень> ступени);
+/// <summary>Знаток: кто и что по ступеням рассказывает. Тем у одного может быть
+/// несколько (<paramref name="о"/>) — у каждой свои ступени, одна другую не ждёт.</summary>
+public sealed record Знаток(string кто, IReadOnlyList<Ступень> ступени, string? о = null)
+{
+    /// <summary>Чем этот рассказ помечен в счёте сказанного.</summary>
+    public string ключ => о is null ? кто : кто + "/" + о;
+}
 
 /// <summary>Сколько снега на дороге: чисто, снег, глубокий снег, завалено
 /// (задание: Clear, LightSnow, DeepSnow, Blocked).</summary>
@@ -468,7 +476,10 @@ public sealed class Летопись
                         с.TryGetProperty("с_дня", out var д) ? д.GetInt32() : int.MinValue,
                         с.TryGetProperty("узнаёшь", out var у2) ? у2.GetString() : null,
                         с.GetProperty("говорит").GetString()!,
-                        с.TryGetProperty("снегоступы", out var с2) && с2.GetBoolean())).ToList()));
+                        с.TryGetProperty("снегоступы", out var с2) && с2.GetBoolean(),
+                        с.TryGetProperty("смекалка", out var с3) ? с3.GetInt32() : 0,
+                        с.TryGetProperty("замело", out var с4) ? с4.GetString() : null)).ToList(),
+                    x.TryGetProperty("о", out var о2) ? о2.GetString() : null));
         if (корень.TryGetProperty("бункер", out var бн))
         {
             л.бункер_искать = бн.GetProperty("часов").GetDouble();

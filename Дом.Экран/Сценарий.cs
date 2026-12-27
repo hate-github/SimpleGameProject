@@ -555,12 +555,15 @@ public sealed class Сценарий
                ?? throw new InvalidDataException($"{ФАЙЛ}: не объект"),
                Дом.Ядро.Пророк.Прочитать(папка).слово, Жильцы(папка));
 
-    /// <summary>Соседи для подстановок — из `npcs.json` (как назвался —
+    /// <summary>Соседи для подстановок — из `npcs.json` с поправками игры (как назвался —
     /// «коротко», квартира — «кв»).</summary>
     public static IReadOnlyDictionary<string, Жилец> Жильцы(string папка)
     {
         var все = new Dictionary<string, Жилец>(StringComparer.Ordinal);
-        if (JsonNode.Parse(File.ReadAllText(Path.Combine(папка, "npcs.json")))?["жильцы"] is JsonArray м)
+        var дом = JsonNode.Parse(File.ReadAllText(Path.Combine(папка, "npcs.json"))) as JsonObject;
+        if (дом?["жильцы"] is JsonArray)
+            СоседиИгры.Поправить(дом, папка);       // зовут их так, как в игре
+        if (дом?["жильцы"] is JsonArray м)
             foreach (var ж in м.OfType<JsonObject>())
                 if (Строка(ж, "id") is { Length: > 0 } id)
                     все[id] = new Жилец(Строка(ж, "коротко"), (int)Число(ж, "кв"));
