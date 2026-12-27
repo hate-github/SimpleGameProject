@@ -142,6 +142,22 @@ public sealed class Летопись
     /// <summary>Куда герой ходит сам, за ворота двора, — в порядке файла.</summary>
     public IReadOnlyList<Поход> походы => _походы;
 
+    private readonly Dictionary<(string, string), double> _между = new();
+
+    /// <summary>Часов по чистой улице от места до места: «между», потом «жильё» (дорога та же, кто бы по ней
+    /// ни шёл), а нет ни там, ни там — через дом.</summary>
+    public double Между(string а, string б)
+    {
+        if (string.Equals(а, б, StringComparison.Ordinal))
+            return 0.0;
+        if (_между.TryGetValue((а, б), out double ч) || _между.TryGetValue((б, а), out ч))
+            return ч;
+        foreach (var (из, в) in new[] { (а, б), (б, а) })
+            if (жильё.FirstOrDefault(ж => ж.id == из) is { } ж && ж.часы.TryGetValue(в, out ч))
+                return ч;
+        return _походы.First(п => п.id == а).часы + _походы.First(п => п.id == б).часы;
+    }
+
     private readonly Dictionary<int, string> _новости = new();
 
     /// <summary>Полицейский участок — или null, если в мире его нет.</summary>
@@ -413,6 +429,14 @@ public sealed class Летопись
             }
         if (корень.TryGetProperty("жильё", out var жл))
             л.жильё = ДанныеЖилья.Прочитать(жл, л._походы);
+        if (корень.TryGetProperty("между", out var мж))
+            foreach (var из in мж.EnumerateObject())
+                foreach (var в in из.Value.EnumerateObject())
+                {
+                    if (!л._походы.Any(п => п.id == из.Name) || !л._походы.Any(п => п.id == в.Name) || в.Value.GetDouble() <= 0)
+                        throw new InvalidDataException($"мир.json: «между» — {из.Name} и {в.Name}: таких походов нет, или часы не больше нуля");
+                    л._между[(из.Name, в.Name)] = в.Value.GetDouble();
+                }
         if (корень.TryGetProperty("участок", out var уч))
             л.участок = ДанныеУчастка.Прочитать(уч);
         if (корень.TryGetProperty("пустая_квартира", out var пк))
