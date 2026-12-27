@@ -77,7 +77,8 @@ public partial class ДомУзел
         var п = _герой.GlobalPosition;
         var где = ф.GlobalPosition;
         if (Mathf.Abs(п.Y - где.Y) > 1.0f
-            || new Vector2(п.X - где.X, п.Z - где.Z).Length() > Подоконник.ЦЕПЛЯЮТ_БЛИЖЕ)
+            || new Vector2(п.X - где.X, п.Z - где.Z).Length() > Подоконник.ЦЕПЛЯЮТ_БЛИЖЕ
+            || !_мир.Лицо_видно(_герой.глаза.GlobalPosition, ф.Лицо_где))          // из-за марша не цепляют
             return;
         var з = Подоконник.Цепляют(спросил, я, день);
         Банда.Зацепили(h, день);
