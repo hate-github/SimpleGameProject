@@ -58,7 +58,8 @@ public readonly record struct НаЭкране(float муть, float выцве�
 /// (1 — обычное); хромота — насколько одна нога проседает; дрожь — мелкая
 /// дрожь от холода; плывёт — медленный крен от слабости и сна; клюёт — голова
 /// падает в провале (0..1).</summary>
-public readonly record struct ВзглядТела(float качка, float хромота, float дрожь, float плывёт, float клюёт, float мутит = 0)
+public readonly record struct ВзглядТела(float качка, float хромота, float дрожь, float плывёт, float клюёт, float мутит = 0,
+                                         float оседает = 0)
 {
     public static readonly ВзглядТела ОБЫЧНЫЙ = new(1, 0, 0, 0, 0);
 }

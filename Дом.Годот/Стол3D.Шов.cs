@@ -1,7 +1,9 @@
 // Сварной шов (25.12.2026, автор: «переделать, как выглядит сварка»). Прежде шов был цепочкой
 // шариков, а побежалость — серыми кружками. Теперь это одна лента вдоль всего пути: валик чешуёй,
 // который растёт под дугой, вокруг — цвета побежалости, где прожёг — рваная дыра, а где ещё не
-// варено — чёрная щель. Сетка строится раз на дело; что где наплавлено, шейдер берёт
+// варено — чёрная щель. С 27.12 недоваренное и видно недоваренным: каплями с щелью между ними,
+// пока клетка не держит (автор: «полностью прошёлся сваркой, а мини-игра не кончилась»); ровна ли
+// чешуя — от мастерства (`skill`, `Сварка.ровно`). Сетка строится раз на дело; что где наплавлено, шейдер берёт
 // из картинки в одну строку: точка — клетка `Сварка.клетки` (металл, жар, дыра).
 
 using Godot;
@@ -24,6 +26,8 @@ render_mode cull_disabled, depth_draw_always;
 uniform sampler2D cells : filter_linear, repeat_disable;
 uniform float count = 1.0;
 uniform float glow = 1.0;
+uniform float skill = 1.0;
+uniform float holds = 0.6;
 varying float s;
 varying float across;
 varying vec2 lat;
@@ -32,6 +36,11 @@ const float REACH = 0.040;
 vec4 state(float cell) { return textureLod(cells, vec2(cell / count, 0.5), 0.0); }
 float wide(float m) { return (0.0062 + 0.0050 * min(m, 2.2)) * smoothstep(0.0, 0.35, m); }
 float high(float m) { return (0.0040 + 0.0030 * min(m, 2.2)) * smoothstep(0.0, 0.35, m); }
+// прихватка: пока клетка не держит, металл лежит каплей, между каплями — щель; к `holds` капли срослись
+float tack(float s_, float m) {
+    float grown = clamp(m / holds, 0.0, 1.0), r = 0.30 + 0.78 * grown, k = abs(fract(s_) - 0.5) * 2.0 / r;
+    return mix(sqrt(max(0.0, 1.0 - k * k)), 1.0, smoothstep(0.90, 1.0, grown));
+}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -42,24 +51,26 @@ void vertex() {
     lat = UV2;
     vec4 st = state(UV.y);
     // первые и последние ряды — побежалость на листе, середина — сам валик
-    float v = COLOR.r * 2.0 - 1.0, w = wide(st.r) * (1.0 + 0.12 * (noise(vec2(s * 1.7, 3.0)) - 0.5) * 2.0);
+    float rough = 1.0 - skill, v = COLOR.r * 2.0 - 1.0;
+    float w = wide(st.r) * (1.0 + (0.05 + 0.40 * rough) * (noise(vec2(s * 1.7, 3.0)) - 0.5) * 2.0);
     float bead = COLOR.g;
     across = bead > 0.5 ? v * max(w, 0.0024) : sign(v) * mix(max(w, 0.0024), REACH, COLOR.b);
-    VERTEX.xy += lat * across;
-    VERTEX.z += bead > 0.5 ? high(st.r) * (1.0 - 0.9 * st.b) * sqrt(max(0.0, 1.0 - v * v)) + 0.0006 : 0.0005;
+    VERTEX.xy += lat * (across + 0.0050 * rough * (noise(vec2(s * 1.1, 9.0)) - 0.5) * 2.0 * smoothstep(0.05, 0.4, st.r));
+    VERTEX.z += bead > 0.5 ? high(st.r) * (1.0 + 0.7 * rough * (noise(vec2(s * 2.6, 5.0)) - 0.5) * 2.0) * mix(0.25, 1.0, tack(s, st.r)) * (1.0 - 0.9 * st.b) * sqrt(max(0.0, 1.0 - v * v)) + 0.0006 : 0.0005;
     at = VERTEX.xy;
 }
 void fragment() {
     vec4 st = state(UV.y);
     float m = st.r, heat = st.g, hole = st.b, w = max(wide(m), 0.0001), d = abs(across);
     float a = across / w;
-    float laid = smoothstep(0.02, 0.10, m);
+    float rough = 1.0 - skill, drop = tack(s, m), laid = smoothstep(0.02, 0.10, m) * smoothstep(0.0, 0.10, drop - abs(a) * 0.92 * (1.0 - smoothstep(0.90, 1.0, m / holds)));
     float n1 = noise(at * 420.0), n2 = noise(at * 95.0);
     // чешуя: дужками назад по ходу, край каждой — ступенькой
-    float ph = s * 3.3 + a * a * 0.85 + 0.25 * (n2 - 0.5);
+    float ph = s * 3.3 + a * a * 0.85 + (0.10 + 1.7 * rough) * (n2 - 0.5) + 1.3 * rough * (noise(vec2(s * 0.9, 7.0)) - 0.5);
     float f = fract(ph), step_ = smoothstep(0.0, 0.16, f) * (1.0 - smoothstep(0.62, 1.0, f) * 0.75);
     vec3 steel = mix(vec3(0.11, 0.115, 0.13), vec3(0.33, 0.335, 0.35), step_) * (0.86 + 0.28 * n1);
     steel = mix(steel, vec3(0.34, 0.30, 0.42), 0.30 * smoothstep(0.45, 0.95, abs(a)) + 0.14 * n2);
+    steel = mix(steel, vec3(0.13, 0.11, 0.10), 0.55 * rough * smoothstep(0.45, 0.75, noise(at * 160.0)));      // шлак и поры
     vec3 up = NORMAL;
     if (d <= w && laid > 0.0) {
         vec3 lt = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(lat, 0.0, 0.0)).xyz);
@@ -82,8 +93,8 @@ void fragment() {
         ALPHA = 0.62 * laid * (1.0 - smoothstep(0.35, 1.0, t)) * (0.75 + 0.5 * n1);
         ROUGHNESS = 0.5;
         // ещё не варено: щель между железом чернеет
-        if (laid < 0.5 && d < 0.0024) { ALBEDO = vec3(0.012); ALPHA = 1.0 - laid; ROUGHNESS = 1.0; }
     }
+    if (laid < 0.5 && d < 0.0026) { NORMAL = up; ALBEDO = vec3(0.012); ALPHA = 1.0 - laid; ROUGHNESS = 1.0; METALLIC = 0.0; }
     // раскалённое: добела, рыжим, тёмно-красным — и гаснет
     float hot = clamp((heat - 0.26) / 0.74, 0.0, 1.0) * (d <= w ? 1.0 : exp(-(d - w) * 170.0) * 0.55);
     vec3 glows = mix(vec3(0.45, 0.03, 0.0), vec3(1.0, 0.32, 0.04), smoothstep(0.05, 0.45, hot));
@@ -145,6 +156,8 @@ void fragment() {
         else
             _шов_картинка.Update(_шов_клетки);
         _шов_краска!.SetShaderParameter("glow", 1f / Mathf.Max(0.2f, Подсветка) * Mathf.Min(1f, Подсветка + 0.6f));
+        _шов_краска.SetShaderParameter("skill", (float)с.ровно);
+        _шов_краска.SetShaderParameter("holds", (float)Сварка.ДЕРЖИТ);
         _шов.Position = new Vector3(0, 0, h);
         _шов_в_кадре = true;
     }

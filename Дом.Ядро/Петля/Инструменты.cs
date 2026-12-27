@@ -128,8 +128,9 @@ public sealed class Инструменты
     /// (нож, дубина, топор, ствол).</summary>
     public bool Оружие_ли(string id) => _оружие.ContainsValue(id);
 
-    /// <summary>Работает от сети: без тока в квартире (`House.powered`) его не включить.</summary>
-    public static bool От_сети(string id) => id is Укрепления.ДРЕЛЬ or Укрепления.СВАРКА;
+    /// <summary>Работает от сети: без тока в квартире (`House.powered`) его не включить.
+    /// Сварка — нет: она на газе (`Газ`).</summary>
+    public static bool От_сети(string id) => id == Укрепления.ДРЕЛЬ;
 
     /// <summary>«нужна пила», «нужен молоток» — чего не хватает для дела.</summary>
     public static string Нужен(string имя) => (имя[^1] is 'а' or 'я' or 'ь' ? "нужна " : "нужен ") + имя;

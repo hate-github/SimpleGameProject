@@ -514,6 +514,8 @@ public partial class Мир
                 var лист = Меш(Материал(new Color(i % 2 == 0 ? "#cfc7ae" : "#bdb59d"), 0.95f), new Vector3(0.2f, 0.28f, 0.004f), центр + new Vector3(2.1f, 1.55f - i * 0.012f, -2.985f + i * 0.007f));
                 лист.Rotation = new Vector3(0, 0, 0.09f * (i - 1.5f));
             }
+        if (вид == "инструменталка")         // за решёткой — и газ для сварки (`Мир.Газ.cs`)
+            Баллон_поставить(СкладЖД.ID, this, центр + new Vector3(0.05f, 0.02f, -2.55f), 25f);
         if (вид == "катушки" && Вещь_здания("Knife", центр + new Vector3(0.9f, 0.02f, 0.1f), 40, "res://модели/в_руках/") is { } нож)
             нож.RotationDegrees = new Vector3(0, 40, 90);
     }

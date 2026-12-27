@@ -91,7 +91,7 @@ public static class Хват
         ["Knife"] = Кисть.Хват(0.0100f), ["Lockpick"] = Кисть.Хват(0.0085f),
         ["Pistol"] = Кисть.СПУСК, ["Shotgun"] = Кисть.СПУСК, ["Rifle"] = Кисть.СПУСК, ["Drill"] = Кисть.СПУСК,
         ["Satchel"] = Кисть.Хват(0.0140f), ["Bag"] = Кисть.Хват(0.0060f), ["Basket"] = Кисть.Хват(0.0125f),
-        ["Welder"] = Кисть.Хват(0.0115f),
+        ["Welder"] = Кисть.Хват(0.0115f), ["GasBottle"] = Кисть.Хват(0.0110f),
     };
 
     /// <summary>Цевьё в левой: ладонь снизу, пальцы по боку.</summary>
@@ -101,7 +101,7 @@ public static class Хват
 
     /// <summary>Что держат по отвесу, а не в кулаке: пакет, баклажка
     /// (`Руки3D.ВИСЯТ`) — без перчатки и позы.</summary>
-    public static readonly IReadOnlySet<string> ВИСЯТ = new HashSet<string>(StringComparer.Ordinal) { "Bag", "Water", "Basket", "Welder" };
+    public static readonly IReadOnlySet<string> ВИСЯТ = new HashSet<string>(StringComparer.Ordinal) { "Bag", "Water", "Basket", "Welder", "GasBottle" };
 
     /// <summary>Стволы — то, что держат двумя руками или наводят: у соседа
     /// они смотрят вперёд-вниз, а не за костью кисти вверх.</summary>
@@ -155,6 +155,7 @@ public static class Хват
     public static readonly IReadOnlyDictionary<string, ХватТары> НЕСУТ_ПРАВОЙ = new Dictionary<string, ХватТары>(StringComparer.Ordinal)
     {
         ["Welder"] = new(new Поза(0.27f, -0.20f, -0.60f, 6f, -16f, -2f)),
+        ["GasBottle"] = new(new Поза(0.27f, -0.20f, -0.60f, 6f, -16f, -2f)),
     };
 
     /// <summary>Снежок в ладони: кулак пальцами вверх, снежок над ним.</summary>
@@ -189,6 +190,7 @@ public static class Хват
         ["Pistol"] = new(50f, 0f, 0f),
         ["Drill"] = new(48f, 0f, 0.02f),
         ["Welder"] = new(0f, 0f, 0.12f),
+        ["GasBottle"] = new(0f, 0f, 0.12f),
         ["Shotgun"] = new(16f, 0.16f, 0.04f),
         ["Rifle"] = new(16f, 0.14f, 0.04f),
         ["Bag"] = new(0f, 0f, 0.05f),
@@ -233,5 +235,5 @@ public static class Хват
         => ассет is "Shotgun" or "Rifle"
            && что is Анимация.Idle or Анимация.Walk or Анимация.Run or Анимация.Talk or Анимация.Argue
                or Анимация.Ring or Анимация.Interact or Анимация.Push or Анимация.Greet or Анимация.Wave
-               or Анимация.Shrug or Анимация.WaveOff or Анимация.Thank or Анимация.Refuse or Анимация.Injured;
+               or Анимация.Shrug or Анимация.WaveOff or Анимация.Thank or Анимация.Refuse or Анимация.Injured or Анимация.Kick;
 }

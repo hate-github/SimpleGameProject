@@ -18,6 +18,9 @@ public partial class Мир
     /// <summary>Кого на ближайшей расстановке поставить у цели сразу, а не вести ногами.</summary>
     private readonly HashSet<string> _сразу = new(StringComparer.Ordinal);
 
+    /// <summary>Откуда вожак бьёт в дверь, м (`Налёт.От_двери` — по тому, что у него в руках); ставит узел.</summary>
+    public float Вожак_от_двери { get; set; } = Дом.Экран.Налёт.От_двери(null);
+
     /// <summary>Дальше — герою не разглядеть, кто куда делся (подъезд тёмный).</summary>
     public const float ВИДНО_ДАЛЬШЕ = 8f;
 

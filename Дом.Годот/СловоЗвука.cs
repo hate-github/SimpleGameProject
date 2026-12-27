@@ -70,7 +70,7 @@ public partial class СловоЗвука : Label3D
     }
 
     /// <summary>Жирный и с наклоном — слово нарисовано, а не напечатано.</summary>
-    private static FontVariation Шрифт() => _шрифт ??= new FontVariation
+    internal static FontVariation Шрифт() => _шрифт ??= new FontVariation
     {
         BaseFont = ThemeDB.FallbackFont, VariationEmbolden = 1.3f,
         VariationTransform = new Transform2D(new Vector2(1f, 0.12f), new Vector2(0.18f, 1f), Vector2.Zero),

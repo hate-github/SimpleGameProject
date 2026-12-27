@@ -3,6 +3,8 @@
 // Когда что — `ДомУзел.Осада.cs` и `ДомУзел.Прорыв.cs`, правила — `Дом.Ядро/Петля/Осада.cs`, `Дом.Экран/Трещины.cs`.
 
 using Godot;
+using Дом.Экран;
+using Дом.Ядро;
 
 namespace Дом.Годот;
 
@@ -36,11 +38,44 @@ public partial class Мир
         Своя_поставить();
     }
 
+    private MultiMeshInstance3D? _вмятины_двери;
+
+    /// <summary>Вмятины от своего же молотка — на своей створке изнутри (`Укрепления.вмятины`): метры от середины
+    /// к ручке и от пола.</summary>
+    public void Дверь_избита(IReadOnlyList<(float к_ручке, float высота)>? вмятины)
+    {
+        if (_своя_створка is not { } створка || !IsInstanceValid(створка))
+            return;
+        bool есть = _вмятины_двери is { } были && IsInstanceValid(были) && были.GetParent() == створка;
+        int надо = вмятины?.Count ?? 0;
+        if (!есть && надо == 0 || есть && _вмятины_двери!.Multimesh.InstanceCount == надо && надо < Укрепления.ВМЯТИН)
+            return;
+        if (!есть)
+            створка.AddChild(_вмятины_двери = new MultiMeshInstance3D
+            {
+                MaterialOverride = new ShaderMaterial { Shader = Стол3D.СЛЕД }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = new QuadMesh { Size = Vector2.One } },
+            });
+        var сетка = _вмятины_двери!.Multimesh;
+        сетка.InstanceCount = надо;
+        float низ = СвояДверь.ВЫСОТА_СЕРЕДИНЫ;
+        for (int i = 0; i < надо; i++)
+        {
+            var (к_ручке, высота) = вмятины![i];
+            float зерно = (к_ручке * 37.7f + высота * 91.3f) % 1f, ш = 0.076f * (0.85f + 0.3f * Mathf.Abs(зерно));
+            // квадрат лицом в квартиру, верхом вверх
+            var лицом = new Vector3(-_своя_в_дом, 0, 0);
+            var где = new Vector3(-_своя_в_дом * (СвояДверь.ТОЛЩИНА / 2 + 0.002f + 0.0004f * i / Укрепления.ВМЯТИН), высота - низ, -_своя_знак * к_ручке);
+            сетка.SetInstanceTransform(i, new Transform3D(new Basis(Vector3.Up.Cross(лицом) * ш, Vector3.Up * ш, лицом), где));
+            сетка.SetInstanceCustomData(i, new Color(Mathf.Abs(зерно), 0f, 0.8f, 0f));
+        }
+    }
+
     private void Трещины_положить(StaticBody3D створка)
     {
         _трещины.Clear();
         // излом — светлое сырое дерево, в середине — темнота насквозь: на тёмном дерматине одна чёрная не видна
-        var щепа = new StandardMaterial3D { AlbedoColor = new Color("#d9b27c"), Roughness = 1f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        var щепа = _щепа = new StandardMaterial3D { AlbedoColor = ЩЕПА, Roughness = 1f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
         var тьма = new StandardMaterial3D { AlbedoColor = new Color("#0d0a08"), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
         float лицо = Дом.Экран.СвояДверь.ТОЛЩИНА / 2 + 0.004f;
         // ручка — у края, противоположного петле

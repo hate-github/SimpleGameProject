@@ -46,6 +46,8 @@ public sealed class ДанныеСамоделок
     public static readonly IReadOnlyList<string> ВСЕ = new[] { ВЕРЁВКА, ОБМОТКИ, БАНКИ, НАКИДКА, ОТМЫЧКА, ВОЛОКУША, ЗАМОК };
 
     public required IReadOnlyDictionary<string, Самоделка> самоделки { get; init; }
+    /// <summary>Газ для сварки: сколько швов на баллон и где баллоны стоят (`Газ`).</summary>
+    public required ДанныеГаза газ { get; init; }
     public required IReadOnlyDictionary<string, РецептВещи> рецепты { get; init; }
     /// <summary>Инструменты, что лежат в городе, — и в каких вещах их искать, по порядку.</summary>
     public required IReadOnlyDictionary<string, IReadOnlyList<string>> находки { get; init; }
@@ -86,6 +88,7 @@ public sealed class ДанныеСамоделок
             самоделки = к.GetProperty("самоделки").EnumerateObject().ToDictionary(п => п.Name, п => new Самоделка(
                 п.Name, С(п.Value, "имя"), п.Value.GetProperty("смекалка").GetInt32(), Ч(п.Value, "материалов"), Ч(п.Value, "часов"), С(п.Value, "зачем"),
                 п.Value.TryGetProperty("знать", out var знать) ? знать.GetString() : null)),
+            газ = ДанныеГаза.Разобрать(к.GetProperty("газ")),
             рецепты = к.GetProperty("рецепты").EnumerateObject().ToDictionary(п => п.Name, п => new РецептВещи(
                 п.Name, С(п.Value, "имя"), С(п.Value, "вещь"), С(п.Value, "книга"), Список(п.Value, "книга_в"),
                 С(п.Value, "деталь"), Список(п.Value, "деталь_в"), С(п.Value, "инструмент"),
@@ -351,7 +354,7 @@ public sealed class Самоделки
     public static string? Где(ДанныеГорода д, string инструмент, IReadOnlyList<string> в_чём, long зерно)
         => в_чём.Select(вещь => Место(д, зерно, "инструмент", инструмент, new[] { вещь }, null)?.ключ).FirstOrDefault(к => к is not null);
 
-    /// <summary>Дрель и сварочный аппарат лежат в чужих домах не в каждой игре: бросок от зерна.</summary>
+    /// <summary>Дрель и сварка лежат в чужих домах не в каждой игре: бросок от зерна.</summary>
     public static bool Есть_в_городе(ДанныеСамоделок д, string инструмент, long зерно)
         => !д.редкость.TryGetValue(инструмент, out double шанс) || Округа.Бросок(зерно, "редкость", инструмент, 0) < шанс;
 
@@ -427,8 +430,8 @@ public sealed class Самоделки
         string чем = шаг.инструмент ?? р.инструмент;
         if (!При_нём(я, чем))
             return Инструменты.Нужен(чем);
-        if (чем == Укрепления.СВАРКА && !h.powered(я))
-            return "сварка есть, тока нет";
+        if (чем == Укрепления.СВАРКА && Газ.Нечем(h, я) is string газа)
+            return газа;
         return Не_хватает(я, шаг.материалов, шаг.часов);
     }
 
@@ -440,6 +443,8 @@ public sealed class Самоделки
             return null;
         int н = Шагов(р);
         var шаг = р.шаги[н];
+        if ((шаг.инструмент ?? р.инструмент) == Укрепления.СВАРКА)
+            Газ.Сжечь(h, я);                    // испортил — газ сгорел всё равно
         if (качество < данные.испорчено)
         {
             Потратить(я, шаг.материалов * данные.пропало);

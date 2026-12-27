@@ -523,7 +523,7 @@ public static partial class Проверки
                 && следы.Contains("        Створки_кадр(delta);", StringComparison.Ordinal)),
             ("выходят из двери и входят в неё — у расстановки",
                 мир.Contains("if (Выйти_из_квартиры(с.дом, ф, герой) is { } из)", StringComparison.Ordinal)
-                && мир.Contains("if (домой && Войти_в_квартиру(кв_дома, ф, id,", StringComparison.Ordinal)),
+                && Код("Дом.Годот", "Мир.СоДвора.cs").Contains("if (домой && Войти_в_квартиру(кв_дома, ф, id,", StringComparison.Ordinal)),
             ("через проём своей двери — и без пола (под стеной его нет), на всех трёх путях",
                 Код("Дом.Годот", "Сосед3D.Тропа.cs") is var ход
                 && ход.Contains("        bool порог = _s < _порог_до;", StringComparison.Ordinal)

@@ -16,7 +16,7 @@ public partial class СитуацияUI
     private ПоказПальцем? _палец;
     private Texture2D? _палец_вид;
     /// <summary>Где на картинке кончик пальца (доли её стороны) — печатает `конвейер/палец.py`.</summary>
-    private static readonly Vector2 ОСТРИЁ = new(56f / 256f, 17f / 256f);
+    private static readonly Vector2 ОСТРИЁ = new(50f / 256f, 13f / 256f);
     /// <summary>Сторона картинки — доля высоты окна.</summary>
     private const float ПАЛЕЦ_РОСТ = 0.17f;
 

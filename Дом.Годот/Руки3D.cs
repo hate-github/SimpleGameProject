@@ -61,6 +61,8 @@ public partial class Руки3D : Node3D
     /// <summary>Модель предмета — если автор её положил, иначе null.
     /// Нужна аниматору: в модели могут быть свои клипы.</summary>
     public Node3D? вещь => _вещь;
+    /// <summary>Имя модели того, что в руке; пусто — null.</summary>
+    public string? ассет => _руки.ассет;
 
     /// <summary>Взять в руки (или опустеть). То же самое — ничего не делает.</summary>
     public void Держать(Руки р)
@@ -302,7 +304,7 @@ public partial class Руки3D : Node3D
 
     /// <summary>Что висит в руке по отвесу, а не лежит в кисти: пакет (ночь 02.12,
     /// блок 14). Хват — в кисти, сама вещь — вниз, развёрнута лицом, как тело.</summary>
-    public static readonly IReadOnlySet<string> ВИСЯТ = new HashSet<string>(System.StringComparer.Ordinal) { "Bag", "Water", "Basket", "Welder" };
+    public static readonly IReadOnlySet<string> ВИСЯТ = new HashSet<string>(System.StringComparer.Ordinal) { "Bag", "Water", "Basket", "Welder", "GasBottle" };
 
     /// <summary>Висит ли в этой руке то, что носят на опущенной (`ВИСЯТ`).</summary>
     public bool Висит_в(bool левой)
@@ -418,7 +420,7 @@ public partial class Руки3D : Node3D
             мир = _двумя >= 1f ? у_груди : мир.InterpolateWith(у_груди, _двумя);
             _вещь.GlobalTransform = мир;
             Наружу = 0f;
-            if (плечи is not null && аниматор?.Разовое_идёт != true)
+            if (плечи is not null && (аниматор?.Разовое_идёт != true || что is Анимация.Kick))
                 Правая_кисть = мир * КистьСоседа_на_шейке(а);
         }
         else
@@ -516,6 +518,9 @@ public partial class Руки3D : Node3D
             case "Welder":
                 Цилиндр(у, ТЁМНОЕ, 0.011f, 0.03f, new Vector3(0, -0.01f, 0));
                 Коробка(у, КРАСНОЕ, new Vector3(0.15f, 0.2f, 0.3f), new Vector3(0, -0.16f, 0));
+                break;
+            case "GasBottle":
+                Цилиндр(у, КРАСНОЕ, 0.092f, 0.31f, new Vector3(0, -0.245f, 0));
                 break;
             case "Lockpick":
                 Коробка(у, МЕТАЛЛ, new Vector3(0.006f, 0.1f, 0.003f), new Vector3(0, 0.05f, 0));

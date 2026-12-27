@@ -37,7 +37,7 @@ public partial class Стол3D : SubViewportContainer
     /// целиком при соотношении окна 1.6 (с запасом на то, что торчит над столом).</summary>
     public static readonly Vector3 КАМЕРА_СТОЛА = new(Дом.Экран.ВещиНаДоске.ГЛАЗ_СТОЛА.X, Дом.Экран.ВещиНаДоске.ГЛАЗ_СТОЛА.Z, -Дом.Экран.ВещиНаДоске.ГЛАЗ_СТОЛА.Y);
     public const float FOV_СТОЛА = 36f;      // во весь экран (вечер 10.12): вокруг поля виден стол
-    public static readonly Vector3 КАМЕРА_СТЕНЫ = new(0, 0.25f, 2.05f);
+    public static readonly Vector3 КАМЕРА_СТЕНЫ = new(Дом.Экран.ВещиНаДоске.ГЛАЗ_СТЕНЫ.X, Дом.Экран.ВещиНаДоске.ГЛАЗ_СТЕНЫ.Y, Дом.Экран.ВещиНаДоске.ГЛАЗ_СТЕНЫ.Z);
     public const float FOV_СТЕНЫ = 35f;
 
     private SubViewport _вид = null!;
@@ -205,11 +205,20 @@ public partial class Стол3D : SubViewportContainer
             Поставить(_как);
     }
 
+    /// <summary>Кадр сдвинут на столько поля (минус — вверх): вещь выше кадра делают по частям (`Дом.Экран.Переезд`).
+    /// Едет доска, а не глаз: свет и всё, что на ней, остаются на своих местах, и мышь ищет поле там же.</summary>
+    public void Сдвинуть(float y)
+    {
+        if (_готов)
+            _доска.Position = new Vector3(0, y, 0);
+    }
+
     /// <summary>Начать кадр: все фигуры — снова в пул.</summary>
     public void Начать(Вид как)
     {
         if (!_готов)
             return;
+        _доска.Position = Vector3.Zero;
         if (как != _как)
             Поставить(как);
         Камера_кадр();
@@ -259,6 +268,7 @@ public partial class Стол3D : SubViewportContainer
             _бруски[i].узел.Visible = false;
         Стволы_кончить();
         Шов_кончить();
+        Следы_кончить();
         Верёвки_кончить();
         for (int i = _правых; i < _правые.Count; i++)
             _правые[i].узел.Visible = false;

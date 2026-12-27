@@ -119,6 +119,42 @@ public static class ДворВещи
     /// за прицелом «в город»: дотянуться до него она не мешает.</summary>
     public static readonly (double от, double до, double черта, double высота) ПРОЕЗД = (-5.2, 3.2, -22.6, 5.0);
 
+    /// <summary>Чем уходят в город соседи: в проезд, за забор и вдоль него, пока не скроются (27.12, F2 № 32).
+    /// Приходят тем же путём назад.</summary>
+    public static readonly IReadOnlyList<(double x, double z)> ЗА_ЗАБОР = new[] { (-0.8, -23.5), (3.4, -24.5), (9.0, -24.6), (28.0, -24.6), (30.0, -23.2) };
+
+    /// <summary>Линия забора и где на ней пусто: сам проезд и упавшая плита.</summary>
+    public const double ЗАБОР_Z = -22.25;
+    private static readonly (double от, double до)[] ДЫРЫ = { (-4.8, 2.8), (14.8, 17.8), (32.8, 99) };
+
+    /// <summary>Видно ли со двора из (x, z) того, кто за забором в точке <paramref name="т"/>.</summary>
+    public static bool Видно_за_забором(double x, double z, (double x, double z) т)
+    {
+        if (z <= ЗАБОР_Z)
+            return true;
+        double на = x + (т.x - x) * (z - ЗАБОР_Z) / (z - т.z);
+        return ДЫРЫ.Any(д => на > д.от - 0.4 && на < д.до + 0.4);
+    }
+
+    /// <summary>Откуда из-за забора выйти, чтобы герой в (x, z) не увидел, как человек взялся: номер точки.</summary>
+    public static int Ближняя_невидимая(double x, double z)
+    {
+        for (int i = 2; i < ЗА_ЗАБОР.Count; i++)
+            if (!Видно_за_забором(x, z, ЗА_ЗАБОР[i]))
+                return i;
+        return ЗА_ЗАБОР.Count - 1;
+    }
+
+    /// <summary>Дошёл до точки <paramref name="i"/> — а герой в (x, z) видит его в дыру забора: куда отойти ещё;
+    /// null — не видно, можно пропасть. Две последние точки разом не видны ниоткуда со двора.</summary>
+    public static int? Отойти_ещё(double x, double z, int i)
+    {
+        if (!Видно_за_забором(x, z, ЗА_ЗАБОР[i]))
+            return null;
+        int конец = ЗА_ЗАБОР.Count - 1;
+        return i == конец ? конец - 1 : конец;
+    }
+
     public static readonly IReadOnlyDictionary<string, string> ИМЕНА = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["ракета"] = "ракета", ["песочница"] = "песочница с грибком", ["ковровыбивалка"] = "ковровыбивалка",
