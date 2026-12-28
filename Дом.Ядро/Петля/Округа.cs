@@ -816,6 +816,7 @@ public sealed class Округа : IУлицы
             ["окна"] = окна.Сложить(),
             ["план"] = план,
             ["тара_дома"] = тара.Сложить(),
+            ["пакеты"] = тара.Пакеты_сложить(),
             ["ковёр"] = ковёр.Сложить(),
             ["печь"] = печь.Сложить(),
             ["усталость"] = усталость.Сложить(),
@@ -894,7 +895,7 @@ public sealed class Округа : IУлицы
         укрепления = о["укрепления"] is System.Text.Json.Nodes.JsonObject укр ? Укрепления.Разложить(укр) : null;
         окна = ОкнаДома.Разложить(о["окна"] as System.Text.Json.Nodes.JsonObject);
         план = о["план"]?.GetValue<bool>() ?? false;
-        тара = ТараДома.Разложить(о["тара_дома"] as System.Text.Json.Nodes.JsonArray);
+        тара = ТараДома.Разложить(о["тара_дома"] as System.Text.Json.Nodes.JsonArray, о["пакеты"] as System.Text.Json.Nodes.JsonObject);
         ковёр = Ковёр.Разложить(о["ковёр"] as System.Text.Json.Nodes.JsonObject);
         печь.Разложить(о["печь"] as System.Text.Json.Nodes.JsonObject, я);
         тела.Разложить(о["тела"] as System.Text.Json.Nodes.JsonArray);

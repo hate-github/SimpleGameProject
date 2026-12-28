@@ -38,6 +38,14 @@ public partial class СтолбецОтветов : VBoxContainer
         _виден = 0;
     }
 
+    /// <summary>Поставить стрелку на строку: после взятого товара она остаётся на нём.</summary>
+    public void Встать(int i)
+    {
+        Выбрать(i);
+        if (i >= 0 && i < _ответы.Count && GetParent() is ScrollContainer окно)
+            окно.CallDeferred(ScrollContainer.MethodName.EnsureControlVisible, _ответы[i].к);
+    }
+
     private void Выбрать(int i)
     {
         if (i < 0 || i >= _ответы.Count || _ответы[i].к.Disabled || i == _выбран)

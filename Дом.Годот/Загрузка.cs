@@ -184,6 +184,9 @@ public partial class Загрузка : CanvasLayer
 
     /// <summary>Идёт ли переход часами (`Пропустить`).</summary>
     public bool Пропуск_идёт => _пропуск is not null;
+
+    /// <summary>Лист на экране: мир ещё строится, доходит до утра или идёт переход часами.</summary>
+    public bool Видна => _часы.IsRunning || Пропуск_идёт;
     private (double ушёл, double часов, System.Action потом)? _пропуск;
     private double _пропуск_с;
 

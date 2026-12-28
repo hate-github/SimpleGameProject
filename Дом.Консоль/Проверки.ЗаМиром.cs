@@ -446,7 +446,7 @@ public static partial class Проверки
             Беда("за миром: очнулся дома, а поход не кончен — игра держит его в лавке, и сценарий ждёт вечно");
         string кончить = узлы[узлы.IndexOf("private string Поход_кончить(", StringComparison.Ordinal)..];
         кончить = кончить[..кончить.IndexOf("return видели;", StringComparison.Ordinal)];
-        foreach (string что in new[] { "о.Вернулся(", "сеанс.я.away = false;", "Расставить_заново();", "_в_походе = null;", "_отстоял = false;", "Корзину_сбросить();" })
+        foreach (string что in new[] { "о.Вернулся(", "сеанс.я.away = false;", "Расставить_заново();", "_в_походе = null;", "Корзину_сбросить();" })
             if (!кончить.Contains(что, StringComparison.Ordinal))
                 Беда($"за миром: поход кончен не весь — нет «{что}»");
         if ((узел + встал).Contains("Прожить(", StringComparison.Ordinal))

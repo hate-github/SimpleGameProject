@@ -32,10 +32,11 @@ public partial class Мир
             ["сгущёнка"] = ("res://модели/еда/Canned condensed milk.fbx", "condensed milk unopen", 0.09f),
             ["батон"] = ("res://модели/еда/Loaf.fbx", "full fresh", 0.28f),
             ["чёрный"] = ("res://модели/еда/Black bread.fbx", "full fresh", 0.22f),
-            ["картошка"] = ("res://модели/еда/potato.fbx", "single fresh", 0.085f),
-            ["лук"] = ("res://модели/еда/onion.fbx", "1 fresh", 0.075f),
-            ["морковь"] = ("res://модели/еда/carrot.fbx", "single fresh", 0.16f),
-            ["свёкла"] = ("res://модели/еда/beet.fbx", "single fresh", 0.085f),
+            // берут килограмм, а не штуку (28.12, № 10) — в пакетике (`Пакетик`)
+            ["картошка"] = ("res://модели/еда/potato.fbx", "1 kg fresh", 0.19f),
+            ["лук"] = ("res://модели/еда/onion.fbx", "1 kg fresh", 0.18f),
+            ["морковь"] = ("res://модели/еда/carrot.fbx", "1 kg fresh", 0.2f),
+            ["свёкла"] = ("res://модели/еда/beet.fbx", "1 kg fresh", 0.19f),
             ["капуста"] = ("res://модели/еда/cabbage.fbx", "whole fresh", 0.19f),
             ["колбаса"] = ("res://модели/еда/sausage.fbx", "full fresh", 0.24f),
             ["доширак"] = ("res://модели/еда/ramen.fbx", "full fresh", 0.148f),
@@ -66,6 +67,8 @@ public partial class Мир
                     var узел = new Node3D { RotationDegrees = new Vector3(-90, 0, 0), Scale = Vector3.One * (в.размер / больше) };
                     узел.AddChild(new MeshInstance3D { Mesh = м.меш, Position = new Vector3(-середина.X, -середина.Y, -р.Position.Z) });
                     корень.AddChild(узел);
+                    if (в.вариант.Contains("kg", StringComparison.Ordinal))
+                        корень.AddChild(Пакетик(new Vector3(р.Size.X, р.Size.Z, р.Size.Y) * (в.размер / больше)));
                     return корень;
                 }
             }
@@ -77,6 +80,57 @@ public partial class Мир
         }
         Брусок_товара(корень, товар);
         return корень;
+    }
+
+    private static readonly Dictionary<Vector3, ArrayMesh> _пакетики = new();
+    private static StandardMaterial3D? _полиэтилен;
+
+    /// <summary>Тонкий пакетик на развес вокруг кучки (<paramref name="кучка"/> — ширина, высота, глубина):
+    /// мешочек по её форме, сверху собран в узел. Складки — от угла, без броска.</summary>
+    private static MeshInstance3D Пакетик(Vector3 кучка)
+    {
+        if (!_пакетики.TryGetValue(кучка, out var меш))
+        {
+            // снизу вверх: доля высоты и доля полуширины
+            (float в, float ш)[] обвод = { (-0.01f, 0.2f), (0f, 0.8f), (0.12f, 1.02f), (0.45f, 1.08f), (0.8f, 0.96f), (1.04f, 0.62f), (1.22f, 0.2f), (1.3f, 0.12f), (1.42f, 0.26f), (1.5f, 0.34f) };
+            const int ВОКРУГ = 20;
+            var т = new SurfaceTool();
+            т.Begin(Mesh.PrimitiveType.Triangles);
+            Vector3 Точка(int ряд, int к)
+            {
+                float а = Mathf.Tau * (к % ВОКРУГ) / ВОКРУГ;
+                float мнётся = 1f + 0.05f * Mathf.Sin(а * 3 + ряд * 1.7f) + 0.035f * Mathf.Sin(а * 7 - ряд * 2.3f);
+                float r = обвод[ряд].ш * мнётся;
+                return new Vector3(Mathf.Cos(а) * r * кучка.X / 2, обвод[ряд].в * кучка.Y, Mathf.Sin(а) * r * кучка.Z / 2);
+            }
+            for (int ряд = 0; ряд + 1 < обвод.Length; ряд++)
+                for (int к = 0; к < ВОКРУГ; к++)
+                    foreach (var (р, у) in new[] { (ряд, к), (ряд + 1, к), (ряд + 1, к + 1), (ряд, к), (ряд + 1, к + 1), (ряд, к + 1) })
+                        т.AddVertex(Точка(р, у));
+            т.GenerateNormals();
+            _пакетики[кучка] = меш = т.Commit();
+        }
+        _полиэтилен ??= new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.92f, 0.95f, 0.97f, 0.2f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            Roughness = 0.12f, MetallicSpecular = 0.7f, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        };
+        return new MeshInstance3D { Name = "пакетик", Mesh = меш, MaterialOverride = _полиэтилен, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    }
+
+    private static readonly Dictionary<string, Vector3> _размер_товара = new(StringComparer.Ordinal);
+
+    /// <summary>Сколько места занимает товар вещью: ширина, высота, глубина, м (`Модель_товара`).</summary>
+    public static (float x, float y, float z) Размер_товара(string товар)
+    {
+        if (!_размер_товара.TryGetValue(товар, out var р))
+        {
+            var образец = Модель_товара(товар);
+            образец.GetNodeOrNull("пакетик")?.Free();        // узелок мягкий: места не занимает
+            р = _размер_товара[товар] = Рамка_вещи(образец, Transform3D.Identity).Size;
+            образец.Free();
+        }
+        return (р.X, р.Y, р.Z);
     }
 
     /// <summary>Модель руки — набок: длинную сторону по X, низ в нуле,
@@ -102,7 +156,7 @@ public partial class Мир
 
     /// <summary>Рамка всех сеток узла в осях <paramref name="выше"/> (узел
     /// ещё не в дереве — считается по своим преобразованиям).</summary>
-    private static Aabb Рамка_вещи(Node3D узел, Transform3D выше)
+    internal static Aabb Рамка_вещи(Node3D узел, Transform3D выше)
     {
         var т = выше * узел.Transform;
         Aabb? итог = null;
@@ -148,6 +202,7 @@ public partial class Мир
 
     private ЛентаКассы? _лента;
     private readonly Dictionary<ЛентаКассы.Штука, (Node3D вещь, float вбок)> _вещи_ленты = new();
+    private readonly Dictionary<string, List<(float x, float y, float z)>> _на_столе = new(StringComparer.Ordinal);   // чьё пробито, размерами
     private readonly List<MeshInstance3D> _швы = new();
     private float _проехала;
     private Label3D? _табло;
@@ -177,6 +232,7 @@ public partial class Мир
         (_лента, _табло, _проехала) = (null, null, 0f);
         _швы.Clear();
         _вещи_ленты.Clear();
+        _на_столе.Clear();
     }
 
     /// <summary>Лента, швы на ней и табло — когда зал поставлен.</summary>
@@ -281,7 +337,10 @@ public partial class Мир
         if (!_вещи_ленты.TryGetValue(ш, out var в) || !IsInstanceValid(в.вещь))
             return;
         var вдоль = (л.конец - л.начало).Normalized();
-        var (по, вбок, выше) = Дом.Экран.Касса.За_сканером(ш.номер);
+        if (!_на_столе.TryGetValue(ш.чей, out var стол))
+            _на_столе[ш.чей] = стол = new List<(float, float, float)>();
+        стол.Add(Размер_товара(ш.товар));
+        var (по, вбок, выше) = Дом.Экран.Касса.За_сканером(стол)[^1];
         var где = (л.конец + вдоль * по + л.поперёк * вбок) with { Y = л.конец.Y - 0.035f + выше };
         в.вещь.CreateTween().TweenProperty(в.вещь, "position", где, 0.45).SetTrans(Tween.TransitionType.Sine);
     }
@@ -320,6 +379,7 @@ public partial class Мир
                 _вещи_ленты[ш].вещь.QueueFree();
             _вещи_ленты.Remove(ш);
         }
+        _на_столе.Remove(чей);
         _лента?.Убрать(чей);
         if (_лента?.чей is null)
             Табло_кассы("");
@@ -332,6 +392,7 @@ public partial class Мир
             if (IsInstanceValid(вещь))
                 вещь.QueueFree();
         _вещи_ленты.Clear();
+        _на_столе.Clear();
         _лента?.Очистить();
         Табло_кассы("");
     }

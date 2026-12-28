@@ -773,6 +773,7 @@ public partial class Герой : CharacterBody3D
 		руки.Левая_с_тарой = тара is not null and not "РЮКЗАК";      // рюкзак — за спиной
 		foreach (var н in _ноша.GetChildren())
 			н.QueueFree();
+		_тара = null;
 		void Брус(Color c, Vector3 размер, Vector3 где, float шерох = 0.8f)
 			=> _ноша.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = размер }, Position = где,
 				MaterialOverride = new StandardMaterial3D { AlbedoColor = c, Roughness = шерох } });
@@ -806,19 +807,22 @@ public partial class Герой : CharacterBody3D
 				// прежняя «Basket» ещё в дереве до конца кадра (QueueFree), и новая
 				// получила другое имя — по имени не искать
 				var корзинка = _тара!;
+				const float М = Дом.Экран.Касса.В_КОРЗИНКЕ_МЕЛЬЧЕ;
+				var места = Дом.Экран.Касса.В_корзинке(товары.Select(т => Мир.Размер_товара(т)).Select(р => (р.x * М, р.y * М, р.z * М)).ToList());
 				for (int i = 0; i < товары.Count; i++)
 				{
-					// по дну рядами 4 × 3, второй слой — со сдвигом (`Касса.В_корзинке`);
+					// по дну, а нет места — сверху (`Касса.В_корзинке`);
 					// вещь — та же, что на ленте кассы (`Мир.Модель_товара`)
-					var (x, y, z) = Дом.Экран.Касса.В_корзинке(i);
+					var (x, y, z) = места[i];
 					var вещь = Мир.Модель_товара(товары[i]);
 					вещь.Position = new Vector3(x, y, z);
-					вещь.Scale = Vector3.One * Дом.Экран.Касса.В_КОРЗИНКЕ_МЕЛЬЧЕ;
-					вещь.RotationDegrees = new Vector3(0, (i * 37) % 30 - 15, 0);
+					вещь.Scale = Vector3.One * М;
+					вещь.RotationDegrees = new Vector3(0, (i * 37) % 12 - 6, 0);
 					корзинка.AddChild(вещь);
 				}
 				break;
 		}
+		Лучи_к_таре();
 	}
 
 	/// <summary>Тара в левой руке: место у камеры — `Хват.ТАРА`, на ручке — кулак,
@@ -836,6 +840,7 @@ public partial class Герой : CharacterBody3D
 	}
 
 	private Node3D? _тара;
+	private Aabb _рамка_тары;                    // в осях глаз, когда тара висит спокойно
 
 	/// <summary>Модель тары (`Руки3D.Модель`: автора, потом кодом). Уговор `в_руках/код/` у висящего — хват
 	/// в начале координат, вещь вниз по −Y, лицом к +Z. Файла нет — false, и тара остаётся брусками.</summary>
@@ -847,6 +852,7 @@ public partial class Герой : CharacterBody3D
 		м.Transform = где;
 		_ноша.AddChild(м);
 		_тара = м;
+		_рамка_тары = Мир.Рамка_вещи(м, НОША_ПОКОЙ);
 		return true;
 	}
 
@@ -1247,8 +1253,34 @@ public partial class Герой : CharacterBody3D
 	{
 		float до = -_до_стены.TargetPosition.Z * _до_стены.GetClosestCollisionSafeFraction() + ШАР;
 		float к = Хват.Впритык(до);
+		foreach (var л in _до_тары)
+			if (л is { Enabled: true } && л.IsColliding())
+				к = Mathf.Min(к, Хват.Тара_ближе(_глаза.GlobalPosition.DistanceTo(л.GetCollisionPoint()), л.TargetPosition.Length()));
 		if (Mathf.Abs(к - _впритык.Scale.X) > 0.004f)
 			_впритык.Scale = Vector3.One * к;
+	}
+
+	// лучи от глаз к углам висящей тары: прилавок ниже взгляда, и шар вперёд его не видит (№ 12 28.12)
+	private readonly RayCast3D?[] _до_тары = new RayCast3D?[9];
+
+	private void Лучи_к_таре()
+	{
+		// мерят саму тару, без товара: он кладётся в неё после
+		bool есть = _тара is not null && IsInstanceValid(_глаза) && _рамка_тары.Size != Vector3.Zero;
+		for (int i = 0; i < _до_тары.Length; i++)
+		{
+			if (_до_тары[i] is not { } л)
+			{
+				if (!есть)
+					continue;
+				_до_тары[i] = л = new RayCast3D { Name = $"до_тары_{i}", CollisionMask = CollisionMask | Мир.СЛОЙ_ВИДНО };
+				_глаза.AddChild(л);
+				л.AddException(this);
+			}
+			л.Enabled = есть;
+			if (есть)
+				л.TargetPosition = i < 8 ? _рамка_тары.GetEndpoint(i) : _рамка_тары.GetCenter() with { Y = _рамка_тары.Position.Y };
+		}
 	}
 
 	/// <summary>Во сколько раз руки сейчас ближе обычного (проба).</summary>
