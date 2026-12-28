@@ -335,7 +335,7 @@ public partial class Мир : Node3D
                 LightEnergy = подвал ? 1.5f : 1.1f,
                 OmniRange = подвал ? 6.2f : 9.0f,
                 OmniAttenuation = подвал ? 1.5f : 1f,          // между лампами темнеет
-                LightCullMask = uint.MaxValue & ~СЛОЙ_ВИДА_КВАРТИРЫ,   // не сквозь стены квартиры
+                LightCullMask = uint.MaxValue & ~СЛОИ_КВАРТИРЫ,        // не сквозь стены квартиры
                 Name = имя,
             };
             AddChild(л);
