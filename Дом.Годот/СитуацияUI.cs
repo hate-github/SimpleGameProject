@@ -458,7 +458,7 @@ public partial class СитуацияUI : Control
 
     private static Color Мякоть(string что) => что switch
     {
-        _ when что.Contains("картош") => new Color("#ecdfa8"),
+        _ when что.Contains("картош") => new Color("#e2cf8c"),
         _ when что.Contains("свёкл") => new Color("#8e1f3a"),
         _ when что.Contains("капуст") => new Color("#cfe0a0"),
         _ when что.Contains("лук") => new Color("#efe6ee"),
@@ -755,7 +755,7 @@ public partial class СитуацияUI : Control
             float д = р.круглый ? (x - ц) / полдлины : 1f - Mathf.Clamp(до_конца / конец, 0f, 1f);
             float толщина = r * Mathf.Sqrt(Mathf.Max(0.02f, 1f - д * д));
             if (!лук)
-                return толщина;
+                return толщина * ФормаПродукта.Сужение(р.что, (x - р.от) / р.длина);
             // у луковицы слева сухая шейка: выходит из бока плавно
             float шейка = Mathf.Lerp(0.010f, 0.034f, Mathf.Clamp((x - р.от + ШЕЙКА) / (2 * ШЕЙКА), 0f, 1f));
             return Mathf.Pow(Mathf.Pow(x < р.от ? 0f : толщина, 4) + Mathf.Pow(шейка, 4), 0.25f);
@@ -763,8 +763,10 @@ public partial class СитуацияUI : Control
         var лежит = new Transform3D(Basis.Identity, П(Сценка.ШИРИНА / 2, Резка.ЦY, ось));
         Transform3D На(float x) => лежит.Translated(new Vector3(x - Сценка.ШИРИНА / 2, 0, 0));
         bool срезан = р.ломти.Count > 0 || р.осталось < 1.0;
+        // бока — какие есть: картошка та же, что чистили (F2 № 14 28.12)
+        float Бок(float x, float угол) => ФормаПродукта.Бок(р.что, (x - р.от) / р.длина, угол);
         // что ещё не нарезано
-        _объём.Тело(р.что, На(0), лук ? р.от - ШЕЙКА : р.от, р.край, R, 0f, р.наклон, (лук, срезан), шкурка, картинка, мякоть, облик);
+        _объём.Тело(р.что, На(0), лук ? р.от - ШЕЙКА : р.от, р.край, R, 0f, р.наклон, (лук, срезан), шкурка, картинка, мякоть, облик, Бок, ФормаПродукта.Граней(р.что));
         if (лук && р.ломти.Count == 0)                       // корешки у донца — до первого реза
             for (int k = 0; k < 7; k++)
             {
@@ -789,7 +791,7 @@ public partial class СитуацияUI : Control
             var где = стоял.Lerp(лёг, t) + new Vector3(0, 0, 0.03f * Mathf.Sin(t * Mathf.Pi));
             var поворот = new Basis(Vector3.Back, развёрнут) * new Basis(Vector3.Up, угол);
             _объём.Тело(р.что, new Transform3D(поворот, где) * new Transform3D(Basis.Identity, new Vector3(-сер, 0, 0)),
-                        л.от, л.до, R, л.наклон_от, л.наклон_до, (true, k > 0 || р.осталось < 1.0), шкурка, картинка, мякоть, облик);
+                        л.от, л.до, R, л.наклон_от, л.наклон_до, (true, k > 0 || р.осталось < 1.0), шкурка, картинка, мякоть, облик, Бок, ФормаПродукта.Граней(р.что));
         }
         // нож — сам у края, лезвием на продукте; ведут вниз — опускается до доски
         float rн = R(Mathf.Clamp(р.нож_x, р.от, р.край));
@@ -819,7 +821,7 @@ public partial class СитуацияUI : Control
     private static Color Шкурка(string что) => что switch
     {
         _ when что.Contains("колбас") => new Color("#8e3a34"),
-        _ when что.Contains("картош") => new Color("#e2d08e"),
+        _ when что.Contains("картош") => new Color("#d2bb72"),
         _ when что.Contains("капуст") => new Color("#a9c06f"),
         _ when Хлеб(что) => new Color("#9a5f2a"),
         _ => Кожура(что),

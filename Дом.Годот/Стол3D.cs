@@ -464,10 +464,12 @@ public partial class Стол3D : SubViewportContainer
     /// <paramref name="концы"/> — рисовать ли левый и правый срез; срез — картинкой,
     /// а нет её — цветом мякоти. <paramref name="ключ"/> — что это за продукт: сетка
     /// одинаковых кусков строится раз. <paramref name="облик"/> — картинки продукта по месту:
-    /// каждый ломтик со своим срезом.
+    /// каждый ломтик со своим срезом; <paramref name="бок"/> — каков бок в этом месте и с этой
+    /// стороны (`ФормаПродукта.Бок`): нет — ровный, круглый; <paramref name="грани"/> — сколько на нём плоских полос.
     /// </summary>
     public void Тело(string ключ, Transform3D т, float x0, float x1, System.Func<float, float> R, float к0, float к1,
-                     (bool от, bool до) концы, Color шкурка, string? картинка, Color мякоть, Облик облик = default)
+                     (bool от, bool до) концы, Color шкурка, string? картинка, Color мякоть, Облик облик = default,
+                     System.Func<float, float, float>? бок = null, int грани = 0)
     {
         if (!_готов || x1 - x0 < 1e-4f)
             return;
@@ -476,7 +478,7 @@ public partial class Стол3D : SubViewportContainer
         {
             if (_тела.Count > 200)
                 _тела.Clear();
-            _тела[имя] = сетка = Тело_сеткой(x0, x1, R, к0, к1, концы, облик);
+            _тела[имя] = сетка = Тело_сеткой(x0, x1, R, к0, к1, концы, облик, бок, грани);
         }
         if (_тел == _телом.Count)
         {
@@ -495,28 +497,31 @@ public partial class Стол3D : SubViewportContainer
 
     private const int ТЕЛО_КРУГОМ = 40, ТЕЛО_ВДОЛЬ = 32;
 
-    private static ArrayMesh Тело_сеткой(float x0, float x1, System.Func<float, float> R, float к0, float к1, (bool от, bool до) концы, Облик облик)
+    private static ArrayMesh Тело_сеткой(float x0, float x1, System.Func<float, float> R, float к0, float к1, (bool от, bool до) концы, Облик облик,
+                                        System.Func<float, float, float>? бок, int грани)
     {
         // место вдоль целого продукта, 0..1: по нему и шкурка, и какой срез
         float Место(float x) => облик.длина > 0 ? Mathf.Clamp((x - облик.от) / облик.длина, 0f, 1f) : (x - x0) / (x1 - x0);
         // точка тела: доля вдоль u, угол а; у концов сечение наискось
         Vector3 Точка(float u, float а)
         {
-            float x = Mathf.Lerp(x0, x1, u), r = R(x), c = Mathf.Cos(а);
+            float x = Mathf.Lerp(x0, x1, u), r = R(x) * (бок?.Invoke(x, а) ?? 1f), c = Mathf.Cos(а);
             return new Vector3(x + c * Mathf.Lerp(к0, к1, u) / 2, c * r, Mathf.Sin(а) * r);
         }
+        // у чищеного полосы от ножа сходятся ребром: каждая — своей гранью
+        int граней = бок is null ? 0 : грани, кругом = граней > 0 ? 64 : ТЕЛО_КРУГОМ;
         var сетка = new ArrayMesh();
         var ст = new SurfaceTool();
         ст.Begin(Mesh.PrimitiveType.Triangles);
-        ст.SetSmoothGroup(0);
         for (int i = 0; i < ТЕЛО_ВДОЛЬ; i++)
-            for (int k = 0; k < ТЕЛО_КРУГОМ; k++)
+            for (int k = 0; k < кругом; k++)
             {
+                ст.SetSmoothGroup(граней > 0 ? (uint)Дом.Экран.ФормаПродукта.Полоса(Mathf.Tau * (k + 0.5f) / кругом) : 0u);
                 // к концам — чаще: там тело скругляется
                 float u0 = 0.5f - 0.5f * Mathf.Cos(Mathf.Pi * i / ТЕЛО_ВДОЛЬ), u1 = 0.5f - 0.5f * Mathf.Cos(Mathf.Pi * (i + 1f) / ТЕЛО_ВДОЛЬ);
-                float а0 = Mathf.Tau * k / ТЕЛО_КРУГОМ, а1 = Mathf.Tau * ((k + 1) % ТЕЛО_КРУГОМ) / ТЕЛО_КРУГОМ;
+                float а0 = Mathf.Tau * k / кругом, а1 = Mathf.Tau * ((k + 1) % кругом) / кругом;
                 // у шва угол снова нулевой, а картинка доходит до своего края
-                float v0 = k / (float)ТЕЛО_КРУГОМ, v1 = (k + 1f) / ТЕЛО_КРУГОМ;
+                float v0 = k / (float)кругом, v1 = (k + 1f) / кругом;
                 foreach (var (u, а, v) in new[] { (u0, а0, v0), (u1, а1, v1), (u1, а0, v0), (u0, а0, v0), (u0, а1, v1), (u1, а1, v1) })
                 {
                     ст.SetUV(new Vector2(Место(Mathf.Lerp(x0, x1, u)), v));
@@ -537,9 +542,9 @@ public partial class Стол3D : SubViewportContainer
                 кр.SetNormal(new Vector3(наружу, 0, 0));
                 int n = Mathf.Max(1, облик.клеток), клетка = Mathf.Clamp((int)(Место(Mathf.Lerp(x0, x1, u)) * n * n), 0, n * n - 1);
                 Vector2 Клеткой(float a, float b) => new((клетка % n + a) / n, (клетка / n + b) / n);
-                for (int k = 0; k < ТЕЛО_КРУГОМ; k++)
+                for (int k = 0; k < кругом; k++)
                 {
-                    float а0 = Mathf.Tau * k / ТЕЛО_КРУГОМ, а1 = Mathf.Tau * (k + 1) / ТЕЛО_КРУГОМ;
+                    float а0 = Mathf.Tau * k / кругом, а1 = Mathf.Tau * (k + 1) / кругом;
                     foreach (float? а in new float?[] { null, а0, а1 })
                     {
                         кр.SetUV(а is { } у ? Клеткой(0.5f + 0.48f * Mathf.Cos(у), 0.5f + 0.48f * Mathf.Sin(у)) : Клеткой(0.5f, 0.5f));
@@ -643,9 +648,8 @@ public partial class Стол3D : SubViewportContainer
         {
             float ш = Mathf.Pi * i / ВДОЛЬ, а = Mathf.Tau * (k % КРУГОМ) / КРУГОМ;
             var н = new Vector3(Mathf.Sin(ш) * Mathf.Sin(а), Mathf.Cos(ш), Mathf.Sin(ш) * Mathf.Cos(а));
-            float бугор = 0.05f * Mathf.Sin(2.1f * н.X + 3.3f * н.Y + номер * 1.9f) + 0.035f * Mathf.Sin(4.2f * н.Z - 2.7f * н.Y + номер * 3.1f);
-            float тоньше = 1f - 0.07f * н.Y * Mathf.Sin(номер * 2.3f + 1f);      // один конец чуть уже
-            return new Vector3(н.X * тоньше, н.Y, н.Z * тоньше) * (1f + бугор * Mathf.Sin(ш));
+            float тоньше = Дом.Экран.ФормаПродукта.Уже(номер, н.Y);              // один конец чуть уже
+            return new Vector3(н.X * тоньше, н.Y, н.Z * тоньше) * (1f + Дом.Экран.ФормаПродукта.Бугор(номер, н.X, н.Y, н.Z));
         }
         var ст = new SurfaceTool();
         ст.Begin(Mesh.PrimitiveType.Triangles);
