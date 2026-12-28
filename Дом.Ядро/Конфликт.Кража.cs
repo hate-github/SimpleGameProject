@@ -154,6 +154,7 @@ public static partial class Конфликт
     {
         var b = h.B;
         вырвался = false;
+        bool у_двери = суть is not null;                 // героя застали снаружи: в квартире он не был
         суть ??= new Суть("кража");
         Социальное.adjust(target, thief.id, trust: -4.0, hate: b["ненависть_за_кражу"],
                           aware: 20);
@@ -205,8 +206,8 @@ public static partial class Конфликт
                      (target.trait("вспыльчивость") >= 6
                       || target.power() > thief.power() * 1.3) ? 1.0 : 0.0,
                      с_кем: thief, суть: суть))
-            вырвался = fight(h, new[] { target }, new[] { thief }, place: (суть is null ? "" : "у двери ") + $"кв.{target.apt}",
-                             reason: суть is null ? "вор в квартире" : "вор у двери") == ИсходБоя.B;
+            вырвался = fight(h, new[] { target }, new[] { thief }, place: (у_двери ? "у двери " : "") + $"кв.{target.apt}",
+                             reason: у_двери ? "вор у двери" : "вор в квартире") == ИсходБоя.B;
         var видели = h.others(target)
             .Where(w => !string.Equals(w.id, thief.id, StringComparison.Ordinal)
                         && h.rng.Chance(0.5)).ToList();
