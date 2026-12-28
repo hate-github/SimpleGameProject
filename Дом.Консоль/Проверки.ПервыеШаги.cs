@@ -67,7 +67,7 @@ public static partial class Проверки
             }
             if (звал < 3)
                 плохо.Add($"совет «телефон» в прологе: цель зовёт в него {звал} раз — проверка шла бы вхолостую");
-            if (!File.ReadAllText(Path.Combine(годот, "ДомУзел.Сценарий.cs")).Contains("        Совет_пролога(с, delta);", StringComparison.Ordinal))
+            if (!File.ReadAllText(Path.Combine(годот, "ДомУзел.Сценарий.cs")).Replace("\r\n", "\n").Contains("        if (!с.кончен)\n            Совет_пролога(с, delta);", StringComparison.Ordinal))
                 плохо.Add("советы: в прологе телефон не назван — игра начинается с него");
             if (!узел.Replace("\r\n", "\n").Contains("        _телефон.Достать();\n        Телефон_найден();", StringComparison.Ordinal))
                 плохо.Add("советы: телефон найден не клавишей — после звонка мамы совета уже нет");

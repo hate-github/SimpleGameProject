@@ -738,8 +738,8 @@ public static partial class Проверки
             if (!сценарий.Contains("        Пути.Сценарий = с_прологом;\n        _сценарий = null;", StringComparison.Ordinal)
                 || !сценарий.Contains("_наследие = Пути.ЕстьНаследие ? Хранение.Прочитать(Пути.Наследие) : new Наследие();", StringComparison.Ordinal))
                 нет.Add("меню не поднимает выбранную игру с диска");       // какую — раздел «игра с пролога»
-            if (!узел.Contains("        if (_сценарий is null)\n            Мама_кадр();", StringComparison.Ordinal)
-                || !узел.Contains("        if (_сценарий is null)\n            Первые_шаги_кадр(на_улице, delta);\n        else\n            Сценарий_кадр(delta);", StringComparison.Ordinal))
+            if (!узел.Contains("        if (!По_сценарию)\n            Мама_кадр();", StringComparison.Ordinal)
+                || !узел.Contains("            Первые_шаги_кадр(на_улице, delta);\n        if (_сценарий is not null)\n            Сценарий_кадр(delta);", StringComparison.Ordinal))
                 нет.Add("мама и советы — не по сценарию (или кадр сценария не зовётся)");
             if (!колесо.Contains("                 && !_мир.Окно_открыто(п.GlobalPosition)))\n            Сценарий_в_колесо(дела);", StringComparison.Ordinal))
                 нет.Add("колесо не берёт сектор сценария");
@@ -3346,7 +3346,9 @@ public static partial class Проверки
                 ("«открывает» — сосед на пороге, дом трогается, пока спит",
                     сц18.Contains("                        В_доме(() => Открыл_сосед(его_кв, 0.6, открыл));", StringComparison.Ordinal)),
                 ("«конец» кончает сценарий целиком",
-                    сц18.Contains("                case \"конец\":\n                    Сказать(Сценарий.Строка(ш, \"конец\"));\n                    с.Кончить();", StringComparison.Ordinal)),
+                    сц18.Contains("с.Кончить();\n                    _цель_строка.Text = \"\";", StringComparison.Ordinal)),
+                ("«конец» — молча: служебную строку читал бы игрок",
+                    !сц18.Contains("Сказать(Сценарий.Строка(ш, \"конец\"))", StringComparison.Ordinal)),
                 ("«провести время» под сценарием — только когда он открыл",
                     тел18.Contains("        if (Сценарий_держит_день() && _сценарий is not { время_своё: true })", StringComparison.Ordinal)),
                 ("звонит сам герой — гудки вызова",
