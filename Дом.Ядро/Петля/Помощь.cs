@@ -37,9 +37,9 @@ public static class Помощь
     public static IReadOnlyList<NPC> Слышат(House h, NPC я)
     {
         var о = Округа.У(h);
-        return h.alive().Where(с => с.id != я.id && !с.нет_в_доме()
+        return h.в_делах().Where(с => с.id != я.id && !с.нет_в_доме()
                                     && Math.Abs(h.where(с).floor - h.where(я).floor) <= 1
-                                    && о?.Затворник(с.id) != true && о?.заражение.Взаперти(с.id) != true)
+                                    && о?.заражение.Взаперти(с.id) != true)
                 .OrderByDescending(с => с.trust.Взять(я.id, 3.0)).ThenBy(с => с.id, StringComparer.Ordinal).ToList();
     }
 

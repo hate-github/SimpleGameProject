@@ -240,7 +240,7 @@ public partial class ДомУзел
             return System.Array.Empty<(string, string)>();
         var h = _партия.прогон.h;
         var я = _партия.сеанс.я;
-        return h.alive()
+        return h.в_делах()                    // подозрение в чате — дело дома: затворника в нём нет
             .Where(о => о.здесь() && !string.Equals(о.id, я.id, System.StringComparison.Ordinal))
             .OrderBy(о => о.apt)
             .Select(о => (о.id, Знакомство.Как_зовут(h, я, о)))
