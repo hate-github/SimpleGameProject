@@ -26,7 +26,7 @@ namespace Дом.Экран;
 /// (`конвейер/квартиры_вещи_кодом.py`). <c>когда</c> — при чём её видно
 /// (`КвартирыСоседей.КОГДА`); пусто — всегда. <c>твёрдо</c> — null: по росту.</summary>
 public sealed record ВещьСоседа(string что, float lx, float y, float z, float рыск, string когда, bool? твёрдо,
-                                float масштаб = 1f)
+                                float масштаб = 1f, bool лежит = false)      // лежит — опрокинута на спину
 {
     public bool Набор => что.StartsWith("соседи/", StringComparison.Ordinal);
     public string Часть => Набор ? что["соседи/".Length..] : что.Contains(':') ? что[(что.IndexOf(':') + 1)..] : "";
@@ -52,9 +52,11 @@ public sealed record КвартираСоседа(
     ТочкаСоседа сел, ТочкаСоседа сел_лицом,           // стул героя и куда лицом
     ТочкаСоседа встречает,                            // где хозяин, когда герой вошёл
     ТочкаСоседа хозяин_сел, ТочкаСоседа хозяин_лицом, // стул хозяина
+    ТочкаСоседа убит, float убит_рыск,                // где лежит, если убили дома: свободный пол
     IReadOnlyList<ТочкаСоседа> путь,                  // как хозяин идёт к стулу (без концов)
     IReadOnlyList<СветСоседа> свет,
     IReadOnlyList<string> закрыты,                    // какие двери прикрыты: имя створки заготовки
+    IReadOnlyList<string> в_холод,                    // и какие ещё — когда в квартире холодно
     IReadOnlyList<ВещьСоседа> вещи,
     bool дорожка)                                     // лежит ли в прихожей ковровая дорожка
 {
@@ -62,10 +64,19 @@ public sealed record КвартираСоседа(
     public bool дальняя => (кв - 1) % 4 % 2 == 1;
 }
 
-/// <summary>При чём показывать вещи: ток в квартире, есть ли у хозяина печь, топится ли она.</summary>
-public readonly record struct ВидКвартиры(bool ток, bool печь, bool топится);
+/// <summary>При чём показывать вещи: ток в квартире, есть ли у хозяина печь, топится ли она —
+/// и что с квартирой стало (`КвартирыСоседей.Состояния.cs`).</summary>
+public readonly record struct ВидКвартиры(bool ток, bool печь, bool топится)
+{
+    public bool холодно { get; init; }
+    public bool ограблена { get; init; }
+    public bool пусто { get; init; }                  // никто не живёт
+    public int разобрана { get; init; }               // сколько раз приходили за досками
+    private readonly string? _тело;
+    public string тело { get => _тело ?? ""; init => _тело = value; }     // «кровать», «пол» или пусто
+}
 
-public sealed class КвартирыСоседей
+public sealed partial class КвартирыСоседей
 {
     public const string ФАЙЛ = "квартиры_соседей.json";
 
@@ -121,6 +132,14 @@ public sealed class КвартирыСоседей
     /// <summary>Чья это квартира по данным; null — такой квартиры ещё нет.</summary>
     public КвартираСоседа? Чья(string id) => _квартиры.Values.FirstOrDefault(к => к.хозяин == id);
 
+    /// <summary>Модель дверцами на +x, а не на +z: левая сторона дома — зеркало правой, и такую
+    /// там надо развернуть, иначе она встанет лицом к стене.</summary>
+    public static readonly string[] ЛИЦОМ_ПО_X = { "мебель/closet" };
+
+    /// <summary>Поворот вещи в мире: <paramref name="с"/> — сторона дома, 1 или −1.</summary>
+    public static float Рыск_в_мире(ВещьСоседа в, float с)
+        => с * в.рыск + (с < 0 && ЛИЦОМ_ПО_X.Contains(в.что) ? 180f : 0f);
+
     public static bool Видно(ВещьСоседа в, ВидКвартиры вид) => Видно(в.когда, вид);
 
     public static bool Видно(string когда, ВидКвартиры вид) => когда switch
@@ -136,14 +155,18 @@ public sealed class КвартирыСоседей
     /// <summary>Горит ли этот свет.</summary>
     public static bool Горит(СветСоседа с, ВидКвартиры вид) => с.что switch
     {
-        "лампа" => вид.ток,
-        "свеча" => !вид.ток,
+        "лампа" => вид.ток && !вид.пусто,
+        "свеча" => !вид.ток && !вид.пусто,
         _ => вид.печь && вид.топится,
     };
 
     /// <summary>Какой вид у квартиры сейчас: ток — тот же, что в её окне со двора.</summary>
     public static ВидКвартиры Вид(House h, NPC хозяин)
-        => new(h.powered(хозяин), хозяин.shelter.Взять("буржуйка", 0.0) > 0, хозяин.burning);
+        => new(h.powered(хозяин), хозяин.shelter.Взять("буржуйка", 0.0) > 0, хозяин.burning)
+        {
+            холодно = h.flat_temp(h.where(хозяин), хозяин.burning, h.powered(хозяин)) < ХОЛОДНО_С,
+            ограблена = Ограблена(h, h.where(хозяин).apt, живут: true),
+        };
 
     /// <summary>
     /// Зовёт ли хозяин зайти. До метели — никто (автор). В метель — в свою квартиру
@@ -213,6 +236,8 @@ public sealed class КвартирыСоседей
         ТочкаСоседа Точка(JsonElement v) => new(v[0].GetSingle(), v[1].GetSingle());
         ТочкаСоседа Где(string поле)
             => э.TryGetProperty(поле, out var v) && v.GetArrayLength() == 2 ? Точка(v) : throw Беда($"нет точки «{поле}»");
+        if (!э.TryGetProperty("убит", out var убит) || убит.GetArrayLength() != 3)
+            throw Беда("нет места «убит» — [lx, z, рыск]");
         var обои = new Dictionary<string, string>(StringComparer.Ordinal);
         if (э.TryGetProperty("обои", out var о))
             foreach (var п in о.EnumerateObject())
@@ -258,9 +283,11 @@ public sealed class КвартирыСоседей
             э.TryGetProperty("фраза", out var ф) ? ф.GetInt32() : 0, обои,
             Где("вход"), Где("вход_лицом"), Где("сел"), Где("сел_лицом"),
             Где("встречает"), Где("хозяин_сел"), Где("хозяин_лицом"),
+            Точка(убит), убит[2].GetSingle(),
             э.TryGetProperty("путь", out var путь) ? путь.EnumerateArray().Select(Точка).ToList() : new List<ТочкаСоседа>(),
             свет,
             э.TryGetProperty("закрыты", out var з) ? з.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : new List<string>(),
+            э.TryGetProperty("в_холод", out var хз) ? хз.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : new List<string>(),
             вещи,
             !э.TryGetProperty("дорожка", out var др) || др.GetBoolean());
     }
