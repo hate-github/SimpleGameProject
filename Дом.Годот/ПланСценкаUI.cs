@@ -10,7 +10,7 @@ namespace Дом.Годот;
 
 public partial class ПланСценкаUI : Control
 {
-    private const float ПРОЯВИЛСЯ = 0.45f, ЛИСТ_ВЫСОТА = 0.83f, ЛИСТ_СВЕРХУ = 0.02f;   // под листом — место словам
+    private const float ПРОЯВИЛСЯ = 0.45f, ЛИСТ_ВЫСОТА = 0.80f, ЛИСТ_СВЕРХУ = 0.015f;   // под листом — место двум строкам слов
     private const int РУКА = 640;
     private const string ДО_ЗАПЯСТЬЯ = @"
 shader_type canvas_item;
