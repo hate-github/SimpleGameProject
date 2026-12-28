@@ -168,7 +168,7 @@ public partial class Мир
             Position = М(петля),
             Basis = new Basis(ось, Vector3.Up, ось.Cross(Vector3.Up)),
         };
-        AddChild(створка);
+        AddChild(створка, forceReadableName: true);     // иначе вторую зовут «@Node3D@…», и по имени её не найти
         Створка_комнаты(створка, w, h, ЗАЗОР, ТОЛЩИНА);
         if (лист.распахнута)      // не в проёме — твёрдая: сквозь неё не ходят
             Твёрдо(створка, new Vector3(w, h, ТОЛЩИНА), new Vector3(w / 2, ЗАЗОР + h / 2, 0));
