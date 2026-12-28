@@ -144,7 +144,7 @@ public partial class НадПланомUI : Control
         }
         // часы: кружок со стрелками
         var ц = new Vector2(лево + 10 * k, y - 8 * k);
-        л.DrawArc(ц, 10 * k, 0, Mathf.Tau, 20, ТУСКЛО, 2.2f * k, true);
+        л.Дуга(ц, 10 * k, 0, Mathf.Tau, 20, ТУСКЛО, 2.2f * k);
         л.DrawLine(ц, ц + new Vector2(0, -7 * k), ТУСКЛО, 2.2f * k, true);
         л.DrawLine(ц, ц + new Vector2(5 * k, 2 * k), ТУСКЛО, 2.2f * k, true);
         Слово($"≈{Дом.Ядро.Текст.G(м.часов)} ч", лево + 32 * k, y, 22, СВЕТЛО, слова);
@@ -160,14 +160,14 @@ public partial class НадПланомUI : Control
             : new[] { new Vector2(-16, 1), new Vector2(13, -9), new Vector2(17, -2), new Vector2(-12, 9) };
         var т = System.Array.ConvertAll(край, в => где + в * k);
         var цвет = железо ? new Color("#9aa3ab") : new Color("#b98a52");
-        л.DrawColoredPolygon(т, есть ? цвет : new Color(0, 0, 0, 0.55f));
+        л.Фигура(т, есть ? цвет : new Color(0, 0, 0, 0.55f));
         var контур = new[] { т[0], т[1], т[2], т[3], т[0] };
-        л.DrawPolyline(контур, есть ? цвет.Darkened(0.55f) : ПУСТО.Lightened(0.15f), 2f * k, true);
+        л.Ломаная(контур, есть ? цвет.Darkened(0.55f) : ПУСТО.Lightened(0.15f), 2f * k);
         if (!есть)
             return;
         if (железо)
             foreach (var угол in new[] { new Vector2(-9, -5), new Vector2(9, -7), new Vector2(11, 5), new Vector2(-8, 7) })
-                л.DrawCircle(где + угол * k, 1.7f * k, цвет.Darkened(0.5f));
+                л.Круг(где + угол * k, 1.7f * k, цвет.Darkened(0.5f));
         else
             foreach (float d in new[] { -1.5f, 2.5f })
                 л.DrawLine(где + new Vector2(-12, 2 + d) * k, где + new Vector2(12, -6 + d) * k, цвет.Darkened(0.3f), 1.2f * k, true);

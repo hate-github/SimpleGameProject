@@ -129,6 +129,9 @@ public partial class ЧашаUI : Control
         public override void _Draw() => _чей.Рисовать(this);
     }
 
+    private readonly Vector2[] _стрелка = new Vector2[3];
+    private readonly Color[] _цвета = new Color[1];
+
     private void Рисовать(Control л)
     {
         if (_меню is not { } м)
@@ -167,7 +170,11 @@ public partial class ЧашаUI : Control
             Слово(п.станет, право, y, 24, _цвет.Lerp(Colors.White, 0.35f), слова, справа: true);
             // стрелка — рисунком
             float х = право - ш - 16 * k, в = y - 8 * k;
-            л.DrawColoredPolygon(new[] { new Vector2(х, в), new Vector2(х - 11 * k, в - 6 * k), new Vector2(х - 11 * k, в + 6 * k) }, _цвет);
+            _стрелка[0] = new Vector2(х, в);
+            _стрелка[1] = new Vector2(х - 11 * k, в - 6 * k);
+            _стрелка[2] = new Vector2(х - 11 * k, в + 6 * k);
+            _цвета[0] = _цвет;
+            л.DrawPrimitive(_стрелка, _цвета, System.Array.Empty<Vector2>());
             Слово(п.было, х - 20 * k, y, 22, ТУСКЛО, слова, справа: true);
             y += СТРОКА * k;
         }
@@ -192,40 +199,39 @@ public partial class ЧашаUI : Control
             Слово(_клавиша, лево, y + 38 * k, 22, СВЕТЛО, слова);
     }
 
-    /// <summary>Уголёк: горит — с отсветом и светлой серединой, пустой — ямка с ободком.</summary>
+    private static ImageTexture? _угольки;
+
+    /// <summary>Лист угольков — раз на игру (`Дом.Экран.УзорУгольков`).</summary>
+    private static ImageTexture Угольки() => _угольки ??= ImageTexture.CreateFromImage(Image.CreateFromData(
+        (УзорУгольков.ВИДОВ + 1) * УзорУгольков.КЛЕТКА, УзорУгольков.КЛЕТКА, false, Image.Format.La8, УзорУгольков.Лист()));
+
+    /// <summary>Уголёк: горит — с отсветом и светлой серединой, пустой — ямка с ободком. Только картинкой:
+    /// круг и многоугольник заводят в видеокарте по буферу, а меню рисуется двенадцать раз в секунду.</summary>
     private void Уголёк(Control л, Vector2 где, float r, float горит, float миг, int зерно)
     {
-        var край = new Vector2[7];
-        for (int i = 0; i < край.Length; i++)
-        {
-            float а = Mathf.Tau * i / край.Length + зерно * 0.9f, р = r * (0.80f + 0.28f * Mathf.PosMod(Mathf.Sin((i + 1) * (зерно + 2) * 12.9898f) * 43.7f, 1f));
-            край[i] = где + new Vector2(Mathf.Cos(а), Mathf.Sin(а) * 0.92f) * р;
-        }
-        Vector2[] Меньше(float во) => System.Array.ConvertAll(край, т => где + (т - где) * во);
+        void Клетка(int вид, float пол, Color цвет)
+            => л.DrawTextureRectRegion(Угольки(), new Rect2(где - Vector2.One * пол, Vector2.One * пол * 2),
+                                       new Rect2(вид * УзорУгольков.КЛЕТКА, 0, УзорУгольков.КЛЕТКА, УзорУгольков.КЛЕТКА), цвет);
+        void Обломок(float во, Color цвет) => Клетка(зерно % УзорУгольков.ВИДОВ, r * УзорУгольков.ПОЛЕ * во, цвет);
+
         float дышит = 0.85f + 0.15f * Mathf.Sin(_t * 2.6f + зерно * 1.7f);
         float сила = Mathf.Max(горит, миг * 0.8f);
         if (сила > 0f)
-            for (int i = 3; i >= 1; i--)
-                л.DrawCircle(где, r * (1f + 0.36f * i), _цвет with { A = 0.10f * сила * дышит });
-        л.DrawColoredPolygon(Меньше(1.16f), new Color(0, 0, 0, 0.9f));
-        л.DrawColoredPolygon(край, ПУСТО.Lerp(_цвет.Darkened(0.35f), сила));
-        л.DrawColoredPolygon(Меньше(горит > 0f ? 0.72f : 0.70f), ДНО.Lerp(_цвет.Lerp(new Color("#fff3c8"), 0.25f + 0.35f * дышит), сила));
+            Клетка(УзорУгольков.ОТСВЕТ, r * УзорУгольков.ПОЛЕ_ОТСВЕТА, _цвет with { A = сила * дышит });
+        Обломок(1.16f, new Color(0, 0, 0, 0.9f));
+        Обломок(1f, ПУСТО.Lerp(_цвет.Darkened(0.35f), сила));
+        Обломок(горит > 0f ? 0.72f : 0.70f, ДНО.Lerp(_цвет.Lerp(new Color("#fff3c8"), 0.25f + 0.35f * дышит), сила));
         if (горит > 0f)
-            л.DrawColoredPolygon(Меньше(0.34f), new Color("#fff6da") with { A = 0.85f * дышит });
+            Обломок(0.34f, new Color("#fff6da") with { A = 0.85f * дышит });
     }
 
-    /// <summary>Черта между «что даст» и «сколько»: ломаная, тлеет к середине.</summary>
+    /// <summary>Черта между «что даст» и «сколько»: ломаная, тлеет к середине. Звеньями: линия — четыре
+    /// точки без буфера, а ломаная целиком — с буфером.</summary>
     private void Трещина(Control л, Vector2 а, Vector2 б, float k)
     {
         const int ЗВЕНЬЕВ = 9;
-        var т = new Vector2[ЗВЕНЬЕВ + 1];
-        var ц = new Color[ЗВЕНЬЕВ + 1];
-        for (int i = 0; i <= ЗВЕНЬЕВ; i++)
-        {
-            float д = i / (float)ЗВЕНЬЕВ;
-            т[i] = а.Lerp(б, д) + new Vector2(0, (i % 2 == 0 ? -1 : 1) * (1.2f + 1.6f * Mathf.PosMod(i * 0.618f, 1f)) * k);
-            ц[i] = _цвет with { A = 0.16f + 0.62f * Mathf.Sin(д * Mathf.Pi) };
-        }
-        л.DrawPolylineColors(т, ц, 2f * k, true);
+        Vector2 Точка(int i) => а.Lerp(б, i / (float)ЗВЕНЬЕВ) + new Vector2(0, (i % 2 == 0 ? -1 : 1) * (1.2f + 1.6f * Mathf.PosMod(i * 0.618f, 1f)) * k);
+        for (int i = 0; i < ЗВЕНЬЕВ; i++)
+            л.DrawLine(Точка(i), Точка(i + 1), _цвет with { A = 0.16f + 0.62f * Mathf.Sin((i + 0.5f) / ЗВЕНЬЕВ * Mathf.Pi) }, 2f * k);
     }
 }

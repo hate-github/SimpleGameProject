@@ -89,7 +89,7 @@ public partial class ЗначокТелефона : Control
         if (_метка > 0 && _можно)
         {
             var где = new Vector2(x0 + СТОРОНА - 4, y0 + 4);
-            DrawCircle(где, 10, new Color("#d8402e"));
+            this.Круг(где, 10, new Color("#d8402e"));
             string ч = _метка > 9 ? "9+" : _метка.ToString();
             var р = шрифт.GetStringSize(ч, HorizontalAlignment.Center, -1, 11);
             DrawString(шрифт, где + new Vector2(-р.X / 2, 4), ч, HorizontalAlignment.Left, -1, 11, Colors.White);
@@ -102,28 +102,28 @@ public partial class ЗначокТелефона : Control
         switch (Вид)
         {
             case "мысли":       // облачко мысли и два пузырька
-                DrawCircle(ц + new Vector2(-7, -2), 9, б);
-                DrawCircle(ц + new Vector2(5, -5), 10, б);
-                DrawCircle(ц + new Vector2(10, 3), 7, б);
-                DrawCircle(ц + new Vector2(-1, 4), 8, б);
-                DrawCircle(ц + new Vector2(-12, 13), 3, б);
-                DrawCircle(ц + new Vector2(-17, 18), 2, б);
+                this.Круг(ц + new Vector2(-7, -2), 9, б);
+                this.Круг(ц + new Vector2(5, -5), 10, б);
+                this.Круг(ц + new Vector2(10, 3), 7, б);
+                this.Круг(ц + new Vector2(-1, 4), 8, б);
+                this.Круг(ц + new Vector2(-12, 13), 3, б);
+                this.Круг(ц + new Vector2(-17, 18), 2, б);
                 break;
             case "чат":         // пузырь с хвостиком и тремя точками
             {
                 var п = new StyleBoxFlat { BgColor = б };
                 п.SetCornerRadiusAll(8);
                 DrawStyleBox(п, new Rect2(ц.X - 17, ц.Y - 13, 34, 23));
-                DrawColoredPolygon(new[] { ц + new Vector2(-10, 9), ц + new Vector2(-14, 17), ц + new Vector2(-2, 9) }, б);
+                this.Фигура(new[] { ц + new Vector2(-10, 9), ц + new Vector2(-14, 17), ц + new Vector2(-2, 9) }, б);
                 for (int i = -1; i <= 1; i++)
-                    DrawCircle(ц + new Vector2(i * 8, -1.5f), 2.4f, фон);
+                    this.Круг(ц + new Vector2(i * 8, -1.5f), 2.4f, фон);
                 break;
             }
             case "дневник":     // книжка с закладкой
             {
                 DrawRect(new Rect2(ц.X - 13, ц.Y - 16, 26, 32), б);
                 DrawRect(new Rect2(ц.X - 13, ц.Y - 16, 5, 32), б.Darkened(0.25f));
-                DrawColoredPolygon(new[] { ц + new Vector2(5, -16), ц + new Vector2(10, -16), ц + new Vector2(10, -4), ц + new Vector2(7.5f, -7), ц + new Vector2(5, -4) }, new Color("#c84a3a"));
+                this.Фигура(new[] { ц + new Vector2(5, -16), ц + new Vector2(10, -16), ц + new Vector2(10, -4), ц + new Vector2(7.5f, -7), ц + new Vector2(5, -4) }, new Color("#c84a3a"));
                 break;
             }
             case "заметки":     // блокнот с линейками
@@ -131,7 +131,7 @@ public partial class ЗначокТелефона : Control
                 for (int i = 0; i < 4; i++)
                     DrawLine(new Vector2(ц.X - 9, ц.Y - 9 + i * 7), new Vector2(ц.X + 9, ц.Y - 9 + i * 7), фон, 2);
                 for (int i = 0; i < 4; i++)
-                    DrawCircle(new Vector2(ц.X - 8 + i * 5.5f, ц.Y - 17), 1.8f, фон);
+                    this.Круг(new Vector2(ц.X - 8 + i * 5.5f, ц.Y - 17), 1.8f, фон);
                 break;
             case "сервисы":     // банковская карта
                 DrawRect(new Rect2(ц.X - 18, ц.Y - 12, 36, 24), б);
@@ -148,7 +148,7 @@ public partial class ЗначокТелефона : Control
                 break;
             case "сообщения":   // конверт
                 DrawRect(new Rect2(ц.X - 17, ц.Y - 12, 34, 24), б);
-                DrawPolyline(new[] { ц + new Vector2(-17, -12), ц + new Vector2(0, 2), ц + new Vector2(17, -12) }, фон, 2.5f, true);
+                this.Ломаная(new[] { ц + new Vector2(-17, -12), ц + new Vector2(0, 2), ц + new Vector2(17, -12) }, фон, 2.5f);
                 break;
             case "камера":      // корпус и объектив
             {
@@ -156,8 +156,8 @@ public partial class ЗначокТелефона : Control
                 п.SetCornerRadiusAll(4);
                 DrawStyleBox(п, new Rect2(ц.X - 18, ц.Y - 10, 36, 24));
                 DrawRect(new Rect2(ц.X - 7, ц.Y - 15, 14, 6), б);
-                DrawCircle(ц + new Vector2(0, 2), 8, фон);
-                DrawCircle(ц + new Vector2(0, 2), 4.5f, б);
+                this.Круг(ц + new Vector2(0, 2), 8, фон);
+                this.Круг(ц + new Vector2(0, 2), 4.5f, б);
                 break;
             }
             case "время":       // джойстик: корпус и кнопки
@@ -167,13 +167,13 @@ public partial class ЗначокТелефона : Control
                 DrawStyleBox(п, new Rect2(ц.X - 19, ц.Y - 10, 38, 20));
                 DrawRect(new Rect2(ц.X - 12, ц.Y - 1.5f, 10, 3), фон);
                 DrawRect(new Rect2(ц.X - 8.5f, ц.Y - 5, 3, 10), фон);
-                DrawCircle(ц + new Vector2(8, -3), 2.6f, фон);
-                DrawCircle(ц + new Vector2(12, 2), 2.6f, фон);
+                this.Круг(ц + new Vector2(8, -3), 2.6f, фон);
+                this.Круг(ц + new Vector2(12, 2), 2.6f, фон);
                 break;
             }
             case "фонарик":     // корпус, головка и луч
                 DrawRect(new Rect2(ц.X - 4, ц.Y + 2, 8, 16), б);
-                DrawColoredPolygon(new[] { ц + new Vector2(-4, 2), ц + new Vector2(-8, -6), ц + new Vector2(8, -6), ц + new Vector2(4, 2) }, б);
+                this.Фигура(new[] { ц + new Vector2(-4, 2), ц + new Vector2(-8, -6), ц + new Vector2(8, -6), ц + new Vector2(4, 2) }, б);
                 var луч = _горит ? б : б with { A = б.A * 0.55f };
                 DrawLine(ц + new Vector2(0, -10), ц + new Vector2(0, -19), луч, 2.5f);
                 DrawLine(ц + new Vector2(-6, -9), ц + new Vector2(-12, -16), луч, 2.5f);
@@ -181,8 +181,8 @@ public partial class ЗначокТелефона : Control
                 break;
             case "на себя":     // фронтальная камера: голова и плечи в рамке видоискателя
             {
-                DrawCircle(ц + new Vector2(0, -5), 7, б);
-                DrawColoredPolygon(new[] { ц + new Vector2(-13, 15), ц + new Vector2(-10, 6), ц + new Vector2(0, 3),
+                this.Круг(ц + new Vector2(0, -5), 7, б);
+                this.Фигура(new[] { ц + new Vector2(-13, 15), ц + new Vector2(-10, 6), ц + new Vector2(0, 3),
                                            ц + new Vector2(10, 6), ц + new Vector2(13, 15) }, б);
                 foreach (var (x, y) in new[] { (-1, -1), (1, -1), (-1, 1), (1, 1) })
                 {
@@ -193,7 +193,7 @@ public partial class ЗначокТелефона : Control
                 break;
             }
             default:
-                DrawCircle(ц, 10, б);
+                this.Круг(ц, 10, б);
                 break;
         }
     }

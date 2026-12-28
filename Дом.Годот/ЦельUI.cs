@@ -154,7 +154,7 @@ public partial class ЦельUI : Control
         }
         т[n] = new Vector2(до, -2);
         т[n + 1] = new Vector2(от, -2);
-        DrawColoredPolygon(т, new Color(0, 0, 0));
+        this.Фигура(т, new Color(0, 0, 0));
         if (_доля is null || _буквы < 0.05f)
             return;
         float ширина = _полширины * 2 - 24;

@@ -59,6 +59,30 @@ internal static class Куски
 
     private static long _граница;
 
+    // сколько раз видеокарта собирала краску (шейдер под новый случай): первый показ вещи — рывок именно этим
+    private static readonly Godot.Performance.Monitor[] КРАСКИ =
+    {
+        Godot.Performance.Monitor.PipelineCompilationsCanvas, Godot.Performance.Monitor.PipelineCompilationsMesh,
+        Godot.Performance.Monitor.PipelineCompilationsSurface, Godot.Performance.Monitor.PipelineCompilationsDraw,
+        Godot.Performance.Monitor.PipelineCompilationsSpecialization,
+    };
+    private static readonly string[] КРАСКИ_ИМЯ = { "холст", "сетка", "поверхность", "рисунок", "уточнение" };
+    private static readonly double[] _красок_было = new double[5];
+
+    /// <summary>Сколько красок собрано с прошлого кадра — «краски: рисунок 12»; ни одной — пусто.</summary>
+    private static string Краски(bool сказать)
+    {
+        string @out = "";
+        for (int i = 0; i < КРАСКИ.Length; i++)
+        {
+            double стало = Godot.Performance.GetMonitor(КРАСКИ[i]);
+            if (сказать && стало > _красок_было[i])
+                @out += (@out.Length == 0 ? "; краски: " : ", ") + КРАСКИ_ИМЯ[i] + " " + (стало - _красок_было[i]);
+            _красок_было[i] = стало;
+        }
+        return @out;
+    }
+
     /// <summary>Границы самого кадра движка: физика с вводом, код всех узлов, рисование — чтобы долгий кадр
     /// не остался без хозяина, когда держал его не узел игры.</summary>
     internal static void Следить(Godot.SceneTree дерево)
@@ -116,6 +140,7 @@ internal static class Куски
             for (int i = 0; i < ПОМНИТ && _сколько[i] > 0; i++)
                 сказал += System.FormattableString.Invariant($"; {_чей[i]} {_сколько[i] / мс:0}");
         }
+        сказал += Краски(сказал is not null) is { Length: > 0 } краски ? краски : null;
         System.Array.Clear(_сколько);
         if (!стоял)
         {

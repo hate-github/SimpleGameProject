@@ -36,6 +36,6 @@ public partial class ХодТуши : Control
         var т = new Vector2[край.Length];
         for (int i = 0; i < т.Length; i++)
             т[i] = new Vector2(край[i].x, край[i].y);
-        DrawColoredPolygon(т, ТушьUI.ВЫБРАН);
+        this.Фигура(т, ТушьUI.ВЫБРАН);
     }
 }

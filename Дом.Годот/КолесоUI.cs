@@ -233,10 +233,10 @@ public partial class КолесоUI : Control
             float горит = _горит[i], снаружи = СНАРУЖИ * м + ВЫТЯНУТ * горит;
             var цвет = ТушьUI.ТУШЬ.Lerp(ТушьUI.ВЫБРАН with { A = 0.97f }, горит);
             var мазок = Вокруг(ц, КрайТуши.Сектор(от, до, внутри, снаружи, i * 7 + n));
-            DrawColoredPolygon(мазок, цвет with { A = цвет.A * _раскрыто });
+            this.Фигура(мазок, цвет with { A = цвет.A * _раскрыто });
             // выбранная в телефоне мысль — золотой рамкой (вечер 02.12)
             if (_дела[i].пункт.имя.Contains("← цель", System.StringComparison.Ordinal) && n > 1)
-                DrawPolyline(мазок.Append(мазок[0]).ToArray(), ЦЕЛЬ with { A = _раскрыто }, 3f, true);
+                this.Ломаная(мазок.Append(мазок[0]).ToArray(), ЦЕЛЬ with { A = _раскрыто }, 3f);
 
             // подпись — посередине сектора, в две-три строки
             var где = На_круге(ц, середина, (внутри + снаружи) / 2);
@@ -256,15 +256,15 @@ public partial class КолесоUI : Control
         }
 
         // середина: клякса, и от неё стрелка к наведённому — та же, что у ответов (`ТушьUI`)
-        DrawColoredPolygon(Вокруг(ц, КрайТуши.Клякса((внутри - 14) * м, n)), ТушьUI.ТУШЬ with { A = 0.8f * _раскрыто });
+        this.Фигура(Вокруг(ц, КрайТуши.Клякса((внутри - 14) * м, n)), ТушьUI.ТУШЬ with { A = 0.8f * _раскрыто });
         if (_под >= 0)
         {
             double куда = Колесо.Середина(_под, n);
-            DrawColoredPolygon(new[] { На_круге(ц, куда, 34), На_круге(ц, куда + 2.5, 15), ц, На_круге(ц, куда - 2.35, 17) },
+            this.Фигура(new[] { На_круге(ц, куда, 34), На_круге(ц, куда + 2.5, 15), ц, На_круге(ц, куда - 2.35, 17) },
                                new Color("#fff6df") with { A = _раскрыто });
         }
         else
-            DrawCircle(ц, 3, Стиль.ТИХО with { A = _раскрыто });
+            this.Круг(ц, 3, Стиль.ТИХО with { A = _раскрыто });
 
         // заголовок над кольцом: что это за вещь или кто это
         if (_заголовок.Length > 0)
@@ -300,57 +300,57 @@ public partial class КолесоUI : Control
         switch (вид)
         {
             case "говорить":        // пузырь с хвостиком
-                DrawArc(ц, 9, 0, Mathf.Tau, 20, к, Т, true);
+                this.Дуга(ц, 9, 0, Mathf.Tau, 20, к, Т);
                 DrawLine(ц + new Vector2(-4, 8), ц + new Vector2(-8, 13), к, Т, true);
                 for (int i = -1; i <= 1; i++)
-                    DrawCircle(ц + new Vector2(i * 4, 0), 1.3f, к);
+                    this.Круг(ц + new Vector2(i * 4, 0), 1.3f, к);
                 break;
             case "стук":            // кулак у двери: косяк и три дуги удара
                 DrawLine(ц + new Vector2(6, -11), ц + new Vector2(6, 11), к, Т, true);
                 for (int i = 0; i < 3; i++)
-                    DrawArc(ц + new Vector2(6, 0), 5 + i * 4, Mathf.Pi * 0.75f, Mathf.Pi * 1.25f, 8, к, 1.6f, true);
+                    this.Дуга(ц + new Vector2(6, 0), 5 + i * 4, Mathf.Pi * 0.75f, Mathf.Pi * 1.25f, 8, к, 1.6f);
                 break;
             case "слушать":         // ухо
-                DrawArc(ц + new Vector2(0, -2), 8, -Mathf.Pi * 1.1f, Mathf.Pi * 0.35f, 16, к, Т, true);
+                this.Дуга(ц + new Vector2(0, -2), 8, -Mathf.Pi * 1.1f, Mathf.Pi * 0.35f, 16, к, Т);
                 DrawLine(ц + new Vector2(5, 5), ц + new Vector2(0, 11), к, Т, true);
-                DrawArc(ц + new Vector2(0, -2), 3.5f, -Mathf.Pi, 0, 8, к, 1.6f, true);
+                this.Дуга(ц + new Vector2(0, -2), 3.5f, -Mathf.Pi, 0, 8, к, 1.6f);
                 break;
             case "глаз":            // глаз
-                DrawPolyline(new[] { ц + new Vector2(-11, 0), ц + new Vector2(-4, -6), ц + new Vector2(4, -6), ц + new Vector2(11, 0),
-                                     ц + new Vector2(4, 6), ц + new Vector2(-4, 6), ц + new Vector2(-11, 0) }, к, Т, true);
-                DrawCircle(ц, 3.2f, к);
+                this.Ломаная(new[] { ц + new Vector2(-11, 0), ц + new Vector2(-4, -6), ц + new Vector2(4, -6), ц + new Vector2(11, 0),
+                                     ц + new Vector2(4, 6), ц + new Vector2(-4, 6), ц + new Vector2(-11, 0) }, к, Т);
+                this.Круг(ц, 3.2f, к);
                 break;
             case "огонь":           // язык пламени
-                DrawColoredPolygon(new[] { ц + new Vector2(0, -11), ц + new Vector2(7, 2), ц + new Vector2(4, 9), ц + new Vector2(-4, 9),
+                this.Фигура(new[] { ц + new Vector2(0, -11), ц + new Vector2(7, 2), ц + new Vector2(4, 9), ц + new Vector2(-4, 9),
                                            ц + new Vector2(-7, 2), ц + new Vector2(-2, -3) }, к);
-                DrawCircle(ц + new Vector2(0, 5), 2.5f, фон);
+                this.Круг(ц + new Vector2(0, 5), 2.5f, фон);
                 break;
             case "еда":             // миска с паром
-                DrawArc(ц + new Vector2(0, 1), 9, 0, Mathf.Pi, 12, к, Т, true);
+                this.Дуга(ц + new Vector2(0, 1), 9, 0, Mathf.Pi, 12, к, Т);
                 DrawLine(ц + new Vector2(-10, 1), ц + new Vector2(10, 1), к, Т, true);
                 for (int i = -1; i <= 1; i++)
                     DrawLine(ц + new Vector2(i * 4, -3), ц + new Vector2(i * 4 + 1.5f, -10), к, 1.5f, true);
                 break;
             case "вода":            // капля
-                DrawColoredPolygon(new[] { ц + new Vector2(0, -11), ц + new Vector2(6, 1), ц + new Vector2(0, 8), ц + new Vector2(-6, 1) }, к);
-                DrawCircle(ц + new Vector2(0, 3), 6, к);
+                this.Фигура(new[] { ц + new Vector2(0, -11), ц + new Vector2(6, 1), ц + new Vector2(0, 8), ц + new Vector2(-6, 1) }, к);
+                this.Круг(ц + new Vector2(0, 3), 6, к);
                 break;
             case "сон":             // месяц
-                DrawCircle(ц, 9, к);
-                DrawCircle(ц + new Vector2(4, -3), 8, фон);
+                this.Круг(ц, 9, к);
+                this.Круг(ц + new Vector2(4, -3), 8, фон);
                 break;
             case "записка":         // листок с загнутым углом
-                DrawPolyline(new[] { ц + new Vector2(-7, -10), ц + new Vector2(3, -10), ц + new Vector2(8, -5), ц + new Vector2(8, 10),
-                                     ц + new Vector2(-7, 10), ц + new Vector2(-7, -10) }, к, Т, true);
+                this.Ломаная(new[] { ц + new Vector2(-7, -10), ц + new Vector2(3, -10), ц + new Vector2(8, -5), ц + new Vector2(8, 10),
+                                     ц + new Vector2(-7, 10), ц + new Vector2(-7, -10) }, к, Т);
                 for (int i = 0; i < 3; i++)
                     DrawLine(ц + new Vector2(-4, -3 + i * 4), ц + new Vector2(5, -3 + i * 4), к, 1.4f, true);
                 break;
             case "дорога":          // стрелка вдаль
                 DrawLine(ц + new Vector2(-10, 6), ц + new Vector2(8, -6), к, Т, true);
-                DrawColoredPolygon(new[] { ц + new Vector2(11, -8), ц + new Vector2(3, -8), ц + new Vector2(9, 0) }, к);
+                this.Фигура(new[] { ц + new Vector2(11, -8), ц + new Vector2(3, -8), ц + new Vector2(9, 0) }, к);
                 break;
             case "свет":            // лампочка
-                DrawArc(ц + new Vector2(0, -3), 7, 0, Mathf.Tau, 18, к, Т, true);
+                this.Дуга(ц + new Vector2(0, -3), 7, 0, Mathf.Tau, 18, к, Т);
                 DrawLine(ц + new Vector2(-3, 5), ц + new Vector2(3, 5), к, Т, true);
                 DrawLine(ц + new Vector2(-2, 9), ц + new Vector2(2, 9), к, Т, true);
                 break;
@@ -361,12 +361,12 @@ public partial class КолесоUI : Control
                 DrawLine(ц + new Vector2(6, 4), ц + new Vector2(10, -1), к, 2.2f, true);
                 break;
             default:                // дело: ромб
-                DrawColoredPolygon(new[] { ц + new Vector2(0, -8), ц + new Vector2(8, 0), ц + new Vector2(0, 8), ц + new Vector2(-8, 0) }, к);
+                this.Фигура(new[] { ц + new Vector2(0, -8), ц + new Vector2(8, 0), ц + new Vector2(0, 8), ц + new Vector2(-8, 0) }, к);
                 break;
         }
     }
 
     private void Подложка(Rect2 r, int зерно)
-        => DrawColoredPolygon(Вокруг(r.Position, КрайТуши.Язык(r.Size.X, r.Size.Y, зерно, слева_рвано: true)),
+        => this.Фигура(Вокруг(r.Position, КрайТуши.Язык(r.Size.X, r.Size.Y, зерно, слева_рвано: true)),
                               ТушьUI.ТУШЬ with { A = ТушьUI.ТУШЬ.A * _раскрыто });
 }

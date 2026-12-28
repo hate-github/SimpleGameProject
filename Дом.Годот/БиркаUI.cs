@@ -25,7 +25,7 @@ public partial class БиркаUI : Control
     public override void _Draw()
     {
         float ш = Size.X, в = Size.Y;
-        DrawColoredPolygon(new[] { new Vector2(1, 3), new Vector2(ш * 0.55f, 1), new Vector2(ш, 0), new Vector2(ш - 2, в * 0.6f), new Vector2(ш - 1, в - 1), new Vector2(ш * 0.4f, в), new Vector2(0, в - 3) },
+        this.Фигура(new[] { new Vector2(1, 3), new Vector2(ш * 0.55f, 1), new Vector2(ш, 0), new Vector2(ш - 2, в * 0.6f), new Vector2(ш - 1, в - 1), new Vector2(ш * 0.4f, в), new Vector2(0, в - 3) },
                            Стиль.БУМАГА);
         int кегль = (int)(_кегль * 0.86f);
         var ф = Стиль.Буквы;

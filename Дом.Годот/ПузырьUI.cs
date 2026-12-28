@@ -177,14 +177,14 @@ public partial class ПузырьUI : Control
         Обвести(бумага, обводка);
         if (хвост is not null)
             Обвести(хвост, обводка * 0.8f);
-        DrawColoredPolygon(бумага, Стиль.БУМАГА);
+        this.Фигура(бумага, Стиль.БУМАГА);
         if (хвост is not null)
-            DrawColoredPolygon(хвост, Стиль.БУМАГА);
+            this.Фигура(хвост, Стиль.БУМАГА);
     }
 
     private void Обвести(Vector2[] край, float на)
     {
         foreach (var к in Geometry2D.OffsetPolygon(край, на, Geometry2D.PolyJoinType.Miter))
-            DrawColoredPolygon(к, ОБВОДКА);
+            this.Фигура(к, ОБВОДКА);
     }
 }

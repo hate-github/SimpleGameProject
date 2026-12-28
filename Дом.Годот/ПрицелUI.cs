@@ -38,8 +38,8 @@ public partial class ПрицелUI : Control
     {
         var ц = Size / 2;
         float м = GetViewportRect().Size.Y / 800f;
-        DrawCircle(ц, 3.4f * м, ТУШЬ);
-        DrawCircle(ц, 1.9f * м, КРАСКА);
+        this.Круг(ц, 3.4f * м, ТУШЬ);
+        this.Круг(ц, 1.9f * м, КРАСКА);
         if (_раскрытие <= 0.01f)
             return;
         float ш = ВидПрицела.Полуширина(_раскрытие, _с_нажатия) * м, в = 6.5f * м * _раскрытие, ус = 3.5f * м;
@@ -50,8 +50,8 @@ public partial class ПрицелUI : Control
                 ц + new Vector2(к * (ш - ус), -в), ц + new Vector2(к * ш, -в),
                 ц + new Vector2(к * ш, в), ц + new Vector2(к * (ш - ус), в),
             };
-            DrawPolyline(скоба, ТУШЬ, 5f * м);
-            DrawPolyline(скоба, КРАСКА, 2.2f * м, true);
+            this.Ломаная(скоба, ТУШЬ, 5f * м);
+            this.Ломаная(скоба, КРАСКА, 2.2f * м);
         }
     }
 }

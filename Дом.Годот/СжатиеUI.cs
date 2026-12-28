@@ -51,12 +51,12 @@ public partial class СжатиеUI : Control
         if (у.вспышка > 0f)
         {
             for (int i = 4; i >= 1; i--)
-                DrawCircle(_где, 9f * i * (0.5f + 0.5f * у.вспышка), ХОЛОД with { A = 0.16f * у.вспышка });
-            DrawCircle(_где, 6f, Colors.White with { A = у.вспышка });
+                this.Круг(_где, 9f * i * (0.5f + 0.5f * у.вспышка), ХОЛОД with { A = 0.16f * у.вспышка });
+            this.Круг(_где, 6f, Colors.White with { A = у.вспышка });
             foreach (var луч in new[] { new Vector2(150f, 0), new Vector2(0, 62f) })
-                DrawPolyline(new[] { _где - луч * у.вспышка, _где, _где + луч * у.вспышка }, Colors.White with { A = 0.7f * у.вспышка }, 1.6f, true);
+                this.Ломаная(new[] { _где - луч * у.вспышка, _где, _где + луч * у.вспышка }, Colors.White with { A = 0.7f * у.вспышка }, 1.6f);
         }
         if (у.кольцо is > 0f and < 1f)
-            DrawArc(_где, 14f + 74f * Mathf.Sqrt(у.кольцо), 0f, Mathf.Tau, 48, ХОЛОД with { A = 0.6f * (1f - у.кольцо) * (1f - у.кольцо) }, 2f, true);
+            this.Дуга(_где, 14f + 74f * Mathf.Sqrt(у.кольцо), 0f, Mathf.Tau, 48, ХОЛОД with { A = 0.6f * (1f - у.кольцо) * (1f - у.кольцо) }, 2f);
     }
 }

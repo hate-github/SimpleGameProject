@@ -115,7 +115,7 @@ public partial class ЛистДняUI : Control
     {
         var лист = new Rect2(ЛИСТ_X, 4, ШИРИНА - ЛИСТ_X - 4, _высота);
         _холст!.DrawRect(new Rect2(лист.Position + new Vector2(7, 8), лист.Size), new Color(0, 0, 0, 0.5f));
-        _холст!.DrawColoredPolygon(Рваный(лист), Стиль.БУМАГА);
+        _холст!.Фигура(Рваный(лист), Стиль.БУМАГА);
         for (float x = лист.Position.X + КЛЕТКА; x < лист.End.X - 2; x += КЛЕТКА)
             _холст!.DrawLine(new Vector2(x, лист.Position.Y + 2), new Vector2(x, лист.End.Y - 5), СЕТКА, 1);
         for (float y = лист.Position.Y + КЛЕТКА; y < лист.End.Y - 5; y += КЛЕТКА)
@@ -141,7 +141,7 @@ public partial class ЛистДняUI : Control
         _холст!.DrawRect(new Rect2(-4, -10, ЛИСТОК.X + 8, 20), new Color("#5b4a34"));
         _холст.DrawRect(new Rect2(-4, -10, ЛИСТОК.X + 8, 4), new Color("#87704d"));
         foreach (float x in new[] { 22f, ЛИСТОК.X - 22 })
-            _холст.DrawCircle(new Vector2(x, 1), 4, new Color("#1d1812"));
+            _холст.Круг(new Vector2(x, 1), 4, new Color("#1d1812"));
     }
 
     private static Color Градус(double т) => т < 5 ? new Color("#9cc4dd") : т < 14 ? new Color("#c9d3d0") : new Color("#e8b77a");
@@ -317,7 +317,7 @@ public partial class ЛистДняUI : Control
             т[i] = где + new Vector2(10 * Mathf.Cos(a), 5.5f * Mathf.Sin(a) * Mathf.Abs(Mathf.Sin(a)));
         }
         var ц = КАРАНДАШ;
-        _холст!.DrawPolyline(т, ц, 1.6f, true);
-        _холст!.DrawCircle(где, 2.8f, ц);
+        _холст!.Ломаная(т, ц, 1.6f);
+        _холст!.Круг(где, 2.8f, ц);
     }
 }

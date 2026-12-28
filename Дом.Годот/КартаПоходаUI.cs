@@ -244,7 +244,7 @@ public partial class КартаПоходаUI : Control
             float у = зерно * 1.3f + i * 0.18f, д = 1f + 0.06f * Mathf.Sin(у * 2.3f + зерно) + 0.05f * i / т.Length;
             т[i] = Т(где) + new Vector2(Mathf.Cos(у) * ш * д, Mathf.Sin(у) * в * д) * _м;
         }
-        DrawPolyline(т, цвет, толщина * _м, true);
+        this.Ломаная(т, цвет, толщина * _м);
     }
 
     public override void _Draw()
@@ -305,12 +305,12 @@ public partial class КартаПоходаUI : Control
         // канцелярская кнопка — где он сейчас; на ходу чуть подпрыгивает
         var метка = Т(КартаПохода.На(_путь, сейчас));
         float скок = Mathf.Abs(Mathf.Sin((float)_качка * 5f)) * 0.7f * _м;
-        DrawCircle(метка + new Vector2(0.8f * _м + скок * 0.6f, 0.9f * _м + скок * 0.6f), 1.8f * _м, new Color(0, 0, 0, 0.35f));
+        this.Круг(метка + new Vector2(0.8f * _м + скок * 0.6f, 0.9f * _м + скок * 0.6f), 1.8f * _м, new Color(0, 0, 0, 0.35f));
         var верх = метка - new Vector2(0, скок);
-        DrawCircle(верх, 1.95f * _м, ТУШЬ);
-        DrawCircle(верх, 1.62f * _м, new Color("#c23a2a"));
-        DrawCircle(верх - new Vector2(0.2f, 0.25f) * _м, 0.95f * _м, new Color("#d9604a"));
-        DrawCircle(верх - new Vector2(0.55f, 0.6f) * _м, 0.35f * _м, new Color("#f3d9c8"));
+        this.Круг(верх, 1.95f * _м, ТУШЬ);
+        this.Круг(верх, 1.62f * _м, new Color("#c23a2a"));
+        this.Круг(верх - new Vector2(0.2f, 0.25f) * _м, 0.95f * _м, new Color("#d9604a"));
+        this.Круг(верх - new Vector2(0.55f, 0.6f) * _м, 0.35f * _м, new Color("#f3d9c8"));
 
         Посередине(_слово, _угол.Y + лист.Y + 5.4f * _м, 4.0f, new Color("#e8e2d0"));
         Посередине(_внизу, _угол.Y + лист.Y + 9.8f * _м, 3.0f, new Color("#a9a290"));

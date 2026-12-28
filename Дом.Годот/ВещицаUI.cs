@@ -152,16 +152,16 @@ void fragment() {
         if (_темно)
         {
             if (_навели || _выбрана)
-                DrawColoredPolygon(т, new Color("#a9c2ff") with { A = _выбрана ? 0.20f : 0.10f });
-            DrawPolyline(т.Append(т[0]).ToArray(), new Color("#a9c2ff") with { A = _выбрана ? 0.95f : 0.28f }, _выбрана ? 2.6f : 1.2f, true);
+                this.Фигура(т, new Color("#a9c2ff") with { A = _выбрана ? 0.20f : 0.10f });
+            this.Ломаная(т.Append(т[0]).ToArray(), new Color("#a9c2ff") with { A = _выбрана ? 0.95f : 0.28f }, _выбрана ? 2.6f : 1.2f);
         }
         else
         {
-            DrawColoredPolygon(т.Select(p => p + new Vector2(3, 4)).ToArray(), new Color(0, 0, 0, 0.35f));
-            DrawColoredPolygon(т, _навели || _выбрана ? new Color("#f3ecd6") : Стиль.БУМАГА);
+            this.Фигура(т.Select(p => p + new Vector2(3, 4)).ToArray(), new Color(0, 0, 0, 0.35f));
+            this.Фигура(т, _навели || _выбрана ? new Color("#f3ecd6") : Стиль.БУМАГА);
             if (в.испорчена)                        // пятно, а не слово: испортилось — видно
-                DrawCircle(new Vector2(ШИРИНА * 0.70f, 52), 24, new Color("#7b7a3a") with { A = 0.42f });
-            DrawPolyline(т.Append(т[0]).ToArray(), _выбрана ? Стиль.КРАСНОЕ : тушь, _выбрана ? 4.5f : 2.6f, true);
+                this.Круг(new Vector2(ШИРИНА * 0.70f, 52), 24, new Color("#7b7a3a") with { A = 0.42f });
+            this.Ломаная(т.Append(т[0]).ToArray(), _выбрана ? Стиль.КРАСНОЕ : тушь, _выбрана ? 4.5f : 2.6f);
         }
         var цвет = _темно ? new Color("#dbe5ff") : в.испорчена ? Стиль.КРАСНОЕ : Стиль.ЧЕРНИЛА;
         var ф = ThemeDB.FallbackFont;
@@ -176,7 +176,7 @@ void fragment() {
         var б = Стиль.Буквы;
         float ш = б.GetStringSize(угол, HorizontalAlignment.Left, -1, 17).X + 12;
         var клякса = new[] { new Vector2(ШИРИНА - ш - 1, -4), new Vector2(ШИРИНА + 4, -6), new Vector2(ШИРИНА + 3, 17), new Vector2(ШИРИНА - ш + 2, 19) };
-        DrawColoredPolygon(клякса, в.в_руке ? Стиль.КРАСНОЕ : _темно ? new Color("#2a3a66") : тушь);
+        this.Фигура(клякса, в.в_руке ? Стиль.КРАСНОЕ : _темно ? new Color("#2a3a66") : тушь);
         DrawString(б, new Vector2(ШИРИНА - ш + 6, 13), угол, HorizontalAlignment.Left, -1, 17, new Color("#fff6df"));
     }
 }

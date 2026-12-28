@@ -92,8 +92,12 @@ public partial class ОкошкоUI : Control
 
     public override void _Process(double delta)
     {
+        // карман переливается — пятнадцать раз в секунду; прочие стоят: им хватает раза в пятую долю, чтобы
+        // догнать счёт вещей (навели, бросили — перерисуют сразу)
+        int было = (int)(_t * (вид == Вид.КАРМАН ? 15f : 5f));
         _t += (float)delta;
-        QueueRedraw();
+        if ((int)(_t * (вид == Вид.КАРМАН ? 15f : 5f)) != было)
+            QueueRedraw();
     }
 
     // ------------------------------------------------------------ перетащить
@@ -163,11 +167,11 @@ public partial class ОкошкоUI : Control
             // клетка от руки: чуть косая, у каждой по-своему
             float к = (Рвань(i * 1.7f) - 0.5f) * 3;
             var т = new[] { new Vector2(x + к, y), new Vector2(x + КЛЕТКА + к * 0.4f, y + 1), new Vector2(x + КЛЕТКА - к, y + КЛЕТКА), new Vector2(x - к * 0.5f, y + КЛЕТКА - 1) };
-            DrawColoredPolygon(т, пусто);
+            this.Фигура(т, пусто);
             float доля = Mathf.Clamp(_засечки.закрашено - i, 0f, 1f);
             if (доля > 0.02f)
-                DrawColoredPolygon(new[] { т[0].Lerp(т[3], 1 - доля), т[1].Lerp(т[2], 1 - доля), т[2], т[3] }, цвет);
-            DrawPolyline(new[] { т[0], т[1], т[2], т[3], т[0] }, вид == Вид.КАРМАН ? ХОЛОД with { A = 0.55f } : ТУШЬ, 1.6f, true);
+                this.Фигура(new[] { т[0].Lerp(т[3], 1 - доля), т[1].Lerp(т[2], 1 - доля), т[2], т[3] }, цвет);
+            this.Ломаная(new[] { т[0], т[1], т[2], т[3], т[0] }, вид == Вид.КАРМАН ? ХОЛОД with { A = 0.55f } : ТУШЬ, 1.6f);
         }
         DrawString(ф, new Vector2(x + 10, y + КЛЕТКА), _занято, HorizontalAlignment.Left, -1, 17, цвет);
     }
@@ -205,7 +209,7 @@ public partial class ОкошкоUI : Control
     }
 
     private void Обвести(Vector2[] т, float толщина, Color? цвет = null)
-        => DrawPolyline(т.Append(т[0]).ToArray(), цвет ?? ТУШЬ, толщина, true);
+        => this.Ломаная(т.Append(т[0]).ToArray(), цвет ?? ТУШЬ, толщина);
 
     /// <summary>Штриховка наискось в прямоугольнике, что внутри рисунка: тень тушью.</summary>
     private void Штрихи(Rect2 р, float через, float длина, float прозрачно = 0.34f)
@@ -224,27 +228,27 @@ public partial class ОкошкоUI : Control
         float ш = Size.X, в = Size.Y;
         Color брезент = new("#6d7148"), тёмный = new("#50552f"), кожа = new("#7a4c2a");
         // петля
-        DrawArc(new Vector2(ш / 2, 30), 26, Mathf.Pi, Mathf.Tau, 18, ТУШЬ, 13, true);
-        DrawArc(new Vector2(ш / 2, 30), 26, Mathf.Pi, Mathf.Tau, 18, кожа, 6, true);
+        this.Дуга(new Vector2(ш / 2, 30), 26, Mathf.Pi, Mathf.Tau, 18, ТУШЬ, 13);
+        this.Дуга(new Vector2(ш / 2, 30), 26, Mathf.Pi, Mathf.Tau, 18, кожа, 6);
         // боковые карманы
         foreach (bool лево in new[] { true, false })
         {
             float x = лево ? 2 : ш - 38;
             var б = Рукой(new[] { (x, в * 0.50f, 14f), (x + 36, в * 0.50f, 14f), (x + 36, в - 34, 14f), (x, в - 34, 14f) }, 1.4f, лево ? 5 : 8);
-            DrawColoredPolygon(б, тёмный);
+            this.Фигура(б, тёмный);
             Обвести(б, 5);
             DrawLine(new Vector2(x + 3, в * 0.50f + 26), new Vector2(x + 33, в * 0.50f + 26), ТУШЬ, 3, true);
         }
         var тело = Рукой(new[] { (22f, 34f, 58f), (ш - 22, 34f, 58f), (ш - 16, в - 6, 30f), (16f, в - 6, 30f) });
-        DrawColoredPolygon(тело, брезент);
+        this.Фигура(тело, брезент);
         // тёмное нутро под вещами
         var н = Нутро().Grow(6);
-        DrawColoredPolygon(Рукой(new[] { (н.Position.X, н.Position.Y, 12f), (н.End.X, н.Position.Y, 12f), (н.End.X, н.End.Y, 16f), (н.Position.X, н.End.Y, 16f) }, 1.2f, 21), тёмный.Darkened(0.35f));
+        this.Фигура(Рукой(new[] { (н.Position.X, н.Position.Y, 12f), (н.End.X, н.Position.Y, 12f), (н.End.X, н.End.Y, 16f), (н.Position.X, н.End.Y, 16f) }, 1.2f, 21), тёмный.Darkened(0.35f));
         Штрихи(new Rect2(ш - 74, в - 96, 56, 84), 7, 26);
         Обвести(тело, _над ? 8 : 6, _над ? Стиль.КРАСНОЕ : null);
         // клапан
         var клапан = Рукой(new[] { (18f, 30f, 44f), (ш - 18, 30f, 44f), (ш - 26, 106f, 22f), (ш * 0.5f, 116f, 90f), (26f, 106f, 22f) }, 1.4f, 13);
-        DrawColoredPolygon(клапан, new Color("#7c8052"));
+        this.Фигура(клапан, new Color("#7c8052"));
         for (float x = 60; x < ш - 60; x += 9)
             DrawLine(new Vector2(x + 8, 88), new Vector2(x, 96 + 5 * Рвань(x * 0.05f)), ТУШЬ with { A = 0.3f }, 1.6f, true);
         Обвести(клапан, 5);
@@ -252,7 +256,7 @@ public partial class ОкошкоUI : Control
         foreach (float x in new[] { ш * 0.21f, ш * 0.79f })
         {
             var р = Рукой(new[] { (x - 10, 74f, 3f), (x + 10, 74f, 3f), (x + 9, 132f, 6f), (x - 9, 132f, 6f) }, 0.8f, 17);
-            DrawColoredPolygon(р, кожа);
+            this.Фигура(р, кожа);
             Обвести(р, 3.4f);
             DrawRect(new Rect2(x - 14, 98, 28, 17), new Color("#c9b98a"), false, 4);
             DrawRect(new Rect2(x - 16, 96, 32, 21), ТУШЬ, false, 1.6f);
@@ -268,18 +272,18 @@ public partial class ОкошкоUI : Control
         // ручки
         foreach (var (сдвиг, цвет) in new[] { (7f, тёмная), (0f, new Color("#8a5a35")) })
         {
-            DrawArc(new Vector2(ш / 2 + сдвиг, 92), 84, Mathf.Pi * 1.03f, Mathf.Pi * 1.97f, 34, ТУШЬ, 17, true);
-            DrawArc(new Vector2(ш / 2 + сдвиг, 92), 84, Mathf.Pi * 1.03f, Mathf.Pi * 1.97f, 34, цвет, 9, true);
+            this.Дуга(new Vector2(ш / 2 + сдвиг, 92), 84, Mathf.Pi * 1.03f, Mathf.Pi * 1.97f, 34, ТУШЬ, 17);
+            this.Дуга(new Vector2(ш / 2 + сдвиг, 92), 84, Mathf.Pi * 1.03f, Mathf.Pi * 1.97f, 34, цвет, 9);
         }
         var тело = Рукой(new[] { (26f, 70f, 26f), (ш - 26, 70f, 26f), (ш - 6, в - 8, 34f), (6f, в - 8, 34f) });
-        DrawColoredPolygon(тело, кожа);
+        this.Фигура(тело, кожа);
         var н = Нутро().Grow(6);
-        DrawColoredPolygon(Рукой(new[] { (н.Position.X, н.Position.Y, 10f), (н.End.X, н.Position.Y, 10f), (н.End.X, н.End.Y, 14f), (н.Position.X, н.End.Y, 14f) }, 1.2f, 21), тёмная.Darkened(0.25f));
+        this.Фигура(Рукой(new[] { (н.Position.X, н.Position.Y, 10f), (н.End.X, н.Position.Y, 10f), (н.End.X, н.End.Y, 14f), (н.Position.X, н.End.Y, 14f) }, 1.2f, 21), тёмная.Darkened(0.25f));
         Штрихи(new Rect2(ш - 78, в - 92, 60, 80), 7, 26);
         Обвести(тело, _над ? 8 : 6, _над ? Стиль.КРАСНОЕ : null);
         // верх с молнией
         var верх = Рукой(new[] { (18f, 66f, 20f), (ш - 18, 66f, 20f), (ш - 15, 118f, 8f), (15f, 118f, 8f) }, 1.2f, 13);
-        DrawColoredPolygon(верх, new Color("#80512f"));
+        this.Фигура(верх, new Color("#80512f"));
         Обвести(верх, 5);
         for (float x = 40; x < ш - 40; x += 10)
             DrawLine(new Vector2(x, 111), new Vector2(x + 5, 111), new Color("#d9c08c"), 2.2f, true);
@@ -287,7 +291,7 @@ public partial class ОкошкоUI : Control
         foreach (var (x, k) in new[] { (12f, 1f), (ш - 12, -1f) })
         {
             var у = new[] { new Vector2(x, в - 74), new Vector2(x + k * 46, в - 12), new Vector2(x + k * 8, в - 14) };
-            DrawColoredPolygon(у, тёмная);
+            this.Фигура(у, тёмная);
             Обвести(у, 3);
         }
         Имя(new Vector2(0, 98), 28, Стиль.СВЕТЛО);
@@ -304,12 +308,12 @@ public partial class ОкошкоUI : Control
             (ш * 0.13f, 4f, 10f), (ш * 0.27f, 4f, 10f), (ш * 0.30f, 70f, 34f), (ш * 0.70f, 70f, 34f), (ш * 0.73f, 4f, 10f), (ш * 0.87f, 4f, 10f),
             (ш * 0.93f, 84f, 26f), (ш - 10, в * 0.6f, 60f), (ш - 24, в - 6, 26f), (24f, в - 6, 26f), (10f, в * 0.6f, 60f), (ш * 0.07f, 84f, 26f),
         }, 2.2f);
-        DrawColoredPolygon(тело, плёнка);
+        this.Фигура(тело, плёнка);
         // складки
         foreach (var (x0, x1, y0, y1) in new[] { (0.17f, 0.12f, 20f, 160f), (0.23f, 0.27f, 26f, 110f), (0.83f, 0.88f, 20f, 160f), (0.77f, 0.74f, 26f, 104f) })
             DrawLine(new Vector2(ш * x0, y0), new Vector2(ш * x1, y1), ТУШЬ with { A = 0.45f }, 2.2f, true);
         var н = Нутро().Grow(6);
-        DrawColoredPolygon(Рукой(new[] { (н.Position.X, н.Position.Y, 10f), (н.End.X, н.Position.Y, 10f), (н.End.X, н.End.Y, 14f), (н.Position.X, н.End.Y, 14f) }, 2.0f, 21), тень.Darkened(0.42f));
+        this.Фигура(Рукой(new[] { (н.Position.X, н.Position.Y, 10f), (н.End.X, н.Position.Y, 10f), (н.End.X, н.End.Y, 14f), (н.Position.X, н.End.Y, 14f) }, 2.0f, 21), тень.Darkened(0.42f));
         Обвести(тело, _над ? 8 : 6, _над ? Стиль.КРАСНОЕ : null);
         // печать на пакете — как на рыночных: полоса и слово
         DrawLine(new Vector2(ш * 0.32f, 112), new Vector2(ш * 0.68f, 110), new Color("#a83a28"), 3.5f, true);
@@ -324,12 +328,12 @@ public partial class ОкошкоUI : Control
         Color рама = холод ? new Color("#dcdacb") : new Color("#7a5230"), нутро = холод ? new Color("#aebab8") : new Color("#2c1f14");
         float r = холод ? 34 : 5;
         var т = Рукой(new[] { (4f, 6f, r), (ш - 4, 6f, r), (ш - 5, в - 6, r), (5f, в - 6, r) }, холод ? 0.8f : 1.8f);
-        DrawColoredPolygon(т, рама);
+        this.Фигура(т, рама);
         if (!холод)
             for (float y = 14; y < в; y += 9)       // волокно по дереву
                 DrawLine(new Vector2(8, y), new Vector2(18 + 4 * Рвань(y), y + 1), ТУШЬ with { A = 0.35f }, 1.3f, true);
         var н = Нутро().Grow(6);
-        DrawColoredPolygon(Рукой(new[] { (н.Position.X, н.Position.Y, r * 0.5f), (н.End.X, н.Position.Y, r * 0.5f), (н.End.X, н.End.Y, r * 0.5f), (н.Position.X, н.End.Y, r * 0.5f) }, 1.0f, 21), нутро);
+        this.Фигура(Рукой(new[] { (н.Position.X, н.Position.Y, r * 0.5f), (н.End.X, н.Position.Y, r * 0.5f), (н.End.X, н.End.Y, r * 0.5f), (н.Position.X, н.End.Y, r * 0.5f) }, 1.0f, 21), нутро);
         Обвести(т, _над ? 8 : 6, _над ? Стиль.КРАСНОЕ : null);
         Имя(new Vector2(0, 39), 26, холод ? Стиль.ЧЕРНИЛА : Стиль.СВЕТЛО);
         Засечки(в - 32, холод ? new Color("#26221d") : new Color("#e6ddc3"), холод ? new Color(1, 1, 1, 0.45f) : new Color(0, 0, 0, 0.35f));
@@ -357,7 +361,7 @@ public partial class ОкошкоUI : Control
             return т;
         }
         var край = Кольцо(1f, 2, _t, 0.022f);
-        DrawColoredPolygon(край, new Color("#080a14"));
+        this.Фигура(край, new Color("#080a14"));
         for (int i = 0; i < 4; i++)                 // идут внутрь и гаснут
         {
             float д = Mathf.PosMod(i / 4f - _t * 0.018f, 1f);
@@ -372,7 +376,7 @@ public partial class ОкошкоUI : Control
     private void При_себе()
     {
         var т = Рукой(new[] { (4f, 4f, 3f), (Size.X - 6, 2f, 3f), (Size.X - 3, Size.Y - 5, 3f), (3f, Size.Y - 3, 3f) }, 2.6f);
-        DrawColoredPolygon(т, new Color("#191613"));
+        this.Фигура(т, new Color("#191613"));
         Обвести(т, _над ? 6 : 3.5f, _над ? Стиль.КРАСНОЕ : null);
         Имя(new Vector2(16, 26), 19, Стиль.ТИХО, HorizontalAlignment.Left, Size.X - 32);
         if (_ряды.GetChildCount() == 0)

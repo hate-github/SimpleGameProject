@@ -48,8 +48,8 @@ public partial class Крутилка : Control
         DrawRect(new Rect2(Size * new Vector2(0.08f, 0.2f), Size * new Vector2(0.4f, 0.55f)), new Color("#1b1d21"));
         DrawRect(new Rect2(Size * new Vector2(0.52f, 0.12f), Size * new Vector2(0.36f, 0.6f)), new Color("#17191c"));
         var центр = Size / 2 - new Vector2(0, 8);
-        DrawArc(центр, 15, 0, Mathf.Tau, 32, new Color(1, 1, 1, 0.12f), 3, true);
+        this.Дуга(центр, 15, 0, Mathf.Tau, 32, new Color(1, 1, 1, 0.12f), 3);
         float угол = (float)(_часы * 4.2);
-        DrawArc(центр, 15, угол, угол + 1.7f, 16, new Color("#ece6d6"), 3, true);
+        this.Дуга(центр, 15, угол, угол + 1.7f, 16, new Color("#ece6d6"), 3);
     }
 }

@@ -70,20 +70,20 @@ public partial class СхваткаUI : Control
         {
             float к = 1f - _вспышка;
             if (_вышло)
-                DrawArc(_где_был, (РАДИУС + 46f * к) * м, 0, Mathf.Tau, 48, свет with { A = _вспышка }, 5f * м, true);
+                this.Дуга(_где_был, (РАДИУС + 46f * к) * м, 0, Mathf.Tau, 48, свет with { A = _вспышка }, 5f * м);
             else
-                DrawCircle(_где_был, РАДИУС * м * _вспышка, new Color(0, 0, 0, 0.5f * _вспышка), true, -1, true);
+                this.Круг(_где_был, РАДИУС * м * _вспышка, new Color(0, 0, 0, 0.5f * _вспышка), сглажен: true);
         }
         if (_с?.Знак is not { } з)
             return;
         var ц = _где_был = Где(з, Size);
         float появился = _появился, r = РАДИУС * м * (0.7f + 0.3f * появился);
         float осталось = (float)_с.Кольцо;
-        DrawCircle(ц, r + 3f * м, new Color(0, 0, 0, 0.62f * появился), true, -1, true);
-        DrawArc(ц, r, 0, Mathf.Tau, 48, свет with { A = 0.9f * появился }, 3.5f * м, true);
+        this.Круг(ц, r + 3f * м, new Color(0, 0, 0, 0.62f * появился), сглажен: true);
+        this.Дуга(ц, r, 0, Mathf.Tau, 48, свет with { A = 0.9f * появился }, 3.5f * м);
         // кольцо снаружи: сошлось с внутренним — поздно; в конце — в цвет крови
         var цвет = осталось > 0.35f ? свет : new Color("#b8402c");
-        DrawArc(ц, r + ШИРЕ * м * осталось, 0, Mathf.Tau, 64, цвет with { A = 0.85f * появился }, (3f + 3f * (1f - осталось)) * м, true);
+        this.Дуга(ц, r + ШИРЕ * м * осталось, 0, Mathf.Tau, 64, цвет with { A = 0.85f * появился }, (3f + 3f * (1f - осталось)) * м);
         if (з.клавиша == Схватка.БИТЬ)
         {
             Мышь(ц, r * 0.62f, свет with { A = появился });
@@ -101,8 +101,8 @@ public partial class СхваткаUI : Control
             {
                 float x = r + (14f + 15f * i) * м;
                 float a = появился * Mathf.Clamp(1.2f - 0.35f * Mathf.PosMod(i - _с.номер - (float)_с.прошло * 7f, 3f), 0.15f, 1f);
-                DrawPolyline(new[] { ц + new Vector2(куда * x, -11 * м), ц + new Vector2(куда * (x + 9 * м), 0), ц + new Vector2(куда * x, 11 * м) },
-                             свет with { A = a }, 4f * м, true);
+                this.Ломаная(new[] { ц + new Vector2(куда * x, -11 * м), ц + new Vector2(куда * (x + 9 * м), 0), ц + new Vector2(куда * x, 11 * м) },
+                             свет with { A = a }, 4f * м);
             }
         }
     }
@@ -123,8 +123,8 @@ public partial class СхваткаUI : Control
             float а = Mathf.Pi + Mathf.Pi / 2 * i / 10;
             левая.Add(ц + new Vector2(Mathf.Cos(а) * ш, Mathf.Sin(а) * в * (i == 0 ? 0.12f : 1f) - (i == 0 ? в * 0.12f : 0f)));
         }
-        DrawColoredPolygon(левая.ToArray(), цвет);
-        DrawPolyline(контур, цвет, r * 0.1f, true);
+        this.Фигура(левая.ToArray(), цвет);
+        this.Ломаная(контур, цвет, r * 0.1f);
         DrawLine(ц + new Vector2(-ш, -в * 0.12f), ц + new Vector2(ш, -в * 0.12f), цвет, r * 0.08f, true);
         DrawLine(ц + new Vector2(0, -в), ц + new Vector2(0, -в * 0.12f), цвет, r * 0.08f, true);
     }

@@ -64,11 +64,11 @@ public partial class ТушьUI : Control
         var т = new Vector2[край.Length];
         for (int i = 0; i < т.Length; i++)
             т[i] = new Vector2(край[i].x - слева, край[i].y);
-        DrawColoredPolygon(т, Краска.Lerp(ВЫБРАН with { A = 0.97f }, в));
+        this.Фигура(т, Краска.Lerp(ВЫБРАН with { A = 0.97f }, в));
         if (Стрелка is not float x || в < 0.02f)
             return;
         float р = Mathf.Min(Size.Y * 0.3f, 12f), y = Size.Y / 2, x0 = x - (1 - в) * р * 1.6f;
-        DrawColoredPolygon(new[]
+        this.Фигура(new[]
         {
             new Vector2(x0, y - р), new Vector2(x0 + р * 1.55f, y - р * 0.08f), new Vector2(x0 + р * 0.12f, y + р * 0.94f), new Vector2(x0 + р * 0.42f, y),
         }, new Color("#fff6df") with { A = в });
