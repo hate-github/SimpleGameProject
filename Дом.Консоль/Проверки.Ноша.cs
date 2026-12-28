@@ -506,7 +506,7 @@ public static partial class Проверки
                 плохо.Add("ноша: правило руки (`Тара_в_руке`) сменилось — пустая тара в руке не видна, полная видна");
             // у порога — «разложил дома, что было в сумке: …» (04.12 вечером: было «разложил
             // дома сумка: …» — тара именительным)
-            int р = узел.IndexOf("private void Разгрузить(string как)", StringComparison.Ordinal);
+            int р = узел.IndexOf("private void Разгрузить(string? как)", StringComparison.Ordinal);
             int р_к = р < 0 ? -1 : узел.IndexOf("\n    }\n", р, StringComparison.Ordinal);
             string разгрузка = р_к < 0 ? "" : узел[р..р_к];
             if (!разгрузка.Contains("\", что было \" + т.Где()", StringComparison.Ordinal)
