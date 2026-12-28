@@ -57,6 +57,7 @@ public sealed record КвартираСоседа(
     IReadOnlyList<СветСоседа> свет,
     IReadOnlyList<string> закрыты,                    // какие двери прикрыты: имя створки заготовки
     IReadOnlyList<string> в_холод,                    // и какие ещё — когда в квартире холодно
+    bool заклеены,                                    // окна заклеены полосами бумаги
     IReadOnlyList<ВещьСоседа> вещи,
     bool дорожка)                                     // лежит ли в прихожей ковровая дорожка
 {
@@ -72,6 +73,13 @@ public readonly record struct ВидКвартиры(bool ток, bool печь,
     public bool ограблена { get; init; }
     public bool пусто { get; init; }                  // никто не живёт
     public int разобрана { get; init; }               // сколько раз приходили за досками
+    public bool унесли { get; init; }                 // грабили когда-нибудь: прибрано, а ценного нет
+    public int день { get; init; }                    // день метели; где не живут — день, когда не стало хозяина
+    public bool власть { get; init; }                 // Толик уже обходил дом «за порядок»
+    public bool болезнь { get; init; }                // в доме болеют
+    public bool разбирали { get; init; }              // чью-то квартиру уже разобрали на доски
+    private readonly IReadOnlyCollection<int>? _обобраны;
+    public IReadOnlyCollection<int> обобраны { get => _обобраны ?? Array.Empty<int>(); init => _обобраны = value; }   // кого обнесла банда
     private readonly string? _тело;
     public string тело { get => _тело ?? ""; init => _тело = value; }     // «кровать», «пол» или пусто
 }
@@ -85,7 +93,8 @@ public sealed partial class КвартирыСоседей
 
     /// <summary>Закрытые списки данных.</summary>
     public static readonly string[] ЗОВУТ = { "сам", "позже", "беседа", "уговор", "нет" };
-    public static readonly string[] КОГДА = { "", "печь", "без_печи", "топится", "ток", "без_тока" };
+    public static readonly string[] КОГДА =
+        { "печь", "без_печи", "топится", "ток", "без_тока", "власть", "без_власти", "болезнь", "разбирали", "с_дня_N", "до_дня_N", "обобрали_N" };
     public static readonly string[] СВЕТ = { "лампа", "свеча", "печь" };
     public static readonly string[] КОМНАТЫ = { "зал", "спальня", "прихожая", "кухня", "кладовка" };
 
@@ -142,15 +151,29 @@ public sealed partial class КвартирыСоседей
 
     public static bool Видно(ВещьСоседа в, ВидКвартиры вид) => Видно(в.когда, вид);
 
-    public static bool Видно(string когда, ВидКвартиры вид) => когда switch
+    /// <summary>Условия — словами через пробел, и держаться должны все.</summary>
+    public static bool Видно(string когда, ВидКвартиры вид)
+        => когда.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(слово => Слово(слово, вид) ?? true);
+
+    /// <summary>Одно условие; null — такого нет.</summary>
+    private static bool? Слово(string слово, ВидКвартиры вид) => слово switch
     {
         "печь" => вид.печь,
         "без_печи" => !вид.печь,
         "топится" => вид.печь && вид.топится,
         "ток" => вид.ток,
         "без_тока" => !вид.ток,
-        _ => true,
+        "власть" => вид.власть,
+        "без_власти" => !вид.власть,
+        "болезнь" => вид.болезнь,
+        "разбирали" => вид.разбирали,
+        _ => Число(слово, "с_дня_") is int с ? вид.день >= с
+           : Число(слово, "до_дня_") is int до ? вид.день < до
+           : Число(слово, "обобрали_") is int кв ? вид.обобраны.Contains(кв) : null,
     };
+
+    private static int? Число(string слово, string начало)
+        => слово.StartsWith(начало, StringComparison.Ordinal) && int.TryParse(слово[начало.Length..], out int n) && n > 0 ? n : null;
 
     /// <summary>Горит ли этот свет.</summary>
     public static bool Горит(СветСоседа с, ВидКвартиры вид) => с.что switch
@@ -162,11 +185,11 @@ public sealed partial class КвартирыСоседей
 
     /// <summary>Какой вид у квартиры сейчас: ток — тот же, что в её окне со двора.</summary>
     public static ВидКвартиры Вид(House h, NPC хозяин)
-        => new(h.powered(хозяин), хозяин.shelter.Взять("буржуйка", 0.0) > 0, хозяин.burning)
+        => Перемены(h, h.where(хозяин).apt, h.day, new(h.powered(хозяин), хозяин.shelter.Взять("буржуйка", 0.0) > 0, хозяин.burning)
         {
             холодно = h.flat_temp(h.where(хозяин), хозяин.burning, h.powered(хозяин)) < ХОЛОДНО_С,
             ограблена = Ограблена(h, h.where(хозяин).apt, живут: true),
-        };
+        });
 
     /// <summary>
     /// Зовёт ли хозяин зайти. До метели — никто (автор). В метель — в свою квартиру
@@ -174,13 +197,15 @@ public sealed partial class КвартирыСоседей
     /// согреть — не зовёт. «сам» — как только герой ему свой; «позже» — когда доверие
     /// ещё выше; «беседа» — Галина сажает к себе и знакомого: ей нужны не гости,
     /// а разговор; «уговор» — Игорь: свой, с кем в этой жизни уже ходил на вылазку
-    /// (<paramref name="ходили"/>): за таким столом говорят о ней.
+    /// (<paramref name="ходили"/>): за таким столом говорят о ней. Больной не зовёт никого.
     /// </summary>
     public bool Зовёт(House h, NPC я, NPC с, bool метель, bool уже, double вода, bool ходили = false)
     {
         if (!метель || уже || Чья(с.id) is not { } к || с.apt != к.кв || !с.здесь() || !string.IsNullOrEmpty(с.living_with))
             return false;
         if (с.stock.Взять(Убежище.ВОДА, 0.0) < вода || !Согреет(h, с))
+            return false;
+        if (Округа.У(h)?.заражение.Стадия(с.id) is Стадия.БОЛЕН or Стадия.ТЯЖЕЛО)
             return false;
         string о = Беседы.Отношение(я, с);
         return к.зовёт switch
@@ -274,8 +299,8 @@ public sealed partial class КвартирыСоседей
                         default: throw Беда($"у «{что}» непонятное «{п.Name}»");
                     }
             }
-            if (!КОГДА.Contains(когда))
-                throw Беда($"у «{что}» когда «{когда}», а бывает {string.Join(", ", КОГДА.Skip(1))}");
+            if (когда.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(слово => Слово(слово, default) is null) is string чужое)
+                throw Беда($"у «{что}» когда «{чужое}», а бывает {string.Join(", ", КОГДА)}");
             вещи.Add(new ВещьСоседа(что, v[1].GetSingle(), v[2].GetSingle(), v[3].GetSingle(), v[4].GetSingle(),
                                     когда, твёрдо, масштаб));
         }
@@ -288,6 +313,7 @@ public sealed partial class КвартирыСоседей
             свет,
             э.TryGetProperty("закрыты", out var з) ? з.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : new List<string>(),
             э.TryGetProperty("в_холод", out var хз) ? хз.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : new List<string>(),
+            э.TryGetProperty("заклеены", out var зк) && зк.GetBoolean(),
             вещи,
             !э.TryGetProperty("дорожка", out var др) || др.GetBoolean());
     }

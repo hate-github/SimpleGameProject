@@ -86,7 +86,7 @@ public partial class Мир
         {
             float lx = где.Origin.X, z = где.Origin.Z, угол = где.Basis.GetEuler().Y;
             if (имя.StartsWith("окно", StringComparison.Ordinal))
-                Окно_соседа(с, lx, z, y, где.Basis.Scale.X, Mathf.Abs(Mathf.Sin(угол)) > 0.5f, вид);
+                Окно_соседа(с, lx, z, y, где.Basis.Scale.X, Mathf.Abs(Mathf.Sin(угол)) > 0.5f, вид, к.заклеены);
             else
                 Санузел_по_гнезду(имя, с, lx, z, y, Mathf.RadToDeg(угол), к.дальняя);
         }
@@ -230,7 +230,7 @@ public partial class Мир
         return null;
     }
 
-    private void Окно_соседа(float с, float lx, float z, float y, float ширина, bool вдоль_z, ВидКвартиры вид)
+    private void Окно_соседа(float с, float lx, float z, float y, float ширина, bool вдоль_z, ВидКвартиры вид, bool заклеены)
     {
         var где = Точка(с, lx, y + ПОДОКОННИК, z);
         // квартиру разбирают с рам (ГДД 15): проём пуст, под ним намело
@@ -254,7 +254,9 @@ public partial class Мир
         }
         if (вид.разобрана > 0)
             Изнутри("намело", 0.09f, 0.004f, new Vector3((ширина + 0.3f) / 1.5f, 1f, 1f));
-        else if (вид.холодно)
+        else if (заклеены)
+            Изнутри("окно_заклеено", 0.052f, ПОДОКОННИК, new Vector3(ширина, ПЕРЕМЫЧКА - ПОДОКОННИК, 1f));
+        if (вид.разобрана == 0 && вид.холодно)
             Изнутри("одеяло_на_окне", 0.09f, ПОДОКОННИК + 0.004f,
                     new Vector3(ширина + 0.16f, ПЕРЕМЫЧКА - ПОДОКОННИК + 0.08f, 1f));
         // окно держит: за ним метель и второй этаж
