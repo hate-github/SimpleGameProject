@@ -113,9 +113,9 @@ public static partial class Проверки
             string узел = Файл("ДомУзел.cs"), игра = Файл("ДомУзел.РазговорИгра.cs");
             // темы и до метели, и в метель — одним списком (`Темы_словами`)
             string беседа = Файл("ДомУзел.Беседа.cs");
-            if (!беседа.Contains("if (Рассудок.Отказывается(_наследие.рассудок, _ручки, тема.id))", StringComparison.Ordinal)
+            if (!беседа.Contains("if (Рассудок.Отказывается(_наследие.рассудок, _ручки, тема))", StringComparison.Ordinal)
                 || !узел.Contains("?? Темы_словами(с, ", StringComparison.Ordinal)
-                || !беседа.Contains("строки.AddRange(Темы_словами(t, ", StringComparison.Ordinal))
+                || !беседа.Contains("return Темы_словами(t, ", StringComparison.Ordinal))
                 плохо.Add("рассудок: у двери (до метели или в метель) темы не спрашивают рассудок");
             if (!игра.Contains("Рассудок.Цинизм(_наследие.рассудок, _ручки)", StringComparison.Ordinal))
                 плохо.Add("рассудок: «Разговор» не знает о цинизме");

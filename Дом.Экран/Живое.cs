@@ -725,11 +725,12 @@ public sealed partial class Беседы
         // кто болеет — из того, что он сам видел и слышал
         if (Эпидемия.Вести(h, с, я, з).больные.FirstOrDefault() is NPC больной)
             return new Весть(Слова(Про(Из("болен"), больной), с, я), null, 0.0);
-        // у кого, по его мнению, шкаф ломится или пуст — самое далёкое от «как у всех»
+        // у кого, по его мнению, шкаф ломится или пуст — самое далёкое от «как у всех»;
+        // что у затворника за дверью, не знает никто
         NPC? о_шкафе = null;
         double еды = 0.0;
         string? какой = null;
-        foreach (var п in h.alive().Where(p => p != я && p != с).OrderBy(p => p.id, StringComparer.Ordinal))
+        foreach (var п in h.в_делах().Where(p => p != я && p != с).OrderBy(p => p.id, StringComparer.Ordinal))
         {
             if (!с.сведения.TryGetValue(п.id, out var св) || !св.est.TryGetValue("еда", out double е))
                 continue;

@@ -86,6 +86,9 @@ public sealed partial class Беседы
     private string? Свой_слух(House h, NPC я, NPC с, long зерно, int раз)
         => Рассказ(h, я, с, зерно, раз) ?? Своя(я, с, "слухи/ничего", null, зерно, раз);
 
+    /// <summary>Есть ли у соседа <paramref name="с"/> о соседе <paramref name="о"/> свои слова.</summary>
+    public bool Есть_о_ком(NPC с, NPC о) => Личные?.голоса.О_ком(с.id)?.ContainsKey(о.id) == true;
+
     /// <summary>Рассказывает ли он герою о жильцах (Зоя: знает про весь дом).</summary>
     private bool Рассказчица(NPC я, NPC с) => Личные is { } л && я.id == л.герой && л.голоса.О_ком(с.id) is not null;
 
