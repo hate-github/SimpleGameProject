@@ -1,6 +1,7 @@
 // Как герой рисует план укреплений (F2 27.12.2026, № 37): тёмная комната, лист под рукой, карандаш идёт по
 // клеткам сам. Действие или щелчок — дорисовать сразу, ещё раз — убрать лист на полку. Рука — одна кисть
 // (слово автора 24.12), с карандашом в щепоти: снята один раз в своём окне и ходит по листу картинкой.
+// Пока рисует — думает (слово автора 28.12): мысль идёт за карандашом (`ПланУкреплений.Мысль`), строкой под листом.
 
 using Godot;
 using Дом.Экран;
@@ -9,7 +10,7 @@ namespace Дом.Годот;
 
 public partial class ПланСценкаUI : Control
 {
-    private const float ПРОЯВИЛСЯ = 0.45f;
+    private const float ПРОЯВИЛСЯ = 0.45f, ЛИСТ_ВЫСОТА = 0.83f, ЛИСТ_СВЕРХУ = 0.02f;   // под листом — место словам
     private const int РУКА = 640;
     private const string ДО_ЗАПЯСТЬЯ = @"
 shader_type canvas_item;
@@ -26,6 +27,8 @@ void fragment() { COLOR = texture(TEXTURE, UV); COLOR.a *= 1.0 - smoothstep(0.50
     private float _видно, _t;
     private bool _уходит;
     private System.Action? _убрал;
+    private System.Action<int>? _подумать;
+    private int _мысль;
 
     public bool открыт { get; private set; }
 
@@ -111,12 +114,14 @@ void fragment() { COLOR = texture(TEXTURE, UV); COLOR.a *= 1.0 - smoothstep(0.50
         GetTree().CreateTimer(0.8).Timeout += () => { if (IsInstanceValid(_окно)) _окно.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled; };
     }
 
-    /// <summary>Сел рисовать. <paramref name="убрал"/> — лист дорисован и лёг на полку.</summary>
-    public void Показать(IReadOnlyList<ПодписьПлана> подписи, bool дальняя, bool зеркало, System.Action убрал)
+    /// <summary>Сел рисовать. <paramref name="подумать"/> — карандаш дошёл до следующей мысли;
+    /// <paramref name="убрал"/> — лист дорисован и лёг на полку.</summary>
+    public void Показать(IReadOnlyList<ПодписьПлана> подписи, bool дальняя, bool зеркало, System.Action<int> подумать, System.Action убрал)
     {
         Рука_снять();
         _лист.Начать(подписи, дальняя, зеркало);
         (_убрал, _уходит, _видно, _t, открыт, Visible) = (убрал, false, 0f, 0f, true, true);
+        (_подумать, _мысль) = (подумать, -1);
         _где = _лист.Кончик;
         _скрип.Stream = Звуки.Взять("карандаш");
     }
@@ -138,7 +143,7 @@ void fragment() { COLOR = texture(TEXTURE, UV); COLOR.a *= 1.0 - smoothstep(0.50
     /// <summary>Убрать без следа: началось другое.</summary>
     public void Убрать()
     {
-        (открыт, Visible, _убрал) = (false, false, null);
+        (открыт, Visible, _убрал, _подумать) = (false, false, null, null);
         _скрип.Stop();
     }
 
@@ -150,12 +155,18 @@ void fragment() { COLOR = texture(TEXTURE, UV); COLOR.a *= 1.0 - smoothstep(0.50
         _t += dt;
         _видно = Mathf.MoveToward(_видно, _уходит ? 0f : 1f, dt / ПРОЯВИЛСЯ);
         if (_видно >= 1f)
+        {
             _лист.Дальше(dt);
+            // дорисовал сразу — не додумывает: лист готов, говорить не о чем
+            if (!_лист.Готов && ПланУкреплений.Мысль(_лист.Место) is var мысль && мысль != _мысль)
+                _подумать?.Invoke(_мысль = мысль);
+        }
         var экран = Size;
-        float мера = Mathf.Min(экран.X * 0.94f / ЛистПланаUI.РАЗМЕР.X, экран.Y * 0.90f / ЛистПланаUI.РАЗМЕР.Y);
+        float мера = Mathf.Min(экран.X * 0.94f / ЛистПланаUI.РАЗМЕР.X, экран.Y * ЛИСТ_ВЫСОТА / ЛистПланаUI.РАЗМЕР.Y);
         _стол.Scale = Vector2.One * мера * (0.96f + 0.04f * _видно);
         // убирает — лист уходит вниз, к полке
-        _стол.Position = (экран - ЛистПланаUI.РАЗМЕР * _стол.Scale.X) / 2 + new Vector2(0, (_уходит ? 1f - _видно : 0f) * экран.Y * 0.35f);
+        _стол.Position = new Vector2((экран.X - ЛистПланаUI.РАЗМЕР.X * _стол.Scale.X) / 2,
+                                     экран.Y * ЛИСТ_СВЕРХУ + (_уходит ? 1f - _видно : 0f) * экран.Y * 0.35f);
         _стол.Rotation = -0.012f + (_уходит ? 0.05f * (1f - _видно) : 0f);
         Modulate = new Color(1, 1, 1, Mathf.SmoothStep(0f, 1f, _видно));
 
@@ -175,7 +186,7 @@ void fragment() { COLOR = texture(TEXTURE, UV); COLOR.a *= 1.0 - smoothstep(0.50
         if (_жми.Visible)
         {
             _жми.Text = $"{Управление.В_скобках(Клавиши.ДЕЙСТВИЕ)} на полку";
-            _жми.Position = new Vector2((экран.X - _жми.Size.X) / 2, экран.Y - 58);
+            _жми.Position = new Vector2((экран.X - _жми.Size.X) / 2, экран.Y - 72);          // под мыслью и над строкой тела
         }
         QueueRedraw();
         if (_уходит && _видно <= 0f)

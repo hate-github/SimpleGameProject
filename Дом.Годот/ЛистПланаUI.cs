@@ -21,6 +21,7 @@ public partial class ЛистПланаUI : Control
 
     private readonly List<Ход> _ходы = new();
     private readonly Control _готовое, _живое;
+    private readonly List<(int ход, ЗнакПлана место)> _места = new();   // с какого движения начинается чья подпись
     private int _который;
     private float _t;
 
@@ -52,10 +53,24 @@ public partial class ЛистПланаUI : Control
     public Vector2 Кончик => Готов ? _покой : _ходы[_который].кончик(Mathf.Clamp(_t / _ходы[_который].секунд, 0f, 1f));
     private Vector2 _покой;
 
+    /// <summary>Чью подпись ведёт карандаш; null — ещё чертит саму квартиру.</summary>
+    public ЗнакПлана? Место
+    {
+        get
+        {
+            ЗнакПлана? место = null;
+            foreach (var (ход, чьё) in _места)
+                if (ход <= _который)
+                    место = чьё;
+            return место;
+        }
+    }
+
     /// <summary>Начать лист заново: что на нём будет. <paramref name="зеркало"/> — квартира слева от лестницы.</summary>
     public void Начать(IReadOnlyList<ПодписьПлана> подписи, bool дальняя, bool зеркало)
     {
         _ходы.Clear();
+        _места.Clear();
         (_который, _t) = (0, 0f);
         float серединаZ = дальняя ? 0.95f : -2.5f, к_с = зеркало ? -1f : 1f;
         Vector2 Т(float x, float z) => new(РАЗМЕР.X / 2 + к_с * (x - 3.3f) * К, РАЗМЕР.Y / 2 + 12 + (z - серединаZ) * К);
@@ -89,6 +104,7 @@ public partial class ЛистПланаUI : Control
             bool лево = слева.Contains(п);
             var угол = углы[п];
             var где = Т(п.x, п.z);
+            _места.Add((_ходы.Count, п.знак));
             Знак(п.знак, где, ++n);
             float y = угол.Y;
             Слово(п.место, new Vector2(угол.X, y), 33, МЕСТО, жирно: true);
