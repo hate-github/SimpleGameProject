@@ -421,7 +421,7 @@ public static partial class Проверки
                 || !Узел("Мир.cs").Replace("\r\n", "\n").Contains("\n        _свои_окна.Clear();\n", StringComparison.Ordinal)
                 || !тиш.Contains("\n        _своё_окно_след = сейчас + Тишина.ОКНО_НЕ_ЧАЩЕ;\n", StringComparison.Ordinal)
                 || !тиш.Contains("        if (!_мир.Видно_из(глаз, о))\n            return;", StringComparison.Ordinal)
-                || !тиш.Contains("if (_на_окно < Тишина.ОКНО_СМОТРЕТЬ || сейчас < _своё_окно_след || _на_ходу_ещё > 0)", StringComparison.Ordinal)
+                || !тиш.Contains("if (_на_окно < Тишина.ОКНО_СМОТРЕТЬ || сейчас < _своё_окно_след || Говорят)", StringComparison.Ordinal)
                 || !тиш.Contains("Подумать(\"окно_своё\", 6.0, _мир.Окно_горит(_мир.Своя_квартира) ? \"горит\" : \"\");", StringComparison.Ordinal)
                 || !ветки.Contains("return GetWorld3D().DirectSpaceState.IntersectRay(луч).Count == 0;", StringComparison.Ordinal))
                 плохо.Add("колесо: своё окно — не зовётся в кадре, видно сквозь стену или мысль без передышки");

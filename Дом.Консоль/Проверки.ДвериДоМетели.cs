@@ -84,7 +84,7 @@ public static partial class Проверки
         if (!знакомые.Contains("=> _где_живёт.ContainsKey(id) ? имя", StringComparison.Ordinal)
             || !узел.Contains("return Человек_под_прицелом(id, На_площадке(id, в.имя));", StringComparison.Ordinal)
             || !узел.Contains("_кто_на_ходу[id] = На_площадке(id, Как_зовут(с));", StringComparison.Ordinal)
-            || !живое.Contains("На_ходу(На_площадке(с.id, Как_зовут(с)) + \": «\" + слова + \"»\");", StringComparison.Ordinal))
+            || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Вслух.cs")).Contains("На_ходу(кто ?? На_площадке(с.id, Как_зовут(с)) + \": «\" + слова + \"»\", секунд);", StringComparison.Ordinal))
             плохо.Add("площадка: у незнакомца виден номер квартиры, хотя герой не видел, откуда он");
 
         // ---- 6. иней на стекле своего окна (план ночи 30.11, блок 4) ----
