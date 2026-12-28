@@ -71,6 +71,16 @@ public partial class ДомУзел
         ход.TweenCallback(Callable.From(() => _затемнение!.Visible = false));
     }
 
+    /// <summary>Новое место — из темноты: первые кадры его, пока всё встаёт на места, не видны.</summary>
+    private void Проявиться()
+    {
+        Затемнить("", 0, сразу: true);
+        var ход = _затемнение_ход = CreateTween();
+        ход.TweenInterval(0.3);
+        ход.TweenProperty(_затемнение, "modulate:a", 0f, 0.4);
+        ход.TweenCallback(Callable.From(() => _затемнение!.Visible = false));
+    }
+
     private void Забор_забыть()
     {
         _от_забора = null;

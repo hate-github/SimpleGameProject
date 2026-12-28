@@ -21,8 +21,12 @@
 // Штрих лежит на вещах, а не на экране: полосы считаются по точке мира, иначе
 // при повороте головы они ехали бы по стенам, как грязь на стекле.
 //
+// Столбы подвала не обводятся (F2 29.12, № 27: «убери у неё контур»): у края, чья ближняя вещь лежит
+// в одной из коробок `Без_контура`, линии нет; штрих теней на них остаётся.
+//
 // Шейдер — латиницей: кириллицу шейдеры Godot не принимают.
 
+using System.Linq;
 using Godot;
 
 namespace Дом.Годот;
@@ -39,6 +43,36 @@ public partial class Тушь3D : MeshInstance3D
         GIMode = GIModeEnum.Disabled;
         ExtraCullMargin = 16000f;              // место у него своё — весь кадр, отсекать нечего
         IgnoreOcclusionCulling = true;
+    }
+
+    /// <summary>Сколько коробок без контура держит шейдер.</summary>
+    public const int КОРОБОК = 4;
+
+    private static Aabb[] _без_контура = System.Array.Empty<Aabb>();
+    private static event System.Action? Сменились;
+
+    /// <summary>Вещи, которые тушь не обводит, — коробками мира; новый мир называет свои заново.</summary>
+    public static void Без_контура(params Aabb[] где)
+    {
+        _без_контура = где.Take(КОРОБОК).ToArray();
+        Сменились?.Invoke();
+    }
+
+    public override void _EnterTree()
+    {
+        Сменились += Коробки_в_шейдер;
+        Коробки_в_шейдер();
+    }
+
+    public override void _ExitTree() => Сменились -= Коробки_в_шейдер;
+
+    private void Коробки_в_шейдер()
+    {
+        Vector3[] Углы(System.Func<Aabb, Vector3> какой)
+            => _без_контура.Select(какой).Concat(Enumerable.Repeat(Vector3.Zero, КОРОБОК)).Take(КОРОБОК).ToArray();
+        _вещество.SetShaderParameter("bare_count", _без_контура.Length);
+        _вещество.SetShaderParameter("bare_from", Углы(к => к.Position));
+        _вещество.SetShaderParameter("bare_to", Углы(к => к.End));
     }
 
     /// <summary>Ручка шейдера — подбору вида (стенд, проба).</summary>
@@ -62,6 +96,10 @@ public partial class Тушь3D : MeshInstance3D
         uniform float hatch_scale = 26.0;
         uniform float hatch = 0.85;
         uniform float black_below = 0.010;
+        // things drawn without an outline: world boxes
+        uniform int bare_count = 0;
+        uniform vec3 bare_from[4];
+        uniform vec3 bare_to[4];
 
         void vertex() {
             POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -123,6 +161,14 @@ public partial class Тушь3D : MeshInstance3D
                     if (raw(SCREEN_UV + vec2(0.0, px.y)) > raw(SCREEN_UV + best)) best = vec2(0.0, px.y);
                     if (raw(SCREEN_UV - vec2(0.0, px.y)) > raw(SCREEN_UV + best)) best = -vec2(0.0, px.y);
                     patch_colour = textureLod(screen_tex, SCREEN_UV + best, 0.0).rgb;
+                }
+            }
+            // the near side of the edge belongs to a bare thing: no line
+            if (ink > 0.0 && bare_count > 0 && near_d > 0.0) {
+                vec4 q = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, near_d, 1.0);
+                vec3 at = (INV_VIEW_MATRIX * vec4(q.xyz / q.w, 1.0)).xyz;
+                for (int i = 0; i < bare_count; i++) {
+                    if (all(greaterThan(at, bare_from[i])) && all(lessThan(at, bare_to[i]))) ink = 0.0;
                 }
             }
             float zn = near_d > 0.0 ? z * c / near_d : 1000.0;

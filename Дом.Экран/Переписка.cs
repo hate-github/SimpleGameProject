@@ -16,7 +16,8 @@ namespace Дом.Экран;
 
 /// <summary>Одно письмо переписки; «видео» — вместо слов ролик, который
 /// не грузится (правка автора 23.12).</summary>
-public sealed record Письмо(string с_кем, bool моё, int день, double час, string текст, bool доставлено = true, bool видео = false);
+public sealed record Письмо(string с_кем, bool моё, int день, double час, string текст, bool доставлено = true, bool видео = false,
+                            bool прежнее = false);         // писано до начала игры — давно прочитано
 
 /// <summary>Чат телефона с одним человеком (не `Дом.Ядро.Чат` — общий чат жильцов): письма по времени и сколько из них новых.</summary>
 public sealed record ЧатТелефона(string с_кем, string имя, IReadOnlyList<Письмо> письма, int новых)
@@ -31,6 +32,26 @@ public static class Переписка
 
     /// <summary>Кто есть в телефоне всегда, даже когда писем нет.</summary>
     public static readonly IReadOnlyList<string> КОНТАКТЫ = new[] { МАМА, НАЧАЛЬНИК };
+
+    /// <summary>Файл прежней переписки (F2 29.12, № 18: «почему нет истории переписки с начальником и мамой?»).</summary>
+    public const string ФАЙЛ_ПРЕЖНЕЙ = "переписка_до.json";
+
+    /// <summary>Письма до начала игры — уже читанные. Слова в них — новые, и пока автор их не одобрил
+    /// («показывать»: false), их нет.</summary>
+    public static IReadOnlyList<Письмо> Прежняя(string папка)
+    {
+        string путь = Path.Combine(папка, ФАЙЛ_ПРЕЖНЕЙ);
+        if (!File.Exists(путь) || System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(путь)) is not System.Text.Json.Nodes.JsonObject корень
+            || корень["показывать"]?.GetValue<bool>() != true)
+            return Array.Empty<Письмо>();
+        return Прежняя_вся(корень);
+    }
+
+    /// <summary>Все письма файла — и неодобренные: их сверяет проверка.</summary>
+    public static IReadOnlyList<Письмо> Прежняя_вся(System.Text.Json.Nodes.JsonObject корень)
+        => ((System.Text.Json.Nodes.JsonArray)корень["письма"]!).Select(п => new Письмо(
+            Ключ(п!["чат"]!.GetValue<string>()), п["моё"]?.GetValue<bool>() == true, п["день"]!.GetValue<int>(), п["час"]!.GetValue<double>(),
+            п["текст"]!.GetValue<string>(), прежнее: true)).OrderBy(п => п.день).ThenBy(п => п.час).ToList();
 
     /// <summary>Сколько знаков последнего письма видно в списке чатов.</summary>
     public const int ПРЕВЬЮ = 32;
@@ -62,7 +83,7 @@ public static class Переписка
             // по времени; равные — как пришли (OrderBy устойчив)
             var п = по.TryGetValue(к, out var с) ? с.OrderBy(x => x.день).ThenBy(x => x.час).ToList() : new List<Письмо>();
             int было = Math.Clamp(видел.TryGetValue(к, out var в) ? в : 0, 0, п.Count);
-            чаты.Add(new ЧатТелефона(к, Имя(к), п, п.Skip(было).Count(x => !x.моё)));
+            чаты.Add(new ЧатТелефона(к, Имя(к), п, п.Skip(было).Count(x => !x.моё && !x.прежнее)));
         }
         return чаты
             .OrderBy(ч => ч.письма.Count == 0 ? 1 : 0)
@@ -85,7 +106,7 @@ public static class Переписка
         return т.Length <= ПРЕВЬЮ ? т : т[..(ПРЕВЬЮ - 1)].TrimEnd() + "…";
     }
 
-    /// <summary>Когда — коротко: «за 2 дня, 14:00», «накануне, 19:30», «день 3, 09:00».</summary>
+    /// <summary>Когда — коротко: «29 ноября, 14:00».</summary>
     public static string Когда(int день, double час)
     {
         int ч = (int)Math.Floor(час), м = (int)Math.Round((час - ч) * 60);
@@ -94,8 +115,7 @@ public static class Переписка
             ч++;
             м = 0;
         }
-        string д = день == -1 ? "накануне" : день < 0 ? $"за {-день} дня" : $"день {день}";
-        return $"{д}, {ч % 24:00}:{м:00}";
+        return $"{Календарь.Дата(день)}, {ч % 24:00}:{м:00}";
     }
 
     /// <summary>Подпись под письмом: время и, у своего недошедшего, «не доставлено».</summary>

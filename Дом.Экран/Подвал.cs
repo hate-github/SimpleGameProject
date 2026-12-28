@@ -29,6 +29,10 @@ public static class Подвал
     public static (float x, float y, float z) Капает => (УЗЕЛ_X - 0.38f, ПОЛ + 0.45f, ЗАД + 0.55f);
     private const float УЗЕЛ_X = 0.1f;
 
+    /// <summary>Бетонные столбы под ригелем: где и сторона. Тушь их не обводит (`Тушь3D.Без_контура`).</summary>
+    public static readonly float[] СТОЛБЫ_X = { -2.7f, 2.7f };
+    public const float СТОЛБЫ_Z = -3.3f, СТОЛБ = 0.42f;
+
     private static readonly (string файл, (float, float, float, float, float, float)[] твёрдо)[] ХЛАМ =
     {
         ("JunkPotatoes", new[] { (-0.4f, 0.32f, 0.37f, 1.14f, 0.64f, 0.68f), (0.52f, 0.35f, 0.36f, 0.5f, 0.7f, 0.4f) }),
@@ -51,8 +55,8 @@ public static class Подвал
         С("Girder", 0, ПОТОЛОК, -3.3f, 0);
         С("Wiring", КРАЙ_X - 0.09f - ПРОВОД / 2, ПОТОЛОК, ЛАМПЫ_Z, 0);
 
-        foreach (float x in new[] { -2.7f, 2.7f })
-            С("Pillar", x, ПОЛ, -3.3f, x > 0 ? 0 : 180, (0, 1.13f, 0, 0.54f, 2.26f, 0.54f));
+        foreach (float x in СТОЛБЫ_X)
+            С("Pillar", x, ПОЛ, СТОЛБЫ_Z, x > 0 ? 0 : 180, (0, 1.13f, 0, СТОЛБ, 2.26f, СТОЛБ));
         С("HeatNode", УЗЕЛ_X, ПОЛ, ЗАД, 0, (0, 0.98f, 0.34f, 2.8f, 1.95f, 0.66f));
         С("Riser", -5.35f, ПОЛ, ЗАД, 0, (0.05f, 1.3f, 0.1f, 0.34f, 2.6f, 0.18f));
         С("Riser", 4.55f, ПОЛ, ЗАД, 0, (0.05f, 1.3f, 0.1f, 0.34f, 2.6f, 0.18f));

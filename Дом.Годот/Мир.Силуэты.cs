@@ -22,6 +22,14 @@ public partial class Мир
         _силуэты_след = _силуэты_t + 0.5;
         foreach (var (кв, стекло) in _стёкла_квартир)
         {
+            if (кв == _кв_старика && _окно_старика_цело)
+            {
+                // у старика за стеклом комната и он сам (`Мир.ОкноСтарика.cs`)
+                foreach (var тени in new[] { _силуэты, _силуэты_во_двор })
+                    if (тени.TryGetValue(кв, out var т) && GodotObject.IsInstanceValid(т))
+                        т.Visible = false;
+                continue;
+            }
             bool держит = кв == Держит_у_окна;
             bool стоит = держит || кв != _своя && _горят.Contains(кв) && _ночь_окон > 0.35f
                          && _сквозь.GetValueOrDefault(кв, 1f) >= 0.6f
@@ -58,7 +66,8 @@ public partial class Мир
     /// <summary>Где фигура соседа, которого сценарий держит у окна, — середина
     /// её на стекле; не стоит (нет окна во двор) — null.</summary>
     public Vector3? Фигура_у_окна
-        => Держит_у_окна is int кв && _силуэты_во_двор.TryGetValue(кв, out var ф)
+        => Старик_на_стекле is { } сам ? сам
+           : Держит_у_окна is int кв && _силуэты_во_двор.TryGetValue(кв, out var ф)
            && GodotObject.IsInstanceValid(ф) && ф.Visible && ф.IsInsideTree() ? ф.GlobalPosition : null;
 
     /// <summary>Проба (ставит только песочница): у всех горящих окон разом.</summary>

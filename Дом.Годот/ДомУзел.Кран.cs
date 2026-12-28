@@ -312,6 +312,7 @@ public partial class ДомУзел
         var от = _герой.GlobalPosition - цель;
         от.Y = 0;
         от = от.Length() < 0.01f ? new Vector3(1, 0, 0) : от.Normalized();
+        от = Где_проход(цель, от, метров);
         _герой.GlobalPosition = new Vector3(цель.X + от.X * метров, _герой.GlobalPosition.Y, цель.Z + от.Z * метров);
         var к = цель - _герой.GlobalPosition;
         _герой.Rotation = new Vector3(0, Mathf.Atan2(-к.X, -к.Z), 0);
@@ -319,6 +320,26 @@ public partial class ДомУзел
         float вниз = Mathf.Atan2(цель.Y - (_герой.глаза.GlobalPosition.Y), new Vector2(к.X, к.Z).Length());
         _герой.глаза.Rotation = new Vector3(вниз, 0, 0);
         return $"ведро: {цель}";
+    }
+
+    /// <summary>С какой стороны от вещи встать дома: ближняя к <paramref name="от"/>, откуда есть дорога к своей двери.
+    /// Стенд ставил между столом и печью, в угол без выхода (F2 29.12, № 1).</summary>
+    private Vector3 Где_проход(Vector3 цель, Vector3 от, float метров)
+    {
+        if (_мир.навигация is not { готова: true } сетка || _мир.Своя_дверь_где is not { } дв || !_мир.ДомаЛи(_герой.GlobalPosition))
+            return от;
+        float пол = _герой.GlobalPosition.Y;
+        var порог = сетка.На_сетке(new Vector3(дв.проём.X - дв.в_дом * 0.9f, пол, дв.проём.Z));
+        for (int i = 0; i < 16; i++)
+        {
+            var туда = от.Rotated(Vector3.Up, (i + 1) / 2 * (i % 2 == 0 ? 1 : -1) * Mathf.Pi / 8);
+            var где = цель with { Y = пол } + туда * метров;
+            if ((сетка.На_сетке(где) - где) is var мимо && new Vector2(мимо.X, мимо.Z).Length() < 0.12f
+                && !_мир.Заслонено(где with { Y = пол + 1.5f }, цель, перила: false)      // не через стену из соседней комнаты
+                && сетка.Путь(где, порог) is { Length: > 0 } путь && путь[^1].DistanceTo(порог) < 0.5f)
+                return туда;
+        }
+        return от;
     }
 
     /// <summary>Есть ли огонь своей печи или плитки — дом спит, своя комната.</summary>

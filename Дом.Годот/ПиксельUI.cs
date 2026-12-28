@@ -213,7 +213,7 @@ public partial class ПиксельUI : ColorRect
     {
         int строк = _мира is { } ф && IsInstanceValid(ф) && ф.Visible ? ф.Строк : 0;
         var размер = корень is Window окно ? окно.Size : DisplayServer.WindowGetSize();
-        double доля = Картинка.Доля(размер.X, размер.Y, строк, Чёткость);
+        double доля = Картинка.Доля(размер.X, размер.Y, строк, Чёткость, дробно: _мира is { Комиксом: true });
         корень.Scaling3DScale = (float)доля;
         корень.TextureMipmapBias = (float)Картинка.Смещение_мипов(доля, Чёткость);
     }

@@ -397,6 +397,9 @@ public partial class Мир
     {
         const int КЕГЛЬ = 64;
         float высота = Math.Abs(т.Basis.Scale.Y);
+        // «продажа с 18 лет» за кассой: буквы были 2.8 см на листке 30 × 20 (F2 29.12, № 12: «не видно текст за кассиром»)
+        if (текст.Contains("18", StringComparison.Ordinal))
+            высота *= 1.9f;
         AddChild(new Label3D
         {
             Name = "надпись_магазина",

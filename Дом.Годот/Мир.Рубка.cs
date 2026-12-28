@@ -19,7 +19,11 @@ public partial class Мир
         public required Node3D? стоит;
         public required Предмет предмет;
         public Node3D? пень, ствол, поленья;
+        public required CollisionShape3D ствол_твёрдый;
     }
+
+    /// <summary>Радиус ствола у земли — доля высоты дерева: в него упираются (F2 29.12, № 25), а ветви не держат.</summary>
+    private const float СТВОЛ_ДОЛЯ = 0.062f;
 
     private readonly List<ДеревоДвора> _рубят = new();
 
@@ -33,7 +37,17 @@ public partial class Мир
     {
         var п = Предмет.Вокруг(this, new Aabb(где - new Vector3(У_СТВОЛА.X / 2, 0, У_СТВОЛА.Z / 2), У_СТВОЛА), 0f, $"под_топор_{имя}");
         п.Активен = false;                      // незачем — под прицелом пусто (`ДомУзел.Рубка`)
-        _рубят.Add(new ДеревоДвора { имя = имя, где = где, высота = высота, стоит = стоит, предмет = п });
+        _рубят.Add(new ДеревоДвора { имя = имя, где = где, высота = высота, стоит = стоит, предмет = п, ствол_твёрдый = Ствол_твёрдый(где, высота) });
+    }
+
+    /// <summary>Твёрдость ствола — для тела героя: сетка ходьбы её не видит, прицел сквозь неё берёт дерево.</summary>
+    private CollisionShape3D Ствол_твёрдый(Vector3 где, float высота)
+    {
+        var форма = new CollisionShape3D { Shape = new CylinderShape3D { Radius = высота * СТВОЛ_ДОЛЯ, Height = 2.4f } };
+        var тело = new StaticBody3D { Name = "ствол", CollisionLayer = СЛОЙ_ПЕРИЛ, CollisionMask = 0, Position = где + Vector3.Up * 1.2f };
+        тело.AddChild(форма);
+        AddChild(тело);
+        return форма;
     }
 
     /// <summary>Как стоят и лежат деревья: из округи — после дела, загрузки и новой жизни.</summary>
@@ -49,6 +63,7 @@ public partial class Мир
                 Свалить(д);
             if (д.стоит is not null)
                 д.стоит.Visible = стоит;
+            д.ствол_твёрдый.Disabled = !стоит;
             if (д.пень is not null)
                 д.пень.Visible = !стоит;
             if (д.ствол is not null)

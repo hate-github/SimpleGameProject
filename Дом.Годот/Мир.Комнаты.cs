@@ -46,7 +46,7 @@ public partial class Мир
     {
         foreach (var (кв, стекло) in _стёкла_квартир)
         {
-            if (кв == _своя || !_окна_квартир.TryGetValue(кв, out var м))
+            if (кв == _своя || кв == _кв_старика || !_окна_квартир.TryGetValue(кв, out var м))
                 continue;
             float видно = Дом.Экран.Комнаты.Видно(_горят.Contains(кв), _свечи_окон.Contains(кв),
                                                   м.EmissionEnergyMultiplier, _сквозь.GetValueOrDefault(кв, 1f));

@@ -25,6 +25,9 @@ public partial class ДомУзел
     /// <summary>Шаг без часов («написать начальнику») — всё же несколько минут у экрана.</summary>
     private const double НОУТБУК_МИНИМУМ_ЧАСОВ = 0.15;
 
+    /// <summary>Сидит за включённым компьютером.</summary>
+    private bool За_компьютером => _герой.Сидит && _мир.Ноутбук_героя is { Открыт: true };
+
     private void За_ноутбуком(string дело, double часов, МиниИгра? мини, System.Action готово,
                               double с_доли = 0.0, System.Action? брошено = null, string экран = "")
     {

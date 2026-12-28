@@ -13,11 +13,10 @@ public static class ДневникГероя
     /// <summary>Сколько знаков ответа соседа ложится в дневник — дальше «…».</summary>
     public const int ДЛИНА_ОТВЕТА = 220;
 
-    /// <summary>«день 3», «накануне», «за 2 дня» — день героя (пролог — минус).</summary>
-    public static string День(int день)
-        => день == -1 ? "накануне" : день < 0 ? $"за {-день} дня" : $"день {день}";
+    /// <summary>«29 ноября», «3 декабря» — день героя (пролог — минус).</summary>
+    public static string День(int день) => Календарь.Дата(день);
 
-    /// <summary>«день 3, 14:05» — день и час героя.</summary>
+    /// <summary>«3 декабря, 14:05» — день и час героя.</summary>
     public static string Когда(int день, double час)
     {
         int ч = (int)час, м = (int)((час - ч) * 60);
@@ -44,7 +43,7 @@ public static class ДневникГероя
                _ => null,
            };
 
-    /// <summary>«день 3, 14:05 — Нина, про город: «…»» — или null, если тема без сведений.</summary>
+    /// <summary>«3 декабря, 14:05 — Нина, про город: «…»» — или null, если тема без сведений.</summary>
     public static string? Сказали(string кто, string тема, string ответ, int день, double час, string? о_ком = null)
     {
         if (Подпись_темы(тема, о_ком) is not string о_чём || string.IsNullOrWhiteSpace(ответ))

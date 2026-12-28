@@ -145,6 +145,7 @@ public partial class НастройкиUI : PanelContainer
         if (Visible)
             return;
         Visible = true;
+        MoveToFront();                       // мысль героя заводится позже меню и ложилась поверх него (F2 29.12, № 29)
         _ждёт = null;
         Сказать("", ТИХО);
         _в_меню.Visible = В_меню() is not null;

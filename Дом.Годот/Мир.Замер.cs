@@ -144,6 +144,7 @@ public partial class Мир
             GD.PrintErr($"[ячейка] у кв.{кв} нет окна во двор — кивнуть некому");
             return;
         }
+        _окно_старика_цело = false;             // здесь он в своём маленьком мире, а не в логове
         if (_силуэты_во_двор.TryGetValue(кв, out var тень) && IsInstanceValid(тень))
             тень.Visible = false;
         if (_силуэты.TryGetValue(кв, out тень) && IsInstanceValid(тень))

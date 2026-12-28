@@ -18,7 +18,7 @@ public static class ДымЗавода
     public const float ВЫСОТА = 330f;
 
     /// <summary>Угол от «прямо из окна», под которым на дым смотрят, градусов вправо.</summary>
-    public const float ВЗГЛЯД = 62f;
+    public const float ВЗГЛЯД = 57f;
 
     /// <summary>Где горит — в метрах мира от своего дома.</summary>
     public static (float x, float z) Огонь

@@ -291,6 +291,28 @@ public static class ПутьВедомого
     /// он поворачивался не быстрее предела, с разгоном с места и торможением
     /// к цели; наклон — по высоте пути впереди.
     /// </summary>
+    /// <summary>Длинный прямой кусок — частыми точками. Скорость профиля живёт в точках: у пути из двух точек
+    /// весь ход шёл между «с места» и «у цели», 0.37 м/с (F2 29.12, № 13: «почему персонаж так медленно идёт?»).</summary>
+    public static List<(float x, float y, float z)> Часто(IReadOnlyList<(float x, float y, float z)> точки, float шаг = 0.25f)
+    {
+        var часто = new List<(float x, float y, float z)>();
+        for (int i = 0; i < точки.Count; i++)
+        {
+            if (i > 0)
+            {
+                var (а, б) = (точки[i - 1], точки[i]);
+                int n = (int)MathF.Ceiling(Гор(а, б) / шаг - 1e-3f);
+                for (int k = 1; k < n; k++)
+                {
+                    float д = k / (float)n;
+                    часто.Add((а.x + (б.x - а.x) * д, а.y + (б.y - а.y) * д, а.z + (б.z - а.z) * д));
+                }
+            }
+            часто.Add(точки[i]);
+        }
+        return часто;
+    }
+
     public static Ход Профиль(IReadOnlyList<(float x, float y, float z)> точки, float скорость, bool бегом)
     {
         int n = точки.Count;

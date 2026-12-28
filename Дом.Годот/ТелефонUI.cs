@@ -376,7 +376,63 @@ public partial class ТелефонUI : PanelContainer
         прокрутка.AddChild(столбец);
         _увиденное = new VBoxContainer { Visible = false };
         столбец.AddChild(_увиденное);
+        _заметки_свои = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _заметки_свои.AddThemeConstantOverride("separation", 6);
+        столбец.AddChild(_заметки_свои);
         _заметки.Reparent(столбец);
+    }
+
+    private VBoxContainer _заметки_свои = null!;
+
+    /// <summary>Записанное в этой жизни — карточками, как в телефоне: что сделать, под ним число и час, слева клетка
+    /// для галочки. Несделанное — сверху, свежее первым; сделанное — ниже, зачёркнуто (F2 29.12, № 19).</summary>
+    private void Заметки_карточками(IReadOnlyList<(string когда, string текст, bool сделано)> свои)
+    {
+        foreach (var к in _заметки_свои.GetChildren())
+        {
+            _заметки_свои.RemoveChild(к);
+            к.QueueFree();
+        }
+        _заметки_свои.Visible = свои.Count > 0;
+        foreach (var (когда, текст, сделано) in свои.Reverse().OrderBy(з => з.сделано ? 1 : 0))
+        {
+            var карточка = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            карточка.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+            {
+                BgColor = new Color(сделано ? "#1b1a17" : "#2a2721"),
+                CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
+                ContentMarginLeft = 9, ContentMarginRight = 9, ContentMarginTop = 7, ContentMarginBottom = 7,
+            });
+            var ряд = new HBoxContainer();
+            ряд.AddThemeConstantOverride("separation", 9);
+            var клетка = new Panel { CustomMinimumSize = new Vector2(15, 15), SizeFlagsVertical = Control.SizeFlags.ShrinkBegin };
+            клетка.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+            {
+                BgColor = new Color(сделано ? "#6d6549" : "#00000000"), BorderColor = new Color(сделано ? "#6d6549" : "#b9a876"),
+                BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
+                CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3,
+            });
+            if (сделано)
+            {
+                var галка = new Line2D { Points = new Vector2[] { new(3.5f, 7.5f), new(6.5f, 10.5f), new(11.5f, 4.5f) }, Width = 2f, DefaultColor = new Color("#1b1a17") };
+                клетка.AddChild(галка);
+            }
+            ряд.AddChild(клетка);
+            var столбик = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            столбик.AddThemeConstantOverride("separation", 1);
+            var слова = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                                            MouseFilter = Control.MouseFilterEnum.Ignore };
+            слова.AddThemeFontSizeOverride("normal_font_size", 14);
+            слова.AppendText(сделано ? $"[color=#8b8472][s]{Экранировать(текст)}[/s][/color]" : $"[color=#ece6d6]{Экранировать(текст)}[/color]");
+            столбик.AddChild(слова);
+            var число = new Label { Text = когда };
+            число.AddThemeFontSizeOverride("font_size", 10);
+            число.AddThemeColorOverride("font_color", new Color(сделано ? "#5f5a4c" : "#8e897c"));
+            столбик.AddChild(число);
+            ряд.AddChild(столбик);
+            карточка.AddChild(ряд);
+            _заметки_свои.AddChild(карточка);
+        }
     }
 
     private void Увиденное_обновить()
@@ -1308,7 +1364,7 @@ public partial class ТелефонUI : PanelContainer
         {
             _новости.Clear();
             foreach (var н in новости)
-                _новости.AppendText($"[color=#6f6a5e]{(н.день == -1 ? "накануне" : н.день < 0 ? $"за {-н.день} дня" : $"день {н.день}")}[/color]  "
+                _новости.AppendText($"[color=#6f6a5e]{Дом.Экран.Календарь.Дата(н.день)}[/color]  "
                                     + $"{Экранировать(н.текст)}\n");
             _новостей = новости.Count;
         }
@@ -1329,12 +1385,7 @@ public partial class ТелефонUI : PanelContainer
         if (подпись != _заметки_подпись)
         {
             _заметки.Clear();
-            foreach (var (когда, текст, сделано) in свои)
-                _заметки.AppendText($"[color=#6f6a5e]{когда}[/color]  "
-                                    + (сделано ? $"[color=#6f6a5e][s]{Экранировать(текст)}[/s]  ✓[/color]" : Экранировать(текст))
-                                    + "\n");
-            if (свои.Count > 0 && Наследие is { записи.Count: > 0 })
-                _заметки.AppendText("\n");
+            Заметки_карточками(свои);
             if (Наследие is not null)
                 foreach (var з in Наследие.записи)
                     _заметки.AppendText(

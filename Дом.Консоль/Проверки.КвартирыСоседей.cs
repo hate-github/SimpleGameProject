@@ -564,7 +564,7 @@ public static partial class Проверки
         string окна = Код(Path.Combine(годот, "Мир.Окна.cs")), силуэты = Код(Path.Combine(годот, "Мир.Силуэты.cs"));
         foreach (var (где, строка, беда) in new (string, string, string)[]
         {
-            (комнаты_мир, "            if (кв == _своя || !_окна_квартир.TryGetValue(кв, out var м))", "своё окно со двора — с чужой комнатой поверх"),
+            (комнаты_мир, "            if (кв == _своя || кв == _кв_старика || !_окна_квартир.TryGetValue(кв, out var м))", "своё окно со двора — с чужой комнатой поверх"),
             (комнаты_мир, "            float видно = Дом.Экран.Комнаты.Видно(_горят.Contains(кв), _свечи_окон.Contains(кв),\n"
                           + "                                                  м.EmissionEnergyMultiplier, _сквозь.GetValueOrDefault(кв, 1f));",
                   "комнату видно не по свету окна"),

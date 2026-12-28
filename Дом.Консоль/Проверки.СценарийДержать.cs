@@ -434,8 +434,8 @@ public static partial class Проверки
                 && сц.Contains("    private bool Сценарий_держит => _сценарий is { кончен: false, держит: true } && _партия is not null || Дочитывает;", StringComparison.Ordinal)),
             // 24.12: под прицелом у двери подъезда посреди сцены висело «[E] дверь во двор»
             ("идёт сцена — ни прицела, ни подсказки: клавиша действия молчит",
-                узел.Contains("            _подсказка.Text = _герой.Свободен && !Сцена_ведёт\n", StringComparison.Ordinal)
-                && узел.Contains("        _прицел.Visible = _герой.Свободен && !Сцена_ведёт;\n", StringComparison.Ordinal)
+                узел.Contains("            _подсказка.Text = Приник ? $\"{Жми}  отойти\" : _герой.Свободен && !Сцена_ведёт\n", StringComparison.Ordinal)
+                && узел.Contains("        _прицел.Visible = _герой.Свободен && !Сцена_ведёт && !Приник;\n", StringComparison.Ordinal)
                 && сц.Contains("    private bool Сцена_ведёт => Сценарий_держит || _герой.Ведут || _несут_печь is not null || Прорыв_держит;", StringComparison.Ordinal)),
             // 24.12: «держать: false» приходит вместе с мыслью перед ним — читали её уже свободным
             ("мысль, сказанная под «держать», держит, пока её читают",
