@@ -35,6 +35,21 @@ public partial class ДомУзел
         _телефон.Обновить();
     }
 
+    /// <summary>Ключ телефона в файле жизни.</summary>
+    private const string ТЕЛЕФОН = "телефон";
+
+    /// <summary>Поднятая жизнь — с письмами, заметками и дневником: без них утро начиналось с пустого телефона.</summary>
+    private void Телефон_из(System.Text.Json.Nodes.JsonObject? сейв)
+    {
+        if (сейв?[ТЕЛЕФОН] is not System.Text.Json.Nodes.JsonObject о)
+            return;
+        var т = СейвТелефона.Разложить(о);
+        _заметки_жизни.AddRange(т.заметки);
+        _сообщения_сценария.AddRange(т.сценарий);
+        _переписка.AddRange(т.своя);
+        _дневник.AddRange(т.дневник);
+    }
+
     /// <summary>Сделанное — вычеркнуть (строка — как записана).</summary>
     private void Вычеркнуть(string текст)
     {
