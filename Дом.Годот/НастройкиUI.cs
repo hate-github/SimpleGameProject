@@ -84,6 +84,7 @@ public partial class НастройкиUI : PanelContainer
 
     public override void _Ready()
     {
+        ZIndex = 2;                          // выше карты похода (1): опускать её некому — на паузе узел стоит (29.12)
         Visible = false;
         // живёт и на паузе: пауза — это оно само
         ProcessMode = ProcessModeEnum.Always;
