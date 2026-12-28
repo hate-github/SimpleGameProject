@@ -48,6 +48,9 @@ public partial class Мир
         uniform vec4 rooms[8];
         uniform float kinds[8];
         uniform int room_count = 0;
+        uniform vec4 wall_tile = vec4(1.0);
+        uniform vec2 floor_tile = vec2(1.0);
+        uniform int hall_planks = 0;
         uniform vec3 apron_from[2];
         uniform vec3 apron_to[2];
         uniform int apron_count = 0;
@@ -85,11 +88,13 @@ public partial class Мир
                 vec2 f = world.xz;
                 vec2 fx = dFdx(f), fy = dFdy(f);
                 int k = room_at(f);
-                if (k == 2 || k == 3) {
-                    ALBEDO = textureGrad(lino, f, fx, fy).rgb;
+                if (k == 3 || (k == 2 && hall_planks == 0)) {
+                    float t = floor_tile.x;
+                    ALBEDO = textureGrad(lino, f / t, fx / t, fy / t).rgb;
                     ROUGHNESS = 0.7;
                 } else {
-                    ALBEDO = textureGrad(planks, f, fx, fy).rgb;
+                    float t = floor_tile.y;
+                    ALBEDO = textureGrad(planks, f / t, fx / t, fy / t).rgb;
                 }
             } else {
                 bool along_x = abs(facing.z) > abs(facing.x);
@@ -98,9 +103,9 @@ public partial class Мир
                 float h = world.y - floor_y;
                 int k = room_at(world.xz + facing.xz * step_out);
                 vec3 c;
-                if (k == 0) c = textureGrad(wall0, uv, ux, uy).rgb;
-                else if (k == 1) c = textureGrad(wall1, uv, ux, uy).rgb;
-                else if (k == 2) c = textureGrad(wall2, uv, ux, uy).rgb;
+                if (k == 0) c = textureGrad(wall0, uv / wall_tile.x, ux / wall_tile.x, uy / wall_tile.x).rgb;
+                else if (k == 1) c = textureGrad(wall1, uv / wall_tile.y, ux / wall_tile.y, uy / wall_tile.y).rgb;
+                else if (k == 2) c = textureGrad(wall2, uv / wall_tile.z, ux / wall_tile.z, uy / wall_tile.z).rgb;
                 else if (k == 3) {
                     c = textureGrad(wall3, uv, ux, uy).rgb;
                     vec3 up = textureGrad(white, uv * 0.7, ux * 0.7, uy * 0.7).rgb;
@@ -114,7 +119,7 @@ public partial class Мир
                         }
                     }
                 }
-                else if (k == 4) c = textureGrad(wall4, uv, ux, uy).rgb;
+                else if (k == 4) c = textureGrad(wall4, uv / wall_tile.w, ux / wall_tile.w, uy / wall_tile.w).rgb;
                 else c = textureGrad(old_wall, uv, ux, uy).rgb;
                 if (k == 0 || k == 1) {
                     if (h > border && h < border + 0.05) c = mix(c, vec3(0.16, 0.09, 0.05), 0.75);

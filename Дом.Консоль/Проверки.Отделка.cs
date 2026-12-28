@@ -168,7 +168,9 @@ public static partial class Проверки
             if (!шейдер.Contains($"uniform sampler2D wall{k} ", StringComparison.Ordinal) || !шейдер.Contains($"textureGrad(wall{k}, uv", StringComparison.Ordinal))
                 Беда($"шейдер не рисует стен комнаты «{Отделка.ВИДЫ[k].имя}»");
         string линолеум = string.Join(" || ", Enumerable.Range(0, Отделка.ВИДЫ.Length).Where(k => Отделка.ВИДЫ[k].линолеум).Select(k => $"k == {k}"));
-        if (!шейдер.Contains($"if ({линолеум}) {{\n                    ALBEDO = textureGrad(lino", StringComparison.Ordinal))
+        // прихожая у соседа бывает дощатой (`hall_planks`), у героя — нет
+        if (линолеум != "k == 2 || k == 3" || !шейдер.Contains("uniform int hall_planks = 0;", StringComparison.Ordinal)
+            || !шейдер.Contains("if (k == 3 || (k == 2 && hall_planks == 0)) {\n                    float t = floor_tile.x;\n                    ALBEDO = textureGrad(lino", StringComparison.Ordinal))
             Беда($"линолеум в шейдере лежит не там, где в правиле ({линолеум})");
         if (Отделка.ВИДЫ[Отделка.КУХНЯ].имя != "кухня" || !шейдер.Contains($"else if (k == {Отделка.КУХНЯ}) {{", StringComparison.Ordinal))
             Беда("краска с побелкой и фартук — не на кухне");

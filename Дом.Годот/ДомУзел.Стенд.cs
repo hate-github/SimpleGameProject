@@ -88,7 +88,7 @@ public partial class ДомУзел
                 Проба_магазин("войти");      // дорога до магазина — не то, что смотрят
             return;
         }
-        if (п.вид == СтендИгры.Вид.МЕХАНИКА && _пролог is not null && п.ключ is not ("магазин" or "строительный"))
+        if (п.вид is СтендИгры.Вид.МЕХАНИКА or СтендИгры.Вид.КВАРТИРА && _пролог is not null && п.ключ is not ("магазин" or "строительный"))
         {
             Метель_пришла();
             return;
@@ -143,6 +143,8 @@ public partial class ДомУзел
     /// <summary>Поставить механику: дом в метели и спит на вопросе дня.</summary>
     private string Стенд_механика(string ключ)
     {
+        if (ключ.Split(':') is ["у_соседа", var кв, ..] у)
+            return Проба_у_соседа(int.Parse(кв, System.Globalization.CultureInfo.InvariantCulture), у.Length > 2 ? у[2] : "");
         switch (ключ)
         {
             case "стук": return Стенд_стук();
