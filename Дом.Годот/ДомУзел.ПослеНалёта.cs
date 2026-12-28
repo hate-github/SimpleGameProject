@@ -44,7 +44,7 @@ public partial class ДомУзел
     }
 
     /// <summary>Минуту назад ломали дверь: эти двое не здороваются на ходу, как ни в чём не бывало.</summary>
-    private bool Не_до_здрасте(string id) => _злые.Contains(id) || _отошли is { } x && (x.вышли.Contains(id) || x.ушли.Contains(id));
+    private bool Не_до_здрасте(string id) => _злые.Contains(id) || _вошли_идут && _поборщики.Contains(id) || _отошли is { } x && (x.вышли.Contains(id) || x.ушли.Contains(id));
 
     /// <summary>Каждый кадр: постояли — и по домам.</summary>
     private void После_налёта_кадр(double delta)
