@@ -855,6 +855,23 @@ public partial class Сосед3D : StaticBody3D
         _было = _ход = _где;
     }
 
+    /// <summary>Уложить на постель: дальше фигура только дышит — ни ходит, ни поворачивается (`Мир.Кража.cs`).</summary>
+    public void Уложить(Vector3 где, Basis как)
+    {
+        SetProcess(false);
+        SetPhysicsProcess(false);
+        CollisionLayer = Мир.СЛОЙ_ВИДНО;
+        Transform = new Transform3D(как, где);
+    }
+
+    /// <summary>Поднять уложенного: стоит, как прочие.</summary>
+    public void Поднять()
+    {
+        SetProcess(true);
+        SetPhysicsProcess(true);
+        Basis = Basis.Identity;
+    }
+
     /// <summary>Проба (песочница, `ДомУзел.Проба_рывки_мира`): кто ставил фигуру
     /// в `Встать` дальше метра от тела — со стеком; null — не пишется.</summary>
     public static List<string>? Скачки_встать;

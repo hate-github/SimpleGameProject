@@ -2360,6 +2360,8 @@ public partial class Мир : Node3D
             var откуда = new[] { УВыхода, УПриямка }.OrderBy(т => т.DistanceTo(герой)).First();
             if (ф.IsInsideTree() && ф.Position.DistanceTo(Vector3.Zero) > 0.01f && !ф.идёт)
                 откуда = ф.Position;
+            else if (герой.Y - откуда.Y > ЭТАЖ * 1.2f)       // не с первого этажа: он уже поднимался к себе
+                откуда = герой with { Y = герой.Y - ЭТАЖ };
             float лицом = Mathf.RadToDeg(Mathf.Atan2(-(герой.X - рядом.X), -(герой.Z - рядом.Z)));
             string зовут = $"сосед_{id}_держит";
             if (_навигация?.Путь(откуда, рядом) is { } путь)
