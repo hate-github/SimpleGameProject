@@ -25,7 +25,7 @@ public static partial class Конфликт
         h.событие(ВидСобытия.ИЗГНАНИЕ, кто: by?.id, кому: person.id, что: reason,
                   где: person.apt);
         // выставили на глазах у всех: об этом знает каждый, кто в доме
-        foreach (var w in h.alive())
+        foreach (var w in h.в_делах())
             if (!string.Equals(w.id, person.id, StringComparison.Ordinal))
                 w.memory.Add(new Память
                 {
@@ -175,7 +175,7 @@ public static partial class Конфликт
     /// <summary>Слышали все: выстрел на лестнице, выломанная дверь, драка
     /// в подъезде.</summary>
     public static HashSet<string> весь_дом(House h)
-        => new(h.alive().Select(p => p.id), StringComparer.Ordinal);
+        => new(h.в_делах().Select(p => p.id), StringComparer.Ordinal);
 
     /// <summary>
     /// Единственный путь смерти: поля, строка в журнал и то, что смерть
@@ -189,6 +189,8 @@ public static partial class Конфликт
                             Оружие? оружие = null, IReadOnlySet<string>? свидетели = null,
                             string? строка = null)
     {
+        if (Затворник.Доживёт(h, кто, killer))
+            return;                       // заперся и доживёт (только в игре, `Затворник`)
         кто.health = 0.0;
         кто.alive = false;
         кто.cause = причина;
@@ -336,7 +338,7 @@ public static partial class Конфликт
         foreach (var р in дети)
         {
             var candidates = new List<(NPC, double)>();
-            foreach (var p in h.alive())
+            foreach (var p in h.в_делах())
             {
                 double w = p.trait("лояльность") * 1.8 + p.trust.Взять(dead.id, 3.0) * 0.8
                            - p.desperation() * 3.5;
@@ -359,7 +361,7 @@ public static partial class Конфликт
                 h.journal.line($"{р.имя} остался один. {taker.@short} "
                                + $"{Util.Vb(taker.sex, "забрал")} его к себе.", 2);
                 h.note($"{taker.@short} {Util.Vb(taker.sex, "взял")} {р.вин}");
-                foreach (var p in h.alive())
+                foreach (var p in h.в_делах())
                     Социальное.adjust(p, taker.id, trust: 1.0);
             }
             else

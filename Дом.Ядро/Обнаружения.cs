@@ -25,7 +25,8 @@ public static class Обнаружения
             var к = h.кладовые.Взять(kid, null);
             var вор = h.get(вор_id);
             var хозяин = к is not null ? h.хозяин_кладовой(к) : null;
-            if (к is null || вор is null || хозяин is null || !хозяин.здесь())
+            if (к is null || вор is null || хозяин is null || !хозяин.здесь()
+                || Затворник.Он(h, хозяин))        // за дверь не выходит и в подвал не спустится
                 continue;
             if (!h.rng.Chance(h.B["кладовая_шанс_заметить"]))
                 continue;
@@ -46,7 +47,7 @@ public static class Обнаружения
                 h.bump("вскрытий_раскрыто");
             }
             else
-                foreach (var p in h.alive())
+                foreach (var p in h.в_делах())
                     if (!string.Equals(p.id, хозяин.id, StringComparison.Ordinal))
                         Социальное.adjust(хозяин, p.id, hate: 3.0, aware: 5);
         }
@@ -66,11 +67,11 @@ public static class Обнаружения
         {
             var что = очередь.Взять(apt, null!);
             var хозяин = h.чей(h.flats[apt]);
-            if (хозяин is null || !хозяин.здесь())
+            if (хозяин is null || !хозяин.здесь() || Затворник.Он(h, хозяин))
                 continue;
             string положил = (string)что.Взять("кто", "")!;
             string вещь_ключ = (string)что.Взять("что", "")!;
-            var нашли = h.alive().Where(
+            var нашли = h.в_делах().Where(
                 w => !string.Equals(w.id, хозяин.id, StringComparison.Ordinal)
                      && !string.Equals(w.id, положил, StringComparison.Ordinal)
                      && h.rng.Chance(b_n["подброс_заметность"]

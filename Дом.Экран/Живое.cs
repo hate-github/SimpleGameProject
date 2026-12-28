@@ -633,7 +633,7 @@ public sealed partial class Беседы
         if (до_метели)                     // до метели — прогноз снегопада и то, что висело с осени
             return new[] { new Объявление(Одна(_доска["до_метели"], зерно, "доска_до_метели", "доска", 0), null, null, 0.0), старая };
         var @out = new List<Объявление>();
-        var живые = h.alive().Where(p => p != я && p.здесь()).OrderBy(p => p.apt).ThenBy(p => p.id, StringComparer.Ordinal).ToList();
+        var живые = h.в_делах().Where(p => p != я && p.здесь()).OrderBy(p => p.apt).ThenBy(p => p.id, StringComparer.Ordinal).ToList();
         // смерть — первой: о ней знает весь дом
         foreach (var мёртв in h.people.Значения.Where(p => !p.alive && p.died_day is int д && h.day - д <= 3)
                                                  .OrderByDescending(p => p.died_day).ThenBy(p => p.id, StringComparer.Ordinal))

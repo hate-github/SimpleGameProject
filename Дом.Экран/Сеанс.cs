@@ -333,9 +333,9 @@ public sealed partial class Сеанс
     {
         var п = я;
         var @out = new List<СоседВЗнании>();
-        foreach (var о in дом.others(п).OrderBy(x => x.apt))
+        foreach (var о in дом.alive().OrderBy(x => x.apt))         // и затворник: герой о нём знает
         {
-            if (!о.здесь())
+            if (string.Equals(о.id, п.id, StringComparison.Ordinal))
                 continue;
             @out.Add(new СоседВЗнании(
                 о.id, Знакомство.Как_зовут(дом, п, о), о.apt,

@@ -433,7 +433,7 @@ public static partial class Площадка
             }
             h.календарь.подъезд_заколочен = h.day;
             h.bump("подъезд_заколочен");
-            foreach (var p in h.alive())
+            foreach (var p in h.в_делах())
             {
                 Социальное.add_panic(p, -b["дверь_подъезда_паника"]);
                 p.mood = Util.Clamp(p.mood + 4);

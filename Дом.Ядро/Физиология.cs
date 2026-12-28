@@ -79,7 +79,7 @@ public static class Физиология
             h.journal.line($"{p.@short} {Util.Vb(p.sex, "отморозил")} пальцы.", 1);
         }
         // болезнь от холода
-        if (p.sick is null && p.warmth < 32 && h.rng.Chance(b["болезнь_шанс_на_холоде"]))
+        if (p.sick is null && p.warmth < 32 && !Затворник.Он(h, p) && h.rng.Chance(b["болезнь_шанс_на_холоде"]))
         {
             p.sick = "простуда";
             h.journal.line($"{p.label()} {Util.Vb(p.sex, "закашлял")}.", 1);

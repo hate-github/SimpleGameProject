@@ -468,7 +468,7 @@ public static partial class Действия
             flat.body.порций = 0.0;
             npc.warmth = Util.Clamp(npc.warmth - 10);
             npc.mood = Util.Clamp(npc.mood - 6);
-            foreach (var p in h.alive())
+            foreach (var p in h.в_делах())
             {
                 Социальное.adjust(p, npc.id, trust: 1.0);
                 p.mood = Util.Clamp(p.mood + 3);

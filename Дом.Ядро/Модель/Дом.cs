@@ -182,12 +182,24 @@ public sealed class House
         return кто;
     }
 
+    /// <summary>Остальные в доме — кроме того, кто заперся насовсем
+    /// (`Петля.Затворник`, только в игре): он никому не сосед, и ему никто.</summary>
     public List<NPC> others(NPC npc)
     {
         var кто = new List<NPC>();
         foreach (var p in alive())
-            if (!string.Equals(p.id, npc.id, StringComparison.Ordinal))
+            if (!string.Equals(p.id, npc.id, StringComparison.Ordinal) && !Затворник.Отрезан(this, p, npc))
                 кто.Add(p);
+        return кто;
+    }
+
+    /// <summary>Живые, кто в делах дома: суд, группы, свидетели, вести, кому
+    /// отдать ребёнка. Без затворника; без игрока — то же, что `alive`.</summary>
+    public List<NPC> в_делах()
+    {
+        var кто = alive();
+        if (Округа.У(this) is { } о)
+            кто.RemoveAll(p => о.Затворник(p.id));
         return кто;
     }
 

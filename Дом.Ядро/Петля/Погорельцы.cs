@@ -132,7 +132,7 @@ public sealed class Погорельцы
 
     /// <summary>Кто слышит, открыли или нет: все, кто дома, кроме героя.</summary>
     public static IReadOnlyList<NPC> Слышат(House h, NPC я)
-        => h.alive().Where(p => !ReferenceEquals(p, я) && !p.нет_в_доме())
+        => h.в_делах().Where(p => !ReferenceEquals(p, я) && !p.нет_в_доме())
                     .OrderBy(p => p.id, StringComparer.Ordinal).ToList();
 
     /// <summary>Ценит щедрость или ребёнка.</summary>

@@ -599,7 +599,7 @@ public static partial class Социальное
     {
         if (h.first_incident_day is null)
             return;
-        var people = h.alive();
+        var people = h.в_делах();
         if (people.Count < 3)
             return;
         NPC peace_leader = people[0], aggr_leader = people[0];

@@ -188,7 +188,7 @@ public static class Карантин
         h.bump("покушений_на_соседа");
         о.заражение.Встретились(я.id, он.id);
         int этаж = h.where(он).floor;
-        var свидетели = h.alive().Where(p => !ReferenceEquals(p, я) && !ReferenceEquals(p, он)
+        var свидетели = h.в_делах().Where(p => !ReferenceEquals(p, я) && !ReferenceEquals(p, он)
                                              && (h.под_одной_крышей(p, он) || h.where(p).floor == этаж))
                          .OrderBy(p => p.id, StringComparer.Ordinal).ToList();
         double шанс = о.заражение.Стадия(он.id) == Стадия.ТЯЖЕЛО

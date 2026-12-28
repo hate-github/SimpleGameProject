@@ -558,7 +558,7 @@ public static class Мир
             {
                 double risk = eff.Число("болезнь_шанс") * (p.warmth < 40 ? 1.4 : 1.0)
                               * (p.satiety < 35 ? 1.3 : 1.0);
-                if (p.sick is null && h.rng.Chance(risk))
+                if (p.sick is null && !Затворник.Он(h, p) && h.rng.Chance(risk))
                 {
                     p.sick = "простуда";
                     h.journal.line($"{p.label()} слёг: жар, кашель.", 1);
@@ -618,7 +618,7 @@ public static class Мир
     {
         if (h.stats.Взять("смертей", 0.0) != 0.0)
             return;
-        var люди = h.alive().Where(p => p.dependents == 0).ToList();
+        var люди = h.в_делах().Where(p => p.dependents == 0).ToList();
         if (люди.Count < 3)
             return;
         NPC жертва = люди[0];
@@ -707,8 +707,8 @@ public static class Мир
                 continue;
             if (Округа.У(h)?.печь.Своя_тяга(h, flat) == true)
                 continue;                       // печь героя дышит трубой, а не вытяжкой (`Петля/Печка.cs`)
-            var спали = h.alive().Where(p => h.where(p).apt == flat.apt
-                                             && p.tonight != Ночь.ДЕЖУРИТЬ).ToList();
+            var спали = h.в_делах().Where(p => h.where(p).apt == flat.apt
+                                               && p.tonight != Ночь.ДЕЖУРИТЬ).ToList();
             if (спали.Count == 0)
                 continue;
             if (flat.вентиляция > b["вентиляция_смерть"])
@@ -769,7 +769,7 @@ public static class Мир
                     мёртвый = p;
                     break;
                 }
-            var не_знают = h.alive().Where(p => мёртвый is not null
+            var не_знают = h.в_делах().Where(p => мёртвый is not null
                 && !p.знает_о_смерти.Contains(мёртвый.id)
                 && Math.Abs(h.where(p).floor - flat.floor) <= 1).ToList();
             тело.запах = h.day;

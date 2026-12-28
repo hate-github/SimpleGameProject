@@ -112,7 +112,7 @@ public static class ЧатГероя
         h.journal.chat(я.@short, текст);
 
         // кто прочёл: сеть дома, у каждого свой бросок — как у соседских реплик
-        var слышат = h.alive()
+        var слышат = h.в_делах()
             .Where(o => !string.Equals(o.id, я.id, StringComparison.Ordinal)
                         && Округа.Бросок(зерно, "чат:прочёл", o.id, h.day) < h.network)
             .ToList();

@@ -454,7 +454,7 @@ public static partial class Проверки
                     double было = h.stats.Взять("покушений_на_соседа", 0.0);
                     // свидетель — сосед с его этажа за своей дверью: шум у двери
                     // слышен на площадке. Не из его квартиры — те видят и так
-                    var свидетель = h.alive().Where(p => p != я && p != он && !h.под_одной_крышей(p, он)
+                    var свидетель = h.в_делах().Where(p => p != я && p != он && !h.под_одной_крышей(p, он)
                                                          && h.where(p).floor == h.where(он).floor)
                                      .OrderBy(p => p.id, StringComparer.Ordinal).FirstOrDefault();
                     double злость = свидетель?.hate.Взять(я.id, 0.0) ?? 0.0;

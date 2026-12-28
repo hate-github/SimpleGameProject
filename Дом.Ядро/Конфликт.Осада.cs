@@ -47,7 +47,7 @@ public static partial class Конфликт
         foreach (var p in crew)
         {
             Социальное.adjust(кто, p.id, aware: 25);
-            foreach (var w in h.alive())
+            foreach (var w in h.в_делах())
                 if (!состав.Contains(w.id))
                     Социальное.adjust(w, p.id, aware: 10);
         }
@@ -275,7 +275,7 @@ public static partial class Конфликт
             h.bump("криков");
             h.journal.line($"{target.@short} {Util.Vb(target.sex, "закричал")} — так, "
                            + "что слышал весь подъезд.", 2);
-            foreach (var w in h.alive())
+            foreach (var w in h.в_делах())
             {
                 if (string.Equals(w.id, target.id, StringComparison.Ordinal))
                     continue;
@@ -776,8 +776,8 @@ public static partial class Конфликт
         // не злится на того, с кем он туда пришёл. Пока состав не был исключён
         // из перебора, налёт добавлял +17 ненависти между подельниками,
         // и агрессивное ядро из GDD 12.4 съедало само себя за две ночи
-        var судьи = h.alive().Where(p => !свои.Contains(p.id)).ToList();
-        foreach (var p in h.alive())
+        var судьи = h.в_делах().Where(p => !свои.Contains(p.id)).ToList();
+        foreach (var p in h.в_делах())
         {
             Социальное.adjust(p, target.id, aware: 18);
             if (свои.Contains(p.id))
