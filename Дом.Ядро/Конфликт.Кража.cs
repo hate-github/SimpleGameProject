@@ -92,21 +92,7 @@ public static partial class Конфликт
             string? унёс = унести_оружие(h, target, thief, b["оружие_при_краже"]);
             if (унёс is not null)
                 moved[унёс] = 1;
-            thief.memory.Add(new Память { день = h.day, вид = Вид.УКРАЛ, кто = target.id });
-            thief.bump("краж");
-            h.bump("краж");
-            h.событие(ВидСобытия.КРАЖА, кто: thief.id, кому: target.id, где: target.apt,
-                      сколько: moved.Count > 0
-                               ? Util.Sum(moved.Ключи.Select(k => moved.Взять(k, 0.0)))
-                               : 0.0);
-            thief.mood = Util.Clamp(thief.mood - 4 * thief.t01("лояльность"));
-            h.journal.secret($"ночью {thief.@short} вынес из кв.{target.apt}: {_fmt(moved)}");
-            // хозяин обнаружит пропажу утром (GDD 4.4 — сводка дня)
-            if (moved.Count > 0)
-            {
-                h.ожидает.пропажи.Add((thief.id, target.id));
-                target.обокрали += 1;
-            }
+            Конфликт.унёс(h, thief, target, moved, ночью: true);
             return (ИсходКражи.УСПЕХ, moved);
         }
 
@@ -133,6 +119,42 @@ public static partial class Конфликт
             return (ИсходКражи.СОРВАЛОСЬ, пусто);
         }
 
+        return (поймал(h, thief, target, out _), пусто);
+    }
+
+    /// <summary>
+    /// Вынес, и никто не видел: помнит сам, хозяин утром, может быть, хватится (GDD 4.4 — сводка дня).
+    /// Ночью — `steal`, днём — герой, что обошёл квартиру сам (`Домушник.Ушёл`).
+    /// </summary>
+    internal static void унёс(House h, NPC thief, NPC target, Словарь<string, double> moved, bool ночью)
+    {
+        thief.memory.Add(new Память { день = h.day, вид = Вид.УКРАЛ, кто = target.id });
+        thief.bump("краж");
+        h.bump("краж");
+        h.событие(ВидСобытия.КРАЖА, кто: thief.id, кому: target.id, где: target.apt,
+                  сколько: moved.Count > 0
+                           ? Util.Sum(moved.Ключи.Select(k => moved.Взять(k, 0.0)))
+                           : 0.0);
+        thief.mood = Util.Clamp(thief.mood - 4 * thief.t01("лояльность"));
+        h.journal.secret($"{(ночью ? "ночью" : "днём")} {thief.@short} вынес из кв.{target.apt}: {_fmt(moved)}");
+        if (moved.Count > 0)
+        {
+            h.ожидает.пропажи.Add((thief.id, target.id));
+            target.обокрали += 1;
+        }
+    }
+
+    /// <summary>
+    /// Хозяин поймал вора: злость, память, происшествие, суд дома, ствол, «бежать или остаться», драка.
+    /// Общее у ночной кражи и у героя, застигнутого в чужой квартире или у её двери (`Домушник`).
+    /// <paramref name="вырвался"/> — убежал или отбился: с чем был, с тем и ушёл.
+    /// </summary>
+    internal static ИсходКражи поймал(House h, NPC thief, NPC target, out bool вырвался,
+                                      string где = "у себя в квартире", Суть? суть = null)
+    {
+        var b = h.B;
+        вырвался = false;
+        суть ??= new Суть("кража");
         Социальное.adjust(target, thief.id, trust: -4.0, hate: b["ненависть_за_кражу"],
                           aware: 20);
         target.memory.Add(new Память
@@ -141,10 +163,10 @@ public static partial class Конфликт
         });
         Социальное.register_incident(h, "кража",
             $"{target.@short} {Util.Vb(target.sex, "застал")} {thief.form("acc")} "
-            + "у себя в квартире.");
+            + $"{где}.");
         thief.поймали += 1;
         if (house_verdict(h, thief, target))
-            return (ИсходКражи.ИЗГНАН, пусто);
+            return ИсходКражи.ИЗГНАН;
         // GDD 17: угроза оружием часто ценнее выстрела. Хозяин со стволом
         // обычно просто выставляет вора, а не убивает его
         bool armed = Таблицы.ОГНЕСТРЕЛ.Contains(target.weapon)
@@ -154,7 +176,7 @@ public static partial class Конфликт
         // что бросалась здесь раньше
         if (armed && Решение.монета(h, target, Вопрос.ВЫЙТИ_СО_СТВОЛОМ,
                                     "выйти", "не выходить", scare,
-                                    с_кем: thief, суть: new Суть("кража")))
+                                    с_кем: thief, суть: суть))
         {
             h.journal.line(
                 $"{target.@short} "
@@ -166,14 +188,14 @@ public static partial class Конфликт
             // и это он запомнит надолго: к этой двери он больше не подойдёт
             // не потому, что раскаялся, а потому что видел ствол (GDD 17)
             Социальное.увидел_оружие(h, thief, target);
-            return (ИсходКражи.ОТПУГНУЛИ, пусто);
+            return ИсходКражи.ОТПУГНУЛИ;
         }
         // вор в первую очередь бежит, а не дерётся — драка тут крайний случай
-        bool escaped = Решение.монета(h, thief, Вопрос.БЕЖАТЬ_ОТ_ХОЗЯИНА,
+        bool escaped = вырвался = Решение.монета(h, thief, Вопрос.БЕЖАТЬ_ОТ_ХОЗЯИНА,
             "бежать", "остаться",
             Util.Clamp(0.35 + stealth(thief) * 0.5 - target.t01("храбрость") * 0.3,
                        0.1, 0.9),
-            с_кем: target, суть: new Суть("кража"));
+            с_кем: target, суть: суть);
         if (escaped)
             h.journal.line($"{thief.@short} {Util.Vb(thief.sex, "вырвался")} и "
                            + $"{Util.Vb(thief.sex, "убежал")} по лестнице.", 1);
@@ -182,14 +204,14 @@ public static partial class Конфликт
                      "драться", "отпустить",
                      (target.trait("вспыльчивость") >= 6
                       || target.power() > thief.power() * 1.3) ? 1.0 : 0.0,
-                     с_кем: thief, суть: new Суть("кража")))
-            fight(h, new[] { target }, new[] { thief }, place: $"кв.{target.apt}",
-                  reason: "вор в квартире");
+                     с_кем: thief, суть: суть))
+            вырвался = fight(h, new[] { target }, new[] { thief }, place: (суть is null ? "" : "у двери ") + $"кв.{target.apt}",
+                             reason: суть is null ? "вор в квартире" : "вор у двери") == ИсходБоя.B;
         var видели = h.others(target)
             .Where(w => !string.Equals(w.id, thief.id, StringComparison.Ordinal)
                         && h.rng.Chance(0.5)).ToList();
         Социальное.judge(h, thief, "воровство", hate: 12.0, trust: -1.2, witnesses: видели);
-        return (ИсходКражи.ПОЙМАН, пусто);
+        return ИсходКражи.ПОЙМАН;
     }
 
     /// <summary>
