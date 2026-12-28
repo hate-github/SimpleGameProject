@@ -27,9 +27,6 @@ public partial class Мир
 
     public Vector3 ВходПустыря => ПУСТЫРЬ + new Vector3(0, 0.1f, Пустырь.ПРИШЁЛ_Z);
 
-    public bool НаПустыре(Vector3 где)
-        => Math.Abs(где.X - ПУСТЫРЬ.X) < Пустырь.ШИРИНА / 2 + 2 && Math.Abs(где.Z - ПУСТЫРЬ.Z) < Пустырь.ГЛУБИНА / 2 + 4 && где.Y > -2 && где.Y < 20;
-
     private void Пустырь_построить()
     {
         _будки_убежища.Clear();

@@ -77,11 +77,6 @@ public partial class Мир
     /// <summary>Где встаёт пришедший: за проходной, лицом к корпусам.</summary>
     public Vector3 ВходВектора => ВЕКТОР + new Vector3(0, 0.1f, ВЕК_Г / 2 - 3.5f);
 
-    /// <summary>Он ли в промзоне.</summary>
-    public bool ВВекторе(Vector3 где)
-        => Math.Abs(где.X - ВЕКТОР.X) < ВЕК_Ш / 2 + 1 && Math.Abs(где.Z - ВЕКТОР.Z) < ВЕК_Г / 2 + 1
-           && где.Y > -1 && где.Y < 20;
-
     // корпус: номер, середина, размер и какой стороной дверь к площадке (+X, −X, +Z)
     private static readonly (int номер, Vector3 где, Vector3 размер, Vector3 к_площадке)[] КОРПУСА =
     {
