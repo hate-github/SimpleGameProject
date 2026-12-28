@@ -43,6 +43,12 @@ public partial class Музыкант : Node
     /// <summary>Что играет — или null, тишина (для проб и журнала).</summary>
     public string? играет => _играет;
 
+    /// <summary>Файл пьесы, что звучит или звучала последней: приёмник её сразу не повторяет.</summary>
+    public string? последняя { get; private set; }
+
+    /// <summary>Что последним играл приёмник — это не ставить фоном.</summary>
+    public string? Из_приёмника { get; set; }
+
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
@@ -78,7 +84,7 @@ public partial class Музыкант : Node
 
     private void Начать(string имя)
     {
-        int раз = _начиналась.GetValueOrDefault(имя, _сдвиг);
+        int раз = Музыка.Не_та_же(имя, _начиналась.GetValueOrDefault(имя, _сдвиг), Из_приёмника);
         string файл = Музыка.Вариант(имя, раз);
         if (Пьеса(файл) is not { } поток)
         {
@@ -92,6 +98,7 @@ public partial class Музыкант : Node
         _игрок.StreamPaused = false;
         _игрок.Play();
         _играет = имя;
+        последняя = файл;
         _начиналась[имя] = раз + 1;
         _гаснет = false;
         if (Пути_следить)

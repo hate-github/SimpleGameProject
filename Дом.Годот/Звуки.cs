@@ -237,7 +237,7 @@ public static class Шины
     /// верха и тише. Отдаёт в «шаги и вещи», поэтому громкость у неё та же.</summary>
     public const string ЗА_СТЕНОЙ = "За стеной";
 
-    /// <summary>Динамик приёмника (26.12): песня без низа и верха — слышно, что из радио.
+    /// <summary>Динамик приёмника (26.12): всё, что он говорит и поёт, — без низа и верха; за стеной верх ниже (`Динамик`).
     /// Отдаёт в «фон», громкость у неё та же.</summary>
     public const string ПРИЁМНИК = "Приёмник";
 
@@ -297,7 +297,7 @@ public static class Шины
             AudioServer.SetBusName(динамик, ПРИЁМНИК);
             AudioServer.SetBusSend(динамик, ФОН);
             AudioServer.AddBusEffect(динамик, new AudioEffectHighPassFilter { CutoffHz = 330f });
-            AudioServer.AddBusEffect(динамик, new AudioEffectLowPassFilter { CutoffHz = 3400f });
+            AudioServer.AddBusEffect(динамик, new AudioEffectLowPassFilter { CutoffHz = Радио.СРЕЗ });
         }
     }
 
@@ -314,6 +314,13 @@ public static class Шины
         AudioServer.SetBusVolumeDb(ш, -4f);
         AudioServer.AddBusEffect(ш, new AudioEffectLowPassFilter { CutoffHz = 850f });
         AudioServer.AddBusEffect(AudioServer.GetBusIndex(ОБЩАЯ), new AudioEffectHardLimiter { CeilingDb = -0.5f });
+    }
+
+    /// <summary>Верх голоса приёмника (`Радио.Срез`): за стеной он глухой.</summary>
+    public static AudioEffectLowPassFilter Динамик()
+    {
+        Завести();
+        return (AudioEffectLowPassFilter)AudioServer.GetBusEffect(AudioServer.GetBusIndex(ПРИЁМНИК), 1);
     }
 
     /// <summary>Стены: фильтр низких частот на шине метели.</summary>

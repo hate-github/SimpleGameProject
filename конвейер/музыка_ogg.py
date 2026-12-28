@@ -1,7 +1,9 @@
 # WAV → OGG Vorbis через Blender без окна: у Blender свой кодировщик (audaspace
 # с ffmpeg), ставить ничего не надо. Пьесы пишет `музыка_кодом.py`.
 #
-#   blender -b --factory-startup -P музыка_ogg.py -- <папка_wav> <папка_ogg>
+#   blender -b --factory-startup -P музыка_ogg.py -- <папка_wav> <папка_ogg> [MONO]
+#
+# MONO — одной дорожкой, вдвое легче: песни приёмника (`радио_песни.py`).
 
 import math
 import shutil
@@ -14,6 +16,7 @@ import bpy
 
 арг = sys.argv[sys.argv.index('--') + 1:]
 откуда, куда = Path(арг[0]), Path(арг[1])
+каналы, поток = ('MONO', 80) if 'MONO' in арг[2:] else ('STEREO', 128)
 куда.mkdir(parents=True, exist_ok=True)
 
 for wav in sorted(откуда.glob('*.wav')):
@@ -26,7 +29,7 @@ for wav in sorted(откуда.glob('*.wav')):
     сцена.frame_start = 1
     сцена.frame_end = int(math.ceil(сек * 25)) + 1
     сцена.render.ffmpeg.audio_mixrate = частота
-    сцена.render.ffmpeg.audio_channels = 'STEREO'
+    сцена.render.ffmpeg.audio_channels = каналы
     ред = сцена.sequence_editor_create()
     дорожки = ред.strips if hasattr(ред, 'strips') else ред.sequences   # Blender 5 зовёт их strips
     # кириллицу в пути кодировщик Blender не пишет («couldn't be written with any
@@ -35,7 +38,8 @@ for wav in sorted(откуда.glob('*.wav')):
     shutil.copy(wav, тмп / 'in.wav')
     дорожки.new_sound('in', str(тмп / 'in.wav'), 1, 1)
     bpy.ops.sound.mixdown(filepath=str(тмп / 'out.ogg'), check_existing=False, container='OGG', codec='VORBIS',
-                          format='S16', bitrate=128, accuracy=1024)
+                          format='S16', bitrate=поток, accuracy=1024,
+                          **({'channels': каналы, 'mixrate': частота} if 'MONO' in арг[2:] else {}))
     путь = куда / (wav.stem + '.ogg')
     shutil.move(str(тмп / 'out.ogg'), путь)
     shutil.rmtree(тмп, ignore_errors=True)
