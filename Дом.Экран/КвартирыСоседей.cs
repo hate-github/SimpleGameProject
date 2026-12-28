@@ -55,7 +55,8 @@ public sealed record КвартираСоседа(
     IReadOnlyList<ТочкаСоседа> путь,                  // как хозяин идёт к стулу (без концов)
     IReadOnlyList<СветСоседа> свет,
     IReadOnlyList<string> закрыты,                    // какие двери прикрыты: имя створки заготовки
-    IReadOnlyList<ВещьСоседа> вещи)
+    IReadOnlyList<ВещьСоседа> вещи,
+    bool дорожка)                                     // лежит ли в прихожей ковровая дорожка
 {
     /// <summary>Двушка (чётные) или однушка — то же правило, что у мира.</summary>
     public bool дальняя => (кв - 1) % 4 % 2 == 1;
@@ -260,6 +261,7 @@ public sealed class КвартирыСоседей
             э.TryGetProperty("путь", out var путь) ? путь.EnumerateArray().Select(Точка).ToList() : new List<ТочкаСоседа>(),
             свет,
             э.TryGetProperty("закрыты", out var з) ? з.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : new List<string>(),
-            вещи);
+            вещи,
+            !э.TryGetProperty("дорожка", out var др) || др.GetBoolean());
     }
 }

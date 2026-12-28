@@ -196,7 +196,7 @@ public partial class Мир
     private void Дорожка_ковровая(string имя, Vector3 где, Vector3 размер, float рыск)
     {
         string путь = ОТДЕЛКА + "room_runner.jpg";
-        if (!ResourceLoader.Exists(путь))
+        if (_без_дорожки || !ResourceLoader.Exists(путь))
             return;
         _дорожка_мат ??= new StandardMaterial3D { AlbedoTexture = GD.Load<Texture2D>(путь), Roughness = 1f };
         var мат = (StandardMaterial3D)_дорожка_мат.Duplicate();
