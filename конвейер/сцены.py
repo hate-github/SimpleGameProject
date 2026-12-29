@@ -587,6 +587,13 @@ def имена_жильцов():
     return out
 
 
+def погреба_квартир():
+    """У кого из жильцов погреб в подвале уже стоит вещью игры (`npcs.json`)."""
+    with open(os.path.join(ГОДОТ, '..', 'data', 'npcs.json'), encoding='utf-8') as ф:
+        слова = ф.read()
+    return {int(n) for n in re.findall(r'"погреб(\d+)"', слова)}
+
+
 def жильцы_по_квартирам():
     return {ж['кв']: ж for ж in json.load(open(os.path.join(ГОДОТ, '..', 'data', 'npcs.json'), encoding='utf-8'))['жильцы']}
 
@@ -1089,14 +1096,15 @@ def накладки(объекты, зазор=0.002, площадь=0.002):
         список.sort(key=lambda x: x[0])
         ось = int(np.argmax(np.abs(n)))
         u, v = [k for k in range(3) if k != ось]
+        D = np.array([x[0] for x in список])
+        три = np.array([x[1] for x in список])[:, :, (u, v)]
+        LO, HI = три.min(1), три.max(1)
+        до = np.searchsorted(D, D + зазор, side='right')
         for i, (d, а, и) in enumerate(список):
             lo, hi = а.min(0), а.max(0)
-            for j in range(i + 1, len(список)):
+            рядом = ((LO[i + 1:до[i]] <= HI[i] - 0.003) & (HI[i + 1:до[i]] >= LO[i] + 0.003)).all(1)
+            for j in (np.flatnonzero(рядом) + i + 1).tolist():
                 d2, б, к = список[j]
-                if d2 - d > зазор:
-                    break
-                if (б.max(0) < lo + 0.003).any() and any(б.max(0)[k] < lo[k] + 0.003 or б.min(0)[k] > hi[k] - 0.003 for k in (u, v)) or any(б.min(0)[k] > hi[k] - 0.003 or б.max(0)[k] < lo[k] + 0.003 for k in (u, v)):
-                    continue
                 s = пересечение([(p[u], p[v]) for p in а], [(p[u], p[v]) for p in б]) / max(abs(n[ось]), 0.2)
                 if s > площадь:
                     где = (np.maximum(lo, б.min(0)) + np.minimum(hi, б.max(0))) / 2
