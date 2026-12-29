@@ -59,7 +59,7 @@ def краска_игры(м):
 
 
 # висят на стене, под потолком или тонкой трубой: коробка по рамке перегородила бы проход
-ВИСИТ = {'Exhaust', 'AirHeater', 'AirGrille', 'AirValve', 'EmergencyLamp', 'AirGauges', 'Extinguisher', 'FuelTank', 'SwitchPanel', 'Washbasin', 'MedBox', 'cup', 'Pot', 'FieldRadio'}
+ВИСИТ = {'Exhaust', 'AirHeater', 'AirGrille', 'AirValve', 'EmergencyLamp', 'AirGauges', 'Extinguisher', 'FuelTank', 'SwitchPanel', 'Washbasin', 'MedBox', 'cup', 'Pot', 'FieldRadio', 'RedPhone'}
 видно, ходить, вещи, краски = [], [], [], {}
 for о in bpy.data.objects:
     if о.type != 'MESH' or о.name.startswith(('план', 'кубик')):
