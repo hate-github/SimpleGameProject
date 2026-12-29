@@ -17,7 +17,7 @@ bpy.ops.wm.open_mainfile(filepath=os.path.abspath(откуда))
 bpy.context.view_layer.update()
 СДВИГ = Matrix.Translation((-б.X0, 0, 0))
 ЛАТИНИЦЕЙ = {'бетон стен': 'wall_concrete', 'бетон снаружи': 'outer_concrete', 'побелка': 'whitewash', 'панель': 'panel_blue', 'филёнка': 'panel_line', 'пол': 'floor_concrete',
-             'плитка': 'floor_tile', 'ступени': 'steps', 'железо': 'steel', 'ржавое железо': 'steel_rust', 'краска железа': 'green_paint', 'стекло лампы': 'lamp_glass'}
+             'плитка': 'floor_tile', 'ступени': 'steps', 'железо': 'steel', 'ржавое железо': 'steel_rust', 'краска железа': 'green_paint', 'труба воздуха': 'pipe_yellow', 'стекло лампы': 'lamp_glass'}
 
 
 def краска_игры(м):
@@ -58,6 +58,8 @@ def краска_игры(м):
     return н
 
 
+# висят на стене, под потолком или тонкой трубой: коробка по рамке перегородила бы проход
+ВИСИТ = {'Exhaust', 'AirHeater', 'AirGrille', 'AirValve', 'EmergencyLamp', 'AirGauges', 'Extinguisher', 'FuelTank', 'SwitchPanel', 'Washbasin', 'MedBox', 'cup', 'Pot', 'FieldRadio'}
 видно, ходить, вещи, краски = [], [], [], {}
 for о in bpy.data.objects:
     if о.type != 'MESH' or о.name.startswith(('план', 'кубик')):
@@ -68,7 +70,7 @@ for о in bpy.data.objects:
         вещи.append((папка, файл, x, z, -y, (math.degrees(о.rotation_euler.z) + 180) % 360 - 180))
     elif not о.name.startswith('плакат'):
         видно.append(о)
-        if not о.name.startswith(('ступени', 'лампа', 'консервы', 'короб')):
+        if not о.name.startswith(('ступени', 'лампа', 'консервы', 'короб', 'трубы')):
             ходить.append(о)
 
 
@@ -169,5 +171,6 @@ for о in наши:
 bpy.ops.export_scene.gltf(filepath=путь, export_format='GLB', use_selection=True, export_yup=True, export_apply=False, export_animations=False, export_image_format='JPEG')
 with open(таблица, 'w', encoding='utf-8') as ф:
     for п, файл, x, y, z, р in sorted(вещи, key=lambda в: (round(в[2] / 6), в[4], в[2])):
-        ф.write(f'        ("{п}", "{файл}", {x:.3f}f, {y:.3f}f, {z:.3f}f, {р:.0f}f),\n')
+        висит = файл in ВИСИТ
+        ф.write(f'        ("{п}", "{файл}", {x:.3f}f, {y:.3f}f, {z:.3f}f, {р:.0f}f, {"false" if висит else "true"}),\n')
 print(f'[бункер] Shelter.glb: видно {sum(len(о.data.polygons) for о in куски)} тр. в {len(куски)} кусках, ходить {len(наши[-1].data.polygons)} тр., {os.path.getsize(путь) / 1048576:.1f} МБ; вещей {len(вещи)}')
