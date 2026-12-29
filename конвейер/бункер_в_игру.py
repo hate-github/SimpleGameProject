@@ -60,7 +60,7 @@ def краска_игры(м):
 
 # висят на стене, под потолком или тонкой трубой: коробка по рамке перегородила бы проход
 ВИСИТ = {'Exhaust', 'AirHeater', 'AirGrille', 'AirValve', 'EmergencyLamp', 'AirGauges', 'Extinguisher', 'FuelTank', 'SwitchPanel', 'Washbasin', 'MedBox', 'cup', 'Pot', 'FieldRadio', 'RedPhone'}
-видно, ходить, вещи, краски = [], [], [], {}
+видно, ходить, коробкой, вещи, краски = [], [], [], [], {}
 for о in bpy.data.objects:
     if о.type != 'MESH' or о.name.startswith(('план', 'кубик')):
         continue
@@ -71,7 +71,7 @@ for о in bpy.data.objects:
     elif not о.name.startswith('плакат'):
         видно.append(о)
         if not о.name.startswith(('ступени', 'лампа', 'консервы', 'короб', 'трубы')):
-            ходить.append(о)
+            (коробкой if о.name.startswith('мешки') else ходить).append(о)
 
 
 def слить(имя, объекты, с_красками):
@@ -100,7 +100,19 @@ def слить(имя, объекты, с_красками):
                     for a, c in zip(n.loops, f.loops):
                         a[слой].uv = c[uv].uv
         ч.free()
-    if not с_красками:                                      # скаты по носам ступеней
+    if not с_красками:
+        # мягкое и складчатое — коробкой по рамке: в мешках у стеллажа было девять тысяч граней, и каждый шаг рядом с ними стоил
+        # герою тридцать–восемьдесят миллисекунд (F2 29.12: «навожу на полку — просадка»)
+        for о in коробкой:
+            М = СДВИГ @ о.matrix_world
+            т = np.array([М @ v.co for v in о.data.vertices])
+            ч = bmesh.new()
+            bmesh.ops.create_cube(ч, size=1.0, matrix=Matrix.Translation((т.min(0) + т.max(0)) / 2) @ Matrix.Diagonal((*(т.max(0) - т.min(0)), 1.0)))
+            верх = {v: бм.verts.new(v.co) for v in ч.verts}
+            for f in ч.faces:
+                бм.faces.new([верх[v] for v in f.verts])
+            ч.free()
+        # скаты по носам ступеней
         def скат(x0, x1, y0, z0, y1, z1):
             v = [бм.verts.new(p) for p in ((x0, y0, z0), (x1, y0, z0), (x1, y1, z1), (x0, y1, z1))]
             f = бм.faces.new(v)
@@ -161,6 +173,7 @@ def по_комнатам(о):
     return out
 
 
+assert sum(len(о.data.polygons) for о in ходить) < 4000, 'в твёрдую сетку попало лишнее: ' + ', '.join(f'{о.name} {len(о.data.polygons)}' for о in sorted(ходить, key=lambda о: -len(о.data.polygons))[:5])
 куски = по_комнатам(слить('Shell', видно, True))
 наши = [*куски, слить('Walk', ходить, False)]
 for о in bpy.data.objects:
