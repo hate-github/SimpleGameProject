@@ -184,6 +184,9 @@ public partial class НастройкиUI : PanelContainer
 
     public override void _ExitTree() => Записать_если_надо();
 
+    /// <summary>Игру закрывают мимо разбора сцены (`ДомУзел.Закрыть_игру`): `_ExitTree` уже не позовут.</summary>
+    public void Дописать() => Записать_если_надо();
+
     private void Записать()
     {
         Настроить.Записать(Настройки);

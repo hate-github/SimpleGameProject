@@ -200,37 +200,21 @@ public partial class ДомУзел
     private static void В_журнал_выхода(string что)
         => GD.Print($"[выход] {Time.GetTimeStringFromSystem()} {что}");
 
-    /// <summary>Сколько ждать, пока движок разберёт мир, прежде чем кончить процесс самим, мс.
-    /// Разбирает он его две секунды после одной жизни и до шести после пяти, а на занятой машине
-    /// дольше (27.12.2026): за долгую игру это и вырастало в «зависло и через полминуты закрылось».</summary>
-    private const int ЗАКРЫТЬ_НЕ_ДОЛЬШЕ_МС = 5_000;
-
     /// <summary>
-    /// Закрыть программу: зовут `Выйти_из_игры` и стенд, когда уже запустил новую. Окно
-    /// уходит с экрана первым: что бы дальше ни держало процесс, компьютер оно не запирает.
-    /// Всё уже записано, поэтому застрявший выход обрывается сам.
+    /// Закрыть программу: зовут `Выйти_из_игры` и стенд, когда уже запустил новую. К этой минуте всё записано,
+    /// и процесс кончает себя сам — движку мир не отдаём. Разбирал он его от двух до шести секунд, а в долгой игре
+    /// падал на этом (нарушение доступа, в журнале Windows три раза за декабрь 2026), и ещё двадцать секунд система
+    /// собирала отчёт о падении поверх чёрного экрана — «при выходе начал виснуть экран, секунд на тридцать» (31.12).
     /// </summary>
     private void Закрыть_игру()
     {
-        В_журнал_выхода($"закрываю: узлов {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0}, вещей движка "
-                        + $"{Performance.GetMonitor(Performance.Monitor.ObjectCount):0}, без родителя {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount):0}, "
-                        + $"памяти {OS.GetStaticMemoryUsage() / 1048576} МБ");
+        _меню.Дописать();                   // громкость и клавиши, если их только что меняли
         if (!Настроить.В_фоне && !Настроить.Встроено)
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Minimized);
-        AudioServer.SetBusMute(0, true);    // окна уже нет — и музыке играть нечего
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(ЗАКРЫТЬ_НЕ_ДОЛЬШЕ_МС);
-            try
-            {
-                GD.Print($"[выход] движок не закрылся за {ЗАКРЫТЬ_НЕ_ДОЛЬШЕ_МС / 1000} с — кончаю процесс сам");
-            }
-            finally                         // движок уже разобран — писать может быть некуда
-            {
-                System.Diagnostics.Process.GetCurrentProcess().Kill();
-            }
-        }) { IsBackground = true, Name = "сторож выхода" }.Start();
-        GetTree().Quit();
+        // строкой ошибки, а не печатью: только на ней движок дописывает журнал на диск
+        GD.PrintErr($"[выход] {Time.GetTimeStringFromSystem()} закрываю: узлов {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0}, "
+                    + $"вещей движка {Performance.GetMonitor(Performance.Monitor.ObjectCount):0}");
+        System.Diagnostics.Process.GetCurrentProcess().Kill();
     }
 
     /// <summary>Экран без кнопки: что происходит и который час.</summary>
