@@ -21,13 +21,13 @@ public partial class Мир
             if (!GodotObject.IsInstanceValid(д.узел) || к < 0)
                 continue;                   // у трёх дверей из десяти — без коврика
             var цвет = new Color(КОВРИКИ[к]);
-            var низ = д.перед with { X = д.перед.X - д.в_дом * 0.9f + д.в_дом * 0.3f };
+            var низ = д.перед + д.Сдвиг(0.3f - 0.9f);
             AddChild(new MeshInstance3D
             {
                 Name = $"коврик{д.квартира}",
                 Mesh = new BoxMesh { Size = new Vector3(0.38f, 0.012f, 0.6f) },
                 Position = низ + new Vector3(0, 0.008f, 0),
-                RotationDegrees = new Vector3(0, (д.квартира % 3 - 1) * 3f, 0),   // лежит чуть косо
+                RotationDegrees = new Vector3(0, Mathf.RadToDeg(д.поворот) + (д.квартира % 3 - 1) * 3f, 0),   // лежит чуть косо
                 MaterialOverride = Материал(цвет, 1.0f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });

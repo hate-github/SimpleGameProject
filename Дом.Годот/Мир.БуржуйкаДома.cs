@@ -155,13 +155,12 @@ public partial class Мир
         if (!ResourceLoader.Exists(ПЕЧИ + "StoveOld.glb")
             || GD.Load<PackedScene>(ПЕЧИ + "StoveOld.glb")?.Instantiate() is not Node3D сцена)
             return;
-        float вглубь = Mathf.Sign(z);
-        var где = Точка(с, lx - 0.72f, y, z + вглубь * 0.88f);
+        var где = Точка(с, lx - 0.79f, y, z + 0.55f);           // в углу у стены к залу, за полкой
         _печь_кладовки = new StaticBody3D
         {
             Name = "печь_кладовки",
             Position = где + new Vector3(0, 0.375f, 0),
-            RotationDegrees = new Vector3(0, вглубь > 0 ? 180f - 9f : 9f, 0),
+            RotationDegrees = new Vector3(0, с * 90f - 9f, 0),
         };
         _печь_кладовки.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.55f, 0.75f, 0.45f) } });
         сцена.Position = new Vector3(0, -0.375f, 0);

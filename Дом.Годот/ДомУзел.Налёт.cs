@@ -219,8 +219,7 @@ public partial class ДомУзел
         if (!Пути.Песочница || _мир.Своя_дверь_где is not { } д)
             return "не песочница или своей двери нет";
         bool снаружи = что == "снаружи";
-        float сторона = снаружи ? д.в_дом : -д.в_дом;
-        var где = new Vector3(д.проём.X + сторона * (снаружи ? 2.0f : 1.2f), _герой.GlobalPosition.Y, д.проём.Z);
+        var где = д.Там(снаружи ? 1.9f : -0.9f) with { Y = _герой.GlobalPosition.Y };
         _герой.GlobalPosition = где;
         var к = д.проём - где;
         _герой.Rotation = new Vector3(0, Mathf.Atan2(-к.X, -к.Z), 0);

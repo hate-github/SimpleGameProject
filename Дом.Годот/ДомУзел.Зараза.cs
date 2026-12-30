@@ -66,7 +66,7 @@ public partial class ДомУзел
     private int? Этаж_где_стою()
     {
         var где = _герой.GlobalPosition;
-        return _мир.ВПодъезде(где) ? System.Math.Max(1, (int)Mathf.Floor((где.Y + 0.5f) / Мир.ЭТАЖ) + 1) : null;
+        return _мир.ВПодъезде(где) ? System.Math.Max(1, ПланДома.Этаж(где.Y)) : null;
     }
 
     /// <summary>Как болен — тем, что слышно и видно, а не стадией числом.</summary>

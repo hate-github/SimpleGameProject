@@ -129,7 +129,7 @@ public static class ДворВещи
 
     /// <summary>Линия забора и где на ней пусто: сам проезд и упавшая плита.</summary>
     public const double ЗАБОР_Z = -22.25;
-    private static readonly (double от, double до)[] ДЫРЫ = { (-4.8, 2.8), (14.8, 17.8), (32.8, 99) };
+    private static readonly (double от, double до)[] ДЫРЫ = { (-4.8, 2.8), (14.8, 17.8), (47.8, 99) };
 
     /// <summary>Видно ли со двора из (x, z) того, кто за забором в точке <paramref name="т"/>.</summary>
     public static bool Видно_за_забором(double x, double z, (double x, double z) т)

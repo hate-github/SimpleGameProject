@@ -116,10 +116,10 @@ void fragment() { COLOR = texture(TEXTURE, UV); COLOR.a *= 1.0 - smoothstep(0.50
 
     /// <summary>Сел рисовать. <paramref name="подумать"/> — карандаш дошёл до следующей мысли;
     /// <paramref name="убрал"/> — лист дорисован и лёг на полку.</summary>
-    public void Показать(IReadOnlyList<ПодписьПлана> подписи, bool дальняя, bool зеркало, System.Action<int> подумать, System.Action убрал)
+    public void Показать(IReadOnlyList<ПодписьПлана> подписи, bool зеркало, System.Action<int> подумать, System.Action убрал)
     {
         Рука_снять();
-        _лист.Начать(подписи, дальняя, зеркало);
+        _лист.Начать(подписи, зеркало);
         (_убрал, _уходит, _видно, _t, открыт, Visible) = (убрал, false, 0f, 0f, true, true);
         (_подумать, _мысль) = (подумать, -1);
         _где = _лист.Кончик;

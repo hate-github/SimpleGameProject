@@ -46,7 +46,8 @@ public partial class Мир
             банки.AddChild(банка);
         }
         AddChild(банки);
-        банки.GlobalPosition = д.перед + new Vector3(-д.в_дом * 1.42f, 0, 0);
+        банки.GlobalPosition = д.перед + д.Сдвиг(-1.42f);
+        банки.Rotation = new Vector3(0, д.поворот, 0);
         _банки = банки;
     }
 

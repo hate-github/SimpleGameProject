@@ -26,10 +26,10 @@ public partial class Мир
     /// <summary>Где приёмник (середина), если он есть в мире.</summary>
     public Vector3? Радио_где => _радио is not null && IsInstanceValid(_радио) ? _радио.GlobalPosition : null;
 
-    private void Радио_на_кухне(float с, float y, bool дальняя)
+    private void Радио_на_кухне(float с, float y)
     {
-        var (lx, z, рыск) = Дом.Экран.Радио.СТОЛИК(дальняя);
-        float угол = с > 0 || рыск == 180f ? рыск : -рыск;
+        var (lx, z, рыск) = Дом.Экран.Радио.СТОЛИК;
+        float угол = с * рыск;
         var столик = new Node3D { Name = "столик_радио", Position = Точка(с, lx, y, z), RotationDegrees = new Vector3(0, угол, 0) };
         AddChild(столик);
         if (Модель_кухни(столик, "KitchenTable"))

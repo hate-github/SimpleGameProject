@@ -105,11 +105,10 @@ public partial class Мир
             }
         }
         var стёкла = Дом.Экран.Комнаты.Стёкла(треугольники, System.Numerics.Vector3.Zero);
-        int кухня = Дом.Экран.Комнаты.Кухня(стёкла);
         for (int i = 0; i < стёкла.Count; i++)
         {
             var с = стёкла[i];
-            var к = Дом.Экран.Комнаты.Какая(п, i == кухня, кв, i);
+            var к = Дом.Экран.Комнаты.За(п, кв, с, i);
             var мат = new ShaderMaterial { Shader = _комната_шейдер };
             мат.SetShaderParameter("pane", new Vector2(с.ширина, с.высота));
             мат.SetShaderParameter("sill", Дом.Экран.Комнаты.ПОДОКОННИК);

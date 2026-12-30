@@ -96,17 +96,16 @@ public static partial class Проверки
         string мир = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.cs"));
         string сцена = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "локация.tscn"));
         float Ч(string с) => float.Parse(с, System.Globalization.CultureInfo.InvariantCulture);
-        float П(string имя) => Regex.Match(мир, "private const float " + имя + @" = (-?[0-9.]+)f;") is { Success: true } м ? Ч(м.Groups[1].Value) : float.NaN;
         (float x, float от, float до) Марш(string имя)
         {
             var м = Regex.Match(сцена, "\\[node name=\"" + имя + "\"[^\\]]*\\]\\s*transform = Transform3D\\(([^)]*)\\)");
             var ч = м.Groups[1].Value.Split(',').Select(х => Ч(х.Trim())).ToArray();
             float длина = MathF.Sqrt(ч[2] * ч[2] + ч[5] * ч[5] + ч[8] * ч[8]);
-            return (ч[9], ч[11], ч[11] + (ч[0] >= 0 ? 1 : -1) * длина);
+            return Пробы.Марш(ч[9], ч[11], ч[11] + (ч[0] >= 0 ? 1 : -1) * длина);
         }
         const float ЭТАЖ = 2.8f, ПЛЕЧИ = 0.25f;
         const int ЭТАЖЕЙ = 5;
-        float шахта = П("ШИРИНА"), зад = П("ЗАД"), перёд = П("ПЕРЁД");
+        float шахта = Пробы.ШИРИНА, зад = Пробы.ЗАД, перёд = Пробы.ПЕРЁД;
         var (г1, г2) = (Марш("марш1"), Марш("марш2"));
         float ширина = шахта - 0.1f;
         var марши = new List<ПутьВедомого.Марш>();

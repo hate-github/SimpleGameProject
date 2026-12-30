@@ -86,10 +86,12 @@ public partial class Мир
     /// прописаны: их находит сама заготовка — это перемычки, коробки обоев
     /// от 1.85 м до потолка; ширина проёма — длинная сторона перемычки.
     /// </summary>
-    private void Двери_интерьера(Заготовка з, float с, float y)
+    private void Двери_интерьера(Заготовка з, float с, float y, IReadOnlyDictionary<string, Дом.Экран.ТочкаСоседа>? свои = null)
     {
-        var створки = з.гнёзда.Where(г => г.имя.StartsWith("створка", StringComparison.Ordinal))
-                              .Select(г => new Vector2(г.где.Origin.X, г.где.Origin.Z)).ToList();
+        // куда распахнута — по гнезду заготовки; у жильца, чья мебель стоит иначе, — своё место (`квартиры_соседей.json`, «створки»)
+        var створки = з.гнёзда.Where(г => г.имя.StartsWith("створка_", StringComparison.Ordinal))
+                              .Select(г => свои is not null && свои.TryGetValue(г.имя["створка_".Length..], out var т)
+                                           ? new Vector2(т.lx, т.z) : new Vector2(г.где.Origin.X, г.где.Origin.Z)).ToList();
         var стены = з.коробки.Where(к => к.размер.Y > 1f && к.где.Origin.Y - к.размер.Y / 2 < 0.3f)
                              .Select(к => new Дом.Экран.ДверьКомнаты.Стена(
                                  к.где.Origin.X - к.размер.X / 2, к.где.Origin.Z - к.размер.Z / 2,

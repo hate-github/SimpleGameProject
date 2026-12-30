@@ -307,7 +307,7 @@ public partial class ДомУзел
         {
             _герой.GlobalPosition = дверь.перед + new Vector3(0, 0.05f, 0);
             // спиной к двери; застали — лицом к тому, кто в ней стоит
-            _герой.Rotation = new Vector3(0, Mathf.Atan2(-дверь.в_дом, 0f) + (_кража is { попался: true } ? Mathf.Pi : 0f), 0);
+            _герой.Rotation = new Vector3(0, Mathf.DegToRad(дверь.на_площадку) + (_кража is { попался: true } ? Mathf.Pi : 0f), 0);
         }
         _герой.Прямо();
         GD.Print($"[у соседа] вышел: кв.{в.квартира.кв}, чай {в.чай}");

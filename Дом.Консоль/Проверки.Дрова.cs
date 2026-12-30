@@ -41,7 +41,7 @@ public static partial class Проверки
 
         // ---- 1. что разбирается ----
         string Сцена(string файл) => File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", файл));
-        var заготовки = new[] { "квартира_ближняя.tscn", "квартира_дальняя.tscn" }.Select(ф => (ф, Сцена(ф))).ToList();
+        var заготовки = new[] { СВОЯ_СЦЕНА }.Select(ф => (ф, Сцена(ф))).ToList();
         foreach (var в in Дрова.МЕБЕЛЬ)
         {
             foreach (var (ф, текст) in заготовки)

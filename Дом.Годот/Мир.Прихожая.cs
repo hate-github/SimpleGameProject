@@ -31,7 +31,7 @@ public partial class Мир
     private const string ПРИХОЖАЯ_ФАЙЛ = "res://модели/квартиры/прихожая.glb";
 
     /// <summary>Внутренняя плоскость стены шахты — на столько глубже гнезда двери.</summary>
-    public const float ПРИХОЖАЯ_ОТ = Дом.Экран.СвояДверь.В_СТЕНУ + Дом.Экран.СвояДверь.СТЕНА / 2;
+    private static float Прихожая_от(int кв) => Дом.Экран.ПланДома.Стена_двери(кв) - Дом.Экран.ПланДома.ПОЛСТВОРКИ;
 
     /// <summary>Над полом квартиры — чтобы пол прихожей не мерцал с полом дома.</summary>
     private const float ПРИХОЖАЯ_НАД = 0.006f;
@@ -95,7 +95,7 @@ public partial class Мир
         // готовая с прошлого раза — та же дверь, тот же уклад, на том же месте
         if (_прихожие_готовы.Remove(д.квартира, out var готова))
         {
-            var где_быть = new Vector3(место.X - д.в_дом * ПРИХОЖАЯ_ОТ, пол + ПРИХОЖАЯ_НАД, место.Z);
+            var где_быть = (место + д.Сдвиг(-Прихожая_от(д.квартира))) with { Y = пол + ПРИХОЖАЯ_НАД };
             if (GodotObject.IsInstanceValid(готова) && готова.IsInsideTree() && готова.GetParent() == this
                 && _прихожая_по.TryGetValue(готова, out var была)
                 && была == какая && готова.Position.DistanceTo(где_быть) < 0.01f)
@@ -109,9 +109,9 @@ public partial class Мир
         {
             Name = имя,
             Visible = false,
-            Position = new Vector3(место.X - д.в_дом * ПРИХОЖАЯ_ОТ, пол + ПРИХОЖАЯ_НАД, место.Z),
-            // −Z модели — в квартиру (−в_дом по X мира)
-            RotationDegrees = new Vector3(0, 90f * д.в_дом, 0),
+            Position = (место + д.Сдвиг(-Прихожая_от(д.квартира))) with { Y = пол + ПРИХОЖАЯ_НАД },
+            // −Z модели — в квартиру
+            RotationDegrees = new Vector3(0, д.лицом_к_двери, 0),
         };
         AddChild(корень);
         _прихожая_по[корень] = какая;
@@ -125,17 +125,17 @@ public partial class Мир
                 Mesh = new BoxMesh { Size = new Vector3(1.3f, 2.2f, 1.6f) },
                 MaterialOverride = Темно(),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                Position = new Vector3(0, 1.1f, ПРИХОЖАЯ_ОТ - 0.07f - 0.8f),
+                Position = new Vector3(0, 1.1f, Прихожая_от(д.квартира) - 0.07f - 0.8f),
             });
         }
         // порог в проёме: щель под стеной закрыта доской
         корень.AddChild(new MeshInstance3D
         {
             Name = "порожек",
-            Mesh = new BoxMesh { Size = new Vector3(ПОРОГ_ДЕРЖИТ.X, 0.025f, Дом.Экран.СвояДверь.СТЕНА + 0.02f) },
+            Mesh = new BoxMesh { Size = new Vector3(ПОРОГ_ДЕРЖИТ.X, 0.025f, Дом.Экран.ПланДома.Стена_двери(д.квартира) + 0.02f) },
             MaterialOverride = Материал(new Color(0.30f, 0.20f, 0.12f), 0.7f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Position = new Vector3(0, 0.0125f - ПРИХОЖАЯ_НАД, Дом.Экран.СвояДверь.СТЕНА / 2),
+            Position = new Vector3(0, 0.0125f - ПРИХОЖАЯ_НАД, Дом.Экран.ПланДома.Стена_двери(д.квартира) / 2),
         });
         // и держит героя — тело в проёме на слое перил, пока дверь открыта
         var держит = new StaticBody3D
@@ -143,7 +143,7 @@ public partial class Мир
             Name = "порог_держит",
             CollisionLayer = 0,
             CollisionMask = 0,
-            Position = new Vector3(0, ПОРОГ_ДЕРЖИТ.Y / 2, Дом.Экран.СвояДверь.СТЕНА / 2),
+            Position = new Vector3(0, ПОРОГ_ДЕРЖИТ.Y / 2, Дом.Экран.ПланДома.Стена_двери(д.квартира) / 2),
         };
         держит.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = ПОРОГ_ДЕРЖИТ } });
         корень.AddChild(держит);

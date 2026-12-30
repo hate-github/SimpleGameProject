@@ -1,0 +1,390 @@
+[gd_scene load_steps=42 format=3 uid="uid://bkv46403xxxx"]
+
+[sub_resource type="BoxMesh" id="B0"]
+size = Vector3(8.45, 0.1, 1.95)
+
+[sub_resource type="BoxMesh" id="B1"]
+size = Vector3(0.1, 0.1, 3.85)
+
+[sub_resource type="BoxMesh" id="B2"]
+size = Vector3(1.46, 0.1, 1.87)
+
+[sub_resource type="BoxMesh" id="B3"]
+size = Vector3(8.35, 0.1, 1.98)
+
+[sub_resource type="BoxMesh" id="B4"]
+size = Vector3(6.89, 0.1, 1.87)
+
+[sub_resource type="BoxMesh" id="B5"]
+size = Vector3(8.45, 0.1, 5.8)
+
+[sub_resource type="BoxMesh" id="B6"]
+size = Vector3(0.1, 2.6, 4)
+
+[sub_resource type="BoxMesh" id="B7"]
+size = Vector3(0.1, 0.5, 1)
+
+[sub_resource type="BoxMesh" id="B8"]
+size = Vector3(0.1, 2.6, 0.8)
+
+[sub_resource type="BoxMesh" id="B9"]
+size = Vector3(0.64, 2.6, 0.14)
+
+[sub_resource type="BoxMesh" id="B10"]
+size = Vector3(1.6, 2.6, 0.12)
+
+[sub_resource type="BoxMesh" id="B11"]
+size = Vector3(0.5, 2.6, 0.12)
+
+[sub_resource type="BoxMesh" id="B12"]
+size = Vector3(8.35, 2.6, 0.06)
+
+[sub_resource type="BoxMesh" id="B13"]
+size = Vector3(0.8, 0.6, 0.12)
+
+[sub_resource type="BoxMesh" id="B14"]
+size = Vector3(1.2, 0.85, 0.14)
+
+[sub_resource type="BoxMesh" id="B15"]
+size = Vector3(1.2, 0.5, 0.14)
+
+[sub_resource type="BoxMesh" id="B16"]
+size = Vector3(0.22, 2.6, 0.12)
+
+[sub_resource type="BoxMesh" id="B17"]
+size = Vector3(0.06, 2.6, 1.87)
+
+[sub_resource type="BoxMesh" id="B18"]
+size = Vector3(1.5, 2.6, 0.14)
+
+[sub_resource type="BoxMesh" id="B19"]
+size = Vector3(0.2, 2.6, 0.12)
+
+[sub_resource type="BoxMesh" id="B20"]
+size = Vector3(0.12, 2.6, 1.69)
+
+[sub_resource type="BoxMesh" id="B21"]
+size = Vector3(0.12, 2.6, 2.45)
+
+[sub_resource type="BoxMesh" id="B22"]
+size = Vector3(0.12, 0.6, 0.9)
+
+[sub_resource type="BoxMesh" id="B23"]
+size = Vector3(0.12, 2.6, 0.44)
+
+[sub_resource type="BoxMesh" id="B24"]
+size = Vector3(1.6, 0.85, 0.14)
+
+[sub_resource type="BoxMesh" id="B25"]
+size = Vector3(1.6, 0.5, 0.14)
+
+[sub_resource type="BoxMesh" id="B26"]
+size = Vector3(1.305, 2.6, 0.14)
+
+[sub_resource type="BoxMesh" id="B27"]
+size = Vector3(0.12, 2.6, 1.26)
+
+[sub_resource type="BoxMesh" id="B28"]
+size = Vector3(0.12, 2.6, 3.44)
+
+[sub_resource type="BoxMesh" id="B29"]
+size = Vector3(0.75, 2.6, 0.12)
+
+[sub_resource type="BoxMesh" id="B30"]
+size = Vector3(0.9, 0.6, 0.12)
+
+[sub_resource type="BoxMesh" id="B31"]
+size = Vector3(0.9, 2.6, 0.12)
+
+[sub_resource type="BoxMesh" id="B32"]
+size = Vector3(0.505, 2.6, 0.14)
+
+[sub_resource type="BoxMesh" id="B33"]
+size = Vector3(0.06, 2.6, 4.38)
+
+[sub_resource type="BoxMesh" id="B34"]
+size = Vector3(0.06, 2.6, 1.1)
+
+[sub_resource type="BoxMesh" id="B35"]
+size = Vector3(1.46, 2, 0.012)
+
+[sub_resource type="BoxMesh" id="B36"]
+size = Vector3(1.46, 0.6, 0.012)
+
+[sub_resource type="BoxMesh" id="B37"]
+size = Vector3(0.5, 2, 0.012)
+
+[sub_resource type="BoxMesh" id="B38"]
+size = Vector3(0.16, 2, 0.012)
+
+[sub_resource type="BoxMesh" id="B39"]
+size = Vector3(0.012, 2, 1.846)
+
+[sub_resource type="BoxMesh" id="B40"]
+size = Vector3(0.012, 0.6, 1.846)
+
+[node name="Квартира_боковая_кладовка" type="Node3D"]
+
+[node name="пол0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.125, -0.05, -4.825)
+mesh = SubResource("B0")
+
+[node name="пол1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, -0.05, -1.925)
+mesh = SubResource("B1")
+
+[node name="кафель_пол2" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.73, -0.05, -2.915)
+mesh = SubResource("B2")
+
+[node name="пол3" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.175, -0.05, -0.99)
+mesh = SubResource("B3")
+
+[node name="пол4" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.905, -0.05, -2.915)
+mesh = SubResource("B4")
+
+[node name="потолок0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.125, 2.65, -2.9)
+mesh = SubResource("B5")
+
+[node name="обои_стена0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 1.3, -3.8)
+mesh = SubResource("B6")
+
+[node name="стена_вход1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 2.35, -1.3)
+mesh = SubResource("B7")
+
+[node name="обои_стена2" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 1.3, -0.4)
+mesh = SubResource("B8")
+
+[node name="обои_стена3" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.32, 1.3, -5.73)
+mesh = SubResource("B9")
+
+[node name="обои_стена4" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 1.3, -3.91)
+mesh = SubResource("B10")
+
+[node name="обои_стена5" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 1.3, -1.92)
+mesh = SubResource("B11")
+
+[node name="обои_стена6" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.175, 1.3, -0.03)
+mesh = SubResource("B12")
+
+[node name="обои_над_дверью7" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 2.3, -1.92)
+mesh = SubResource("B13")
+
+[node name="обои_под_окно8" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.24, 0.425, -5.73)
+mesh = SubResource("B14")
+
+[node name="стена_над_окном8" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.24, 2.35, -5.73)
+mesh = SubResource("B15")
+
+[node name="обои_стена9" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.41, 1.3, -1.92)
+mesh = SubResource("B16")
+
+[node name="обои_стена10" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.49, 1.3, -2.915)
+mesh = SubResource("B17")
+
+[node name="обои_над_дверью11" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2.3, -3.91)
+mesh = SubResource("B13")
+
+[node name="обои_стена12" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.59, 1.3, -5.73)
+mesh = SubResource("B18")
+
+[node name="обои_стена13" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 1.3, -3.91)
+mesh = SubResource("B19")
+
+[node name="обои_стена14" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.54, 1.3, -4.815)
+mesh = SubResource("B20")
+
+[node name="обои_стена15" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.54, 1.3, -2.625)
+mesh = SubResource("B21")
+
+[node name="обои_над_дверью16" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.54, 2.3, -0.95)
+mesh = SubResource("B22")
+
+[node name="обои_стена17" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.54, 1.3, -0.28)
+mesh = SubResource("B23")
+
+[node name="обои_под_окно18" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.14, 0.425, -5.73)
+mesh = SubResource("B24")
+
+[node name="стена_над_окном18" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.14, 2.35, -5.73)
+mesh = SubResource("B25")
+
+[node name="обои_стена19" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5925, 1.3, -5.73)
+mesh = SubResource("B26")
+
+[node name="обои_стена20" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.74, 1.3, -5.03)
+mesh = SubResource("B27")
+
+[node name="обои_над_дверью21" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.74, 2.3, -3.95)
+mesh = SubResource("B22")
+
+[node name="обои_стена22" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.74, 1.3, -1.78)
+mesh = SubResource("B28")
+
+[node name="обои_стена23" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.175, 1.3, -1.22)
+mesh = SubResource("B29")
+
+[node name="обои_под_окно24" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.045, 0.425, -5.73)
+mesh = SubResource("B24")
+
+[node name="стена_над_окном24" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.045, 2.35, -5.73)
+mesh = SubResource("B25")
+
+[node name="обои_над_дверью25" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 2.3, -1.22)
+mesh = SubResource("B30")
+
+[node name="обои_стена26" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.9, 1.3, -1.22)
+mesh = SubResource("B31")
+
+[node name="обои_стена27" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.0975, 1.3, -5.73)
+mesh = SubResource("B32")
+
+[node name="обои_стена28" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.32, 1.3, -3.47)
+mesh = SubResource("B33")
+
+[node name="обои_стена29" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.32, 1.3, -0.61)
+mesh = SubResource("B34")
+
+[node name="кафель00" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.73, 1, -3.844)
+mesh = SubResource("B35")
+
+[node name="побелка0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.73, 2.3, -3.844)
+mesh = SubResource("B36")
+
+[node name="кафель10" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 1, -1.986)
+mesh = SubResource("B37")
+
+[node name="кафель11" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.38, 1, -1.986)
+mesh = SubResource("B38")
+
+[node name="побелка1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.73, 2.3, -1.986)
+mesh = SubResource("B36")
+
+[node name="кафель20" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.006, 1, -2.915)
+mesh = SubResource("B39")
+
+[node name="побелка2" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.006, 2.3, -2.915)
+mesh = SubResource("B40")
+
+[node name="кафель30" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.454, 1, -2.915)
+mesh = SubResource("B39")
+
+[node name="побелка3" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.454, 2.3, -2.915)
+mesh = SubResource("B40")
+
+[node name="створка_комната" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.84, 0, -1.25)
+
+[node name="створка_санузел" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0, -1.62)
+
+[node name="створка_кухня" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.7, 0, -3.61)
+
+[node name="створка_спальня" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.04, 0, -3.65)
+
+[node name="створка_кладовка" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.7, 0, -1.52)
+
+[node name="окно_кухня" type="Marker3D" parent="."]
+transform = Transform3D(1.2, 0, 0, 0, 1, 0, 0, 0, 1, 1.24, 0, -5.77)
+
+[node name="окно_зал" type="Marker3D" parent="."]
+transform = Transform3D(1.6, 0, 0, 0, 1, 0, 0, 0, 1, 4.14, 0, -5.77)
+
+[node name="окно_спальня" type="Marker3D" parent="."]
+transform = Transform3D(1.6, 0, 0, 0, 1, 0, 0, 0, 1, 7.045, 0, -5.77)
+
+[node name="комната_прихожая0" type="Marker3D" parent="."]
+transform = Transform3D(2.48, 0, 0, 0, 1, 0, 0, 0, 1.8, 1.24, 0, -0.96)
+
+[node name="комната_прихожая1" type="Marker3D" parent="."]
+transform = Transform3D(0.96, 0, 0, 0, 1, 0, 0, 0, 1.99, 2, 0, -2.855)
+
+[node name="комната_санузел0" type="Marker3D" parent="."]
+transform = Transform3D(1.46, 0, 0, 0, 1, 0, 0, 0, 1.87, 0.73, 0, -2.915)
+
+[node name="комната_кухня0" type="Marker3D" parent="."]
+transform = Transform3D(2.48, 0, 0, 0, 1, 0, 0, 0, 1.69, 1.24, 0, -4.815)
+
+[node name="комната_зал0" type="Marker3D" parent="."]
+transform = Transform3D(3.08, 0, 0, 0, 1, 0, 0, 0, 5.6, 4.14, 0, -2.86)
+
+[node name="комната_спальня0" type="Marker3D" parent="."]
+transform = Transform3D(2.49, 0, 0, 0, 1, 0, 0, 0, 4.38, 7.045, 0, -3.47)
+
+[node name="комната_кладовка0" type="Marker3D" parent="."]
+transform = Transform3D(2.49, 0, 0, 0, 1, 0, 0, 0, 1.1, 7.045, 0, -0.61)
+
+[node name="отделка_прихожая0" type="Marker3D" parent="."]
+transform = Transform3D(2.48, 0, 0, 0, 1, 0, 0, 0, 1.8, 1.24, 0, -0.96)
+
+[node name="отделка_прихожая1" type="Marker3D" parent="."]
+transform = Transform3D(0.96, 0, 0, 0, 1, 0, 0, 0, 1.99, 2, 0, -2.855)
+
+[node name="отделка_кухня0" type="Marker3D" parent="."]
+transform = Transform3D(2.48, 0, 0, 0, 1, 0, 0, 0, 1.69, 1.24, 0, -4.815)
+
+[node name="отделка_зал0" type="Marker3D" parent="."]
+transform = Transform3D(3.08, 0, 0, 0, 1, 0, 0, 0, 5.6, 4.14, 0, -2.86)
+
+[node name="отделка_спальня0" type="Marker3D" parent="."]
+transform = Transform3D(2.49, 0, 0, 0, 1, 0, 0, 0, 4.38, 7.045, 0, -3.47)
+
+[node name="отделка_кладовка0" type="Marker3D" parent="."]
+transform = Transform3D(2.49, 0, 0, 0, 1, 0, 0, 0, 1.1, 7.045, 0, -0.61)
+
+[node name="ванна" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.73, 0, -3.5)
+
+[node name="унитаз" type="Marker3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.31, 0, -2.9)
+
+[node name="умывальник" type="Marker3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1.245, 0, -2.9)

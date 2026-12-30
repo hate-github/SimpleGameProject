@@ -1,12 +1,11 @@
 // Стыки стен своей квартиры (25.12.2026, автор по меткам в Blender: «происходит стык стен
 // и из-за этого есть зазор», «там нет угла… происходит повторная коллизия со стенами другой
-// квартиры»). Заготовки и оболочки `локация.tscn` — в одних осях, поэтому их видно вместе:
+// квартиры»). Восемь заготовок дома по чертежу 1-464 (`конвейер/дом_в_игру.py`):
 //
 //  1. ступенька — две стены продолжают одна другую, а лица разошлись меньше чем на 3 см:
 //     это не выступ, а промах, и рисованный вид обводит его чёрным;
-//  2. чужая стена — стена одной заготовки (или оболочки соседа) стоит в комнате другой.
-//     Файл дома такое вырезает по воздуху комнат, но в толще перегородок и в косяках
-//     остаётся вторая стена.
+//  2. чужая стена — коробки четырёх квартир этажа в осях дома: общая стена у каждой своей половиной,
+//     и ни одна коробка не входит в чужую.
 
 using System.Globalization;
 using System.Numerics;
@@ -22,7 +21,7 @@ public static partial class Проверки
         var беды = new List<string>();
         var и = CultureInfo.InvariantCulture;
         string годот = Path.Combine(Пути.Корень, "Дом.Годот");
-        var заготовки = new[] { "ближняя", "дальняя" }
+        var заготовки = new[] { "боковая", "трёшка", "боковая_кладовка", "двушка" }.SelectMany(т => new[] { т, т + "_первый" })
             .ToDictionary(з => з, з => Коробки_заготовки(Path.Combine(годот, $"квартира_{з}.tscn")));
         static bool Стена((string имя, Vector3 min, Vector3 max) к)
             => (к.имя.StartsWith("стена", StringComparison.Ordinal) || к.имя.StartsWith("обои", StringComparison.Ordinal))
@@ -53,40 +52,25 @@ public static partial class Проверки
             }
         }
 
-        // ---- 2. чужая стена в комнате ----
-        void Не_в_комнате(string чья, string з, (string имя, Vector3 min, Vector3 max) с)
+        // ---- 2. чужая стена в комнате и общая — у обеих ----
+        // квартиры одного этажа в осях дома: общая стена — двумя половинами, и ни одна коробка не входит в другую
+        foreach (int этаж in new[] { 1, 3 })
         {
-            var свои = заготовки[з].Where(Стена).ToList();
-            foreach (var п in заготовки[з].Where(Пол))
-                for (float x = MathF.Max(п.min.X, с.min.X) + 0.01f; x < MathF.Min(п.max.X, с.max.X) - 0.005f; x += 0.02f)
-                    for (float z = MathF.Max(п.min.Z, с.min.Z) + 0.01f; z < MathF.Min(п.max.Z, с.max.Z) - 0.005f; z += 0.02f)
-                        if (!свои.Any(к => x > к.min.X && x < к.max.X && z > к.min.Z && z < к.max.Z))
-                        {
-                            беды.Add($"{чья} «{с.имя}» стоит в комнате: {з}, {x.ToString("0.00", и)}, {z.ToString("0.00", и)}");
-                            return;
-                        }
+            var все = new List<(int кв, string имя, Vector3 min, Vector3 max)>();
+            for (int кв = этаж * 4 - 3; кв <= этаж * 4; кв++)
+            {
+                float с = (кв - 1) % 4 < 2 ? -1f : 1f, от = Дом.Экран.ПланДома.ПОЛКЛЕТКИ + Дом.Экран.ПланДома.СТЕНА_ЛЕСТНИЦЫ;
+                foreach (var к in заготовки[Path.GetFileNameWithoutExtension(Дом.Экран.ПланДома.Заготовка(кв))["квартира_".Length..]])
+                {
+                    float a = с * (к.min.X + от), b = с * (к.max.X + от);
+                    все.Add((кв, к.имя, new Vector3(MathF.Min(a, b), к.min.Y, к.min.Z), new Vector3(MathF.Max(a, b), к.max.Y, к.max.Z)));
+                }
+            }
+            foreach (var (а, б) in все.SelectMany((а, i) => все.Skip(i + 1).Where(б => б.кв != а.кв).Select(б => (а, б))))
+                if (MathF.Min(а.max.X, б.max.X) - MathF.Max(а.min.X, б.min.X) > 0.002f && MathF.Min(а.max.Y, б.max.Y) - MathF.Max(а.min.Y, б.min.Y) > 0.002f
+                    && MathF.Min(а.max.Z, б.max.Z) - MathF.Max(а.min.Z, б.min.Z) > 0.002f)
+                    беды.Add($"кв. {а.кв} «{а.имя}» входит в кв. {б.кв} «{б.имя}»");
         }
-        foreach (var (з, другая) in new[] { ("ближняя", "дальняя"), ("дальняя", "ближняя") })
-            foreach (var с in заготовки[другая].Where(Стена))
-                Не_в_комнате(другая, з, с);
-        // оболочки: та же стена у обеих квартир пары — на всех этажах и сторонах
-        string дом = File.ReadAllText(Path.Combine(годот, "локация.tscn"));
-        var чья_коробка = Regex.Matches(дом, "\\[node name=\"([^\"]+)\" type=\"MeshInstance3D\" parent=\"квартира(\\d+)\"")
-            .ToDictionary(м => м.Groups[1].Value, м => int.Parse(м.Groups[2].Value, и));
-        int оболочек = 0;
-        foreach (var к in Коробки_заготовки(Path.Combine(годот, "локация.tscn")))
-        {
-            if (!чья_коробка.TryGetValue(к.имя, out int кв)
-                || !(к.имя.StartsWith("стена_сосед", StringComparison.Ordinal) || к.имя.StartsWith("стена_зад_коридора", StringComparison.Ordinal)))
-                continue;
-            оболочек++;
-            float ax = MathF.Abs(к.min.X) - 1.65f, bx = MathF.Abs(к.max.X) - 1.65f;
-            bool дальняя = (кв - 1) % 4 % 2 == 1;
-            Не_в_комнате($"кв. {кв}", дальняя ? "ближняя" : "дальняя",
-                         (к.имя, new Vector3(MathF.Min(ax, bx), 0, к.min.Z), new Vector3(MathF.Max(ax, bx), 2.6f, к.max.Z)));
-        }
-        if (оболочек != 30)
-            беды.Add($"общих стен в локации прочитано {оболочек}, а должно быть 30");
         return беды;
     }
 }

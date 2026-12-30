@@ -226,4 +226,28 @@ public partial class Мир
             _сквозь[д.квартира] = 1f;
         }
     }
+
+    /// <summary>
+    /// Балконная дверь рядом с окном зала: рама, глухой низ, стекло. Заперта и заклеена на зиму — на балкон не выходят.
+    /// Проём и плита — в заготовке и в файле дома.
+    /// </summary>
+    private void Балконная_дверь(float с, float lx, float z, float низ, float ширина, float высота)
+    {
+        const float РАМА = 0.055f, ГЛУХОЙ = 0.78f;
+        var узел = new StaticBody3D { Name = "балконная_дверь", Position = Точка(с, lx, низ, z) };
+        узел.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(ширина, высота, 0.08f) }, Position = new Vector3(0, высота / 2, 0),
+        });
+        Материалы_дверей();
+        foreach (float s in new[] { -1f, 1f })
+            Брусок(узел, new Vector3(РАМА, высота, 0.07f), new Vector3(s * (ширина - РАМА) / 2, высота / 2, 0), _эмаль!);
+        foreach (float y in new[] { РАМА / 2, РАМА + ГЛУХОЙ, высота - РАМА / 2 })
+            Брусок(узел, new Vector3(ширина - 2 * РАМА, РАМА, 0.07f), new Vector3(0, y, 0), _эмаль!);
+        Брусок(узел, new Vector3(ширина - 2 * РАМА, ГЛУХОЙ, 0.045f), new Vector3(0, РАМА + ГЛУХОЙ / 2, 0), _эмаль!);
+        float верх = высота - РАМА, от = РАМА + ГЛУХОЙ + РАМА / 2;
+        Брусок(узел, new Vector3(ширина - 2 * РАМА, верх - от, 0.012f), new Vector3(0, (верх + от) / 2, 0), Стекло());
+        Брусок(узел, new Vector3(0.02f, 0.11f, 0.035f), new Vector3(с * (ширина / 2 - РАМА / 2), 1.02f, -Mathf.Sign(z) * 0.05f), _латунь!);
+        AddChild(узел, forceReadableName: true);
+    }
 }

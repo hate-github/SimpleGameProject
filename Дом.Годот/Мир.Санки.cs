@@ -36,14 +36,12 @@ public partial class Мир
     {
         _полозья ??= new StandardMaterial3D { AlbedoColor = new Color("#8a2a22"), Roughness = 0.5f, Metallic = 0.4f };
         _рейки ??= Материал(new Color("#a8865a"), 0.85f);
-        var сосед = _двери.FirstOrDefault(о => о.квартира != д.квартира && о.в_дом == д.в_дом
-                                               && Mathf.Abs(о.перед.Y - д.перед.Y) < 0.5f);
-        float к_соседу = сосед is null ? 1f : Mathf.Sign(сосед.перед.Z - д.перед.Z);
         // на попа у стены: ось санок вверх, ширина — вдоль стены, наклон от стены
         var корень = new Node3D
         {
             Name = $"санки{д.квартира}",
-            Position = д.перед + new Vector3(-д.в_дом * 0.72f, 0, к_соседу * 0.80f),
+            Position = д.перед + д.Сдвиг(-0.72f, 0, д.просторнее * 0.72f),
+            Rotation = new Vector3(0, д.поворот, 0),
         };
         var санки = new Node3D { RotationDegrees = new Vector3(0, 0, д.в_дом * -12f) };
         корень.AddChild(санки);

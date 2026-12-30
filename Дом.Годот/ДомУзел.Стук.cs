@@ -150,7 +150,7 @@ public partial class ДомУзел
 
     private string Весть_стука()
     {
-        int этаж(float y) => Mathf.FloorToInt((y + 0.6f) / Мир.ЭТАЖ) + 1;
+        int этаж(float y) => ПланДома.Этаж(y);
         int этаж_двери = _мир.УДвери(_стук_кв) is Vector3 д ? этаж(д.Y) : этаж(_герой.GlobalPosition.Y);
         return СтукКГерою.Весть(_стук_кв, _стук_раз, этаж(_герой.GlobalPosition.Y), этаж_двери,
                                 дома: _мир.ДомаЛи(_герой.GlobalPosition), налёт: _стук_налёт,

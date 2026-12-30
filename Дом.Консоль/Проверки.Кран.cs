@@ -325,7 +325,7 @@ public static partial class Проверки
 
         // ---- 4. мир и узел ----
         string Узел(string файл) => File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", файл));
-        if (!Узел("Мир.cs").Contains("Раковина(с, y, дальняя);", StringComparison.Ordinal))
+        if (!Узел("Мир.cs").Contains("Раковина(с, y);", StringComparison.Ordinal))
             плохо.Add("кран: мир не ставит раковину на кухню");
         if (!Узел("ДомУзел.cs").Split((char)10).Any(с => с.TrimStart().StartsWith("Кран_завести();", StringComparison.Ordinal)))
             плохо.Add("кран: узел не заводит кран — колеса у раковины нет");

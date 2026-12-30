@@ -33,13 +33,9 @@ public partial class Мир
 
     private void Доска_объявлений()
     {
-        float пол_ширины = ПРОЁМ_ШИРИНА / 2;
-        var г = _дом?.Гнездо("выход")?.Origin ?? new Vector3(0, 0, ЗАД);
-        var корень = new Node3D
-        {
-            Name = "доска_объявлений",
-            Position = new Vector3(г.X + пол_ширины + 0.48f, г.Y + 1.45f, ЗАД + 0.12f),
-        };
+        // в тамбуре на стене, по гнезду `доска`: рядом с дверью места нет
+        var где = _дом?.Гнездо("доска") ?? new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2), new Vector3(-ШИРИНА + 0.012f, 1.45f, ЗАД + 0.6f));
+        var корень = new Node3D { Name = "доска_объявлений", Transform = где };
         AddChild(корень);
         _листки.Clear();
         // пробка в рамке

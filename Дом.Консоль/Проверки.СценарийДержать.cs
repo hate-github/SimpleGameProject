@@ -512,7 +512,7 @@ public static partial class Проверки
                 && открыть.Contains("_заколочены.TryGetValue(кв, out var крест)", StringComparison.Ordinal)
                 && открыть.Contains("if (Полотно_заденет(д, петля, пол, герой))\n            return null;", StringComparison.Ordinal)
                 && открыть.Contains("Звук_квартиры(\"дверь_открыть\", р.проём);", StringComparison.Ordinal)
-                && открыть.Contains("угол = -д.в_дом * сторона * Mathf.DegToRad(ПОРОГ_УГОЛ),", StringComparison.Ordinal)),
+                && открыть.Contains("угол = Угол_соседа(д, сторона),", StringComparison.Ordinal)),
             ("закрывается со звуком, когда вышедший отошёл, — и не по герою, и не по вышедшему или входящему",
                 // третий аргумент — вышедший: на свою дверь он не оборачивается (слух, ночь 09.12)
                 Тело20(створки, "    private void Распах_закрыть(").Contains("Звук_квартиры(\"дверь_закрыть\", р.проём, р.кто);", StringComparison.Ordinal)
@@ -528,7 +528,7 @@ public static partial class Проверки
                 Код("Дом.Годот", "Сосед3D.Тропа.cs") is var ход
                 && ход.Contains("        bool порог = _s < _порог_до;", StringComparison.Ordinal)
                 && ход.Contains("_право[i] = л.s[i] < _порог_до ? 0f : Край(у, вправо);", StringComparison.Ordinal)
-                && Тело20(сосед, "    public void Идти(").Contains("порог_точек: !сквозь_порог ? 0 :", StringComparison.Ordinal)
+                && Тело20(сосед, "    public void Идти(").Contains("порог_точек: сквозь_порог ? 1 : 0);", StringComparison.Ordinal)
                 && Тело20(сосед, "    public void Идти(").Contains("_сквозь_порог = сквозь_порог;", StringComparison.Ordinal)
                 && мир.Contains("ф.Идти(путь, бегом: false, () => ф.Встать(где, лицом, зовут, твёрдый), сквозь_порог: из_проёма);", StringComparison.Ordinal)
                 && мир.Contains("ф.Идти(путь, бегом: false, Дошёл, сквозь_порог: из_проёма is not null);", StringComparison.Ordinal)

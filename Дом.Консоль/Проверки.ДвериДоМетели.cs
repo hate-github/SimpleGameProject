@@ -112,7 +112,7 @@ public static partial class Проверки
             if (Иней_при(Подача.Подъезд(п.h)) <= 0)
                 плохо.Add("иней подъезда: в −35 окна подъезда чистые");
             string файлом = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.ДомФайлом.cs"));
-            if (!файлом.Contains("копия.MaterialOverlay = Иней_подъезда_вещество();", StringComparison.Ordinal)
+            if (!файлом.Contains("м.MaterialOverlay = Иней_подъезда_вещество();", StringComparison.Ordinal)
                 || !узел.Contains("_мир.Иней_подъезда(", StringComparison.Ordinal))
                 плохо.Add("иней подъезда: стёкла подъезда не знают, как в нём холодно");
         }
@@ -213,7 +213,7 @@ public static partial class Проверки
                 || !окна_мир.Contains("_сквозь.GetValueOrDefault(кв, 1f)", StringComparison.Ordinal))
                 плохо.Add("окна: мир не красит стекло по утеплению или свет не глохнет под одеялом");
             if (!окна_мир.Contains("рамы.Visible = !д.разобрана;", StringComparison.Ordinal)
-                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.ДомФайлом.cs")).Contains("_рамы_квартир[кв_рам] = копия;", StringComparison.Ordinal))
+                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.ДомФайлом.cs")).Contains("_рамы_квартир[кв] = м;", StringComparison.Ordinal))
                 плохо.Add("окна: у разобранной квартиры рамы на месте — их выносят первыми (ГДД 15)");
             if (!окна_мир.Contains("else if (д.горело)", StringComparison.Ordinal))
                 плохо.Add("окна: окно горевшей квартиры не в копоти");

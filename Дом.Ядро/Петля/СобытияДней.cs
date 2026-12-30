@@ -30,7 +30,11 @@ public sealed record БылоВДень(string ключ, int день, string? �
 public sealed class СобытияДней
 {
     /// <summary>Сюда — новые события. Порядок в списке — порядок утром, если дни совпали.</summary>
-    public static readonly IReadOnlyList<СобытиеДня> ВСЕ = Array.Empty<СобытиеДня>();
+    public static readonly IReadOnlyList<СобытиеДня> ВСЕ = new[]
+    {
+        // стучат в стену спальни из кв. 50; слышит только герой (`ЗаСтеной.cs`)
+        new СобытиеДня(ЗаСтеной.СОБЫТИЕ, ЗаСтеной.ДЕНЬ, ЗаСтеной.ДЕНЬ, (h, _) => Округа.У(h) is null ? "нет округи" : null, (h, _) => Округа.У(h)!.за_стеной.Застучал()),
+    };
 
     private readonly IReadOnlyList<СобытиеДня> _все;
     private readonly List<БылоВДень> _было = new();

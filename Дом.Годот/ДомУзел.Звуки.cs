@@ -256,7 +256,7 @@ public partial class ДомУзел
         if (голоса.Count == 0)
             return;
         var где_я = _герой.GlobalPosition;
-        int? этаж = _мир.ВДоме(где_я) ? Mathf.FloorToInt((где_я.Y + 0.6f) / Мир.ЭТАЖ) + 1 : null;
+        int? этаж = _мир.ВДоме(где_я) ? ПланДома.Этаж(где_я.Y) : null;
         var слышно = new List<(Голосок г, Vector3? где)>();
         foreach (var г in голоса)
         {

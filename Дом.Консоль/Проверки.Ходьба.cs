@@ -311,7 +311,7 @@ public static partial class Проверки
             string гараж = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Гараж.cs"));
             if (!гараж.Contains("_пол.End.Y, _пол.End.Z + 3.0f", StringComparison.Ordinal))
                 плохо.Add("сосед у ворот гаража стоит на дне ямы — в земле по шею");
-            if (!мир.Contains("д.перед.X - д.в_дом * 0.45f", StringComparison.Ordinal))
+            if (!мир.Contains("д!.прямая ? сколько == 0 ? (0.56f, -0.43f)", StringComparison.Ordinal))
                 плохо.Add("гость встаёт не у косяка, а посреди площадки — спиной к гостю двери напротив");
             string взгляд = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Взгляд3D.cs"));
             if (!взгляд.Contains("|| !скелет.IsInsideTree())", StringComparison.Ordinal))

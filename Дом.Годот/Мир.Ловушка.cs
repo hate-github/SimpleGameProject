@@ -25,8 +25,8 @@ public partial class Мир
             return;
         // «перед» — точка на площадке в 0.9 м от проёма; порог изнутри — ещё
         // на треть метра дальше, в квартиру
-        var где = д.перед + new Vector3(-д.в_дом * 1.25f, 0, 0);
-        var ловушка = new Node3D { Name = $"ловушка{номер}" };
+        var где = д.перед + д.Сдвиг(-1.25f);
+        var ловушка = new Node3D { Name = $"ловушка{номер}", Rotation = new Vector3(0, д.поворот, 0) };
         var дерево = Материал(new Color("#5a4632"), 0.8f);
         foreach (float z in new[] { -0.52f, 0.52f })
             ловушка.AddChild(new MeshInstance3D

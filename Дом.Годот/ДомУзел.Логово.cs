@@ -122,8 +122,8 @@ public partial class ДомУзел
                 {
                     // у себя, в метре с лишним за дверью, лицом в квартиру
                     _герой.Velocity = Vector3.Zero;
-                    _герой.GlobalPosition = new Vector3(д.проём.X - д.в_дом * 1.3f, д.проём.Y - 1.0f, д.проём.Z);
-                    _герой.Rotation = new Vector3(0, Mathf.Atan2(д.в_дом, 0f), 0);
+                    _герой.GlobalPosition = д.Там(-MathF.Min(1.3f, _мир.Своя_внутрь), -1.0f);
+                    _герой.Rotation = new Vector3(0, Mathf.DegToRad(д.Лицом_к_двери), 0);
                     _герой.Прямо();
                 }
                 break;

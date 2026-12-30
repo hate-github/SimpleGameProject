@@ -33,7 +33,7 @@ public partial class Мир
         _пробоины.Clear();
     }
 
-    private Vector3 Пролома(МестоПролома м) => Точка(Сторона(_своя), м.вглубь, ЭТАЖ * (Этаж(_своя) - 1) + м.y, м.z);
+    private Vector3 Пролома(МестоПролома м) => Точка(Сторона(_своя), м.вглубь, Пол(Этаж(_своя)) + м.y, м.z);
 
     private Vector3 Из_пролома(МестоПролома м) => new Vector3(Сторона(_своя) * м.нВглубь, м.нВверх, м.нZ);
 
@@ -44,7 +44,7 @@ public partial class Мир
             return true;
         var где = Пролома(м);
         var внутрь = Из_пролома(м);
-        float пол = ЭТАЖ * (Этаж(_своя) - 1);
+        float пол = Пол(Этаж(_своя));
         var середина = м.На_стене ? где + внутрь * 0.36f : где with { Y = пол + 0.9f };
         var размер = м.На_стене ? new Vector3(внутрь.X != 0 ? 0.56f : 0.8f, 1.3f, внутрь.X != 0 ? 0.8f : 0.56f) : new Vector3(0.8f, 1.3f, 0.8f);
         var запрос = new PhysicsShapeQueryParameters3D
@@ -63,7 +63,7 @@ public partial class Мир
     {
         if (!_места_лазов.TryGetValue(л, out var м))
         {
-            var места = Проломы.Места(л, СвояДверь.Дальняя(_своя));
+            var места = Проломы.Места(л);
             _места_лазов[л] = м = места.FirstOrDefault(Пролому_место) ?? места.FirstOrDefault();
         }
         return м;
@@ -194,7 +194,7 @@ public partial class Мир
         // куча: у стены — перед дырой, под потолком — на полу под ней, у пола — вокруг
         var куча = new Node3D { Name = "rubble", TopLevel = true };
         п.дыра.AddChild(куча);
-        float пол = ЭТАЖ * (Этаж(_своя) - 1);
+        float пол = Пол(Этаж(_своя));
         var н = Из_пролома(м);
         куча.GlobalTransform = new Transform3D(Basis.Identity, (Пролома(м) + (кладка ? н * 0.3f : Vector3.Zero)) with { Y = пол });
         var пыль = Материал(new Color("#9b948a"), 1f);
@@ -288,7 +288,7 @@ public partial class Мир
     {
         if (Пробоина_у(л) is not { } п)
             return null;
-        float пол = ЭТАЖ * (Этаж(_своя) - 1);
+        float пол = Пол(Этаж(_своя));
         var где = Пролома(п.место);
         var н = Из_пролома(п.место);
         if (п.место.На_стене)

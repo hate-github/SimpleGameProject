@@ -72,8 +72,8 @@ public partial class ДомУзел
         if (_мир.Своя_дверь_где is { } д)            // встать к ней изнутри и закрыть
         {
             _окно.Убрать();
-            _герой.GlobalPosition = д.проём + new Vector3(-д.в_дом * 1.15f, -1.05f, 0);
-            _герой.Rotation = new Vector3(0, д.в_дом > 0 ? -Mathf.Pi / 2 : Mathf.Pi / 2, 0);
+            _герой.GlobalPosition = д.Там(-0.9f, -1.05f);
+            _герой.Rotation = new Vector3(0, Mathf.DegToRad(д.На_площадку), 0);
             _герой.глаза.Rotation = new Vector3(-0.25f, 0, 0);
             _мир.Своя_закрыть();
         }

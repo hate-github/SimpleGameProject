@@ -38,7 +38,7 @@ public partial class Мир
             if (п is null)
             {
                 // за створкой, на высоте головы; глухо — фильтр стены
-                var где = д.перед with { X = д.перед.X - д.в_дом * 1.1f } + new Vector3(0, 1.4f, 0);
+                var где = д.перед + д.Сдвиг(-1.1f, 1.4f);
                 п = Звуки.Точка(this, что, где, громкость: -22f, размер: 0.7f, дальше_не: 4.5f, петля: true);
                 п.AttenuationFilterCutoffHz = 1400f;
                 _эфир[д.квартира] = п;
@@ -57,7 +57,7 @@ public partial class Мир
     private void Эхо_подъезда(int этажей)
     {
         Шины.Завести();
-        float высота = этажей * ЭТАЖ;
+        float высота = Пол(этажей + 1);
         var область = new Area3D
         {
             Name = "эхо_подъезда",
@@ -68,11 +68,11 @@ public partial class Мир
             ReverbBusName = Шины.ЭХО,
             ReverbBusAmount = 0.35f,
             ReverbBusUniformity = 0.3f,
-            Position = new Vector3(0, высота / 2, (ЗАД + ГЛУБИНА) / 2),
+            Position = new Vector3(0, высота / 2, (ЗАД + ПЕРЁД) / 2),
         };
         область.AddChild(new CollisionShape3D
         {
-            Shape = new BoxShape3D { Size = new Vector3(ШИРИНА * 2, высота, ГЛУБИНА - ЗАД) },
+            Shape = new BoxShape3D { Size = new Vector3(ШИРИНА * 2, высота, ПЕРЁД - ЗАД) },
         });
         AddChild(область);
     }

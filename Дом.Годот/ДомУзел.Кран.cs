@@ -187,7 +187,7 @@ public partial class ДомУзел
         {
             // в квартиру — против «к площадке» (+в_дом); в метре от полотна, глаза — на щеколду
             var к_ней = д.проём + new Vector3(0, 0.3f, 0);     // середина полотна — на 1.05 от пола
-            _герой.GlobalPosition = new Vector3(д.проём.X - д.в_дом * 1.0f, _герой.GlobalPosition.Y, д.проём.Z);
+            _герой.GlobalPosition = д.Там(-1.0f) with { Y = _герой.GlobalPosition.Y };
             Встать_перед(к_ней, 0.85f);
         }
         var (за, ход) = _мир.Щеколда_сейчас;
@@ -329,7 +329,7 @@ public partial class ДомУзел
         if (_мир.навигация is not { готова: true } сетка || _мир.Своя_дверь_где is not { } дв || !_мир.ДомаЛи(_герой.GlobalPosition))
             return от;
         float пол = _герой.GlobalPosition.Y;
-        var порог = сетка.На_сетке(new Vector3(дв.проём.X - дв.в_дом * 0.9f, пол, дв.проём.Z));
+        var порог = сетка.На_сетке(дв.Там(-0.7f) with { Y = пол });
         for (int i = 0; i < 16; i++)
         {
             var туда = от.Rotated(Vector3.Up, (i + 1) / 2 * (i % 2 == 0 ? 1 : -1) * Mathf.Pi / 8);

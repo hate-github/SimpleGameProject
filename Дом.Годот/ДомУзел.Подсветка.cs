@@ -39,7 +39,7 @@ public partial class ДомУзел
     private (Node3D? вещь, Transform3D оси, Vector3 размер)? Где_подсветить(string ключ)
     {
         if (ключ == "своя_дверь" && _мир.Своя_дверь_где is { } д)
-            return (null, new Transform3D(Basis.Identity, д.проём), new Vector3(0.7f, 2.2f, 1.15f));
+            return (null, new Transform3D(new Basis(Vector3.Up, д.поворот), д.проём), new Vector3(0.7f, 2.2f, 1.15f));
         Предмет? п;
         if (Сценарий.Товар_куда(ключ) is string товар)
             п = _мир.Места_товаров.Where(м => м.товар == товар && IsInstanceValid(м.место)).Select(м => м.место)

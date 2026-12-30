@@ -36,10 +36,9 @@ public partial class ДомУзел
     {
         if (_сквозь is null || Time.GetTicksMsec() < _сквозь_с || _налёт is not { } н || _мир.Своя_дверь_где is not { } д)
             return;
-        float знак = Mathf.Sign(д.в_дом);
         void Мерить(string что, Vector3 т)
         {
-            float за = -(т.X - д.проём.X) * знак;
+            float за = -д.Место(т).к_площадке;
             if (!_сквозь.TryGetValue(что, out float было) || за > было)
                 _сквозь[что] = за;
         }
