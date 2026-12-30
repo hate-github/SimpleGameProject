@@ -31,7 +31,7 @@ using Дом.Ядро;
 
 namespace Дом.Экран;
 
-public enum ВидАдреса { ДВЕРЬ, ДВЕРИ, ВЫХОД, КЛАДОВАЯ, ДОМА, ПЛОЩАДКА }
+public enum ВидАдреса { ДВЕРЬ, ДВЕРИ, ВЫХОД, КЛАДОВАЯ, ДОМА, ПЛОЩАДКА, БАНКОМАТ }
 
 /// <summary>Вещь в своей квартире, у которой делается мысль.</summary>
 public enum Вещь { ПЕЧЬ, МАТРАС, ПОЛКА, ОКНО, ДВЕРЬ }
@@ -55,6 +55,9 @@ public sealed record Адрес(ВидАдреса вид, IReadOnlyList<int> к
     public static Адрес Дома(Вещь в) => new(ВидАдреса.ДОМА, Array.Empty<int>(), null, в);
 
     public static readonly Адрес Площадка = new(ВидАдреса.ПЛОЩАДКА, Array.Empty<int>(), null, null);
+
+    /// <summary>У банкомата в магазине (F2 31.12, № 39: прежде — у двери во двор).</summary>
+    public static readonly Адрес Банкомат = new(ВидАдреса.БАНКОМАТ, Array.Empty<int>(), null, null);
 
     /// <summary>Ведёт ли к двери этой квартиры.</summary>
     public bool К_двери(int кв)
@@ -99,7 +102,11 @@ public static class Места
 
     /// <summary>Делаются за порогом подъезда, но без места в доме.</summary>
     public static readonly IReadOnlySet<string> ВЫХОД =
-        new HashSet<string>(StringComparer.Ordinal) { "банкомат", "уйти" };
+        new HashSet<string>(StringComparer.Ordinal) { "уйти" };
+
+    /// <summary>Делаются в магазине, у банкомата (`Мир.Банкомат.cs`): банки работают меньше, чем торговля.</summary>
+    public static readonly IReadOnlySet<string> В_МАГАЗИНЕ =
+        new HashSet<string>(StringComparer.Ordinal) { БанкоматГде.ПОСТУПОК };
 
     /// <summary>Делаются у одной из пустых квартир: какую взять, решает
     /// сам поступок.</summary>
@@ -133,6 +140,7 @@ public static class Места
         foreach (var к in ДОМА.Keys) yield return ("дома", к);
         foreach (var к in ПЛОЩАДКА) yield return ("площадка", к);
         foreach (var к in ВЫХОД) yield return ("выход", к);
+        foreach (var к in В_МАГАЗИНЕ) yield return ("в магазине", к);
         foreach (var к in ПУСТЫЕ) yield return ("пустые", к);
         foreach (var к in С_ТЕЛОМ) yield return ("с телом", к);
         foreach (var к in ПО_ЦЕЛИ) yield return ("по цели", к);
@@ -185,6 +193,8 @@ public static class Места
             return Адрес.Площадка;
         if (ВЫХОД.Contains(ключ))
             return Адрес.Выход;
+        if (В_МАГАЗИНЕ.Contains(ключ))
+            return Адрес.Банкомат;
         if (ПУСТЫЕ.Contains(ключ))
         {
             var b = h.B;
@@ -244,6 +254,7 @@ public static class Места
             ВидАдреса.ВЫХОД when Округа.У(h)?.Дверь_завалена(h) == true
                 => "у окна на площадке второго этажа — дверь во двор завалило",
             ВидАдреса.ВЫХОД => "у двери во двор — первый этаж, в задней стене",
+            ВидАдреса.БАНКОМАТ => "в магазине на Заречной, у банкомата",
             ВидАдреса.КЛАДОВАЯ => К_кладовой(h, а),
             ВидАдреса.ДОМА => а.вещь switch
             {
@@ -268,7 +279,7 @@ public static class Места
             return "у кладовой";
         bool погреб = к.вид == ВидКладовой.ПОГРЕБ;
         string где = погреб
-            ? $"в подвале, погреб кв.{к.apt}: вход со двора, приямок в конце дома"
+            ? $"в подвале, погреб кв.{к.apt}: вход из подъезда, под лестницей"
             : $"во дворе, гараж кв.{к.apt}";
         string что = погреб ? "ящики" : "коробки";
         return а.взлом

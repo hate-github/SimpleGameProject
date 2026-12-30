@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Дом.Ядро;
+using Дом.Экран;
 
 namespace Дом.Годот;
 
@@ -21,7 +22,8 @@ public partial class ДомУзел
     /// <summary>Куда можно: из дома (null) или из места похода; под сценарием — только куда ведёт сюжет.</summary>
     private IReadOnlyList<Поход> Куда_пойти(string? из)
         => _партия is null || Округа_ is not { } о ? System.Array.Empty<Поход>()
-           : о.Куда(_партия.прогон.h, _партия.сеанс.я, п => Там_часов(п, о), из).Where(п => Не_по_сюжету(п) is null).ToList();
+           : о.Куда(_партия.прогон.h, _партия.сеанс.я, п => Там_часов(п, о), из)
+              .Where(п => Не_по_сюжету(п) is null && !ПервыеВылазки.Рано(п.id, _наследие.жизней + 1, _партия.прогон.h.day)).ToList();
 
     private string На_улице_словами()
     {

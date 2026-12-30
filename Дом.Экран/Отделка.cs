@@ -54,6 +54,22 @@ public static class Отделка
         return Array.FindIndex(ВИДЫ, в => в.имя == имя);
     }
 
+    /// <summary>
+    /// Лампа зала светит одному залу: теней у неё нет, и сквозь стену она выжигала кухню (F2 30.12). Стена, пол и потолок,
+    /// что тянутся через несколько комнат, режутся по границам зала. Куски отрезка [<paramref name="от"/>, <paramref name="до"/>]
+    /// по порядку: в зале ли каждый. Короче <paramref name="мелочь"/> куска не бывает.
+    /// </summary>
+    public static IReadOnlyList<(float от, float до, bool в_зале)> По_залу(float от, float до, float зал_от, float зал_до, float мелочь = 0.15f)
+    {
+        var края = new List<float> { от };
+        foreach (float г in new[] { зал_от, зал_до })
+            if (г - края[^1] > мелочь && до - г > мелочь)
+                края.Add(г);
+        края.Add(до);
+        return Enumerable.Range(0, края.Count - 1)
+            .Select(i => (края[i], края[i + 1], (края[i] + края[i + 1]) / 2 is var ц && ц > зал_от && ц < зал_до)).ToList();
+    }
+
     /// <summary>Чья точка: ближайшая комната, не дальше <see cref="НИЧЬЯ"/>; ничья — null.</summary>
     public static КомнатаОтделки? Чья(IReadOnlyList<КомнатаОтделки> комнаты, float x, float z)
     {

@@ -36,7 +36,10 @@ public sealed class Просадки
     private readonly List<(double когда, string слова)> _были = new();
 
     /// <summary>Стоял ли кадр — рывок, видный глазом.</summary>
-    public static bool Стоял(double мс) => мс >= СТОЯЛ;
+    public static bool Стоял(double мс) => мс >= порог;
+
+    /// <summary>С какого кадра писать «[рывок]»: проба песочницы ставит ниже, чтобы увидеть и мелкие.</summary>
+    public static double порог { get; set; } = СТОЯЛ;
 
     /// <summary>Сглаженный кадр, мс.</summary>
     public double Сейчас => _ср;

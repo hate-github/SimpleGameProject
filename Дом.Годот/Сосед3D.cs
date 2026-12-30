@@ -1549,7 +1549,9 @@ public partial class Сосед3D : StaticBody3D
     {
         if (!IsInsideTree())
             return null;
-        _луч ??= new PhysicsRayQueryParameters3D { CollisionMask = 1 };
+        // изнанка не пол: в квартирах первого этажа пола у дома нет, и луч доставал до потолка подвала — ступни уходили
+        // под порог на толщину плиты (F2 31.12, № 31, 32)
+        _луч ??= new PhysicsRayQueryParameters3D { CollisionMask = 1, HitBackFaces = false };
         _луч.From = new Vector3(где.X, около + 0.7f, где.Z);
         _луч.To = new Vector3(где.X, около - 1.0f, где.Z);
         _луч.Exclude = Не_пол;

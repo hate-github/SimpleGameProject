@@ -34,6 +34,18 @@ public partial class Загрузка : CanvasLayer
     public System.Func<bool>? Рано;
     private double _построен_с = -1;
 
+    /// <summary>Чьими глазами откроется мир: этим местом видеокарту и греют, пока лист закрыт (`Прогрев.cs`).</summary>
+    public System.Func<Camera3D?>? Глаза;
+
+    /// <summary>Что ещё прочесть с диска, пока лист закрыт: музыка к месту.</summary>
+    public System.Action? Впрок;
+    private Прогрев? _прогрев;
+    private double _прогрет_с = -1;
+    private int _ровных;
+    /// <summary>Лист уходит, когда столько кадров подряд ровные, — но не дольше стольких секунд.</summary>
+    private const int РОВНЫХ = 4;
+    private const double РОВНЫЙ_С = 0.05, ЖДУ_РОВНЫХ = 2.0;
+
     /// <summary>Проба: кадр внутри постройки снаружи не снять — отдаётся сюда.</summary>
     public System.Action<int>? Нарисовано;
 
@@ -47,6 +59,7 @@ public partial class Загрузка : CanvasLayer
     public override void _Ready()
     {
         Layer = СЛОЙ;
+        ProcessMode = ProcessModeEnum.Always;
         _краска = new ShaderMaterial { Shader = new Shader { Code = КОД } };
         _лист = RenderingServer.CanvasItemCreate();
         RenderingServer.CanvasItemSetParent(_лист, GetCanvas());
@@ -161,7 +174,7 @@ public partial class Загрузка : CanvasLayer
             GD.Print($"[загрузка] {прошло:0} мс до «{что}», из них мусор {Миги.Пауз_мс - _мусор_до:0}");
         _мусор_до = Миги.Пауз_мс;
         Дольше_всего_мс = System.Math.Max(Дольше_всего_мс, прошло);
-        if (ВремяНазад.Пора(прошло))
+        if (ВремяНазад.Пора(_часы.Elapsed.TotalSeconds, _было_с))
             Нарисовать();
     }
 
@@ -178,6 +191,7 @@ public partial class Загрузка : CanvasLayer
             GD.Print($"[загрузка] всего {_часы.ElapsedMilliseconds} мс, кадров {Кадров}, на часы ушло {Рисовал_мс:0} мс, на мусор {Миги.Пауз_мс - _мусор_был:0}");
         _кончено_с = null;
         _построен_с = -1;
+        (_прогрев, _прогрет_с, _ровных) = (null, -1, 0);
         Куски.Забыть();
         SetProcess(true);
     }
@@ -249,6 +263,12 @@ public partial class Загрузка : CanvasLayer
             (_было_с, _рисовано_мс) = (с, _часы.Elapsed.TotalMilliseconds);
             return;
         }
+        if (_кончено_с is null && !Согрет(с, delta))
+        {
+            Поставить(с, с, 0);
+            (_было_с, _рисовано_мс) = (с, _часы.Elapsed.TotalMilliseconds);
+            return;
+        }
         _идёт = null;                           // пульс — до конца первого утра: этот кадр самый долгий
         _кончено_с ??= с;                       // и в счёт не идёт
         double после = с - _кончено_с.Value;
@@ -260,6 +280,31 @@ public partial class Загрузка : CanvasLayer
         RenderingServer.CanvasItemSetVisible(_лист, false);
         _часы.Stop();
         SetProcess(false);
+    }
+
+    /// <summary>Огляделся ли прогрев и пошли ли кадры ровно: первые кадры мира — самые долгие, и глазам они ни к чему.</summary>
+    private bool Согрет(double с, double delta)
+    {
+        if (_прогрет_с < 0)
+        {
+            if (_прогрев is null && Глаза?.Invoke() is { } глаза && IsInstanceValid(глаза) && глаза.IsInsideTree() && !GetTree().Paused)
+            {
+                Впрок?.Invoke();
+                _прогрев = new Прогрев(глаза);
+                GetTree().Paused = true;
+            }
+            if (_прогрев?.Кадр() == true)
+                return false;
+            if (_прогрев is not null)
+                GetTree().Paused = false;
+            _прогрев = null;
+            _прогрет_с = с;
+            if (Пути.Песочница)
+                GD.Print($"[загрузка] прогрев {(с - _построен_с) * 1000:0} мс");
+            return false;
+        }
+        _ровных = delta < РОВНЫЙ_С ? _ровных + 1 : 0;
+        return _ровных >= РОВНЫХ || с - _прогрет_с > ЖДУ_РОВНЫХ;
     }
 
     private void Нарисовать()
@@ -286,8 +331,8 @@ public partial class Загрузка : CanvasLayer
         _доля += (доля - _доля) * (1 - System.Math.Exp(-7 * System.Math.Max(0, с - _было_с)));
         if (_кончено_с is not null)
             _было_с = с;
-        var (ч, м) = ВремяНазад.Стрелки(ВремяНазад.Минуты(стрелки_с, _назад), _назад, дошли);
-        _краска.SetShaderParameter("t", (float)с);
+        var (ч, м) = ВремяНазад.Стрелки(ВремяНазад.Минуты(ВремяНазад.Тик(стрелки_с), _назад), _назад, дошли);
+        _краска.SetShaderParameter("t", (float)ВремяНазад.Тик(с));
         _краска.SetShaderParameter("hours", (float)ч);
         _краска.SetShaderParameter("mins", (float)м);
         _краска.SetShaderParameter("drift", (float)ВремяНазад.Сугроб(_доля, _назад));

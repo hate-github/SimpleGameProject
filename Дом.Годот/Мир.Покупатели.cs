@@ -348,8 +348,19 @@ public partial class Мир
     {
         if (Дорога_в_зале(п.ф.GlobalPosition, куда) is not { Length: >= 2 } путь)
             return false;
-        Пойти(п, путь, дошёл);
+        Пойти(п, п.этап == Этап.Спорит ? путь : Мимо_спорящих(путь), дошёл);
         return true;
+    }
+
+    /// <summary>Дорога — проходом мимо двоих у консервов, а не сквозь них (`ЗалМагазина.Мимо_стоящих`).</summary>
+    private Vector3[] Мимо_спорящих(Vector3[] путь)
+    {
+        if (_спор_товар is not { } товар || _спорит_ж is not { } ж || _спорит_старик is not { } с || !IsInstanceValid(ж.ф) || !IsInstanceValid(с.ф)
+            || У_выкладки(товар) is not { } в)
+            return путь;
+        var стоят = new[] { ж.ф.GlobalPosition, с.ф.GlobalPosition }.Select(т => (т.X, т.Z)).ToList();
+        var мимо = ЗалМагазина.Мимо_стоящих(путь.Select(т => (т.X, т.Z)).ToList(), стоят, (в.назад.X, в.назад.Z));
+        return мимо.Count == путь.Length ? путь : мимо.Select(т => new Vector3(т.x, путь[0].Y, т.z)).ToArray();
     }
 
     private static void Пойти(Покупатель п, Vector3[] путь, System.Action дошёл)

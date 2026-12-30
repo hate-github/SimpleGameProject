@@ -271,11 +271,62 @@ public partial class Мир
     /// <summary>Вся своя квартира для ламп: стены и мелочь, что со двора не рисуется (`Мир.Начинка.cs`).</summary>
     public const uint СЛОИ_КВАРТИРЫ = СЛОЙ_ВИДА_КВАРТИРЫ | СЛОЙ_НАЧИНКИ_СВОЕЙ;
 
-    /// <summary>Всё, что поставила `Квартира`, — на её слой вида.</summary>
-    private void Слой_квартиры(int с_какого)
+    /// <summary>Что стоит в зале: лампе зала видно только это (и людей).</summary>
+    public const uint СЛОЙ_ЗАЛА = 1u << 11;
+
+    /// <summary>Всё, что поставила `Квартира`, — на её слой вида, а что в зале — ещё и на слой зала.</summary>
+    private void Слой_квартиры(int с_какого, Заготовка? з = null, float с = 1, float y = 0)
     {
-        for (int i = с_какого; i < GetChildCount(); i++)
-            На_слой_квартиры(GetChild(i));
+        Aabb? зал = null;
+        foreach (var (имя, где) in з?.гнёзда ?? new())
+            if (имя.StartsWith("комната_зал", StringComparison.Ordinal))
+            {
+                Vector3 a = Точка(с, где.Origin.X - где.Basis.X.Length() / 2, y, где.Origin.Z - где.Basis.Z.Length() / 2),
+                        b = Точка(с, где.Origin.X + где.Basis.X.Length() / 2, y + ПОТОЛОК, где.Origin.Z + где.Basis.Z.Length() / 2);
+                зал = new Aabb(a.Min(b), (b - a).Abs());
+            }
+        int до = GetChildCount();
+        for (int i = с_какого; i < до; i++)
+        {
+            var у = GetChild(i);
+            На_слой_квартиры(у);
+            if (зал is { } к)
+                В_зале(у, к);
+        }
+    }
+
+    /// <summary>Узел и его вещи в зале — на слой зала; коробка через несколько комнат режется по его стенам.</summary>
+    private static void В_зале(Node узел, Aabb зал)
+    {
+        foreach (var м in узел.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>().Append(узел as VisualInstance3D))
+        {
+            if (м is null or Light3D || !м.IsInsideTree())
+                continue;
+            var рамка = м.GlobalTransform * м.GetAabb();
+            if (!рамка.Grow(0.03f).Intersects(зал))
+                continue;
+            м.Layers |= СЛОЙ_ЗАЛА;
+            if (м is not MeshInstance3D { Mesh: BoxMesh коробка } сетка || м.GlobalTransform.Basis != Basis.Identity)
+                continue;
+            var куски = Дом.Экран.Отделка.По_залу(рамка.Position.X, рамка.End.X, зал.Position.X - 0.06f, зал.End.X + 0.06f);
+            if (куски.Count < 2)
+                continue;
+            var р = коробка.Size;
+            var ц = сетка.Position;
+            for (int i = 0; i < куски.Count; i++)
+            {
+                var (от, до, в_зале) = куски[i];
+                var кусок = сетка;
+                if (i > 0)
+                {
+                    кусок = (MeshInstance3D)сетка.Duplicate((int)DuplicateFlags.Groups);
+                    сетка.GetParent().AddChild(кусок);
+                }
+                кусок.Mesh = Склейка.Общая(р with { X = до - от });
+                кусок.Position = ц + new Vector3((от + до) / 2 - рамка.GetCenter().X, 0, 0);
+                кусок.Layers = в_зале ? кусок.Layers | СЛОЙ_ЗАЛА : кусок.Layers & ~СЛОЙ_ЗАЛА;
+            }
+        }
     }
 
     private static void На_слой_квартиры(Node узел)

@@ -67,13 +67,14 @@ public partial class Мир
         нога &= 1;
         _след_мат ??= По_ногам(Мат_следа, 0.62f, 0.38f, 0.17f);
         var вбок = new Vector3(Mathf.Cos(рыск), 0, -Mathf.Sin(рыск)) * (нога == 0 ? -0.1f : 0.1f);
+        var (точка, склон) = Снег_под(где + вбок);
         var след = new MeshInstance3D
         {
             Mesh = СЛЕД_МЕШ,
             MaterialOverride = _след_мат[нога],
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Position = где + вбок + new Vector3(0, 0.015f, 0),
-            RotationDegrees = new Vector3(-90, Mathf.RadToDeg(рыск), 0),
+            Transform = new Transform3D(new Basis(new Quaternion(Vector3.Up, склон)) * new Basis(Vector3.Up, рыск)
+                                        * new Basis(Vector3.Right, -Mathf.Pi / 2), точка + склон * 0.015f),
             Name = "след",
         };
         AddChild(след);
@@ -84,6 +85,16 @@ public partial class Мир
             if (IsInstanceValid(старый))
                 старый.QueueFree();
         }
+    }
+
+    /// <summary>Снег под самой ступнёй и куда он клонится: тело на склоне сугроба опирается краем, и его низ висит
+    /// над снегом — след по нему левитировал (F2 31.12, № 20).</summary>
+    private (Vector3 точка, Vector3 склон) Снег_под(Vector3 где)
+    {
+        var луч = PhysicsRayQueryParameters3D.Create(где + Vector3.Up * 0.5f, где + Vector3.Down * 0.6f, 1u);
+        if (GetWorld3D().DirectSpaceState.IntersectRay(луч) is { Count: > 0 } удар && удар["normal"].AsVector3() is { Y: > 0.4f } склон)
+            return (удар["position"].AsVector3(), склон);
+        return (где, Vector3.Up);
     }
 
     private static StandardMaterial3D Мат_следа(float сила) => new()

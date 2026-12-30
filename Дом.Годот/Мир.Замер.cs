@@ -116,7 +116,7 @@ public partial class Мир
     {
         if (Люди.Собрать(Люди.Цвета_соседа(id, Пальто(id), new Color("#c9a58c"))) is not { } м)
             return;
-        var устье = УПриямка;
+        var устье = new Vector3(6.45f, 0.1f, -9.5f);
         var к_двери = new Vector3(Проём_подъезда is Vector3 п ? Mathf.Sign(п.X - устье.X) : 1f, 0, 0);
         var где = устье + к_двери * 3.4f + new Vector3(0, 0, -2.2f);
         где.Y = 0.02f;
@@ -228,7 +228,7 @@ public partial class Мир
             var в = т * v;
             углы.Add(new(в.X, в.Y, в.Z));
         }
-        var устье = УПриямка;
+        var устье = new Vector3(6.45f, 0.1f, -9.5f);
         return Дом.Экран.Комнаты.Стёкла(углы, System.Numerics.Vector3.Zero)
             .Where(с => с.наружу.Z < -0.5f).OrderBy(с => Mathf.Abs(с.середина.X - устье.X)).Cast<Стекло?>().FirstOrDefault();
     }

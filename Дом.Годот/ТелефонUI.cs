@@ -3,7 +3,7 @@
 // (до метели; `ДомУзел.Сервисы`).
 //
 // Мысли — это вопрос дня: что приходит в голову сделать, по весу, как дом
-// его и собрал (порядок не трогается, вес показан). Мысли одного дела
+// его и собрал (порядок не трогается; веса игроку не показывают — F2 31.12, № 35). Мысли одного дела
 // с разными целями — одной строкой (автор: «читать долго; нажимаешь
 // говорить — там тебе дают варианты, с кем говорить»): «поговорить — с кем
 // ▸ 6», нажал — раскрылись цели в том же порядке, по весу. Нажать мысль —
@@ -753,11 +753,9 @@ public partial class ТелефонUI : PanelContainer
                 continue;
             }
             bool раскрыто = _раскрыто.Contains(ключ);
-            string вес = Разобрать(в.варианты[номера[0]].строка).вес;
             var дело = new Button
             {
-                Text = $"{(раскрыто ? "▾" : "▸")} {Группа(ключ)} · {номера.Count}"
-                       + (вес.Length > 0 ? $"   · до {вес}" : ""),
+                Text = $"{(раскрыто ? "▾" : "▸")} {Группа(ключ)} · {номера.Count}",
                 Alignment = HorizontalAlignment.Left,
                 FocusMode = Control.FocusModeEnum.None,
             };
@@ -775,13 +773,12 @@ public partial class ТелефонUI : PanelContainer
         }
     }
 
-    /// <summary>Кнопка мысли: подпись, вес, отступ под делом.</summary>
+    /// <summary>Кнопка мысли: подпись, отступ под делом.</summary>
     private void Мысль(int номер, string подпись, int отступ)
     {
-        string вес = _вопрос is null ? "" : Разобрать(_вопрос.варианты[номер].строка).вес;
         var кнопка = new Button
         {
-            Text = new string(' ', 6 * отступ) + (вес.Length > 0 ? $"{подпись}   · {вес}" : подпись),
+            Text = new string(' ', 6 * отступ) + подпись,
             Alignment = HorizontalAlignment.Left,
             FocusMode = Control.FocusModeEnum.None,
         };
@@ -1259,9 +1256,7 @@ public partial class ТелефонUI : PanelContainer
             return;
         string что = Подпись(_вопрос.варианты[i]);
         string где = i < _подсказки.Count ? _подсказки[i] : "";
-        string почему = Почему(_вопрос.варианты[i].строка);
-        _как.Text = $"{что}: {где} — {Управление.В_скобках(Клавиши.ДЕЙСТВИЕ)}"
-                    + (почему.Length > 0 ? $"\nвес {почему}" : "");
+        _как.Text = $"{что}: {где} — {Управление.В_скобках(Клавиши.ДЕЙСТВИЕ)}";
         Выбрано?.Invoke(i, $"{что} — {где}");
     }
 
@@ -1272,13 +1267,6 @@ public partial class ТелефонUI : PanelContainer
         var части = строка.Split("  ", System.StringSplitOptions.RemoveEmptyEntries
                                        | System.StringSplitOptions.TrimEntries);
         return (части.Length > 0 ? части[0] : строка, части.Length > 1 ? части[1] : "");
-    }
-
-    /// <summary>Из чего сложился вес — то, что стоит после «=».</summary>
-    private static string Почему(string строка)
-    {
-        int i = строка.IndexOf("= ", System.StringComparison.Ordinal);
-        return i < 0 ? "" : строка[(i + 2)..].Trim();
     }
 
 

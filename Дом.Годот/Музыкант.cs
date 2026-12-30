@@ -76,6 +76,15 @@ public partial class Музыкант : Node
         return поток;
     }
 
+    /// <summary>Прочесть впрок всё, что может вступить на этом месте: пьеса с диска — до полусекунды, и вступала она
+    /// посреди шага (F2 31.12, № 3). Зовёт загрузка, пока лист закрыт.</summary>
+    public void Впрок()
+    {
+        if (Музыка.ВАРИАНТЫ.TryGetValue(Какая(Место()), out var пьесы))
+            foreach (string имя in пьесы)
+                Пьеса(имя);
+    }
+
     // сколько раз начиналась каждая пьеса — варианты по очереди (`Музыка.Вариант`)
     private readonly Dictionary<string, int> _начиналась = new(System.StringComparer.Ordinal);
 

@@ -1,4 +1,4 @@
-[gd_scene load_steps=163 format=3 uid="uid://bdom15celik"]
+[gd_scene load_steps=159 format=3 uid="uid://bdom15celik"]
 
 [ext_resource type="PackedScene" uid="uid://bitd1knn4yegn" path="res://модели/гараж/garage.fbx" id="1"]
 
@@ -36,120 +36,108 @@ size = Vector3(0.12, 2.6, 2.36)
 size = Vector3(0.12, 0.6, 0.94)
 
 [sub_resource type="BoxMesh" id="D11"]
-size = Vector3(1.1, 0.2, 2.97)
-
-[sub_resource type="BoxMesh" id="D12"]
-size = Vector3(0.3, 1.95, 2.97)
-
-[sub_resource type="BoxMesh" id="D13"]
-size = Vector3(1.7, 1.95, 0.3)
-
-[sub_resource type="BoxMesh" id="D14"]
-size = Vector3(1.1, 0.2544, 0.33)
-
-[sub_resource type="BoxMesh" id="D15"]
 size = Vector3(1, 2.8, 0.28)
 
-[sub_resource type="BoxMesh" id="D16"]
+[sub_resource type="BoxMesh" id="D12"]
 size = Vector3(0.05, 2.25, 0.28)
 
-[sub_resource type="BoxMesh" id="D17"]
+[sub_resource type="BoxMesh" id="D13"]
 size = Vector3(1.2, 1.15, 0.28)
 
-[sub_resource type="BoxMesh" id="D18"]
+[sub_resource type="BoxMesh" id="D14"]
 size = Vector3(0.43, 2.8, 0.12)
 
-[sub_resource type="BoxMesh" id="D19"]
+[sub_resource type="BoxMesh" id="D15"]
 size = Vector3(0.44, 2.8, 0.12)
 
-[sub_resource type="BoxMesh" id="D20"]
+[sub_resource type="BoxMesh" id="D16"]
 size = Vector3(1, 0.7, 0.12)
 
-[sub_resource type="BoxMesh" id="D21"]
+[sub_resource type="BoxMesh" id="D17"]
 size = Vector3(0.2, 2.8, 3.86)
 
-[sub_resource type="BoxMesh" id="D22"]
+[sub_resource type="BoxMesh" id="D18"]
 size = Vector3(0.2, 2.8, 0.74)
 
-[sub_resource type="BoxMesh" id="D23"]
+[sub_resource type="BoxMesh" id="D19"]
 size = Vector3(0.2, 0.7, 1)
 
-[sub_resource type="BoxMesh" id="D24"]
+[sub_resource type="BoxMesh" id="D20"]
 size = Vector3(2.9, 0.2, 2.24)
 
-[sub_resource type="BoxMesh" id="D25"]
+[sub_resource type="BoxMesh" id="D21"]
 size = Vector3(2.9, 0.2, 1.2)
 
-[sub_resource type="BoxMesh" id="D26"]
+[sub_resource type="BoxMesh" id="D22"]
 size = Vector3(1.3, 1.6, 0.28)
 
-[sub_resource type="BoxMesh" id="D27"]
+[sub_resource type="BoxMesh" id="D23"]
 size = Vector3(1.3, 2.15, 0.28)
 
-[sub_resource type="BoxMesh" id="D28"]
+[sub_resource type="BoxMesh" id="D24"]
 size = Vector3(1.77, 0.2, 3.36)
 
-[sub_resource type="BoxMesh" id="D29"]
+[sub_resource type="BoxMesh" id="D25"]
 size = Vector3(1.53, 0.2, 1.2)
 
-[sub_resource type="BoxMesh" id="D30"]
+[sub_resource type="BoxMesh" id="D26"]
 size = Vector3(0.2, 2.6, 3.48)
 
-[sub_resource type="BoxMesh" id="D31"]
+[sub_resource type="BoxMesh" id="D27"]
 size = Vector3(0.2, 2.8, 1.2)
 
-[sub_resource type="BoxMesh" id="D32"]
+[sub_resource type="BoxMesh" id="D28"]
 size = Vector3(0.2, 0.2, 3.36)
 
-[sub_resource type="BoxMesh" id="D33"]
+[sub_resource type="BoxMesh" id="D29"]
 size = Vector3(0.2, 1.25, 2.16)
 
-[sub_resource type="BoxMesh" id="D34"]
+[sub_resource type="BoxMesh" id="D30"]
 size = Vector3(1.33, 1.55, 0.12)
 
-[sub_resource type="BoxMesh" id="D35"]
+[sub_resource type="BoxMesh" id="D31"]
 size = Vector3(1.57, 2.6, 0.12)
 
-[sub_resource type="BoxMesh" id="D36"]
+[sub_resource type="BoxMesh" id="D32"]
 size = Vector3(0.18, 2.915, 0.27)
 
-[sub_resource type="BoxMesh" id="D37"]
+[sub_resource type="BoxMesh" id="D33"]
 size = Vector3(0.18, 3.09, 0.27)
 
-[sub_resource type="BoxMesh" id="D38"]
+[sub_resource type="BoxMesh" id="D34"]
 size = Vector3(0.18, 3.265, 0.27)
 
-[sub_resource type="BoxMesh" id="D39"]
+[sub_resource type="BoxMesh" id="D35"]
 size = Vector3(0.18, 3.44, 0.27)
 
-[sub_resource type="BoxMesh" id="D40"]
+[sub_resource type="BoxMesh" id="D36"]
 size = Vector3(0.18, 3.615, 0.27)
 
-[sub_resource type="BoxMesh" id="D41"]
+[sub_resource type="BoxMesh" id="D37"]
 size = Vector3(0.18, 3.79, 0.27)
 
-[sub_resource type="BoxMesh" id="D42"]
+[sub_resource type="BoxMesh" id="D38"]
 size = Vector3(0.18, 3.965, 0.27)
 
-[sub_resource type="BoxMesh" id="D43"]
+[sub_resource type="BoxMesh" id="D39"]
 size = Vector3(0.18, 4.14, 0.27)
 
-[sub_resource type="BoxMesh" id="D44"]
+[sub_resource type="BoxMesh" id="D40"]
 size = Vector3(0.24, 2.25, 0.08)
 
-[sub_resource type="BoxMesh" id="D45"]
+[sub_resource type="BoxMesh" id="D41"]
 size = Vector3(0.85, 0.25, 0.08)
 
-[sub_resource type="BoxMesh" id="D46"]
+[sub_resource type="BoxMesh" id="D42"]
 size = Vector3(0.18, 2.6, 0.54)
 
-[sub_resource type="BoxMesh" id="D47"]
+[sub_resource type="BoxMesh" id="D43"]
 size = Vector3(0.2, 1.55, 2.16)
 
-[sub_resource type="BoxMesh" id="D48"]
+[sub_resource type="BoxMesh" id="D44"]
 size = Vector3(0.2, 2.6, 0.54)
 
-[sub_resource type="BoxMesh" id="D49"]
+[sub_resource type="BoxMesh" id="D45"]
 size = Vector3(95.92, 0.24, 12.58)
 
 [sub_resource type="BoxMesh" id="V0"]
@@ -537,64 +525,6 @@ mesh = SubResource("D9")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0.55, 2.83)
 mesh = SubResource("D10")
 
-[node name="пол_приямок12" type="MeshInstance3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, -1.85, -7.425)
-mesh = SubResource("D11")
-
-[node name="стена_приямок13" type="MeshInstance3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.75, -0.975, -7.425)
-mesh = SubResource("D12")
-
-[node name="стена_приямок14" type="MeshInstance3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.15, -0.975, -7.425)
-mesh = SubResource("D12")
-
-[node name="стена_приямок15" type="MeshInstance3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, -0.975, -9.06)
-mesh = SubResource("D13")
-
-[node name="вид_ступень16" type="MeshInstance3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, -0.1272, -8.745)
-mesh = SubResource("D14")
-
-[node name="вид_ступень17" type="MeshInstance3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, -0.3217, -8.415)
-mesh = SubResource("D14")
-
-[node name="вид_ступень18" type="MeshInstance3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, -0.5161, -8.085)
-mesh = SubResource("D14")
-
-[node name="вид_ступень19" type="MeshInstance3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, -0.7106, -7.755)
-mesh = SubResource("D14")
-
-[node name="вид_ступень20" type="MeshInstance3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, -0.905, -7.425)
-mesh = SubResource("D14")
-
-[node name="вид_ступень21" type="MeshInstance3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, -1.0994, -7.095)
-mesh = SubResource("D14")
-
-[node name="вид_ступень22" type="MeshInstance3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, -1.2939, -6.765)
-mesh = SubResource("D14")
-
-[node name="вид_ступень23" type="MeshInstance3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, -1.4883, -6.435)
-mesh = SubResource("D14")
-
-[node name="вид_ступень24" type="MeshInstance3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, -1.6828, -6.105)
-mesh = SubResource("D14")
-
-[node name="приямок" type="Marker3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, 0, -8.91)
-
-[node name="приямок_низ" type="Marker3D" parent="подвал"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, -1.75, -5.94)
-
 [node name="лампа_подвал0" type="Marker3D" parent="подвал"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.75, 0.62, -1.74)
 
@@ -635,415 +565,415 @@ transform = Transform3D(-1.33, 0, 0, 0, 1.75, 0, 0, 0, -2.7, 0.785, -1.75, -1.76
 
 [node name="фасад0" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.15, 2.45, -5.8)
-mesh = SubResource("D15")
+mesh = SubResource("D11")
 
 [node name="фасад1" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.15, 2.45, -5.8)
-mesh = SubResource("D15")
+mesh = SubResource("D11")
 
 [node name="фасад2" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.625, 2.175, -5.8)
-mesh = SubResource("D16")
+mesh = SubResource("D12")
 
 [node name="фасад3" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.625, 2.175, -5.8)
-mesh = SubResource("D16")
+mesh = SubResource("D12")
 
 [node name="фасад4" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.725, -5.8)
-mesh = SubResource("D17")
+mesh = SubResource("D13")
 
 [node name="стена_средняя5" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.435, 2.45, 0)
-mesh = SubResource("D18")
+mesh = SubResource("D14")
 
 [node name="стена_средняя6" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, 0)
-mesh = SubResource("D19")
+mesh = SubResource("D15")
 
 [node name="стена_средняя7" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.435, 2.45, 0)
-mesh = SubResource("D18")
+mesh = SubResource("D14")
 
 [node name="стена_средняя8" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.72, 3.5, 0)
-mesh = SubResource("D20")
+mesh = SubResource("D16")
 
 [node name="стена_средняя9" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.72, 3.5, 0)
-mesh = SubResource("D20")
+mesh = SubResource("D16")
 
 [node name="стена_лестницы10" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 2.45, -3.73)
-mesh = SubResource("D21")
+mesh = SubResource("D17")
 
 [node name="стена_лестницы11" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 2.45, -0.43)
-mesh = SubResource("D22")
+mesh = SubResource("D18")
 
 [node name="стена_лестницы12" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 3.5, -1.3)
-mesh = SubResource("D23")
+mesh = SubResource("D19")
 
 [node name="стена_лестницы13" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 2.45, -3.73)
-mesh = SubResource("D21")
+mesh = SubResource("D17")
 
 [node name="стена_лестницы14" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 2.45, -0.43)
-mesh = SubResource("D22")
+mesh = SubResource("D18")
 
 [node name="стена_лестницы15" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 3.5, -1.3)
-mesh = SubResource("D23")
+mesh = SubResource("D19")
 
 [node name="пол_площадка16" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, -1.18)
-mesh = SubResource("D24")
+mesh = SubResource("D20")
 
 [node name="пол_площадка_пром17" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, -5.06)
-mesh = SubResource("D25")
+mesh = SubResource("D21")
 
 [node name="фасад18" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.15, 5.25, -5.8)
-mesh = SubResource("D15")
+mesh = SubResource("D11")
 
 [node name="фасад19" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.15, 5.25, -5.8)
-mesh = SubResource("D15")
+mesh = SubResource("D11")
 
 [node name="фасад20" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.3, -5.8)
-mesh = SubResource("D26")
+mesh = SubResource("D22")
 
 [node name="стена_средняя21" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.435, 5.25, 0)
-mesh = SubResource("D18")
+mesh = SubResource("D14")
 
 [node name="стена_средняя22" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.25, 0)
-mesh = SubResource("D19")
+mesh = SubResource("D15")
 
 [node name="стена_средняя23" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.435, 5.25, 0)
-mesh = SubResource("D18")
+mesh = SubResource("D14")
 
 [node name="стена_средняя24" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.72, 6.3, 0)
-mesh = SubResource("D20")
+mesh = SubResource("D16")
 
 [node name="стена_средняя25" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.72, 6.3, 0)
-mesh = SubResource("D20")
+mesh = SubResource("D16")
 
 [node name="стена_лестницы26" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 5.25, -3.73)
-mesh = SubResource("D21")
+mesh = SubResource("D17")
 
 [node name="стена_лестницы27" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 5.25, -0.43)
-mesh = SubResource("D22")
+mesh = SubResource("D18")
 
 [node name="стена_лестницы28" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 6.3, -1.3)
-mesh = SubResource("D23")
+mesh = SubResource("D19")
 
 [node name="стена_лестницы29" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 5.25, -3.73)
-mesh = SubResource("D21")
+mesh = SubResource("D17")
 
 [node name="стена_лестницы30" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 5.25, -0.43)
-mesh = SubResource("D22")
+mesh = SubResource("D18")
 
 [node name="стена_лестницы31" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 6.3, -1.3)
-mesh = SubResource("D23")
+mesh = SubResource("D19")
 
 [node name="пол_площадка32" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.75, -1.18)
-mesh = SubResource("D24")
+mesh = SubResource("D20")
 
 [node name="пол_площадка_пром33" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.15, -5.06)
-mesh = SubResource("D25")
+mesh = SubResource("D21")
 
 [node name="фасад34" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.15, 8.05, -5.8)
-mesh = SubResource("D15")
+mesh = SubResource("D11")
 
 [node name="фасад35" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.15, 8.05, -5.8)
-mesh = SubResource("D15")
+mesh = SubResource("D11")
 
 [node name="фасад36" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.1, -5.8)
-mesh = SubResource("D26")
+mesh = SubResource("D22")
 
 [node name="стена_средняя37" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.435, 8.05, 0)
-mesh = SubResource("D18")
+mesh = SubResource("D14")
 
 [node name="стена_средняя38" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.05, 0)
-mesh = SubResource("D19")
+mesh = SubResource("D15")
 
 [node name="стена_средняя39" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.435, 8.05, 0)
-mesh = SubResource("D18")
+mesh = SubResource("D14")
 
 [node name="стена_средняя40" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.72, 9.1, 0)
-mesh = SubResource("D20")
+mesh = SubResource("D16")
 
 [node name="стена_средняя41" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.72, 9.1, 0)
-mesh = SubResource("D20")
+mesh = SubResource("D16")
 
 [node name="стена_лестницы42" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 8.05, -3.73)
-mesh = SubResource("D21")
+mesh = SubResource("D17")
 
 [node name="стена_лестницы43" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 8.05, -0.43)
-mesh = SubResource("D22")
+mesh = SubResource("D18")
 
 [node name="стена_лестницы44" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 9.1, -1.3)
-mesh = SubResource("D23")
+mesh = SubResource("D19")
 
 [node name="стена_лестницы45" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 8.05, -3.73)
-mesh = SubResource("D21")
+mesh = SubResource("D17")
 
 [node name="стена_лестницы46" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 8.05, -0.43)
-mesh = SubResource("D22")
+mesh = SubResource("D18")
 
 [node name="стена_лестницы47" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 9.1, -1.3)
-mesh = SubResource("D23")
+mesh = SubResource("D19")
 
 [node name="пол_площадка48" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.55, -1.18)
-mesh = SubResource("D24")
+mesh = SubResource("D20")
 
 [node name="пол_площадка_пром49" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.95, -5.06)
-mesh = SubResource("D25")
+mesh = SubResource("D21")
 
 [node name="фасад50" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.15, 10.85, -5.8)
-mesh = SubResource("D15")
+mesh = SubResource("D11")
 
 [node name="фасад51" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.15, 10.85, -5.8)
-mesh = SubResource("D15")
+mesh = SubResource("D11")
 
 [node name="фасад52" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10.9, -5.8)
-mesh = SubResource("D26")
+mesh = SubResource("D22")
 
 [node name="стена_средняя53" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.435, 10.85, 0)
-mesh = SubResource("D18")
+mesh = SubResource("D14")
 
 [node name="стена_средняя54" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10.85, 0)
-mesh = SubResource("D19")
+mesh = SubResource("D15")
 
 [node name="стена_средняя55" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.435, 10.85, 0)
-mesh = SubResource("D18")
+mesh = SubResource("D14")
 
 [node name="стена_средняя56" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.72, 11.9, 0)
-mesh = SubResource("D20")
+mesh = SubResource("D16")
 
 [node name="стена_средняя57" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.72, 11.9, 0)
-mesh = SubResource("D20")
+mesh = SubResource("D16")
 
 [node name="стена_лестницы58" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 10.85, -3.73)
-mesh = SubResource("D21")
+mesh = SubResource("D17")
 
 [node name="стена_лестницы59" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 10.85, -0.43)
-mesh = SubResource("D22")
+mesh = SubResource("D18")
 
 [node name="стена_лестницы60" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 11.9, -1.3)
-mesh = SubResource("D23")
+mesh = SubResource("D19")
 
 [node name="стена_лестницы61" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 10.85, -3.73)
-mesh = SubResource("D21")
+mesh = SubResource("D17")
 
 [node name="стена_лестницы62" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 10.85, -0.43)
-mesh = SubResource("D22")
+mesh = SubResource("D18")
 
 [node name="стена_лестницы63" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 11.9, -1.3)
-mesh = SubResource("D23")
+mesh = SubResource("D19")
 
 [node name="пол_площадка64" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.35, -1.18)
-mesh = SubResource("D24")
+mesh = SubResource("D20")
 
 [node name="пол_площадка_пром65" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10.75, -5.06)
-mesh = SubResource("D25")
+mesh = SubResource("D21")
 
 [node name="фасад66" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.15, 13.65, -5.8)
-mesh = SubResource("D15")
+mesh = SubResource("D11")
 
 [node name="фасад67" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.15, 13.65, -5.8)
-mesh = SubResource("D15")
+mesh = SubResource("D11")
 
 [node name="фасад68" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 13.975, -5.8)
-mesh = SubResource("D27")
+mesh = SubResource("D23")
 
 [node name="стена_средняя69" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.435, 13.65, 0)
-mesh = SubResource("D18")
+mesh = SubResource("D14")
 
 [node name="стена_средняя70" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 13.65, 0)
-mesh = SubResource("D19")
+mesh = SubResource("D15")
 
 [node name="стена_средняя71" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.435, 13.65, 0)
-mesh = SubResource("D18")
+mesh = SubResource("D14")
 
 [node name="стена_средняя72" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.72, 14.7, 0)
-mesh = SubResource("D20")
+mesh = SubResource("D16")
 
 [node name="стена_средняя73" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.72, 14.7, 0)
-mesh = SubResource("D20")
+mesh = SubResource("D16")
 
 [node name="стена_лестницы74" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 13.65, -3.73)
-mesh = SubResource("D21")
+mesh = SubResource("D17")
 
 [node name="стена_лестницы75" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 13.65, -0.43)
-mesh = SubResource("D22")
+mesh = SubResource("D18")
 
 [node name="стена_лестницы76" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 14.7, -1.3)
-mesh = SubResource("D23")
+mesh = SubResource("D19")
 
 [node name="стена_лестницы77" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 13.65, -3.73)
-mesh = SubResource("D21")
+mesh = SubResource("D17")
 
 [node name="стена_лестницы78" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 13.65, -0.43)
-mesh = SubResource("D22")
+mesh = SubResource("D18")
 
 [node name="стена_лестницы79" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 14.7, -1.3)
-mesh = SubResource("D23")
+mesh = SubResource("D19")
 
 [node name="пол_площадка80" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12.15, -1.18)
-mesh = SubResource("D24")
+mesh = SubResource("D20")
 
 [node name="пол_тамбур81" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.765, -0.1, -3.98)
-mesh = SubResource("D28")
+mesh = SubResource("D24")
 
 [node name="пол_тамбур82" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.885, -0.1, -5.06)
-mesh = SubResource("D29")
+mesh = SubResource("D25")
 
 [node name="стена_тамбур83" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, -0.45, -3.92)
-mesh = SubResource("D30")
+mesh = SubResource("D26")
 
 [node name="стена_тамбур84" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, -0.35, -5.06)
-mesh = SubResource("D31")
+mesh = SubResource("D27")
 
 [node name="стена_тамбур85" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 0.95, -3.98)
-mesh = SubResource("D32")
+mesh = SubResource("D28")
 
 [node name="стена_тамбур86" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 0.425, -3.38)
-mesh = SubResource("D33")
+mesh = SubResource("D29")
 
 [node name="стена_тамбур87" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.785, -0.975, -4.52)
-mesh = SubResource("D34")
+mesh = SubResource("D30")
 
 [node name="стена_тамбур88" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.665, -0.45, -2.24)
-mesh = SubResource("D35")
+mesh = SubResource("D31")
 
 [node name="стена_тамбур89" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03, -0.2925, -2.455)
-mesh = SubResource("D36")
+mesh = SubResource("D32")
 
 [node name="стена_тамбур90" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03, -0.205, -2.725)
-mesh = SubResource("D37")
+mesh = SubResource("D33")
 
 [node name="стена_тамбур91" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03, -0.1175, -2.995)
-mesh = SubResource("D38")
+mesh = SubResource("D34")
 
 [node name="стена_тамбур92" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03, -0.03, -3.265)
-mesh = SubResource("D39")
+mesh = SubResource("D35")
 
 [node name="стена_тамбур93" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03, 0.0575, -3.535)
-mesh = SubResource("D40")
+mesh = SubResource("D36")
 
 [node name="стена_тамбур94" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03, 0.145, -3.805)
-mesh = SubResource("D41")
+mesh = SubResource("D37")
 
 [node name="стена_тамбур95" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03, 0.2325, -4.075)
-mesh = SubResource("D42")
+mesh = SubResource("D38")
 
 [node name="стена_тамбур96" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03, 0.32, -4.345)
-mesh = SubResource("D43")
+mesh = SubResource("D39")
 
 [node name="стена_тамбур97" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.24, 1.125, -4.42)
-mesh = SubResource("D44")
+mesh = SubResource("D40")
 
 [node name="стена_тамбур98" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.33, 1.125, -4.42)
-mesh = SubResource("D44")
+mesh = SubResource("D40")
 
 [node name="стена_тамбур99" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.785, 2.125, -4.42)
-mesh = SubResource("D45")
+mesh = SubResource("D41")
 
 [node name="стена_тамбур100" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03, -0.45, -2.03)
-mesh = SubResource("D46")
+mesh = SubResource("D42")
 
 [node name="стена_тамбур101" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, -0.975, -3.38)
-mesh = SubResource("D47")
+mesh = SubResource("D43")
 
 [node name="стена_тамбур102" type="MeshInstance3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, -0.45, -2.03)
-mesh = SubResource("D48")
+mesh = SubResource("D44")
 
 [node name="дверь1" type="Marker3D" parent="шахта"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.52, 1.05, -1.3)
@@ -1227,7 +1157,7 @@ transform = Transform3D(0.66, 0, 0, 0, 1, 0, 0, 0, 0.7, 1.05, 14.85, -2.07)
 
 [node name="пол_крыша0" type="MeshInstance3D" parent="крыша"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 15.17, 0)
-mesh = SubResource("D49")
+mesh = SubResource("D45")
 
 [node name="секция0" type="Node3D" parent="."]
 

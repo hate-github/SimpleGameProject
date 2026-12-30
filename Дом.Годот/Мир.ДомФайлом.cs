@@ -49,7 +49,11 @@ public partial class Мир
         _опись_дома = JsonDocument.Parse(Godot.FileAccess.GetFileAsString(ДОМ_ОПИСЬ));
         var опись = _опись_дома.RootElement;
         var краски = опись.GetProperty("краски").EnumerateObject()
-                          .ToDictionary(к => к.Name, к => Краска_дома(к.Value), StringComparer.Ordinal);
+                          .ToDictionary(к => к.Name, к =>
+                          {
+                              Загрузка.Пульс("краска дома");          // их две сотни, и у каждой картинка с диска
+                              return Краска_дома(к.Value);
+                          }, StringComparer.Ordinal);
         var узлы = сцена.FindChildren("n*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()
                         .ToDictionary(м => м.Name.ToString(), StringComparer.Ordinal);
         int сеток = 0, тел = 0;
