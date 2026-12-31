@@ -76,6 +76,7 @@ public partial class Мир
             var середина = рамка.GetCenter();
             вид.Position -= new Vector3(середина.X, рамка.Position.Y, середина.Z);     // дном на пол
             место.AddChild(вид);
+            На_свой_свет(место);
             _тара_на_полу[т.номер] = Предмет.Вокруг(место, new Aabb(new Vector3(-рамка.Size.X / 2, 0, -рамка.Size.Z / 2), рамка.Size), 0.08f, "тара_на_полу");
         }
     }

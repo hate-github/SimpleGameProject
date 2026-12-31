@@ -229,7 +229,7 @@ public static class Шины
     public const string МУЗЫКА = "Музыка";      // `Музыкант`: своя громкость в настройках
 
     /// <summary>Эхо подъезда (ночь 02.12, блок 31): реверберация бетонной клетки.
-    /// Не канал громкости, а «хвост»: в него звук отдаёт часть себя, пока
+    /// Не канал громкости, а «хвост», под тем же ползунком «звуки»: в него звук отдаёт часть себя, пока
     /// звучит на лестнице (`Мир.Эхо_подъезда`).</summary>
     public const string ЭХО = "Эхо";
 
@@ -283,7 +283,9 @@ public static class Шины
             AudioServer.AddBus();
             int эхо = AudioServer.BusCount - 1;
             AudioServer.SetBusName(эхо, ЭХО);
-            AudioServer.SetBusSend(эхо, ОБЩАЯ);
+            // в «шаги и вещи», а не сразу в общую: иначе ползунок «звуки» хвоста не трогает — звонок в тихом подъезде гремел
+            // одним эхом (F2 01.01, № 26)
+            AudioServer.SetBusSend(эхо, ШАГИ);
             AudioServer.AddBusEffect(эхо, new AudioEffectReverb
             {
                 RoomSize = 0.62f, Damping = 0.45f, Spread = 0.8f, Hipass = 0.15f, Dry = 0f, Wet = 0.9f,

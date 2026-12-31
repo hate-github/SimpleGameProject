@@ -168,6 +168,7 @@ public partial class Мир
         _распахи[кв] = р;
         р.прихожая = Прихожая_за(д, исход.Origin, $"прихожая{кв}");
         р.ход = CreateTween();
+        Щёлкнул_замок(р.проём);
         Звук_квартиры("дверь_открыть", р.проём);
         р.ход.TweenMethod(Callable.From<float>(к => Створка_распаха(р, к)), 0f, 1f, ПОРОГ_ОТКРЫТЬ)
              .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);

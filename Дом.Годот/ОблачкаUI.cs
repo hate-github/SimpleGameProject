@@ -11,7 +11,22 @@ namespace Дом.Годот;
 
 public partial class ОблачкаUI : Control
 {
-    private readonly Dictionary<Сосед3D, (ПузырьUI пузырь, double осталось)> _облачка = new();
+    private sealed class Облачко
+    {
+        public required ПузырьUI пузырь;
+        public required Слоги слоги;
+        public string слова = "";
+        public double осталось;
+        public float видно;
+    }
+
+    private readonly Dictionary<Сосед3D, Облачко> _облачка = new();
+
+    /// <summary>Знаков в секунду: слова на ходу короткие, печатаются быстрее реплик окна.</summary>
+    private const float ЗНАКОВ = 48f, ГРОМКОСТЬ = -10f;
+
+    /// <summary>Тон говорящего (`РечьСоседа`); нет — облачко молча.</summary>
+    public System.Func<string, Тембр?>? Тембр_дай { get; init; }
 
     /// <summary>Чьими глазами смотрят: герой ставится позже окон и меняется с жизнью.</summary>
     public required System.Func<Camera3D?> Глаза { get; init; }
@@ -29,11 +44,18 @@ public partial class ОблачкаUI : Control
         {
             if (слова.Length == 0)
                 return;
-            о.пузырь = new ПузырьUI();
+            _облачка[чей] = о = new Облачко { пузырь = new ПузырьUI(), слоги = new Слоги(ГРОМКОСТЬ) };
             AddChild(о.пузырь);
+            о.пузырь.AddChild(о.слоги);
         }
+        if (о.слова != слова)
+        {
+            о.видно = 0;
+            о.слоги.Сначала();
+        }
+        о.слова = слова;
         о.пузырь.Сказать(слова, "");
-        _облачка[чей] = (о.пузырь, слова.Length == 0 ? 0 : секунд);
+        о.осталось = слова.Length == 0 ? 0 : секунд;
     }
 
     /// <summary>Чьи-то слова сейчас над головой.</summary>
@@ -44,8 +66,8 @@ public partial class ОблачкаUI : Control
 
     public void Убрать_все()
     {
-        foreach (var (пузырь, _) in _облачка.Values)
-            пузырь.QueueFree();
+        foreach (var о in _облачка.Values)
+            о.пузырь.QueueFree();
         _облачка.Clear();
     }
 
@@ -57,15 +79,23 @@ public partial class ОблачкаUI : Control
         if (_облачка.Count == 0)
             return;
         var в_окне = В_окне?.Invoke();
-        foreach (var (чей, (пузырь, осталось)) in _облачка.ToList())
+        foreach (var (чей, о) in _облачка.ToList())
         {
-            if (осталось <= delta || !IsInstanceValid(чей) || чей == в_окне)
+            var пузырь = о.пузырь;
+            if (о.осталось <= delta || !IsInstanceValid(чей) || чей == в_окне)
             {
                 пузырь.QueueFree();
                 _облачка.Remove(чей);
                 continue;
             }
-            _облачка[чей] = (пузырь, осталось - delta);
+            о.осталось -= delta;
+            if (о.видно < о.слова.Length)
+            {
+                о.видно += (float)delta * ЗНАКОВ;
+                if (Тембр_дай?.Invoke(чей.id) is { } тембр)
+                    о.слоги.Кадр(о.слова, (int)о.видно, тембр, delta);
+                пузырь.Печать(о.видно < о.слова.Length ? Mathf.Max((int)о.видно, 1) : -1);
+            }
             if (Глаза() is not { } глаза || !IsInstanceValid(глаза))
                 continue;
             var лицо = чей.Лицо_где;

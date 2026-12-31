@@ -54,7 +54,7 @@ public static class ГолосГлаза
     public static double Печать(Настроение н) => Зал.ПЕЧАТЬ_ГЛАЗА * У(н).темп;
 
     /// <summary>Гласная → слог записи; не гласная — null.</summary>
-    private static char? Гласная(char c) => char.ToLowerInvariant(c) switch
+    internal static char? Гласная(char c) => char.ToLowerInvariant(c) switch
     {
         'а' or 'я' => 'а',
         'о' or 'ё' => 'о',
@@ -93,7 +93,7 @@ public static class ГолосГлаза
         return new Слог((и.зло ? "глаз_зло_" : "глаз_") + г, и.высота * (1f + тон), ДБ + и.дб + (слог == 0 ? 1.5f : 0f));
     }
 
-    private static bool Конец(char c) => c is '.' or '?' or '!' or '…';
+    internal static bool Конец(char c) => c is '.' or '?' or '!' or '…';
 
     /// <summary>Сколько молчит после этого знака. После последнего — нисколько:
     /// строка и так держится (`Зал.Дочитать`).</summary>

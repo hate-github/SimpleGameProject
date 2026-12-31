@@ -1,5 +1,6 @@
 // Лист с планом укреплений (F2 27.12.2026, № 37): тетрадный, в клетку, посередине квартира сверху карандашом,
-// по бокам — у каждого места, что там сделать и зачем; красным — где. Что написано — `Дом.Экран/ПланУкреплений.cs`.
+// вокруг — стикеры: у каждого места, что там сделать и зачем; красным — где. Что написано и куда что клеить —
+// `Дом.Экран/ПланУкреплений.cs`. Чертит карандашом, а слова на стикерах готовы заранее (F2 01.01.2027, № 37).
 // Один и тот же лист: на нём рисуют (`ПланСценкаUI`), и он же картинкой — в руке и на полке (`Мир.План.cs`).
 //
 // Рисуется по очереди: сделанное лежит на своём слое и заново не чертится, каждый кадр идёт только та
@@ -12,12 +13,16 @@ namespace Дом.Годот;
 
 public partial class ЛистПланаUI : Control
 {
-    public static readonly Vector2 РАЗМЕР = new(1500, 1000);
-    private const float К = 88f, КЛЕТКА = 25f, ПОДПИСЬ = 420f;
+    public static readonly Vector2 РАЗМЕР = new(ПланУкреплений.ЛИСТ_Ш, ПланУкреплений.ЛИСТ_В);
+    private const float К = ПланУкреплений.МЕТР, КЛЕТКА = 25f;
     private static readonly Color КАРАНДАШ = new("#3d3a35"), СЕТКА = new(0.36f, 0.5f, 0.62f, 0.26f), МЕСТО = new("#8f2a1c");
+    private static readonly Color[] СТИКЕР = { new("#ecd98c"), new("#e6cf7f"), new("#efe0a0") };
 
     /// <summary>Одно движение: сколько длится, как выглядит на доле и где кончик.</summary>
-    private sealed record Ход(float секунд, System.Action<Control, float> рисует, System.Func<float, Vector2> кончик, bool пишет);
+    private sealed record Ход(float секунд, System.Action<Control, float> рисует, System.Func<float, Vector2> кончик, bool пишет, bool клеит = false);
+
+    /// <summary>Стикер прижат к листу: слышно бумагу.</summary>
+    public event System.Action? Приклеен;
 
     private readonly List<Ход> _ходы = new();
     private readonly Control _готовое, _живое;
@@ -72,10 +77,13 @@ public partial class ЛистПланаUI : Control
         _ходы.Clear();
         _места.Clear();
         (_который, _t) = (0, 0f);
-        float к_с = зеркало ? -1f : 1f;
-        Vector2 Т(float x, float z) => new(РАЗМЕР.X / 2 + к_с * (x - 3.35f) * К, РАЗМЕР.Y / 2 + 12 + (z - 2.88f) * К);
+        Vector2 Т(float x, float z)
+        {
+            var (lx, ly) = ПланУкреплений.На_листе(x, z, зеркало);
+            return new Vector2(lx, ly);
+        }
 
-        Слово("Укрепить квартиру", new Vector2(РАЗМЕР.X / 2 - 175, 46), 40, КАРАНДАШ, жирно: true);
+        Слово("Укрепить квартиру", new Vector2(РАЗМЕР.X / 2 - 175, 44), 40, КАРАНДАШ, жирно: true);
         int n = 0;
         foreach (var (x0, z0, x1, z1) in ПланУкреплений.СТЕНЫ)
             Черта(Т(x0, z0), Т(x1, z1), КАРАНДАШ, 4.6f, ++n);
@@ -86,45 +94,19 @@ public partial class ЛистПланаUI : Control
         var (дx, дz) = ПланУкреплений.ДВЕРЬ;
         Черта(Т(дx + 0.5f, дz), Т(дx + 0.32f, дz + 0.92f), КАРАНДАШ, 3f, ++n);
 
-        // подписи: у лестницы — с той стороны листа, где она, прочие — с другой; сверху вниз, каждая своей высоты
-        var слева = подписи.Where(п => п.x < 1.5f != зеркало).ToList();
-        var справа = подписи.Except(слева).ToList();
-        var углы = new Dictionary<ПодписьПлана, Vector2>();
-        foreach (var (ряд, x) in new[] { (слева, 34f), (справа, РАЗМЕР.X - ПОДПИСЬ - 14) })
+        // у каждого места: обвёл красным, приклеил стикер, провёл от него черту к месту
+        var углы = ПланУкреплений.Наклейки(подписи, зеркало);
+        for (int i = 0; i < подписи.Count; i++)
         {
-            float пусто = РАЗМЕР.Y - 150 - ряд.Sum(Высота), y = 122 + Mathf.Clamp(пусто / Mathf.Max(ряд.Count, 1) / 2, 0f, 60f);
-            foreach (var п in ряд.OrderBy(п => Т(п.x, п.z).Y))
-            {
-                углы[п] = new Vector2(x, y);
-                y += Высота(п) + Mathf.Min(пусто / Mathf.Max(ряд.Count, 1), 90f);
-            }
-        }
-        foreach (var п in подписи)
-        {
-            bool лево = слева.Contains(п);
-            var угол = углы[п];
+            var п = подписи[i];
             var где = Т(п.x, п.z);
+            var стикер = new Rect2(углы[i].x, углы[i].y, ПланУкреплений.СТИКЕР_Ш, ПланУкреплений.Высота(п));
             _места.Add((_ходы.Count, п.знак));
             Знак(п.знак, где, ++n);
-            float y = угол.Y;
-            Слово(п.место, new Vector2(угол.X, y), 33, МЕСТО, жирно: true);
-            float строка_x = Mathf.Min(ПОДПИСЬ, Ширина(п.место, 33, true));
-            // выноска: от слова к месту
-            var от = new Vector2(лево ? угол.X + строка_x + 10 : угол.X - 8, y - 9);
-            Черта(от, где + (от - где).Normalized() * 26f, new Color(МЕСТО, 0.65f), 1.8f, ++n);
-            y += 32;
-            foreach (var (слово, сделано) in п.что)
-            {
-                Слово("– " + слово, new Vector2(угол.X + 8, y), 26, КАРАНДАШ);
-                if (сделано)
-                    Черта(new Vector2(угол.X + 26, y - 8), new Vector2(угол.X + 14 + Ширина("– " + слово, 26, false), y - 10), КАРАНДАШ, 2.6f, ++n);
-                y += 28;
-            }
-            foreach (string кусок in Строками(п.зачем, 24, ПОДПИСЬ - 60))
-            {
-                Слово(кусок, new Vector2(угол.X, y + 2), 24, new Color("#31496b"));
-                y += 26;
-            }
+            Стикер(п, стикер, i);
+            var от = new Vector2(Mathf.Clamp(где.X, стикер.Position.X + 16, стикер.End.X - 16), Mathf.Clamp(где.Y, стикер.Position.Y + 8, стикер.End.Y - 8));
+            if (от.DistanceTo(где) > 44)
+                Черта(от, где + (от - где).Normalized() * 34f, new Color(МЕСТО, 0.65f), 2f, ++n);
         }
         _покой = new Vector2(РАЗМЕР.X * 0.86f, РАЗМЕР.Y * 0.93f);
         QueueRedraw();
@@ -149,6 +131,8 @@ public partial class ЛистПланаUI : Control
         bool сменил = false;
         while (!Готов && _t >= _ходы[_который].секунд)
         {
+            if (_ходы[_который].клеит)
+                Приклеен?.Invoke();
             _t -= _ходы[_который++].секунд;
             сменил = true;
         }
@@ -175,7 +159,7 @@ public partial class ЛистПланаUI : Control
 
     // ---------- движения ----------
 
-    private const float СКОРОСТЬ = 1350f, БУКВ_В_СЕКУНДУ = 64f, ПЕРЕНОС = 0.06f;
+    private const float СКОРОСТЬ = 1050f, БУКВ_В_СЕКУНДУ = 26f, ПЕРЕНОС = 0.08f, НАКЛЕИТЬ = 0.75f;
 
     private void Перенести(Vector2 до)
     {
@@ -244,23 +228,60 @@ public partial class ЛистПланаUI : Control
                           д => где + new Vector2(ширина * д, -кегль * (0.12f + 0.16f * Mathf.Abs(Mathf.Sin(д * что.Length * 2.2f)))), true));
     }
 
-    private static float Высота(ПодписьПлана п) => 32 + 28 * п.что.Count + 26 * Строками(п.зачем, 24, ПОДПИСЬ - 60).Count();
-
-    private static IEnumerable<string> Строками(string что, int кегль, float ширина)
+    /// <summary>Стикер: рука несёт его от края листа, кладёт чуть криво и прижимает. Слова на нём уже есть; сделанное вычеркнуто.</summary>
+    private void Стикер(ПодписьПлана п, Rect2 где, int номер)
     {
-        string строка = "";
-        foreach (string слово in что.Split(' '))
+        float криво = 0.022f * Mathf.Sin(номер * 2.7f + 1f);
+        var середина = где.GetCenter();
+        // от ближнего края листа: сверху — сверху, сбоку — сбоку
+        var откуда = середина + new Vector2(середина.X < РАЗМЕР.X * 0.3f ? -520 : середина.X > РАЗМЕР.X * 0.7f ? 520 : 0,
+                                            середина.Y > РАЗМЕР.Y * 0.6f ? 460 : середина.Y < РАЗМЕР.Y * 0.2f ? -300 : 0);
+        Vector2 На(float д) => откуда.Lerp(середина, Mathf.SmoothStep(0f, 1f, Mathf.Clamp(д / 0.72f, 0f, 1f)));
+        var за_угол = new Vector2(где.Size.X * 0.36f, где.Size.Y * 0.30f);      // держит за нижний угол
+        _ходы.Add(new Ход(0.16f, (_, _) => { }, д => (_ходы_конец(номер) ?? откуда).Lerp(откуда + за_угол, д), false));
+        _ходы.Add(new Ход(НАКЛЕИТЬ, (л, д) =>
         {
-            string с_ним = строка.Length == 0 ? слово : строка + " " + слово;
-            if (строка.Length > 0 && Ширина(с_ним, кегль, false) > ширина)
-            {
-                yield return строка;
-                с_ним = слово;
-            }
-            строка = с_ним;
-        }
-        yield return строка;
+            float лёг = Mathf.Clamp((д - 0.72f) / 0.28f, 0f, 1f), мера = 1f + 0.06f * (1f - лёг);
+            л.DrawSetTransform(На(д), криво + 0.10f * (1f - Mathf.Clamp(д / 0.72f, 0f, 1f)), Vector2.One * мера);
+            Нарисовать(л, п, где.Size, номер, лёг);
+            л.DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+        }, д => На(д) + за_угол, false, клеит: true));
     }
+
+    private Vector2? _ходы_конец(int номер) => _ходы.Count < 2 ? null : _ходы[^2].кончик(1f);
+
+    private static void Нарисовать(Control л, ПодписьПлана п, Vector2 размер, int номер, float лёг)
+    {
+        var угол = -размер / 2;
+        float над = 10f - 7f * лёг;
+        л.DrawRect(new Rect2(угол + new Vector2(над * 0.6f, над), размер), new Color(0, 0, 0, 0.30f));
+        var бумага = СТИКЕР[номер % СТИКЕР.Length];
+        л.DrawRect(new Rect2(угол, размер), бумага);
+        л.DrawRect(new Rect2(угол, new Vector2(размер.X, 9)), бумага.Darkened(0.10f));      // клейкая полоса
+        float x = угол.X + ПланУкреплений.СТИКЕР_ПОЛЕ, y = угол.Y + ПланУкреплений.СТИКЕР_ПОЛЕ + 22;
+        int шире = (int)(размер.X - 2 * ПланУкреплений.СТИКЕР_ПОЛЕ);
+        л.DrawString(Стиль.Почерк(true), new Vector2(x, y), п.место, HorizontalAlignment.Left, шире, Впору(п.место, 28, true, шире), МЕСТО);
+        y += ПланУкреплений.ШАПКА - 6;
+        foreach (var (слово, сделано) in п.что)
+        {
+            string что = "– " + слово;
+            int кегль = Впору(что, 22, false, шире);
+            л.DrawString(Стиль.Почерк(false), new Vector2(x + 4, y), что, HorizontalAlignment.Left, шире, кегль, КАРАНДАШ);
+            if (сделано)
+                л.DrawLine(new Vector2(x + 14, y - 7), new Vector2(x + 8 + Ширина(что, кегль, false), y - 9), КАРАНДАШ, 2.4f, true);
+            y += ПланУкреплений.СТРОКА;
+        }
+        y += 4;
+        foreach (string строка in ПланУкреплений.Строки(п.зачем))
+        {
+            л.DrawString(Стиль.Почерк(false), new Vector2(x, y), строка, HorizontalAlignment.Left, шире, Впору(строка, 20, false, шире), new Color("#31496b"));
+            y += ПланУкреплений.СТРОКА_ЗАЧЕМ;
+        }
+    }
+
+    /// <summary>Кегль, которым слова входят в ширину стикера.</summary>
+    private static int Впору(string что, int кегль, bool жирно, int шире)
+        => Ширина(что, кегль, жирно) is var ш && ш > шире ? Mathf.Max(12, (int)(кегль * шире / ш)) : кегль;
 
     /// <summary>Место красным: у двери и окна — кружок, на стене — жирная черта, на полу — штриховка, на потолке — пунктир.</summary>
     private void Знак(ЗнакПлана знак, Vector2 где, int зерно)

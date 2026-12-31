@@ -357,10 +357,7 @@ size = Vector3(2.6, 1.98, 4.4)
 size = Vector3(160, 0.2, 50.79)
 
 [sub_resource type="BoxMesh" id="V72"]
-size = Vector3(85.6, 0.2, 3.29)
-
-[sub_resource type="BoxMesh" id="V73"]
-size = Vector3(72.7, 0.2, 3.29)
+size = Vector3(160, 0.2, 3.29)
 
 [sub_resource type="BoxMesh" id="V74"]
 size = Vector3(32.41, 0.2, 11.84)
@@ -1701,6 +1698,30 @@ transform = Transform3D(53.8685, 0, -0.837078, 0, 25.2, 0, 3.76685, 0, 11.9708, 
 [node name="дальний_дом2" type="Marker3D" parent="двор"]
 transform = Transform3D(30.0202, 0, -5.63366, 0, 14, 0, 15.962, 0, 10.5954, 57, 0, -48)
 
+[node name="дальний_дом3" type="Marker3D" parent="двор"]
+transform = Transform3D(35.2133, 0, 2.4118, 0, 14, 0, -7.4848, 0, 11.3465, -46, 0, 40)
+
+[node name="дальний_дом4" type="Marker3D" parent="двор"]
+transform = Transform3D(33.4835, 0, -2.0143, 0, 14, 0, 5.904, 0, 11.4238, 47, 0, 38)
+
+[node name="дальний_дом5" type="Marker3D" parent="двор"]
+transform = Transform3D(34, 0, 0, 0, 25.2, 0, 0, 0, 12, -22, 0, 57)
+
+[node name="дальний_дом6" type="Marker3D" parent="двор"]
+transform = Transform3D(39.9026, 0, 0.8371, 0, 25.2, 0, -2.7903, 0, 11.9708, 30, 0, 57)
+
+[node name="дальний_дом7" type="Marker3D" parent="двор"]
+transform = Transform3D(6.2513, 0, 11.4238, 0, 14, 0, -35.4531, 0, 2.0143, -74, 0, 16)
+
+[node name="дальний_дом8" type="Marker3D" parent="двор"]
+transform = Transform3D(5.0102, 0, -11.4871, 0, 14, 0, 35.6497, 0, 1.6144, 75, 0, 14)
+
+[node name="дальний_дом9" type="Marker3D" parent="двор"]
+transform = Transform3D(24.5746, 0, 6.8829, 0, 25.2, 0, -17.2073, 0, 9.8298, -74, 0, 64)
+
+[node name="дальний_дом10" type="Marker3D" parent="двор"]
+transform = Transform3D(24.5746, 0, -6.8829, 0, 25.2, 0, 17.2073, 0, 9.8298, 75, 0, 63)
+
 [node name="выход_в_город" type="Marker3D" parent="двор"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, -21.5)
 
@@ -1763,12 +1784,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.11, -34.605)
 mesh = SubResource("V71")
 
 [node name="снег_земля1" type="MeshInstance3D" parent="двор"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -37.2, -0.11, -7.565)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.11, -7.565)
 mesh = SubResource("V72")
-
-[node name="снег_земля2" type="MeshInstance3D" parent="двор"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.65, -0.11, -7.565)
-mesh = SubResource("V73")
 
 [node name="снег_земля3" type="MeshInstance3D" parent="двор"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -63.795, -0.11, 0)

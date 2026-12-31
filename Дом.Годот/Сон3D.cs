@@ -157,9 +157,41 @@ public partial class Сон3D : Диорама
         {
             _вещь = в;
             _сцена.AddChild(в);
+            if (вещь == "Shotgun")
+                Хват_ружья();
         }
         Играет("Idle");
     }
+
+    // ---- ружьё в двух руках и на ходу (F2 01.01.2027, № 39: «он его, когда шёл, неправильно держал») ----
+    private readonly Dictionary<int, Quaternion> _хват = new();
+    private bool _с_ружьём;
+
+    /// <summary>Клипа «идёт с ружьём» нет: ноги берутся из шага, а плечи и руки — из первого кадра выстрела, где ружьё уже у
+    /// плеча. Поза снимается один раз и кладётся поверх каждого кадра клипа.</summary>
+    private void Хват_ружья()
+    {
+        _хват.Clear();
+        _с_ружьём = false;
+        if (_человек is not { } м || !м.проигрыватель.HasAnimation("Attack_Shotgun"))
+            return;
+        м.проигрыватель.Play("Attack_Shotgun");
+        м.проигрыватель.Seek(0.0, update: true);
+        for (int б = 0; б < м.скелет.GetBoneCount(); б++)
+            if (Руки_и_плечи(м.скелет.GetBoneName(б)))
+                _хват[б] = м.скелет.GetBonePoseRotation(б);
+        м.проигрыватель.Stop();
+        м.проигрыватель.MixerApplied += () =>
+        {
+            if (_с_ружьём && IsInstanceValid(м.скелет))
+                foreach (var (б, как) in _хват)
+                    м.скелет.SetBonePoseRotation(б, как);
+        };
+    }
+
+    private static bool Руки_и_плечи(string кость)
+        => кость.Contains("Shoulder", System.StringComparison.Ordinal) || кость.Contains("Arm", System.StringComparison.Ordinal)
+           || кость.Contains("Hand", System.StringComparison.Ordinal) || кость.Contains("Spine", System.StringComparison.Ordinal);
 
     private void Играет(string клип, float скорость = 1f)
     {
@@ -177,12 +209,12 @@ public partial class Сон3D : Диорама
     }
 
     /// <summary>Вещь — в кулаке: ствол в глаза, прочее торчит вверх и вперёд.</summary>
-    private void В_руке(bool ствол)
+    private void В_руке(bool ствол, float ниже = 0.05f)
     {
         if (_вещь is not { } в || _человек is not { } м)
             return;
         var рука = м.кисть.GlobalPosition;
-        var к = ствол ? _глаза.GlobalPosition - new Vector3(0, 0.05f, 0) : рука + new Vector3(0, 1f, 0.45f);
+        var к = ствол ? _глаза.GlobalPosition - new Vector3(0, ниже, 0) : рука + new Vector3(0, 1f, 0.45f);
         if (рука.DistanceTo(к) > 0.05f)
             в.LookAtFromPosition(рука, к, ствол ? Vector3.Up : Vector3.Back);
     }
@@ -475,7 +507,9 @@ public partial class Сон3D : Диорама
                 else if (t > 2.6f) Играет("Walk", 0.7f);
                 if (Раз(2, 5.2f)) Звук("напряжение", -5f);
                 if (Раз(3, 5.7f)) Звук("перезарядка_дробовик", -2f);
-                if (t > 1.9f) В_руке(ствол: t > 5.3f);
+                // обернулся — ружьё уже у плеча: идёт, держа его двумя руками, ствол чуть ниже глаз, и поднимает
+                _с_ружьём = t is > 1.9f and < 5.3f;
+                if (t > 1.9f) В_руке(ствол: true, ниже: 0.05f + 0.30f * (1f - Доля(t, 4.6f, 5.3f)));
                 if (_вещь is { } в) в.Visible = t > 1.9f;
                 if (Раз(4, _длится - 0.12f)) Звук("выстрел_дробовик", 2f);
                 break;

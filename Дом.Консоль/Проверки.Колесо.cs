@@ -209,7 +209,7 @@ public static partial class Проверки
                 || !дрова.Contains("_мир.Колесо_дров = Колесо_дров;", StringComparison.Ordinal)
                 || !мир_дров.Contains("п.Колесо = () => Колесо_дров is { } к ? к(id, п)", StringComparison.Ordinal))
                 плохо.Add("колесо: у стула и табурета нет «присесть» или сидя думается как стоя");
-            if (!герой.Contains("if (Сидит && куда != Vector2.Zero)", StringComparison.Ordinal)
+            if (!герой.Contains("if (Сидит && _посадка.Встаёт(держит, нельзя: Без_шага))", StringComparison.Ordinal)
                 || !герой.Contains("Mathf.Lerp(ГЛАЗА, _глаза_низ,", StringComparison.Ordinal)
                 || !герой.Contains("_глаза_низ = ГЛАЗА_СИДЯ;", StringComparison.Ordinal)
                 || !герой.Contains("if (Сидит || _сидя > 0.3f)", StringComparison.Ordinal)

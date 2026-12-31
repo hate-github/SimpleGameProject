@@ -145,12 +145,9 @@ public static partial class Проверки
                 || !мама_узел.Contains("Мама.Ответ_мамы(ключ, день)", StringComparison.Ordinal)
                 || !шаги.Contains("_переписка.Clear();", StringComparison.Ordinal))
                 плохо.Add("мама: ответить с телефона нельзя, мама не отвечает или переписка переживает жизнь");
-            // помнящий метель узнаёт слова, впервые живущий — нет
-            var перв = Дом.Экран.Мама.ВСЕ[0];
-            if (Дом.Экран.Мама.Словами(перв).Contains("как тогда", StringComparison.Ordinal)
-                || !Дом.Экран.Мама.Словами(перв, true).Contains("слово в слово", StringComparison.Ordinal)
-                || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Мама.cs")).Contains("Мама.Словами(с, Помнит_метель)", StringComparison.Ordinal))
-                плохо.Add("мама: помнящий не узнаёт её слов или узнаёт впервые живущий");
+            // сообщение — в телефоне: снаружи только писк (F2 01.01, № 31)
+            if (System.Text.RegularExpressions.Regex.Matches(мама_узел, @"\bУведомление\(\);").Count != 3 || мама_узел.Contains("сообщение —", StringComparison.Ordinal))
+                плохо.Add("мама: пришло сообщение — а телефон не пискнул или её слова снова строкой поверх мира");
             // фото на стене: висит в квартире, что о нём думается — голос
             if (!File.Exists(Path.Combine(Пути.Корень, "Дом.Годот", "модели", "квартира", "фото.jpg"))
                 || !File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Радио.cs")).Contains("фото.Подсказка = Фото_видно;", StringComparison.Ordinal))

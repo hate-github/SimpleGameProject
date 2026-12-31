@@ -31,11 +31,11 @@ namespace Дом.Годот;
 
 /// <summary>Строка окна: что написано, можно ли нажать и что при нажатии;
 /// <paramref name="уйти"/> — этим ответом уходят (в разговоре он тише прочих).</summary>
-/// <param name="сверху">над прочими и без цифры: «заплатить» у прилавка — всегда на виду, но ни
+/// <param name="внизу">под прочими, не листается и без цифры: «заплатить» у прилавка — всегда на виду, но ни
 /// цифрой соседней строки, ни стрелкой после взятого товара его не нажать</param>
 /// <param name="ключ">чья это строка: взял — и стрелка осталась на ней, а не прыгнула наверх</param>
 public sealed record СтрокаОкна(string текст, bool можно, System.Action? сделать, bool уйти = false,
-                                bool сверху = false, string? ключ = null);
+                                bool внизу = false, string? ключ = null);
 
 public partial class ПоходUI : PanelContainer
 {
@@ -53,6 +53,7 @@ public partial class ПоходUI : PanelContainer
     private Control _низ_слой = null!;
     private VBoxContainer _низ = null!;
     private ScrollContainer _низ_строки = null!;
+    private VBoxContainer _внизу = null!;            // строка, что не листается: «заплатить»
     private ПузырьUI _пузырь = null!;
     private Label _рядом = null!;              // что герой видит и думает — над ответами
     private IReadOnlyList<Кусок> _куски = System.Array.Empty<Кусок>();
@@ -72,10 +73,9 @@ public partial class ПоходUI : PanelContainer
 
     // голос собеседника — пока печатается его строка (`Дом.Экран.Голоса`)
     private string _голос = "";               // запись голоса этого окна; пусто — молча
-    private float _высота = 1f;
-    private AudioStreamPlayer? _говорит;
-    private string _говорит_запись = "";
-    private const float ГРОМКОСТЬ_ГОЛОСА = -11f;
+    private Тембр? _тембр;                    // чьим тоном звучат слоги; нет — молча
+    private Слоги? _слоги;
+    private const float ГРОМКОСТЬ_ГОЛОСА = -6f;
 
     /// <summary>Лицо в окне → запись голоса (узел: жилец — по полу и возрасту).</summary>
     public System.Func<string?, string>? Голос_дай { get; set; }
@@ -179,6 +179,8 @@ public partial class ПоходUI : PanelContainer
         _низ.AddChild(_рядом);
         _низ_строки = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _низ.AddChild(_низ_строки);
+        _внизу = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _низ.AddChild(_внизу);
     }
 
     /// <summary>Показать окно: заголовок, строки (их просят заново после
@@ -188,14 +190,15 @@ public partial class ПоходUI : PanelContainer
     /// закрывает окно только ответ (сценарий пролога: отошёл — и окно встало бы снова).
     /// <paramref name="разговором"/> — разговором и без лица; <paramref name="голос"/> —
     /// запись голоса (пусто — молча; не задан — по лицу); <paramref name="знаков"/> —
-    /// скорость печати, знаков в секунду (ноль — обычная).</summary>
+    /// скорость печати, знаков в секунду (ноль — обычная); <paramref name="говорит"/> — чей тон, если лица не видно
+    /// (за дверью).</summary>
     public void Показать(string заголовок, System.Func<string> текст,
                          System.Func<IReadOnlyList<СтрокаОкна>> строки, string? лицо = null,
                          bool без_выхода = false, bool разговором = false, string? голос = null,
-                         float знаков = 0f, Control? лист = null)
+                         float знаков = 0f, Control? лист = null, string? говорит = null)
     {
         _голос = голос ?? Голос_дай?.Invoke(лицо) ?? "";
-        _высота = Голоса.Высота(лицо ?? заголовок);
+        _тембр = РечьСоседа.Чей(говорит ?? лицо ?? заголовок, _голос);
         _знаков = знаков > 0f ? знаков : ЗНАКОВ_В_СЕКУНДУ;
         _без_выхода = без_выхода;
         _закрыть.Visible = !без_выхода;
@@ -245,6 +248,7 @@ public partial class ПоходUI : PanelContainer
         {
             В(_строки, _низ_строки);
             В(_весть, _низ);
+            _низ.MoveChild(_внизу, -1);             // «в списке: …», а под ним — «заплатить»
         }
         else
         {
@@ -287,6 +291,7 @@ public partial class ПоходUI : PanelContainer
         if (_разговор && _текст.Text != было)
         {
             _видно = Новое_с(было, _текст.Text);
+            _слоги?.Сначала((int)_видно);
             _куски = Пузырь.Разобрать(_текст.Text);
             _пузырь.Сказать(Пузырь.Вслух(_куски), _заголовок.Text);
         }
@@ -302,6 +307,12 @@ public partial class ПоходUI : PanelContainer
         if (_разговор && !_без_выхода && !все.Any(с => с.уйти || Пузырь.Уйти(с.текст)))
             все = все.Append(new СтрокаОкна("отойти", true, Убрать, уйти: true)).ToArray();
         int кегль = _кегль = Стиль.Кегль_разговора(Size.Y, все.Count);
+        все = все.OrderBy(с => с.внизу).ToArray();           // стрелкой до неё — последней
+        foreach (var узел in _внизу.GetChildren())
+        {
+            _внизу.RemoveChild(узел);
+            узел.QueueFree();
+        }
         if (_разговор)
         {
             string вид = _лицо is not null ? Вид_дай?.Invoke(_лицо) ?? "" : "";
@@ -318,18 +329,23 @@ public partial class ПоходUI : PanelContainer
             _весть.GetNodeOrNull("тушь")?.Free();
         }
         _строки.AddThemeConstantOverride("separation", _разговор ? 3 : 4);
-        var сверху = new List<Button>();
-        int номер = 0, стать = -1, первая = -1;
+        int номер = 0, стать = -1, первая = -1, снизу = 0;
         foreach (var с in все)
         {
             if (с.сделать is null)
             {
                 var надпись = new Label { Text = с.текст };
+                if (с.внизу && с.текст.Length == 0)         // платить не за что: место под строку
+                {
+                    _внизу.AddChild(new Control { CustomMinimumSize = new Vector2(0, кегль * 2.1f), MouseFilter = MouseFilterEnum.Ignore });
+                    надпись.Free();
+                    continue;
+                }
                 if (_разговор)
                     Стиль.Над_ответами(надпись, Mathf.RoundToInt(кегль * 0.9f), new Color("#a89e88"), Слева, Ширина_ответов);
                 else
                     надпись.AddThemeColorOverride("font_color", new Color("#8a8474"));
-                _строки.AddChild(надпись);
+                (с.внизу && _разговор ? _внизу : _строки).AddChild(надпись);
                 continue;
             }
             var к = new Button
@@ -340,7 +356,8 @@ public partial class ПоходUI : PanelContainer
             };
             // в разговоре ответы — с цифрой, которой их выбирают, и под стрелкой
             if (_разговор)
-                _строки.Ответ(к, с.сверху ? "" : Пузырь.Цифра_ответа(_ответы.Count), кегль, Слева, Ширина_ответов, с.уйти || Пузырь.Уйти(с.текст));
+                _строки.Ответ(к, с.внизу ? "" : Пузырь.Цифра_ответа(_ответы.Count), с.внизу ? Mathf.RoundToInt(кегль * 1.2f) : кегль, Слева, Ширина_ответов,
+                              с.уйти || Пузырь.Уйти(с.текст), с.внизу ? _внизу : null);
             else
             {
                 // под листом ответ один — «дальше»; закрывает его и клавиша действия
@@ -348,8 +365,10 @@ public partial class ПоходUI : PanelContainer
                     Стиль.Дальше(к, Управление.Имя(Клавиши.ДЕЙСТВИЕ));
                 _строки.AddChild(к);
             }
-            (с.сверху ? сверху : _ответы).Add(к);
-            if (первая < 0 && !с.сверху && с.можно)
+            _ответы.Add(к);
+            if (с.внизу)
+                снизу++;
+            else if (первая < 0 && с.можно)
                 первая = номер;
             if (с.ключ is not null && с.ключ == _ключ && с.можно)
                 стать = номер;
@@ -364,9 +383,8 @@ public partial class ПоходUI : PanelContainer
                     Разложить();
             };
         }
-        _с_цифрой = _ответы.Count;
-        _ответы.AddRange(сверху);
-        if (стать >= 0 || сверху.Count > 0)
+        _с_цифрой = _ответы.Count - снизу;
+        if (стать >= 0 || снизу > 0)
             _строки.Встать(стать >= 0 ? стать : первая);
     }
 
@@ -414,43 +432,23 @@ public partial class ПоходUI : PanelContainer
         _пузырь.Низ = _низ.Position.Y;
     }
 
-    /// <summary>Голос собеседника: звучит, пока печатается его строка; ремарка,
-    /// слова героя, конец печати, закрытое окно — гаснет за десятую долю секунды.</summary>
+    /// <summary>Голос собеседника: слог на каждой напечатанной гласной его строки (`РечьСоседа`); ремарка и слова героя —
+    /// молча.</summary>
     private void Голос_кадр(double delta)
     {
         bool говорит = Visible && _видно >= 0 && _голос.Length > 0
                        && Голоса.Говорит(Голоса.Строка_у(_текст.Text, (int)_видно));
         Говорит_собеседник = говорит;
         Сказано = говорит ? ЖестСлов.Сказано(_текст.Text, (int)_видно) : "";
-        if (говорит)
-        {
-            if (_говорит is null)
-            {
-                _говорит = new AudioStreamPlayer { Bus = Шины.ШАГИ, Name = "голос" };
-                AddChild(_говорит);
-            }
-            if (!_говорит.Playing || _говорит_запись != _голос)
-            {
-                if (Звуки.Взять(_голос, петля: true) is not { } поток)
-                {
-                    _голос = "";        // нет записи — молча, без строки в лог на каждый кадр
-                    return;
-                }
-                _говорит.Stream = поток;
-                _говорит_запись = _голос;
-                _говорит.PitchScale = _высота;
-                // с разного места: одна реплика не начинается тем же слогом, что прошлая
-                _говорит.Play((float)GD.RandRange(0.0, System.Math.Max(0.0, поток.GetLength() - 0.6)));
-            }
-            _говорит.VolumeDb = ГРОМКОСТЬ_ГОЛОСА;
-        }
-        else if (_говорит is { Playing: true })
-        {
-            _говорит.VolumeDb -= (float)delta * 360f;
-            if (_говорит.VolumeDb < ГРОМКОСТЬ_ГОЛОСА - 34f)
-                _говорит.Stop();
-        }
+        if (!Visible || _видно < 0 || _тембр is not { } тембр)
+            return;
+        if (_слоги is null)
+            AddChild(_слоги = new Слоги(ГРОМКОСТЬ_ГОЛОСА) { Name = "голос" });
+        _слоги.Кадр(_текст.Text, (int)_видно, тембр, delta, знак => Голоса.Говорит(Голоса.Строка_у(_текст.Text, знак)));
     }
+
+    /// <summary>Сколько слогов прозвучало (проба).</summary>
+    public int Слогов => _слоги?.Прозвучало ?? 0;
 
     /// <summary>Сколько знаков реплики напечатано; допечатана — все.</summary>
     public int Напечатано => _видно < 0 ? int.MaxValue : (int)_видно;
@@ -479,7 +477,7 @@ public partial class ПоходUI : PanelContainer
             return;
         Visible = false;
         _видно = -1;
-        _говорит?.Stop();
+        _слоги?.Стоп();
         Закрыт();
     }
 
@@ -487,8 +485,8 @@ public partial class ПоходUI : PanelContainer
     {
         if (!Visible)
             return;
-        // строка ещё печатается — клавиша действия допечатывает, а не закрывает
-        if (_видно >= 0 && Управление.Нажато(e, Клавиши.ДЕЙСТВИЕ))
+        // строка ещё печатается — клавиша действия или пробел допечатывает, а не закрывает
+        if (_видно >= 0 && (Управление.Нажато(e, Клавиши.ДЕЙСТВИЕ) || ЗалUI.Торопят(e)))
         {
             Допечатать();
             AcceptEvent();

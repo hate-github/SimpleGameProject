@@ -228,10 +228,11 @@ public partial class Мир
     }
 
     /// <summary>
-    /// Балконная дверь рядом с окном зала: рама, глухой низ, стекло. Заперта и заклеена на зиму — на балкон не выходят.
+    /// Балконная дверь рядом с окном зала: рама, глухой низ, стекло. У соседа заперта и заклеена на зиму, своя открывается
+    /// (`Мир.Балкон.cs`).
     /// Проём и плита — в заготовке и в файле дома.
     /// </summary>
-    private void Балконная_дверь(float с, float lx, float z, float низ, float ширина, float высота)
+    private StaticBody3D Балконная_дверь(float с, float lx, float z, float низ, float ширина, float высота)
     {
         const float РАМА = 0.055f, ГЛУХОЙ = 0.78f;
         var узел = new StaticBody3D { Name = "балконная_дверь", Position = Точка(с, lx, низ, z) };
@@ -249,5 +250,6 @@ public partial class Мир
         Брусок(узел, new Vector3(ширина - 2 * РАМА, верх - от, 0.012f), new Vector3(0, (верх + от) / 2, 0), Стекло());
         Брусок(узел, new Vector3(0.02f, 0.11f, 0.035f), new Vector3(с * (ширина / 2 - РАМА / 2), 1.02f, -Mathf.Sign(z) * 0.05f), _латунь!);
         AddChild(узел, forceReadableName: true);
+        return узел;
     }
 }

@@ -55,6 +55,10 @@ public partial class ЗалUI : Control
     public bool Говорит_глаз => _печать >= 0f && ReferenceEquals(_пишет, _глаз);
     public bool Печатает_мысль => _печать >= 0f && ReferenceEquals(_пишет, _мысль) && _чужой is null;
 
+    /// <summary>Мысль на экране и сколько её знаков напечатано — слогам героя (`ДомУзел.Зал_голос`).</summary>
+    public string Мысль_текст => _мысль.Text;
+    public int Мысль_видно => Mathf.Max((int)_печать, 0);
+
     /// <summary>Проба: выбрать ответ, как мышью.</summary>
     public void Ответить(int номер) => Выбрать(номер);
 

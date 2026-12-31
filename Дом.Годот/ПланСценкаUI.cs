@@ -39,6 +39,7 @@ void fragment() { COLOR = texture(TEXTURE, UV); COLOR.a *= 1.0 - smoothstep(0.50
         Visible = false;
         AddChild(_стол);
         _стол.AddChild(_лист);
+        _лист.Приклеен += () => Звуки.Сыграть(this, "листок", -12f, 0f, 0.08f);
         // у запястья рука сходит на нет: рукава в сценках нет (слово автора 24.12)
         _рука = new TextureRect { Material = new ShaderMaterial { Shader = new Shader { Code = ДО_ЗАПЯСТЬЯ } }, MouseFilter = MouseFilterEnum.Ignore, Size = new Vector2(РУКА, РУКА), StretchMode = TextureRect.StretchModeEnum.Scale };
         _стол.AddChild(_рука);

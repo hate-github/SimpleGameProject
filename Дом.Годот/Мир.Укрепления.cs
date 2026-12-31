@@ -16,14 +16,14 @@ namespace Дом.Годот;
 public partial class Мир
 {
     private StandardMaterial3D? _мат_железа, _мат_бруса;
-    private int _окно_номер;                        // какое окно строится: 0 — в комнате, 1 — на кухне
+    private int _окно_номер;                        // какое окно строится: 0 — в комнате, 1 — на кухне, 2 — в зале
     private readonly List<int> _номера_окон = new();     // какое из окон — `_свои_окна`, по тому же порядку
     private readonly List<(Node3D что, string id)> _свои_укрепления = new();
 
     /// <summary>Сколько окон в своей квартире (`ОкнаДома.всего`).</summary>
     public int Окон_дома => Mathf.Max(1, _свои_окна.Count);
 
-    /// <summary>У какого окна стоят: номер (0 — в комнате, 1 — на кухне) или null — не у окна (№ 34 27.12).</summary>
+    /// <summary>У какого окна стоят: номер (0 — в комнате, 1 — на кухне, 2 — в зале) или null — не у окна (№ 34 27.12).</summary>
     public int? Номер_окна(Vector3 где)
     {
         int? номер = null;
@@ -104,7 +104,7 @@ public partial class Мир
     private void Укрепления_окна(Vector3 середина, Vector3 внутрь, float ширина, float высота,
                                  bool вдоль_z, int окно)
     {
-        string у_окна = окно == 0 ? "" : "@кухни";
+        string у_окна = окно switch { 0 => "", 1 => "@кухни", _ => "@зала" };
         Vector3 Размер(float ш, float в, float т) => вдоль_z ? new Vector3(т, в, ш) : new Vector3(ш, в, т);
         Vector3 вдоль = вдоль_z ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0);
         Vector3 ось = вдоль_z ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);

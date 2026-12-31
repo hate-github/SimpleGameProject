@@ -69,9 +69,10 @@ public partial class Мир
             Брус(new Vector3(0.37f, 0.27f, 0.04f), ш - 0.19f, в - 0.24f, z);
     }
 
-    /// <summary>Пятнадцать ящиков стопками до потолка, вразнобой, на каждом — крупно, белилами, что внутри.</summary>
+    /// <summary>Пятнадцать ящиков стопками до потолка, вразнобой, на каждом — бумажка: что-то написано, отсюда не прочесть.</summary>
     private void Логово_ящики(StandardMaterial3D железо)
     {
+        int номер = 0;
         foreach (var я in ЖелезоЛогова.Ящики())
         {
             var низ = ЛОГОВО + new Vector3(я.x, я.y, я.z);
@@ -80,18 +81,42 @@ public partial class Мир
                 _последняя_мебель!.Reparent(_логово);
             else
                 Коробка(железо, размер, низ + Vector3.Up * (размер.Y / 2)).Reparent(_логово);
-            const int КЕГЛЬ = 72;
             var поворот = new Basis(Vector3.Up, Mathf.DegToRad(я.поворот));
-            _логово!.AddChild(new Label3D
+            _логово!.AddChild(new MeshInstance3D
             {
-                Name = "подпись_ящика",
-                Text = я.подпись, Font = Стиль.Буквы, FontSize = КЕГЛЬ, OutlineSize = 0,
-                PixelSize = ЖелезоЛогова.Буква(я.подпись, я.ш) / КЕГЛЬ * 1.35f, LineSpacing = -14,
-                // без света и поверх туши: в тени стопки штрих съедал буквы
-                Modulate = new Color("#d9d0b2"), Shaded = false, DoubleSided = false,
+                Name = "бумажка_ящика",
+                Mesh = new QuadMesh { Size = new Vector2(ЖелезоЛогова.БУМАЖКА_Ш, ЖелезоЛогова.БУМАЖКА_В) },
+                MaterialOverride = new StandardMaterial3D { AlbedoTexture = Листок_с_каракулями(номер++), Roughness = 0.95f },
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 Transform = new Transform3D(поворот * new Basis(Vector3.Back, Mathf.DegToRad(я.криво)),
-                                            низ + поворот * new Vector3(0, размер.Y * 0.5f, размер.Z / 2 + 0.012f)),
+                                            низ + поворот * new Vector3(я.вбок * размер.X, размер.Y * (0.5f + я.вверх), размер.Z / 2 + 0.012f)),
             });
         }
+    }
+
+    /// <summary>Листок: пожелтелая бумага и росчерки `ЖелезоЛогова.Каракули`, сверху полоска изоленты.</summary>
+    private static ImageTexture Листок_с_каракулями(int номер)
+    {
+        const int Ш = 128, В = 86;
+        var лист = Image.CreateEmpty(Ш, В, false, Image.Format.Rgb8);
+        лист.Fill(new Color("#d8ceaa").Darkened(0.05f * (номер % 4)));
+        void Точка(float x, float y, Color чем)
+        {
+            int px = (int)x, py = (int)y;
+            if (px is >= 0 and < Ш && py is >= 0 and < В)
+                лист.SetPixel(px, py, чем);
+        }
+        var чернила = new Color(номер % 3 == 0 ? "#2b2622" : "#26304e");
+        foreach (var (x0, y0, x1, y1) in ЖелезоЛогова.Каракули(номер))
+            for (float t = 0; t <= 1f; t += 0.2f)
+            {
+                float x = Mathf.Lerp(x0, x1, t) * Ш, y = Mathf.Lerp(y0, y1, t) * В;
+                Точка(x, y, чернила);
+                Точка(x, y + 1, чернила);
+                Точка(x + 1, y, чернила);
+            }
+        лист.FillRect(new Rect2I(Ш / 2 - 16, 0, 32, 9), new Color("#4b4a46"));
+        лист.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(лист);
     }
 }

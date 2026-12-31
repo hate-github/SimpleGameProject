@@ -172,6 +172,7 @@ public partial class Мир
             узел.Position = new Vector3(i % 2 == 0 ? -0.105f : 0.105f, решётки[ряд], спереди ? 0.09f : -0.10f);
             полки.AddChild(узел);
         }
+        На_свой_свет(полки);
     }
 
     private List<(string модель, IReadOnlyList<string> меши)>? _в_холоде;

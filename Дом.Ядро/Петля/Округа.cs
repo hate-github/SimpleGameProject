@@ -103,6 +103,9 @@ public sealed class Округа : IУлицы
     /// <summary>Мороз и буран в дороге (автор 31.12): чего она стоит и куда не дойти.</summary>
     public Дорога дорога { get; } = new();
 
+    /// <summary>Балкон своей квартиры: еда на морозе и холод на нём.</summary>
+    public Балкон балкон { get; } = new();
+
     /// <summary>Поход вдвоём с соседом: чем кончился для героя (№ 52 27.12).</summary>
     public СходилиВдвоём вдвоём { get; } = new();
 
@@ -334,14 +337,10 @@ public sealed class Округа : IУлицы
                 else if (string.Equals(б.id, герой, StringComparison.Ordinal))
                     о.заражение.Герой_видел(npc.id);
             }
-            // лицом к лицу — познакомились (`Знакомство`): он к соседу или сосед к нему
-            if (итог == Исход.СДЕЛАНО && цель is NPC т && Знакомство.ЛИЦОМ.Contains(ключ))
-            {
-                if (string.Equals(npc.id, герой, StringComparison.Ordinal))
-                    о.Узнал(Знакомство.ИМЯ + т.id);
-                else if (string.Equals(т.id, герой, StringComparison.Ordinal))
-                    о.Узнал(Знакомство.ИМЯ + npc.id);
-            }
+            // сам пошёл к соседу лицом к лицу — познакомились (`Знакомство`). Пришёл сосед — не здесь: ход дома игрок мог и не
+            // видеть, а имя над головой уже висело (F2 01.01, № 29); тогда знакомятся, когда ему открыли и ответили (узел)
+            if (итог == Исход.СДЕЛАНО && цель is NPC т && Знакомство.ЛИЦОМ.Contains(ключ) && string.Equals(npc.id, герой, StringComparison.Ordinal))
+                о.Узнал(Знакомство.ИМЯ + т.id);
         });
         h.hooks.on_outing.Add((дом, npc, _, м, _) =>
         {
@@ -846,6 +845,7 @@ public sealed class Округа : IУлицы
             ["ловушка"] = ловушка?.Сложить(),
             ["укрепления"] = укрепления?.Сложить(),
             ["окна"] = окна.Сложить(),
+            ["балкон"] = балкон.Сложить(),
             ["план"] = план,
             ["тара_дома"] = тара.Сложить(),
             ["пакеты"] = тара.Пакеты_сложить(),
@@ -927,6 +927,7 @@ public sealed class Округа : IУлицы
         ловушка = о["ловушка"] is System.Text.Json.Nodes.JsonObject лов ? Ловушка.Разложить(лов) : null;
         укрепления = о["укрепления"] is System.Text.Json.Nodes.JsonObject укр ? Укрепления.Разложить(укр) : null;
         окна = ОкнаДома.Разложить(о["окна"] as System.Text.Json.Nodes.JsonObject);
+        балкон.Разложить(о["балкон"] as System.Text.Json.Nodes.JsonObject);
         план = о["план"]?.GetValue<bool>() ?? false;
         тара = ТараДома.Разложить(о["тара_дома"] as System.Text.Json.Nodes.JsonArray, о["пакеты"] as System.Text.Json.Nodes.JsonObject);
         ковёр = Ковёр.Разложить(о["ковёр"] as System.Text.Json.Nodes.JsonObject);

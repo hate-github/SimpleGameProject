@@ -18,11 +18,12 @@ public partial class СтолбецОтветов : VBoxContainer
     /// допечатывали реплику или брались за вещь.</summary>
     public double Не_сразу { get; init; } = 0.35;
 
-    /// <summary>Ответ в столбец: слова, цифра слева, тушь под ними.</summary>
-    public void Ответ(Button к, string цифра, int кегль, float слева, float шире_не, bool тихо)
+    /// <summary>Ответ в столбец: слова, цифра слева, тушь под ними; <paramref name="куда"/> — не в столбец, а под него
+    /// (стрелка ходит и туда).</summary>
+    public void Ответ(Button к, string цифра, int кегль, float слева, float шире_не, bool тихо, Container? куда = null)
     {
         var (тушь, номер) = Стиль.Ответом(к, цифра, кегль, слева, шире_не, тихо);
-        AddChild(к);
+        (куда ?? this).AddChild(к);
         int i = _ответы.Count;
         _ответы.Add((к, тушь, номер));
         к.MouseEntered += () => Выбрать(i);
@@ -42,7 +43,7 @@ public partial class СтолбецОтветов : VBoxContainer
     public void Встать(int i)
     {
         Выбрать(i);
-        if (i >= 0 && i < _ответы.Count && GetParent() is ScrollContainer окно)
+        if (i >= 0 && i < _ответы.Count && _ответы[i].к.GetParent() == this && GetParent() is ScrollContainer окно)
             окно.CallDeferred(ScrollContainer.MethodName.EnsureControlVisible, _ответы[i].к);
     }
 
@@ -72,7 +73,7 @@ public partial class СтолбецОтветов : VBoxContainer
         {
             int куда = Пузырь.Соседний(_ответы.ConvertAll(о => !о.к.Disabled), _выбран, шаг);
             Выбрать(куда);
-            if (куда >= 0 && GetParent() is ScrollContainer окно)
+            if (куда >= 0 && _ответы[куда].к.GetParent() == this && GetParent() is ScrollContainer окно)
                 окно.EnsureControlVisible(_ответы[куда].к);
             return true;
         }
