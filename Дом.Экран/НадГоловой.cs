@@ -17,7 +17,7 @@ public static class НадГоловой
 {
     /// <summary>Что написать над головой фигуры <paramref name="id"/>: имя, если
     /// герой с этим жильцом лично знаком (`Знакомство.Знает`), иначе пусто —
-    /// и у чужого жильца, и у не жильца (продавщица, покупатели, погорельцы),
+    /// и у чужого жильца, и у не жильца (продавщица, покупатели),
     /// и у самого героя.</summary>
     public static string Подпись(House h, NPC я, string id)
         => h.get(id) is NPC с && !string.Equals(с.id, я.id, System.StringComparison.Ordinal)

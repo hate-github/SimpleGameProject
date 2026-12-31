@@ -174,7 +174,7 @@ public static partial class Проверки
         {
             ("дверь держат, пока не погулял", узел.Contains("        _мир.Прогулка_держит = !п.кончена;", StringComparison.Ordinal)),
             ("погулял — дверь отпущена", узел.Contains("        _прогулка_шаг = null;\n        _мир.Прогулка_держит = false;", StringComparison.Ordinal)),
-            ("дверь подъезда слушает", мир.Contains("!Подъезд_держать && !Прогулка_держит && герой.DistanceTo(порог) < за", StringComparison.Ordinal)),
+            ("дверь подъезда слушает", мир.Contains("(!Прогулка_держит && герой.DistanceTo(порог) < за", StringComparison.Ordinal)),
             ("сценарий ждёт конца прогулки", сц.Contains("                    if (!Прогулка_кадр(ш, delta))\n                        return;\n                    с.Дальше();", StringComparison.Ordinal)),
             ("новая жизнь и меню снимают", сц.Contains("        Прогулку_снять(); ", StringComparison.Ordinal)),
             ("вести во двор — есть куда", сц.Contains("_мир.ВоДвор", StringComparison.Ordinal)),

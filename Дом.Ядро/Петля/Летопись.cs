@@ -209,10 +209,6 @@ public sealed class Летопись
     public ДанныеСамоделок? самоделки { get; private set; }
     private readonly SortedDictionary<string, ДанныеСтроения> _здания = new(StringComparer.Ordinal);
 
-    /// <summary>Погорельцы из горящего соседнего подъезда (`Погорельцы`) — или
-    /// null: в этом мире к нам не стучат.</summary>
-    public ДанныеПогорельцев? погорельцы { get; private set; }
-
     /// <summary>Заражение с «Вектора-3»: стадии, урон, передача, промзона.</summary>
     public ДанныеЗаражения заражение { get; private set; } = ДанныеЗаражения.НИКАКОГО;
 
@@ -527,16 +523,6 @@ public sealed class Летопись
             else if (с.после is not null
                      && л._события.First(x => string.Equals(x.id, с.после, StringComparison.Ordinal)).день > с.день)
                 throw new InvalidDataException($"мир.json: «{с.id}» раньше того, после чего идёт");
-        if (корень.TryGetProperty("погорельцы", out var пг))
-        {
-            var д = ДанныеПогорельцев.Прочитать(пг);
-            var с = л._события.FirstOrDefault(x => string.Equals(x.id, д.событие, StringComparison.Ordinal));
-            if (с is null)
-                throw new InvalidDataException($"мир.json: «погорельцы» — событие «{д.событие}», которого нет");
-            if (с.вид != ВидСобытияМира.ПОЖАР || с.здание != Здание.ГОРИТ)
-                throw new InvalidDataException($"мир.json: «погорельцы» — «{с.id}» не пожар: от чего бегут?");
-            л.погорельцы = д;
-        }
         return л;
     }
 }
