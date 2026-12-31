@@ -11,6 +11,10 @@ namespace Дом.Годот;
 public partial class Мир
 {
     private Node3D? _шкаф, _шкаф_куча;
+    private Предмет? _куча_предмет;
+
+    /// <summary>Дела у кучи одежды на полу (шкаф разобран) — у узла: надеть куртку, снять.</summary>
+    public System.Func<IReadOnlyList<КолесоUI.Дело>>? Колесо_кучи { get; set; }
     private readonly List<(Node3D петля, int знак, CollisionShape3D форма)> _шкаф_дверцы = new();
     private readonly List<Node3D> _шкаф_нутро = new();
     private readonly Dictionary<string, (Node3D? висит, Node3D? лежит)> _шкаф_сменное = new(StringComparer.Ordinal);
@@ -56,6 +60,10 @@ public partial class Мир
             // кучу `Мебель_в_мир` поставила бы серединой рамки — а она лежит в осях шкафа
             ((Node3D)куча.GetChild(0).GetChild(0)).Position = ((Node3D)_шкаф.GetChild(0).GetChild(0)).Position;
             куча.Visible = false;
+            _куча_предмет = Предмет.Вокруг(куча, new Aabb(new Vector3(-0.2f, 0, -0.6f), new Vector3(0.8f, 0.4f, 1.2f)), 0.1f, "куча_одежды");
+            _куча_предмет.Подсказка = () => "одежда";
+            _куча_предмет.Колесо = () => Колесо_кучи?.Invoke() ?? System.Array.Empty<КолесоUI.Дело>();
+            _куча_предмет.Активен = false;
         }
         foreach (string узел in ШкафСОдеждой.СМЕННОЕ)
             _шкаф_сменное[узел] = (_шкаф.FindChild(узел, true, false) as Node3D, _шкаф_куча?.FindChild(узел, true, false) as Node3D);
@@ -91,6 +99,8 @@ public partial class Мир
     {
         if (_шкаф_куча is { } к && IsInstanceValid(к))
             к.Visible = да;
+        if (_куча_предмет is { } п && IsInstanceValid(п))
+            п.Активен = да;
         if (да && Шкаф_открыт)
             Шкаф_дверцы(false, тихо: true);
     }
@@ -122,6 +132,10 @@ public partial class Мир
         }));
         Шкаф_показать();
     }
+
+    /// <summary>Проба: в метре перед дверцами, и рыск лицом к ним.</summary>
+    public (Vector3 где, float рыск)? Перед_шкафом
+        => _шкаф is { } ш && IsInstanceValid(ш) ? (ш.GlobalTransform * new Vector3(1.2f, 0.02f, 0), Mathf.RadToDeg(Mathf.Atan2(ш.GlobalBasis.X.X, ш.GlobalBasis.X.Z))) : null;
 
     /// <summary>Куда отступить от шкафа, чтобы дверцы не прошли сквозь стоящего у него, — или null.</summary>
     public Vector3? От_шкафа(Vector3 герой)

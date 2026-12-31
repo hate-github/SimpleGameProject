@@ -25,8 +25,6 @@ public partial class РукаГероя : Node3D
     /// <summary>Стучит: миги ударов записи (`Тянется.Удары_стука`); null — тянется к вещи.</summary>
     private float[]? _удары;
 
-    private static StandardMaterial3D СУКНО => Руки3D.СУКНО;
-
     /// <summary>Какой рукой тянется сейчас: true — левой, false — правой, null — не тянется.</summary>
     public bool? Тянется_какой => _t < 0f ? null : _левая;
 
@@ -51,6 +49,8 @@ public partial class РукаГероя : Node3D
         _до = Тянется.Дальность(до_цели);
         _t = 0f;
         Visible = true;
+        if (_плечо is not null)
+            _плечо.MaterialOverride = Руки3D.Ткань;              // в куртке или в свитере
         Поставить(0f);
         Звуки.Сыграть(this, "шорох", -19f, 0f, Сок.РАЗБРОС);      // рукав куртки шуршит
     }
@@ -72,7 +72,7 @@ public partial class РукаГероя : Node3D
         {
             Name = "плечо",
             Mesh = new CylinderMesh { TopRadius = Хват.РУКАВ_У_КРАЯ + 0.006f, BottomRadius = Хват.РУКАВ_У_КРАЯ, Height = 1f, RadialSegments = 14, Rings = 1 },
-            MaterialOverride = СУКНО,
+            MaterialOverride = Руки3D.Ткань,
         };
         AddChild(_плечо);
     }

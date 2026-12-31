@@ -238,10 +238,47 @@ public partial class Руки3D : Node3D
 
     internal static readonly StandardMaterial3D СУКНО = new() { AlbedoColor = new Color("#5c5947"), Roughness = 0.96f };
 
-    /// <summary>Рукав куртки: ось +Y, ноль — у запястья (`Sleeve.glb`); нет файла — труба, как было.</summary>
+    internal static readonly StandardMaterial3D ВЯЗКА = new() { AlbedoColor = new Color("#a1a294"), Roughness = 1f };
+
+    private static readonly StringName РУКАВА = "sleeves";
+    private static bool _в_куртке = true;
+
+    /// <summary>Чем обтянута рука героя: курткой или свитером (01.01.2027). Меняется разом у всех рук, что в кадре.</summary>
+    internal static void В_куртке(Node где, bool да)
+    {
+        if (_в_куртке == да)
+            return;
+        _в_куртке = да;
+        foreach (var р in где.GetTree().GetNodesInGroup(РУКАВА))
+            Рукав_одеть(р);
+    }
+
+    private static void Рукав_одеть(Node рукав)
+    {
+        ((Node3D)рукав.GetChild(0)).Visible = _в_куртке;
+        ((Node3D)рукав.GetChild(1)).Visible = !_в_куртке;
+    }
+
+    /// <summary>Плечо за рукавом (`РукаГероя`): того же сукна или той же вязки.</summary>
+    internal static StandardMaterial3D Ткань => _в_куртке ? СУКНО : ВЯЗКА;
+
+    /// <summary>Рукав: ось +Y, ноль — у запястья. Внутри два — куртки (`Sleeve.glb`) и свитера (`SleeveKnit.glb`), виден
+    /// один; нет файла — труба, как было.</summary>
     internal static Node3D Рукав(Node3D куда, string имя)
     {
-        const string путь = Кисть3D.ПАПКА + "Sleeve.glb";
+        var рукав = new Node3D { Name = имя };
+        рукав.AddChild(Рукав_из("Sleeve.glb", СУКНО));
+        рукав.AddChild(Рукав_из("SleeveKnit.glb", ВЯЗКА));
+        Рукав_одеть(рукав);
+        Кисть3D.Без_тени(рукав);
+        рукав.AddToGroup(РУКАВА);
+        куда.AddChild(рукав);
+        return рукав;
+    }
+
+    private static Node3D Рукав_из(string файл, StandardMaterial3D ткань)
+    {
+        string путь = Кисть3D.ПАПКА + файл;
         var рукав = ResourceLoader.Exists(путь) && GD.Load<PackedScene>(путь)?.Instantiate() is Node3D м ? м : null;
         if (рукав is null)
         {
@@ -250,12 +287,9 @@ public partial class Руки3D : Node3D
             {
                 Mesh = new CylinderMesh { TopRadius = Хват.РУКАВ_У_КРАЯ, BottomRadius = Хват.ОБШЛАГ, Height = Хват.РУКАВ_ДЛИНА, RadialSegments = 14, Rings = 1 },
                 Position = new Vector3(0, Хват.РУКАВ_ДЛИНА / 2, 0),
-                MaterialOverride = СУКНО,
+                MaterialOverride = ткань,
             });
         }
-        Кисть3D.Без_тени(рукав);
-        рукав.Name = имя;
-        куда.AddChild(рукав);
         return рукав;
     }
 
