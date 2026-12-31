@@ -19,7 +19,12 @@ namespace Дом.Ядро;
 /// <summary>Числа разграбления (`data/город.json`, «разграбление»).</summary>
 public sealed record ДанныеРазграбления(int замок_дольше, double остаётся, (int от, int до) после_взлома, (int от, int до) растащат, (int от, int до) жильцы_до,
                                         double сосед_шанс, (int от, int до) сосед_комнат, double прогонят, double откроют,
-                                        IReadOnlyList<string> прогнали, IReadOnlyDictionary<string, string> наводки);
+                                        IReadOnlyList<string> прогнали, IReadOnlyDictionary<string, string> наводки)
+{
+    /// <summary>Что говорит герою тот, кто пришёл в эту квартиру раньше: незнакомый — одно, сосед — своё.</summary>
+    public string гонит_чужой { get; init; } = "";
+    public IReadOnlyDictionary<string, string> гонят { get; init; } = new Dictionary<string, string>();
+}
 
 /// <summary>Что вышло, когда герой постучал в чужую дверь.</summary>
 public enum ЧужаяДверь { НИКОГО, ПРИТИХЛИ, ПРОГНАЛИ, ОТКРЫЛИ }

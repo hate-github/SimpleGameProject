@@ -49,8 +49,13 @@ public sealed record Инструмент(string id, string имя, string че�
     /// <summary>Сколько места просит в таре и в шкафу; ноль — по общему счёту («тара_тяжёлое», «тара_вещь»).</summary>
     public double места { get; init; }
 
+    /// <summary>Знание, без которого им не работают (`Округа.знания`): отмычкой учит только Игорь.</summary>
+    public string? знать { get; init; }
+
     /// <summary>Умеет ли он этим работать: отмычка в кармане — ещё не умение.</summary>
-    public bool Умеет(NPC кто) => смекалка <= 0 || (кто.умения?.наследие.Уровень(Навык.СМЕКАЛКА) ?? 0) >= смекалка;
+    public bool Умеет(NPC кто)
+        => (смекалка <= 0 || (кто.умения?.наследие.Уровень(Навык.СМЕКАЛКА) ?? 0) >= смекалка)
+           && (знать is not { } что || кто._h is { } h && Округа.У(h)?.Знает(что) == true);
 
     public Приём? Берёт(string замок) => замки.TryGetValue(замок, out var п) ? п : null;
 
@@ -182,7 +187,7 @@ public sealed class Инструменты
                                             в.GetProperty("тяжёлый").GetBoolean(), приёмы,
                                             Ассет(в, и.Name),
                                             в.TryGetProperty("смекалка", out var ум) ? ум.GetInt32() : 0)
-                { места = в.TryGetProperty("места", out var мм) ? мм.GetDouble() : 0.0 };
+                { места = в.TryGetProperty("места", out var мм) ? мм.GetDouble() : 0.0, знать = в.TryGetProperty("знать", out var зн) ? зн.GetString() : null };
             if (инструмент.смекалка is < 0 or > 5)
                 throw new InvalidDataException($"инструменты.json: «{и.Name}» — Смекалка от нуля до пяти");
             к._все[и.Name] = инструмент;

@@ -97,6 +97,8 @@ public static partial class Проверки
                 foreach (var (путь, ф) in фразы)
                 {
                     всего++;
+                    if (путь is УчитВзлому.УЧИТ or УчитВзлому.ОТКРЫЛ)
+                        continue;                     // не беседа, а урок: раздел «игорь учит взлому»
                     if (h.people.Значения.Any(о => всё.Contains(ЛичныеСлова.Про(ф, о), StringComparison.Ordinal)))
                         continue;
                     if (++не_дошло <= 25)
