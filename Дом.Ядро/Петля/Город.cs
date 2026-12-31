@@ -202,10 +202,16 @@ public sealed class ДанныеГорода
                 : throw Беда($"наводка «{x.Name}» — о жильцах из «уклады» и с номером «{{кв}}»");
         if (прогнали.Count == 0)
             throw Беда("«прогнали» — хоть одна фраза");
+        var чужие = Поля(раз.GetProperty("чужие_говорят")).ToDictionary(x => x.Name,
+            x => (IReadOnlyList<string>)x.Value.EnumerateArray().Select(с => с.GetString() ?? "").ToList(), StringComparer.Ordinal);
+        if (!чужие.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(ДанныеРазграбления.ПОВОДЫ))
+            throw Беда("«чужие_говорят» — поводы: " + string.Join(", ", ДанныеРазграбления.ПОВОДЫ));
+        if (чужие.Values.Select(с => с.Count).Distinct().ToList() is not [> 0] || чужие.Values.Any(с => с.Any(string.IsNullOrWhiteSpace)))
+            throw Беда("«чужие_говорят» — у каждого повода поровну фраз, и пустых нет");
         var разграбление = new ДанныеРазграбления(раз.GetProperty("замок_дольше").GetInt32(), Доля(раз, "остаётся"), Дни(раз, "после_взлома"), Дни(раз, "растащат"),
             Дни(раз, "жильцы_до"), Доля(раз, "сосед_шанс"), Дни(раз, "сосед_комнат"), Доля(раз, "прогонят"), Доля(раз, "откроют"), прогнали, наводки)
         {
-            гонит_чужой = раз.GetProperty("гонит_чужой").GetString() is { Length: > 0 } гонит ? гонит : throw Беда("«гонит_чужой» — фраза"),
+            чужие_говорят = чужие,
             гонят = Поля(раз.GetProperty("гонят")).ToDictionary(x => x.Name, x => x.Value.GetString() is { Length: > 0 } слова ? слова
                                                                       : throw Беда($"«гонят»: у «{x.Name}» нет слов"), StringComparer.Ordinal),
         };

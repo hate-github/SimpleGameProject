@@ -21,8 +21,13 @@ public sealed record ДанныеРазграбления(int замок_дол�
                                         double сосед_шанс, (int от, int до) сосед_комнат, double прогонят, double откроют,
                                         IReadOnlyList<string> прогнали, IReadOnlyDictionary<string, string> наводки)
 {
-    /// <summary>Что говорит герою тот, кто пришёл в эту квартиру раньше: незнакомый — одно, сосед — своё.</summary>
-    public string гонит_чужой { get; init; } = "";
+    /// <summary>Поводы, на которые незнакомому есть что сказать (`Стычке.Повод`).</summary>
+    public static readonly IReadOnlyList<string> ПОВОДЫ = new[] { "гонит", "делит", "не_делит", "уходит", "не_уходит", "лезет", "ствол", "вслед", "откуда", "не_помнит" };
+
+    /// <summary>Повод → чем ответит незнакомый; вариантов у всех поводов поровну: человек говорит своим столбцом.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> чужие_говорят { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+
+    /// <summary>Что говорит герою сосед, который пришёл в эту квартиру раньше.</summary>
     public IReadOnlyDictionary<string, string> гонят { get; init; } = new Dictionary<string, string>();
 }
 
