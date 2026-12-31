@@ -14,6 +14,9 @@ public static class Причёска
     /// <summary>С этого возраста волосы седые.</summary>
     public const int СЕДЫЕ_С = 58;
 
+    /// <summary>Так начинается имя незнакомого в чужом доме (`ВстречаВГороде`).</summary>
+    public const string НЕЗНАКОМЫЙ = "чужой_";
+
     public const string ПЛАТОК = "Headscarf";
     public static readonly IReadOnlyList<string> ВОЛОСЫ = new[] { "HairBob", "HairLong", "HairBun" };
 
@@ -60,7 +63,9 @@ public static class Причёска
         if (возраст >= ПЛАТОК_С && !без_шапки)
             return (ПЛАТОК, ПЛАТКИ[Выбор(id, "платок", ПЛАТКИ.Count)]);
         // старшие волосы собирают; прочие — как у кого
-        string файл = возраст >= ПЛАТОК_С ? "HairBun" : ВОЛОСЫ[Выбор(id, "волосы", ВОЛОСЫ.Count)];
+        // пучка под шапкой не видно; жилицу узнают в лицо, а незнакомую — только по волосам
+        var из = !без_шапки && id.StartsWith(НЕЗНАКОМЫЙ, StringComparison.Ordinal) ? ВОЛОСЫ.Where(в => в != "HairBun").ToList() : ВОЛОСЫ;
+        string файл = возраст >= ПЛАТОК_С ? "HairBun" : из[Выбор(id, "волосы", из.Count)];
         return (без_шапки ? файл : файл + ПОД_ШАПКОЙ, возраст >= СЕДЫЕ_С ? СЕДИНА : ЦВЕТА[Выбор(id, "цвет", ЦВЕТА.Count)]);
     }
 
@@ -78,12 +83,14 @@ public static class Причёска
     /// <summary>Шапка на голове: в платке её нет, дома — тоже.</summary>
     public static bool Шапка(string? файл, bool без_шапки) => !без_шапки && файл != ПЛАТОК;
 
-    private static int Выбор(string id, string соль, int n)
+    private static int Выбор(string id, string соль, int n) => (int)(Отпечаток(соль, id) % (uint)n);
+
+    /// <summary>Число от имени: у похожих имён («…_4» и «…_5») — непохожее.</summary>
+    public static uint Отпечаток(string соль, string id)
     {
         uint x = 2166136261;
         foreach (char c in соль + "|" + id)
             x = (x ^ c) * 16777619;
-        x ^= x >> 15;
-        return (int)(x % (uint)n);
+        return x ^ (x >> 15);
     }
 }
