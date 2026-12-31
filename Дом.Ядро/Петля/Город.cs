@@ -38,7 +38,11 @@ public enum СостояниеДома { ВХОД, СГОРЕЛ, РУХНУЛ, �
 /// сколько домов вокруг двора и во сколько из них войти; с какого по какой день его
 /// обчистят и из каких мест дома сюда заходят соседи (`Город.Разграбление.cs`).</summary>
 public sealed record ДанныеКвартала(string id, string имя, string приход, int с_дня, string рано, int участков, int домов,
-                                    string приход_следы, (int от, int до) пустеет, IReadOnlyList<string> ходят);
+                                    string приход_следы, (int от, int до) пустеет, IReadOnlyList<string> ходят)
+{
+    /// <summary>Откуда двор виден: «дом» — знает его с самого начала, место похода — увидел по дороге туда.</summary>
+    public IReadOnlyList<string> видно { get; init; } = Array.Empty<string>();
+}
 
 /// <summary>Дом у двора: номер — и по нему его зовут, и по нему он стоит.</summary>
 public sealed record УчастокГорода(int номер, СостояниеДома дом);
@@ -113,7 +117,12 @@ public sealed class ДанныеГорода
                 x.Value.GetProperty("с_дня").GetInt32(), x.Value.GetProperty("рано").GetString()!,
                 x.Value.GetProperty("участков").GetInt32(), x.Value.GetProperty("домов").GetInt32(),
                 x.Value.GetProperty("приход_следы").GetString()!, Дни(x.Value, "пустеет"),
-                x.Value.GetProperty("ходят").EnumerateArray().Select(v => v.GetString()!).ToList());
+                x.Value.GetProperty("ходят").EnumerateArray().Select(v => v.GetString()!).ToList())
+            {
+                видно = x.Value.GetProperty("видно").EnumerateArray().Select(v => v.GetString()!).ToList(),
+            };
+            if (кварталы[x.Name].видно.Count == 0)
+                throw Беда($"квартал «{x.Name}» ниоткуда не видно — туда не попасть");
             if (кварталы[x.Name].пустеет.от <= кварталы[x.Name].с_дня)
                 throw Беда($"квартал «{x.Name}» пустеет раньше, чем туда можно прийти");
             foreach (string м in кварталы[x.Name].ходят.Where(м => !Улица.МЕСТА.Any(о => о.имя == м)))

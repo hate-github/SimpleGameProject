@@ -6,6 +6,7 @@
 // `Дом.Экран.КартаПохода`; доля дороги — у шкалы дела (`ДелоUI.доля`), сама шкала
 // под картой не видна.
 
+using System.Linq;
 using Godot;
 using Дом.Экран;
 using Точка = Дом.Экран.КартаПохода.Точка;
@@ -49,6 +50,7 @@ public partial class КартаПоходаUI : Control
     public void Показать(string id, string слово, string внизу, double от, double до,
                          IReadOnlyList<(КартаПохода.Место, КартаПохода.Знание)> места, string? из = null)
     {
+        листом = false;
         куда = id;
         _путь = КартаПохода.Путь(id, из);          // от нового жилья — от него (`Дом.Ядро.Жильё`)
         if (_путь.Count < 2)
@@ -65,6 +67,7 @@ public partial class КартаПоходаUI : Control
         Visible = false;
         куда = "";
         листом = false;
+        (_внизу_выбора, _выбран) = (null, -1);
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
@@ -72,7 +75,7 @@ public partial class КартаПоходаUI : Control
 
     private string _квартал_имя = "";
     private IReadOnlyList<ДомЛиста> _двор = System.Array.Empty<ДомЛиста>();
-    private readonly Dictionary<string, Точка> _кварталы = new(System.StringComparer.Ordinal);
+    private readonly HashSet<string> _кварталы = new(System.StringComparer.Ordinal);
     private static readonly Color КАРАНДАШ = new("#7b7568"), СТРАНИЦА = new("#e4dcc4");
     private static readonly Font ПОЧЕРК = new SystemFont { FontNames = new[] { "Segoe Print", "Comic Sans MS" }, FontWeight = 700 };
 
@@ -84,16 +87,15 @@ public partial class КартаПоходаUI : Control
 
     /// <summary>Развернуть карту из ниши: места, кварталы с отметками и страница одного из них.</summary>
     public void Показать_лист(IReadOnlyList<(КартаПохода.Место, КартаПохода.Знание)> места, IReadOnlyList<string> кварталы,
-                              string имя, IReadOnlyList<ДомЛиста> двор, string внизу)
+                              IReadOnlyList<ДомНаКарте> дома, string имя, IReadOnlyList<ДомЛиста> двор, string внизу)
     {
         листом = true;
         куда = "";
         _путь = System.Array.Empty<Точка>();
-        (_места, _квартал_имя, _двор, _слово, _внизу) = (места, имя, двор, "", внизу);
+        (_места, _квартал_имя, _двор, _дома, _слово, _внизу) = (места, имя, двор, дома, "", внизу);
+        (_пункты, _внизу_выбора, _выбран) = (System.Array.Empty<ДорогаНаКарте>(), null, -1);
         _кварталы.Clear();
-        foreach (string к in кварталы)
-            if (КартаПохода.Место_(к) is { } м)
-                _кварталы[к] = м.где;
+        _кварталы.UnionWith(кварталы);
         MouseFilter = MouseFilterEnum.Stop;
         Visible = true;
         QueueRedraw();
@@ -101,10 +103,15 @@ public partial class КартаПоходаUI : Control
 
     public override void _GuiInput(InputEvent e)
     {
+        if (выбирают)
+        {
+            Выбор_мышью(e);
+            return;
+        }
         if (!листом || e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } щ || _м <= 0)
             return;
-        foreach (var (к, где) in _кварталы)
-            if ((Т(где) - щ.Position).Length() < 8f * _м)
+        foreach (string к in _кварталы)
+            if ((Т(КартаПохода.Обвод(к).центр) - щ.Position).Length() < КартаПохода.Обвод(к).ш * _м)
             {
                 Выбран?.Invoke(к);
                 break;
@@ -161,7 +168,9 @@ public partial class КартаПоходаUI : Control
                 continue;
             for (float д = 0.12f; д < 1f; д += 0.22f)               // закрыт — заштрихован
                 Черта(x0, y0 + (y1 - y0) * д, x1, Mathf.Max(y0, y0 + (y1 - y0) * д - (x1 - x0) * 0.6f), new Color(цвет, 0.35f), 0.2f);
-            Почерком(дом.слово, м.x < 0 ? x1 + 1 : x0 - 9.5f, сy + 1.0f, 2.3f, цвет);
+            // справа — вплотную к своей стене: короткое слово липло к слову дома напротив
+            float слово_ш = ПОЧЕРК.GetStringSize(дом.слово, fontSize: Mathf.Max(8, Mathf.RoundToInt(2.3f * _м))).X / _м;
+            Почерком(дом.слово, м.x < 0 ? x1 + 0.6f : x0 - 0.6f - слово_ш, сy + 1.0f, 2.3f, цвет);
         }
 
         // дома, в которые входят: лицом, квартиры по этажам
@@ -194,9 +203,9 @@ public partial class КартаПоходаUI : Control
                     Почерком(кв.слово, x0 + 0.8f, y, 2.0f, цвет);
                     y += 1.9f;
                 }
-                foreach (var (р, v) in кв.лежит.Take(кв.слово.Length > 0 ? 2 : 3))
+                foreach (string р in ЛистГорода.Лежит(new[] { кв }).Take(кв.слово.Length > 0 ? 2 : 3))   // что, но не сколько
                 {
-                    Почерком($"{Дом.Ядро.Припасы.Имя(р)} {Дом.Ядро.Текст.G(v)}", x0 + 0.8f, y, 1.9f, цвет, полш - 1);
+                    Почерком(Дом.Ядро.Припасы.Имя(р), x0 + 0.8f, y, 1.9f, цвет, полш - 1);
                     y += 1.85f;
                 }
             }
@@ -272,8 +281,8 @@ public partial class КартаПоходаUI : Control
                 Слово("бункер_где", "бункер где-то тут", м.где);
                 continue;
             }
-            if (м.id == куда)
-                Обвести(м.центр, 5.6f, 3.6f, new Color(КРАСНЫЙ, 0.9f), 0.5f, м.id.Length);
+            if (м.id == куда && !листом)
+                Обвести(КартаПохода.Обвод(м.id).центр, КартаПохода.Обвод(м.id).ш, КартаПохода.Обвод(м.id).в, new Color(КРАСНЫЙ, 0.9f), 0.5f, м.id.Length);
             else if (м.id == "бункер")
                 Обвести(м.центр, 2.2f, 1.8f, РУЧКА, 0.35f, 2);
             Слово(м.id, м.подпись, м.центр + м.подпись_где);
@@ -281,10 +290,16 @@ public partial class КартаПоходаUI : Control
         Обвести(КартаПохода.ДОМ, 4.4f, 3.0f, РУЧКА, 0.4f, 5);
         Слово("дом", "дом", КартаПохода.ДОМ + new Точка(0, -5.2f));
 
+        Дома_на_листе();
+        if (выбирают)
+        {
+            Выбор_на_листе(_угол.Y + лист.Y);
+            return;
+        }
         if (листом)
         {
-            foreach (var (_, т) in _кварталы)
-                Обвести(т, 6.2f, 4.2f, РУЧКА, 0.45f, 4);
+            foreach (var (т, ш, в) in _кварталы.Select(КартаПохода.Обвод))
+                Обвести(т, ш, в, РУЧКА, 0.45f, 4);
             if (_двор.Count > 0)
                 Страница_квартала();
             Посередине(_внизу, _угол.Y + лист.Y + 7.0f * _м, 3.0f, new Color("#a9a290"));
@@ -293,14 +308,7 @@ public partial class КартаПоходаUI : Control
 
         // путь карандашом: впереди — бледно, пройденное — густо; нажим гуляет
         double сейчас = где;
-        int н = 0;
-        foreach (var (от, до, доля) in _штрихи)
-        {
-            bool прошёл = КартаПохода.Прошёл(доля, сейчас, _от, _до);
-            float нажим = 1f + 0.22f * Mathf.Sin(н * 2.1f) + 0.12f * Mathf.Sin(н * 5.3f);
-            var вбок = new Vector2(Mathf.Sin(н * 1.7f), Mathf.Cos(н++ * 2.9f)) * 0.14f * _м;
-            DrawLine(Т(от) + вбок, Т(до) - вбок, прошёл ? КРАСНЫЙ : new Color(КРАСНЫЙ, 0.45f), (прошёл ? 0.95f : 0.62f) * нажим * _м, true);
-        }
+        Штрихи((доля, _) => КартаПохода.Прошёл(доля, сейчас, _от, _до));
 
         // канцелярская кнопка — где он сейчас; на ходу чуть подпрыгивает
         var метка = Т(КартаПохода.На(_путь, сейчас));
@@ -314,6 +322,18 @@ public partial class КартаПоходаUI : Control
 
         Посередине(_слово, _угол.Y + лист.Y + 5.4f * _м, 4.0f, new Color("#e8e2d0"));
         Посередине(_внизу, _угол.Y + лист.Y + 9.8f * _м, 3.0f, new Color("#a9a290"));
+    }
+
+    private void Штрихи(System.Func<double, int, bool> прошёл_ли)
+    {
+        int н = 0;
+        foreach (var (от, до, доля) in _штрихи)
+        {
+            bool прошёл = прошёл_ли(доля, н);
+            float нажим = 1f + 0.22f * Mathf.Sin(н * 2.1f) + 0.12f * Mathf.Sin(н * 5.3f);
+            var вбок = new Vector2(Mathf.Sin(н * 1.7f), Mathf.Cos(н++ * 2.9f)) * 0.14f * _м;
+            DrawLine(Т(от) + вбок, Т(до) - вбок, прошёл ? КРАСНЫЙ : new Color(КРАСНЫЙ, листом ? 0.75f : 0.45f), (прошёл ? 0.95f : 0.62f) * нажим * _м, true);
+        }
     }
 
     private void Посередине(string текст, float y, float кегль, Color цвет)
