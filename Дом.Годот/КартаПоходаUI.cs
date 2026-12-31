@@ -5,6 +5,9 @@
 // пройденное — гуще, и канцелярская кнопка идёт по нему. Что где лежит —
 // `Дом.Экран.КартаПохода`; доля дороги — у шкалы дела (`ДелоUI.доля`), сама шкала
 // под картой не видна.
+//
+// С 01.01.2027 лист лежит под наклоном и дома на нём объёмные (автор: «сделаем ее 3D»): их снимает `МакетКарты`, а здесь
+// всё, что поверх, — рука героя, — ложится по тому же наклону (`Дом.Экран.НаклонКарты`). Страница двора — ровно, как была.
 
 using System.Linq;
 using Godot;
@@ -16,6 +19,9 @@ namespace Дом.Годот;
 public partial class КартаПоходаUI : Control
 {
     private const string ПАПКА = "res://карта/";
+    /// <summary>Стол под листом.</summary>
+    public static readonly Color СТОЛ = new(0.025f, 0.024f, 0.027f);
+
     private static readonly Color ТУШЬ = new("#2b2620"), КРАСНЫЙ = new("#a3271d"), РУЧКА = new("#22284a");
     private static readonly Dictionary<string, Texture2D?> _листы = new(System.StringComparer.Ordinal);
 
@@ -43,6 +49,25 @@ public partial class КартаПоходаUI : Control
         Visible = false;
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var стол = new ColorRect { Color = СТОЛ, MouseFilter = MouseFilterEnum.Ignore, ShowBehindParent = true };
+        AddChild(стол);
+        стол.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_макет);
+        Resized += () => { if (Visible) Снять_макет(); };
+    }
+
+    private readonly МакетКарты _макет = new();
+    private НаклонКарты _наклон;
+
+    /// <summary>Доля экрана под листом; ниже — слова.</summary>
+    private const float КАРТА = 0.90f;
+
+    /// <summary>Поставить лист под этот экран, выкрасить дома по отметкам и снять макет.</summary>
+    private void Снять_макет()
+    {
+        _наклон = НаклонКарты.Подогнать(Size.X, Size.Y * КАРТА);
+        _макет.Снять(_наклон, д => _дома.FirstOrDefault(х => д.место == $"{х.квартал}/{х.номер}") is { } х ? (х.вид, х.есть.Count + х.помню.Count > 0) : (null, false));
+        QueueRedraw();
     }
 
     /// <summary>Развернуть: путь к месту <paramref name="id"/>, метка идёт от доли
@@ -59,7 +84,7 @@ public partial class КартаПоходаUI : Control
         _места = места;
         (_слово, _внизу, _от, _до, _доля) = (слово, внизу, от, до, 0);
         Visible = true;
-        QueueRedraw();
+        Снять_макет();
     }
 
     public void Убрать()
@@ -98,7 +123,7 @@ public partial class КартаПоходаUI : Control
         _кварталы.UnionWith(кварталы);
         MouseFilter = MouseFilterEnum.Stop;
         Visible = true;
-        QueueRedraw();
+        Снять_макет();
     }
 
     public override void _GuiInput(InputEvent e)
@@ -111,7 +136,7 @@ public partial class КартаПоходаUI : Control
         if (!листом || e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } щ || _м <= 0)
             return;
         foreach (string к in _кварталы)
-            if ((Т(КартаПохода.Обвод(к).центр) - щ.Position).Length() < КартаПохода.Обвод(к).ш * _м)
+            if ((КартаПохода.Обвод(к).центр - _наклон.Лист(щ.Position.X, щ.Position.Y)).Длина < КартаПохода.Обвод(к).ш)
             {
                 Выбран?.Invoke(к);
                 break;
@@ -121,11 +146,11 @@ public partial class КартаПоходаUI : Control
     private const float СТР_X = 93, СТР_Y = 9, СТР_Ш = 63, СТР_В = 92;
 
     private void Почерком(string текст, float x, float y, float кегль, Color цвет, float ширина = -1)
-        => DrawString(ПОЧЕРК, Т(new Точка(x, y)), текст, HorizontalAlignment.Left, ширина < 0 ? -1 : ширина * _м,
-                      Mathf.Max(8, Mathf.RoundToInt(кегль * _м)), цвет);
+        => DrawString(ПОЧЕРК, Т(new Точка(x, y)), текст, HorizontalAlignment.Left, ширина < 0 ? -1 : ширина * М(new Точка(x, y)),
+                      Mathf.Max(8, Mathf.RoundToInt(кегль * М(new Точка(x, y)))), цвет);
 
     private void Черта(float x0, float y0, float x1, float y1, Color цвет, float толщина = 0.28f)
-        => DrawLine(Т(new Точка(x0, y0)), Т(new Точка(x1, y1)), цвет, толщина * _м, true);
+        => DrawLine(Т(new Точка(x0, y0)), Т(new Точка(x1, y1)), цвет, толщина * М(new Точка(x0, y0)), true);
 
     private void Рамка(float x0, float y0, float x1, float y1, Color цвет, float толщина = 0.28f)
     {
@@ -226,23 +251,46 @@ public partial class КартаПоходаUI : Control
     private float _м;
     private Vector2 _угол;
 
-    private Vector2 Т(Точка т) => _угол + new Vector2(т.x, т.y) * _м;
+    // ровно, без наклона: страница двора и клочок у дома — бумага перед глазами, а не на листе
+    private bool _ровно;
+
+    /// <summary>Где на экране точка листа, поднятая на <paramref name="высота"/>.</summary>
+    private Vector2 Т(Точка т, float высота = 0f)
+        => _ровно ? _угол + new Vector2(т.x, т.y) * _м : _наклон.Экран(т, высота) is var (x, y) ? new Vector2(x, y) : default;
+
+    /// <summary>Сколько точек экрана в единице листа у этой точки: ближний край крупнее.</summary>
+    private float М(Точка т, float высота = 0f) => _ровно ? _м : _наклон.Мера(т, высота);
+
+    /// <summary>Рисовать ровно: ноль — в <paramref name="угол"/>, единица — <paramref name="м"/> точек.</summary>
+    private void Ровно(Vector2 угол, float м, System.Action рисовать)
+    {
+        var было = (_ровно, _угол, _м);
+        (_ровно, _угол, _м) = (true, угол, м);
+        рисовать();
+        (_ровно, _угол, _м) = было;
+    }
 
     /// <summary>Точек листа-картинки на единицу карты (`К` конвейера).</summary>
     private const float ТОЧЕК = 12f;
 
-    /// <summary>Подпись рукой: картинка серединой в точке; нет файла — шрифтом.</summary>
-    private void Слово(string имя, string запасное, Точка где)
+    /// <summary>Подпись рукой: картинка серединой в точке; нет файла — шрифтом.
+    /// <paramref name="над"/> — выше крыши этой высоты: подпись стоит над домом, а не лежит на листе.</summary>
+    private void Слово(string имя, string запасное, Точка где, float над = 0f)
     {
+        float м = М(где, над);
+        var середина = Т(где, над) - new Vector2(0, над > 0 ? 1.9f * м : 0f);
         if (Лист(имя) is { } т)
         {
-            var р = т.GetSize() / ТОЧЕК * _м;
-            DrawTextureRect(т, new Rect2(Т(где) - р / 2, р), false);
+            var р = т.GetSize() / ТОЧЕК * м;
+            DrawTextureRect(т, new Rect2(середина - р / 2, р), false);
             return;
         }
-        int к = Mathf.Max(8, Mathf.RoundToInt(3.4f * _м));
-        DrawString(ThemeDB.FallbackFont, Т(где) - new Vector2(20 * _м, -1.2f * _м), запасное, HorizontalAlignment.Center, 40 * _м, к, ТУШЬ);
+        int к = Mathf.Max(8, Mathf.RoundToInt(3.4f * м));
+        DrawString(ThemeDB.FallbackFont, середина - new Vector2(20 * м, -1.2f * м), запасное, HorizontalAlignment.Center, 40 * м, к, ТУШЬ);
     }
+
+    /// <summary>Самая высокая крыша места.</summary>
+    private float Крыша(string место) => _макет.дома.Where(д => д.место == место).Select(д => д.верх).DefaultIfEmpty(0f).Max();
 
     /// <summary>Обведено от руки: полтора оборота, второй мимо первого.</summary>
     private void Обвести(Точка где, float ш, float в, Color цвет, float толщина, int зерно)
@@ -251,24 +299,19 @@ public partial class КартаПоходаUI : Control
         for (int i = 0; i < т.Length; i++)
         {
             float у = зерно * 1.3f + i * 0.18f, д = 1f + 0.06f * Mathf.Sin(у * 2.3f + зерно) + 0.05f * i / т.Length;
-            т[i] = Т(где) + new Vector2(Mathf.Cos(у) * ш * д, Mathf.Sin(у) * в * д) * _м;
+            т[i] = Т(new Точка(где.x + Mathf.Cos(у) * ш * д, где.y + Mathf.Sin(у) * в * д));
         }
-        this.Ломаная(т, цвет, толщина * _м);
+        this.Ломаная(т, цвет, толщина * М(где));
     }
 
     public override void _Draw()
     {
         if (_путь.Count < 2 && !листом)
             return;
-        DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.025f, 0.024f, 0.027f, 0.97f));
         _м = Mathf.Min(Size.X * 0.94f / КартаПохода.ШИРИНА, Size.Y * 0.86f / КартаПохода.ВЫСОТА);
         var лист = new Vector2(КартаПохода.ШИРИНА, КартаПохода.ВЫСОТА) * _м;
         _угол = new Vector2((Size.X - лист.X) / 2, (Size.Y - лист.Y) * 0.32f);
-        if (Лист("лист") is { } план)
-        {
-            DrawTextureRect(план, new Rect2(_угол + Vector2.One * 1.2f * _м, лист), false, new Color(0, 0, 0, 0.55f));
-            DrawTextureRect(план, new Rect2(_угол, лист), false);
-        }
+        float низ = Size.Y * КАРТА;                    // сам лист с домами — под этим рисунком (`МакетКарты`)
 
         // места: чего герой не знает, того на листе нет
         foreach (var (м, знание) in _места)
@@ -285,15 +328,21 @@ public partial class КартаПоходаUI : Control
                 Обвести(КартаПохода.Обвод(м.id).центр, КартаПохода.Обвод(м.id).ш, КартаПохода.Обвод(м.id).в, new Color(КРАСНЫЙ, 0.9f), 0.5f, м.id.Length);
             else if (м.id == "бункер")
                 Обвести(м.центр, 2.2f, 1.8f, РУЧКА, 0.35f, 2);
-            Слово(м.id, м.подпись, м.центр + м.подпись_где);
+            // чья подпись была над зданием на листе, та и стоит над ним; прочие лежат сбоку
+            if (м.подпись_где.y < -2f)
+                Слово(м.id, м.подпись, new Точка(м.центр.x + м.подпись_где.x, м.центр.y), Крыша(м.id));
+            else
+                Слово(м.id, м.подпись, м.центр + м.подпись_где);
         }
         Обвести(КартаПохода.ДОМ, 4.4f, 3.0f, РУЧКА, 0.4f, 5);
-        Слово("дом", "дом", КартаПохода.ДОМ + new Точка(0, -5.2f));
+        Слово("дом", "дом", КартаПохода.ДОМ, Крыша("дом"));
 
+        if (выбирают)
+            Кружки_на_листе();
         Дома_на_листе();
         if (выбирают)
         {
-            Выбор_на_листе(_угол.Y + лист.Y);
+            Выбор_на_листе(низ);
             return;
         }
         if (листом)
@@ -301,8 +350,8 @@ public partial class КартаПоходаUI : Control
             foreach (var (т, ш, в) in _кварталы.Select(КартаПохода.Обвод))
                 Обвести(т, ш, в, РУЧКА, 0.45f, 4);
             if (_двор.Count > 0)
-                Страница_квартала();
-            Посередине(_внизу, _угол.Y + лист.Y + 7.0f * _м, 3.0f, new Color("#a9a290"));
+                Ровно(_угол, _м, Страница_квартала);
+            Посередине(_внизу, низ + 7.0f * _м, 3.0f, new Color("#a9a290"));
             return;
         }
 
@@ -311,17 +360,20 @@ public partial class КартаПоходаUI : Control
         Штрихи((доля, _) => КартаПохода.Прошёл(доля, сейчас, _от, _до));
 
         // канцелярская кнопка — где он сейчас; на ходу чуть подпрыгивает
-        var метка = Т(КартаПохода.На(_путь, сейчас));
-        float скок = Mathf.Abs(Mathf.Sin((float)_качка * 5f)) * 0.7f * _м;
-        this.Круг(метка + new Vector2(0.8f * _м + скок * 0.6f, 0.9f * _м + скок * 0.6f), 1.8f * _м, new Color(0, 0, 0, 0.35f));
-        var верх = метка - new Vector2(0, скок);
-        this.Круг(верх, 1.95f * _м, ТУШЬ);
-        this.Круг(верх, 1.62f * _м, new Color("#c23a2a"));
-        this.Круг(верх - new Vector2(0.2f, 0.25f) * _м, 0.95f * _м, new Color("#d9604a"));
-        this.Круг(верх - new Vector2(0.55f, 0.6f) * _м, 0.35f * _м, new Color("#f3d9c8"));
+        var тут = КартаПохода.На(_путь, сейчас);
+        var метка = Т(тут);
+        float е = М(тут), скок = Mathf.Abs(Mathf.Sin((float)_качка * 5f)) * 0.7f * е;
+        // булавка стоит в листе: ножка, головка и тень от неё
+        var верх = метка - new Vector2(0, 3.4f * е + скок);
+        this.Круг(метка + new Vector2(1.6f * е + скок * 0.6f, -0.7f * е), 1.2f * е, new Color(0, 0, 0, 0.3f));
+        DrawLine(метка, верх, ТУШЬ, 0.42f * е, true);
+        this.Круг(верх, 1.95f * е, ТУШЬ);
+        this.Круг(верх, 1.62f * е, new Color("#c23a2a"));
+        this.Круг(верх - new Vector2(0.2f, 0.25f) * е, 0.95f * е, new Color("#d9604a"));
+        this.Круг(верх - new Vector2(0.55f, 0.6f) * е, 0.35f * е, new Color("#f3d9c8"));
 
-        Посередине(_слово, _угол.Y + лист.Y + 5.4f * _м, 4.0f, new Color("#e8e2d0"));
-        Посередине(_внизу, _угол.Y + лист.Y + 9.8f * _м, 3.0f, new Color("#a9a290"));
+        Посередине(_слово, низ + 5.4f * _м, 4.0f, new Color("#e8e2d0"));
+        Посередине(_внизу, низ + 9.8f * _м, 3.0f, new Color("#a9a290"));
     }
 
     private void Штрихи(System.Func<double, int, bool> прошёл_ли)
@@ -331,8 +383,8 @@ public partial class КартаПоходаUI : Control
         {
             bool прошёл = прошёл_ли(доля, н);
             float нажим = 1f + 0.22f * Mathf.Sin(н * 2.1f) + 0.12f * Mathf.Sin(н * 5.3f);
-            var вбок = new Vector2(Mathf.Sin(н * 1.7f), Mathf.Cos(н++ * 2.9f)) * 0.14f * _м;
-            DrawLine(Т(от) + вбок, Т(до) - вбок, прошёл ? КРАСНЫЙ : new Color(КРАСНЫЙ, листом ? 0.75f : 0.45f), (прошёл ? 0.95f : 0.62f) * нажим * _м, true);
+            var вбок = new Vector2(Mathf.Sin(н * 1.7f), Mathf.Cos(н++ * 2.9f)) * 0.14f * М(от);
+            DrawLine(Т(от) + вбок, Т(до) - вбок, прошёл ? КРАСНЫЙ : new Color(КРАСНЫЙ, листом ? 0.75f : 0.45f), (прошёл ? 0.95f : 0.62f) * нажим * М(от), true);
         }
     }
 
