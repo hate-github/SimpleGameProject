@@ -40,6 +40,18 @@ Write-Host "— сборка C#"
 & dotnet build (Join-Path $корень "Дом.sln") -v q --nologo
 if ($LASTEXITCODE -ne 0) { throw "C# не собрался" }
 
+# 1а. Картинки моделей — сжатыми, как их держит видеокарта: несжатые занимают 790 МБ
+#     вместо ста, и меню с игрой идут рывками (31.12.2026)
+Write-Host "— картинки моделей"
+$картинки = Join-Path $корень "конвейер\картинки_видеокарте.py"
+& python -X utf8 $картинки
+if ($LASTEXITCODE -ne 0) {
+  & python -X utf8 $картинки "сжать"
+  & $годот --headless --path $проект --import
+  & python -X utf8 $картинки
+  if ($LASTEXITCODE -ne 0) { throw "картинки моделей не сжались" }
+}
+
 # 2. Экспорт
 New-Item -ItemType Directory -Force -Path $сборка | Out-Null
 $ключ = if ($Отладочная) { "--export-debug" } else { "--export-release" }

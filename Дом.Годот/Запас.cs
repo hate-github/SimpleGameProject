@@ -9,8 +9,12 @@
 // меняется как раз в стук, в налёт, на вылазке (F2 27.12 вечером, № 31).
 //
 // Потоками (`LoadThreadedRequest`) не читать: движок падал в меню в двух запусках
-// из восьми — нарушение доступа внутри него самого. И порядок не менять: прочитанные
-// первыми тяжёлые (шкаф, магазин, гараж) замедляют все следующие вдвое — 8,4 с против 4,5.
+// из восьми — нарушение доступа внутри него самого.
+//
+// Снег в меню при этом не дёргается (F2 31.12: «микрофризы в главном меню»). Самые долгие файлы —
+// до первого кадра, под заставкой; остальные — кусками: картинки модели порознь, потом сама модель,
+// и на кадр — не дольше нескольких миллисекунд. С диска всё поднимает заранее свой поток, без движка.
+// Дорого было не чтение, а видеопамять: картинки лежали несжатыми (`конвейер/картинки_видеокарте.py`).
 
 using Godot;
 
@@ -37,23 +41,35 @@ public static class Запас
     /// решётки камеры стояло по полсекунды (F2 27.12 вечером, № 31).</summary>
     public static readonly string[] СЦЕНКИ = { "сценки" };
 
-    /// <summary>Файл читался столько миллисекунд — столько кадров и отдыхают, делённых на это:
-    /// в среднем на кадр меню приходится не больше.</summary>
-    public const double НА_КАДР_МС = 8.0;
+    /// <summary>Эти дольше десятка миллисекунд и одним куском: читаются до первого кадра меню.
+    /// Какой просится сюда — скажет строка «[запас]» в журнале.</summary>
+    public static readonly string[] ТЯЖЁЛЫЕ =
+    {
+        "модели/дом/дом.glb", "модели/квартиры/вещи_соседей.glb", "модели/квартиры/прихожая.glb", "модели/магазин/магазин.glb",
+        "модели/мебель/Wardrobe.glb", "модели/сценки/ChopYard.glb", "модели/сценки/PryLeafWood.glb", "модели/люди/мужчина.fbx",
+        "музыка/тревога.ogg", "музыка/тройка.ogg", "музыка/ямщик.ogg",
+    };
+
+    /// <summary>Столько миллисекунд читают в кадре. Кусок вышел дольше — после него столько же раз отдыхают.</summary>
+    public const double НА_КАДР_МС = 4.0;
 
     private const string МОДЕЛИ = "res://модели";
 
     private static readonly Queue<string> _ждут = new();
+    private static readonly Queue<string> _картинки = new();
+    /// <summary>Чьи картинки сейчас читают: за ними — сам файл.</summary>
+    private static string? _чья;
     private static readonly List<Resource> _держим = new();
     private static bool _готово = true;
-    private static int _отдых, _моделей;
+    private static int _отдых, _файлов;
     private static double _всего, _худший;
+    private static string _чей = "";
 
-    /// <summary>До меню: список файлов — обход папок стоит двести миллисекунд.</summary>
+    /// <summary>До меню: список файлов — обход папок стоит двести миллисекунд — и самые долгие из них.</summary>
     public static void Начать()
     {
+        С_диска();
         Модели(ПАПКИ);
-        _моделей = _ждут.Count;
         foreach (string папка in ЗВУЧИТ)
             foreach (string файл in ResourceLoader.ListDirectory($"res://{папка}"))
                 if (файл.EndsWith(".mp3", System.StringComparison.Ordinal) || файл.EndsWith(".wav", System.StringComparison.Ordinal)
@@ -61,6 +77,32 @@ public static class Запас
                     _ждут.Enqueue($"res://{папка}/{файл}");
         Модели(СЦЕНКИ);
         _готово = _ждут.Count == 0;
+        ulong т = Time.GetTicksUsec();
+        foreach (string файл in ТЯЖЁЛЫЕ)
+            if (ResourceLoader.Exists("res://" + файл))        // песни радио в репозитории не лежат
+                Прочесть("res://" + файл);
+        GD.Print($"[запас] до меню: {ТЯЖЁЛЫЕ.Length} за {(Time.GetTicksUsec() - т) / 1000.0:0} мс, впереди файлов {_ждут.Count}");
+        (_всего, _худший, _чей) = (0, 0, "");
+    }
+
+    /// <summary>Файл игры — в память системы, своим потоком и мимо движка: первый запуск после включения
+    /// компьютера читал с диска вчетверо дольше второго.</summary>
+    private static void С_диска()
+    {
+        if (!OS.HasFeature("template"))
+            return;
+        string игра = System.IO.Path.ChangeExtension(OS.GetExecutablePath(), ".pck");
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            try
+            {
+                using var файл = new System.IO.FileStream(игра, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite);
+                byte[] кусок = new byte[1 << 20];
+                while (файл.Read(кусок, 0, кусок.Length) > 0) { }
+            }
+            catch (System.IO.IOException) { }                    // не вышло — прочтёт сам движок, как прежде
+            catch (System.UnauthorizedAccessException) { }
+        });
     }
 
     private static void Модели(string[] папки)
@@ -71,21 +113,55 @@ public static class Запас
                     _ждут.Enqueue(папка.Length == 0 ? $"{МОДЕЛИ}/{файл}" : $"{МОДЕЛИ}/{папка}/{файл}");
     }
 
-    /// <summary>Кадр меню. Дочитали — одна проверка и выход.</summary>
+    /// <summary>Кадр меню: куски, пока не вышло время кадра. Дочитали — одна проверка и выход.</summary>
     public static void Кадр()
     {
         if (_готово || _отдых-- > 0)
             return;
+        double мс = 0;
+        while (!_готово && мс < НА_КАДР_МС)
+            мс += Кусок();
+        _отдых = (int)(мс / НА_КАДР_МС) - 1;
+        if (_готово)
+            GD.Print($"[запас] прочитано впрок: файлов {_файлов}, вещей {_держим.Count}, за {_всего:0} мс, дольше всего кусок {_худший:0} — {_чей}; "
+                     + $"через {Time.GetTicksMsec()} мс от запуска; картинки и сетки {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576.0:0} МБ");
+    }
+
+    /// <summary>Одна картинка модели, а кончились картинки — сама модель. Сколько заняло, мс.</summary>
+    private static double Кусок()
+    {
         ulong т = Time.GetTicksUsec();
-        if (GD.Load<Resource>(_ждут.Dequeue()) is { } есть)
+        double мс;
+        if (_картинки.Count > 0)
+            мс = Прочесть(_картинки.Dequeue());
+        else if (_чья is { } файл)
+        {
+            мс = Прочесть(файл);
+            _чья = null;
+            _файлов++;
+            _готово = _ждут.Count == 0;
+        }
+        else
+        {
+            _чья = _ждут.Dequeue();
+            foreach (string что in ResourceLoader.GetDependencies(_чья))
+                _картинки.Enqueue(что.Contains("::") ? что[(что.LastIndexOf("::", System.StringComparison.Ordinal) + 2)..] : что);
+            мс = (Time.GetTicksUsec() - т) / 1000.0;
+        }
+        return мс;
+    }
+
+    private static double Прочесть(string файл)
+    {
+        ulong т = Time.GetTicksUsec();
+        if (GD.Load<Resource>(файл) is { } есть)
             _держим.Add(есть);
         double мс = (Time.GetTicksUsec() - т) / 1000.0;
         _всего += мс;
-        _худший = System.Math.Max(_худший, мс);
-        _отдых = (int)(мс / НА_КАДР_МС);
-        _готово = _ждут.Count == 0;
-        if (_держим.Count == _моделей || _готово)
-            GD.Print($"[запас] прочитано впрок: {_держим.Count}, из них моделей мира {_моделей}, за {_всего:0} мс, дольше всего одно {_худший:0}; через {Time.GetTicksMsec()} мс от запуска; "
-                     + $"картинки и сетки {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576.0:0} МБ");
+        if (мс > _худший)
+            (_худший, _чей) = (мс, файл);
+        if (мс > 2 * НА_КАДР_МС && Пути.Песочница)
+            GD.Print($"[запас] {мс:0} мс — {файл}");
+        return мс;
     }
 }
