@@ -60,6 +60,7 @@ public partial class Мир
         uniform float paint_top = 1.5;
         uniform float skirting = 0.08;
         uniform float border = 2.5;
+        uniform float not_floor = 0.3;
         varying vec3 world;
         varying vec3 facing;
 
@@ -84,7 +85,9 @@ public partial class Мир
 
         void fragment() {
             ROUGHNESS = 0.92;
-            if (abs(facing.y) > 0.7) {
+            if (abs(facing.y) > 0.7 && world.y - floor_y > not_floor) {
+                ALBEDO = texture(white, world.xz * 0.7).rgb;
+            } else if (abs(facing.y) > 0.7) {
                 vec2 f = world.xz;
                 vec2 fx = dFdx(f), fy = dFdy(f);
                 int k = room_at(f);
@@ -188,6 +191,7 @@ public partial class Мир
         мат.SetShaderParameter("paint_top", Дом.Экран.Отделка.ОТБИВКА);
         мат.SetShaderParameter("skirting", Дом.Экран.Отделка.ПЛИНТУС);
         мат.SetShaderParameter("border", Дом.Экран.Отделка.БОРДЮР);
+        мат.SetShaderParameter("not_floor", Дом.Экран.Отделка.НЕ_ПОЛ);
         _комнаты_мат = мат;
     }
 
