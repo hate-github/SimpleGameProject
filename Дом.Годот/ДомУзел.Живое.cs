@@ -1182,7 +1182,7 @@ public partial class ДомУзел
 
     /// <summary>Есть ли смысл звать этого издали (`Беседы.Можно_окликнуть`); нет — и подсказки нет.</summary>
     private bool Окликнуть_можно(string id)
-        => Беседы.Можно_окликнуть(Time.GetTicksMsec() / 1000.0, _окликал.TryGetValue(id, out double когда) ? когда : null,
+        => !_мир.Жилец_спит(id) && Беседы.Можно_окликнуть(Time.GetTicksMsec() / 1000.0, _окликал.TryGetValue(id, out double когда) ? когда : null,
                                   _окликал.Count == 0 ? null : _окликал.Values.Max(), _окликнут is not null);
     private bool _окликнут_дошёл;                // герой подошёл — не дождавшимся уже не уйдёт
 

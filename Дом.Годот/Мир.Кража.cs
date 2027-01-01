@@ -77,20 +77,15 @@ public partial class Мир
             // ось X того, что на неё кладут (`Лежит`), а у фигуры — Z
             float мир_рыск = Mathf.DegToRad((Сторона(к.кв) > 0 ? рыск : -рыск) - 90f);
             var вдоль = new Vector3(Mathf.Sin(мир_рыск), 0, Mathf.Cos(мир_рыск));
-            var где = У_соседа_точка(к.кв, new ТочкаСоседа(lx, z), высота + 0.13f);
-            ф.Держать(Руки.ПУСТЫ, new Движение(Анимация.Idle));
+            var где = У_соседа_точка(к.кв, new ТочкаСоседа(lx, z), высота + СПИТ_НАД);
+            ф.Держать(Руки.ПУСТЫ, СПЯЩИЙ);
             ф.Уложить(где - вдоль * 0.85f, new Basis(Vector3.Up, мир_рыск) * new Basis(Vector3.Right, Mathf.Pi / 2));
-            // накрыт по грудь: одеяло — из той же ткани, что лежит на его постели
-            var одеяло = new MeshInstance3D
+            // накрыт по грудь (`Мир.Жилец.cs`)
+            if (Плед_на_спящего(где - Vector3.Up * СПИТ_НАД, вдоль) is { } плед)
             {
-                Name = "одеяло_спящего", Mesh = new CapsuleMesh { Radius = 0.34f, Height = 1.42f, RadialSegments = 14, Rings = 4 },
-                MaterialOverride = (Сетка_соседей("одеяло_комом") ?? Сетка_соседей("покрывало"))?.SurfaceGetMaterial(0),
-                Transform = new Transform3D(new Basis(Vector3.Up, мир_рыск) * new Basis(Vector3.Right, Mathf.Pi / 2) * Basis.Identity.Scaled(new Vector3(1.15f, 1f, 0.62f)),
-                                            где - вдоль * 0.24f + Vector3.Up * 0.02f),
-            };
-            AddChild(одеяло);
-            _у_соседа.Add(одеяло);
-            На_слой_квартиры(одеяло);
+                _у_соседа.Add(плед);
+                На_слой_квартиры(плед);
+            }
             return;
         }
         var (перед, вперёд) = Перед_стулом(к);

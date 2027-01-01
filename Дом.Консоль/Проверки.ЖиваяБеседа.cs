@@ -693,7 +693,10 @@ public static partial class Проверки
                 || !мир_ф.Contains("    public void Фигуры_в(List<Сосед3D> куда)\n    {\n        куда.Clear();\n"
                                    + "        foreach (var ф in _люди.Values)\n" + ОТБОР
                                    + "        foreach (var ф in _во_дворе.Values)\n" + ОТБОР
-                                   + "        if (Фигура_на_пороге is { Visible: true } п)\n            куда.Add(п);\n    }", StringComparison.Ordinal))
+                                   + "        if (Фигура_на_пороге is { Visible: true } п)\n            куда.Add(п);\n"
+                                   // и кого герой пустил жить (01.01.2027): спящий — не встречный
+                                   + "        foreach (var ж in _жильцы.Values)               // кого герой пустил; спящий — не встречный\n"
+                                   + "            if (!ж.лежит && GodotObject.IsInstanceValid(ж.ф) && ж.ф.IsInsideTree() && ж.ф.Visible)\n                куда.Add(ж.ф);\n    }", StringComparison.Ordinal))
                 плохо.Add("беседа: `Все_фигуры` и `Фигуры_в` разошлись — другие фигуры, другой порядок или спрятанные в списке");
             w($"  беседа: следом — «{по["свой"]}» / «{по["чужой"]}» / «{по["злой"]}» / «{по["боится"]}»");
         }
