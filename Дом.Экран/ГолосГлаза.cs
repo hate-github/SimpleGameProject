@@ -23,8 +23,8 @@ namespace Дом.Экран;
 /// голосом с рокотом.</summary>
 public readonly record struct Интонация(float высота, float размах, float ход, float дб, float темп, bool зло = false);
 
-/// <summary>Один слог: какая запись, во сколько раз выше и на сколько громче.</summary>
-public readonly record struct Слог(string запись, float высота, float дб);
+/// <summary>Один слог: какая запись, во сколько раз выше, на сколько громче и сколько секунд до следующего (у соседей).</summary>
+public readonly record struct Слог(string запись, float высота, float дб, float тянет = 0f);
 
 public static class ГолосГлаза
 {
