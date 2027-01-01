@@ -1139,11 +1139,13 @@ def прочесть(файл, куда=None):
             return Vector(о['сдвиг'])
         ключ = место or что
         if ключ not in сдвиги:
-            сдвиги[ключ] = Vector((0, 0, 0)) if ключ in ('весь_дом', 'квартиры') or что in ('весь_дом', 'дом_1-464') else сдвиг_места(ключ)
+            сдвиги[ключ] = Vector((0, 0, 0)) if ключ in ('весь_дом', 'квартиры') or что in ('весь_дом', 'дом_1-464', 'квартира_героя') else сдвиг_места(ключ)
         return сдвиги[ключ]
 
     def в_игре(т, сд, место=''):
         x, y, z = Vector(т) - сд
+        if что == 'квартира_героя':                    # оси заготовки: так это и пишется в `дом_в_игру.py`
+            return f'lx {x:.2f} z {-y:.2f}' + (f' высота {z:.2f}' if abs(z) > 0.02 else '')
         м = None if что.startswith('дом_1-464') else re.fullmatch(r'кв_(\d+)', место or '')      # у дома по чертежу комнаты другие, и таблица игры не про них
         таблица = f', в таблице квартиры lx {abs(x):.2f} y {z - ЭТАЖ * (этаж_кв(int(м[1])) - 1):.2f} z {-y:.2f}' if м and int(м[1]) != КВ_СТАРИКА else ''
         return f'({x:.2f}; {z:.2f}; {-y:.2f}){таблица}'
@@ -1165,6 +1167,18 @@ def прочесть(файл, куда=None):
             сами[о['имя']] = о
     чья = {о.name: и for и, о in сами.items()}
 
+    def стоял(имя):
+        x, y, z, r = опись[имя][:4]
+        return Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(r), 4, 'Z')
+
+    def уехал_со_своим(о):
+        """Тарелка на сдвинутом столе: сама она на месте."""
+        if о.parent is None or о.parent.name not in чья or о.name not in чья:
+            return False
+        надо = о.parent.matrix_world @ стоял(чья[о.parent.name]).inverted() @ стоял(чья[о.name])
+        dr = math.degrees((о.matrix_world.to_euler('XYZ').z - надо.to_euler('XYZ').z + math.pi) % math.tau - math.pi)
+        return (надо.translation - о.matrix_world.translation).length <= СДВИНУТО and abs(dr) <= ПОВЁРНУТО
+
     for о in bpy.data.objects:
         if not о.users_scene:                      # удалённое в прошлый раз ещё числится в файле
             continue
@@ -1177,6 +1191,8 @@ def прочесть(файл, куда=None):
             dr = (рыск - r + 180) % 360 - 180
             d = м.translation - Vector((x, y, z))
             назвал = f', назвал «{о.name}»' if о.name != имя else ''
+            if уехал_со_своим(о) and not назвал:
+                continue
             if d.length > СДВИНУТО or abs(dr) > ПОВЁРНУТО or назвал:
                 сд = сдвиг(о, место)
                 строки.append(('сдвинул' if d.length > СДВИНУТО or abs(dr) > ПОВЁРНУТО else 'назвал', имя,
