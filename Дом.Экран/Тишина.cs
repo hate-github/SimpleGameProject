@@ -22,7 +22,11 @@ public static class Тишина
     public const double СИДЯ = 10.0;
 
     /// <summary>На чём можно присесть в своей квартире (id вещей мебели на дрова).</summary>
-    public static readonly IReadOnlySet<string> СЕСТЬ_НА = new HashSet<string>(StringComparer.Ordinal) { "стул", "табурет" };
+    public static readonly IReadOnlySet<string> СЕСТЬ_НА = new HashSet<string>(StringComparer.Ordinal)
+        { "стул", "табурет", ОбстановкаГероя.ДИВАН, ОбстановкаГероя.СТУЛ, ОбстановкаГероя.ТАБУРЕТ };
+
+    /// <summary>На диване садятся против того места, где стояли: от середины не дальше, и чуть к краю — спинка сзади.</summary>
+    public const float ДИВАН_ВДОЛЬ = 0.62f, ДИВАН_ВПЕРЁД = 0.10f;
 
     /// <summary>Сколько сидеть или стоять без дела, чтобы задуматься.</summary>
     public static double Ждать(bool сидит) => сидит ? СИДЯ : СТОЯТЬ;

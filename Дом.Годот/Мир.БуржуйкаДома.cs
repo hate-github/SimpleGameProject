@@ -181,6 +181,33 @@ public partial class Мир
     /// <summary>Где открытая форточка — или null: закрыта; для звука метели (`ДомУзел.Буржуйка.cs`).</summary>
     public Vector3? Форточка_открыта => _форточка is { Visible: true } ф && IsInstanceValid(ф) ? ф.GlobalPosition : null;
 
+    /// <summary>Труба выведена — вместо стекла в этой створке жестяной лист с дырой под неё (01.01.2027: труба обрывалась прямо
+    /// в стекле). Виден, пока видна труба.</summary>
+    private void Жесть_в_раме(Vector3 место, Vector3 внутрь, Vector2 размер, Vector3 труба)
+    {
+        var лист = new Node3D { Name = "жесть_под_трубу", Transform = new Transform3D(Basis.LookingAt(-внутрь, Vector3.Up), место + внутрь * 0.028f) };
+        AddChild(лист);
+        // то же железо, что у трубы: резали из одного листа
+        var жесть = Мат_трубы()?.Duplicate() as StandardMaterial3D ?? Материал(new Color("#8d8a84"), 0.65f);
+        (жесть.Uv1Triplanar, жесть.Uv1Scale) = (true, Vector3.One * 1.6f);
+        void Кусок(Mesh меш, Material чем, Vector3 где, Vector3 повёрнут = default)
+            => лист.AddChild(new MeshInstance3D
+            {
+                Mesh = меш, MaterialOverride = чем, Position = где, RotationDegrees = повёрнут, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+        Кусок(new BoxMesh { Size = new Vector3(размер.X, размер.Y, 0.004f) }, жесть, Vector3.Zero);
+        // отворот вокруг трубы и гвозди по углам
+        var дыра = лист.Transform.AffineInverse() * труба;
+        Кусок(new CylinderMesh { TopRadius = ТРУБА_R + 0.030f, BottomRadius = ТРУБА_R + 0.030f, Height = 0.008f, RadialSegments = 20 }, жесть, new Vector3(дыра.X, дыра.Y, 0.004f), new Vector3(90, 0, 0));
+        Кусок(new CylinderMesh { TopRadius = ТРУБА_R + 0.008f, BottomRadius = ТРУБА_R + 0.008f, Height = 0.03f, RadialSegments = 20 }, Материал(new Color("#1a1715"), 0.95f), new Vector3(дыра.X, дыра.Y, 0.010f), new Vector3(90, 0, 0));
+        foreach (int x in new[] { -1, 1 })
+            foreach (int y in new[] { -1, 1 })
+                Кусок(new CylinderMesh { TopRadius = 0.006f, BottomRadius = 0.006f, Height = 0.004f, RadialSegments = 8 }, Мат_железа(),
+                      new Vector3(x * (размер.X / 2 - 0.022f), y * (размер.Y / 2 - 0.022f), 0.004f), new Vector3(90, 0, 0));
+        лист.Visible = false;
+        _построено.Add((лист, к => к.печь && к.печка?.труба != false));
+    }
+
     /// <summary>
     /// Форточка — верхнее стекло той половины окна, куда потом выйдет труба (`Окно_трубы`): створка на
     /// петлях, распахнута внутрь, и в метель через неё несёт снег. Закрытая — та же рама, что и была.
@@ -198,6 +225,7 @@ public partial class Мир
         float половина = Mathf.Sign((окно.где - середина_окна).Dot(по_окну));
         var место = середина_окна + по_окну * (половина * о.ширина * СТЕКЛО_X);
         var дерево = Материал(new Color("#d8d2c0"), 0.75f);
+        Жесть_в_раме(место, внутрь, new Vector2(ш - БРУС * 0.6f, в - БРУС * 0.6f), окно.где);
         _форточка = new Node3D { Name = "форточка", Transform = new Transform3D(Basis.LookingAt(-внутрь, Vector3.Up), место + внутрь * 0.05f) };
         // проём: рама коробки и темнота за ней — стекла в нём нет
         void Рамка(Node3D куда, Vector3 середина)

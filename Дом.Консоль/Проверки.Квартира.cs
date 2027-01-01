@@ -147,7 +147,7 @@ public static partial class Проверки
         if (!File.ReadAllText(Path.Combine(годот, "Мир.cs")).Contains("Стены_квартиры(с, y);", StringComparison.Ordinal))
             плохо.Add("своя квартира без вещей на стенах: Стены_квартиры не зовётся");
         string мир_cs = File.ReadAllText(Path.Combine(годот, "Мир.cs"));
-        foreach (var нужно in new[] { "Абажур(_лампочка.Position);", "Абажур_свет(что.свет);", "Занавески(стена, y, ширина, Простенки(з, стена));" })
+        foreach (var нужно in new[] { "Люстра(лампа, _лампочка);", "Абажур_свет(что.свет);", "Занавески(стена, y, ширина, Простенки(з, стена));" })
             if (!мир_cs.Contains(нужно, StringComparison.Ordinal))
                 плохо.Add($"своя квартира: мир не зовёт {нужно.Split('(')[0]} — абажур и занавески (ночь 02.12, блок 10)");
         if (!File.ReadAllText(Path.Combine(годот, "ДомУзел.cs")).Contains("_мир.Час_квартиры(", StringComparison.Ordinal))
@@ -445,15 +445,13 @@ public static partial class Проверки
             || Дом.Экран.Фон.Батарея(2, 23) != "трубы_трещат" || Дом.Экран.Фон.Батарея(2, 12) is not null
             || Дом.Экран.Фон.Батарея(5, 23) is not null || Дом.Экран.Фон.Батарея(4, 2) != "трубы_трещат")
             плохо.Add("фон: батарея — не журчит до метели, не трещит первыми ночами метели или трещит потом");
-        // шнурок лампы: гасит и зажигает, а без тока лампа не горит ни так, ни так
+        // выключатели: гасят и зажигают свою лампу, а без тока не горит ни одна (`Мир.Свет.cs`)
         {
-            string ст = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.Стены.cs"));
-            string р = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "ДомУзел.Радио.cs"));
-            if (!ст.Contains("bool горит = свет && !Свет_погашен;", StringComparison.Ordinal)
-                || !ст.Contains("_лампочка.LightEnergy = горит ? 2.4f : 0.0f;", StringComparison.Ordinal)
-                || !р.Contains("bool ток = _мир.Дёрнуть_шнурок();", StringComparison.Ordinal)
+            string св = File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.Свет.cs")).Replace("\r\n", "\n");
+            if (!св.Contains("bool горит = ток && !Погашено(комната);", StringComparison.Ordinal)
+                || !св.Contains("л.свет.LightEnergy = горит ? л.сила : 0f;", StringComparison.Ordinal)
                 || File.ReadAllText(Path.Combine(Пути.Корень, "Дом.Годот", "Мир.cs")).Contains("_лампочка.LightEnergy = что.свет", StringComparison.Ordinal))
-                плохо.Add("шнурок лампы: не гасит свет, горит без тока, или свет ставится мимо шнурка");
+                плохо.Add("выключатель: не гасит свет, лампа горит без тока, или свет ставится мимо выключателя");
         }
         // живот: урчит у голодного (порог голода соседей), громче голоднее; сытый — тихо
         if (Дом.Экран.Фон.Живот(31) is not null || Дом.Экран.Фон.Живот(29) is not float тихо

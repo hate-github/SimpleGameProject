@@ -368,7 +368,7 @@ public static partial class Проверки
 
         // ---- данные: у всего, что разбирают, есть своя вещь ----
         foreach (var в in Дрова.МЕБЕЛЬ)
-            if (!Ломаемое.ВИДЫ.Contains(в.id))
+            if (!Ломаемое.ВИДЫ.Contains(в.Вид))
                 Беда($"{в.имя}: разбирают на дрова, а сценки такой вещи нет");
         using (var мир = JsonDocument.Parse(File.ReadAllText(Path.Combine(Пути.Данные, "мир.json"))))
         {

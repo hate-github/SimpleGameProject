@@ -217,8 +217,7 @@ public partial class Мир
     }
 
     // Лампочки Ильича на кухне и в прихожей — по гнёздам `патрон<n>` заготовки:
-    // провод, патрон, голая лампочка. Свет — вместе с лампой комнаты (ток, шнурок,
-    // мигание): прежде вся квартира жила от одной лампы, и стены, что стоят к ней
+    // провод, патрон, голая лампочка. Гасит каждую свой выключатель (`Мир.Свет.cs`): прежде вся квартира жила от одной лампы, и стены, что стоят к ней
     // спиной, — плита с фартуком, стена входной двери — были чёрными.
     private readonly List<OmniLight3D> _патроны = new();
     private const float ПАТРОН_СИЛА = 0.95f, ПАТРОН_ДАЛЬНОСТЬ = 4.2f;
@@ -228,13 +227,12 @@ public partial class Мир
     private void Патроны(Заготовка з, float с, float y)
     {
         _патроны.Clear();
-        if (_лампа_мат is null)
-            return;
         foreach (var (имя, где) in з.гнёзда)
         {
             if (!имя.StartsWith(Дом.Экран.Отделка.ПАТРОН, StringComparison.Ordinal))
                 continue;
             var верх = Точка(с, где.Origin.X, y + ПОТОЛОК, где.Origin.Z);
+            var колба = Светящаяся(null, new Color("#ffd9a0"));
             var чёрный = Материал(new Color("#1c1a18"), 0.6f);
             Меш(чёрный, new Vector3(0.008f, 0.3f, 0.008f), верх + new Vector3(0, -0.15f, 0));
             AddChild(new MeshInstance3D
@@ -249,7 +247,7 @@ public partial class Мир
                 Name = имя + "_лампочка",
                 Mesh = new SphereMesh { Radius = 0.035f, Height = 0.09f, RadialSegments = 10, Rings = 6 },
                 Position = верх + new Vector3(0, -0.385f, 0),
-                MaterialOverride = _лампа_мат,
+                MaterialOverride = колба,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });
             var свет = new OmniLight3D
@@ -263,6 +261,10 @@ public partial class Мир
             };
             AddChild(свет);
             _патроны.Add(свет);
+            int номер = int.Parse(имя[Дом.Экран.Отделка.ПАТРОН.Length..], System.Globalization.CultureInfo.InvariantCulture);
+            var л = new ЛампаКомнаты { свет = свет, сила = ПАТРОН_СИЛА };
+            л.горит.Add((колба, 3.0f));
+            _лампы_комнат[Дом.Экран.ОбстановкаГероя.ПАТРОНЫ[номер]] = л;
         }
     }
 
@@ -381,13 +383,6 @@ public partial class Мир
             в.Layers = СЛОЙ_ВИДА_КВАРТИРЫ;
         foreach (var д in узел.GetChildren())
             На_слой_квартиры(д);
-    }
-
-    private void Патроны_свет(bool горит)
-    {
-        foreach (var свет in _патроны)
-            if (IsInstanceValid(свет))
-                свет.LightEnergy = горит ? ПАТРОН_СИЛА : 0f;
     }
 
     private const float ДОРОЖКА_НАД_ПОЛОМ = 0.012f;       // интерьер толще на 3 мм (`Крыло`)
