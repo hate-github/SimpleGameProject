@@ -34,6 +34,31 @@ namespace Дом.Экран;
 
 public static class ЗалМагазина
 {
+    /// <summary>Сколько товара на полках в этот день: накануне разбирают, в первый день метели полки полупустые (мысль
+    /// героя), дальше — последнее (F2 02.01.2027, № 14).</summary>
+    public static double Полнота(int день) => день switch { <= -2 => 1.0, -1 => 0.75, 0 or 1 => 0.42, 2 => 0.25, _ => 0.12 };
+
+    /// <summary>
+    /// Раскупили ли упаковку, что стояла здесь: пустеют куски полки по <see cref="КУСОК"/>, а не штука через одну, — берут с одного места.
+    /// Меньше товара — к пустым добавляются новые, прежние не заполняются.
+    /// </summary>
+    public static bool Раскупили(float x, float y, float z, double полнота)
+    {
+        static double Доля(int а, int б, int в)
+        {
+            uint н = 2166136261;
+            foreach (int ч in new[] { а, б, в })
+                for (int к = 0; к < 4; к++)
+                    н = (н ^ (byte)(ч >> (8 * к))) * 16777619;
+            return ((н ^ (н >> 15)) % 1000) / 1000.0;
+        }
+        int а = (int)MathF.Floor(x / КУСОК), б = (int)MathF.Floor(y / 0.3f), в = (int)MathF.Floor(z / КУСОК);
+        return Доля(а, б, в) >= полнота
+               || полнота < 0.95 && Доля((int)MathF.Floor(x / 0.11f), б, (int)MathF.Floor(z / 0.11f) + 977) > 0.55 + полнота * 0.5;
+    }
+
+    public const float КУСОК = 0.42f;
+
     /// <summary>Сколько стоят у выкладки, выбирая и беря.</summary>
     public const double У_ПОЛКИ_СЕКУНД = 2.6;
 
@@ -180,15 +205,19 @@ public static class ЗалМагазина
         return прочие.Count == 0 ? null : прочие[(int)(Хэш($"{id}:ещё:{план.Count}") % (uint)прочие.Count)];
     }
 
-    /// <summary>План, пока у консервов спорят: непройденные консервы — чем-нибудь
-    /// другим из зала, пройденное — как было.</summary>
+    /// <summary>Ближе стольких метров к спорящим никто к полке не встаёт.</summary>
+    public const float ОТ_СПОРА = 2.2f;
+
+    /// <summary>План, пока у консервов спорят: непройденные консервы и всё, чего нет в <paramref name="товары"/>
+    /// (выкладка у самых спорящих), — чем-нибудь другим из зала, пройденное — как было.</summary>
     public static IReadOnlyList<string> Мимо_спора(IReadOnlyList<string> план, int полка, IReadOnlyList<string> товары)
     {
-        if (!план.Skip(полка).Any(т => ДО_МЕТЕЛИ_БЕРУТ.Contains(т)))
+        bool Мимо(string т) => ДО_МЕТЕЛИ_БЕРУТ.Contains(т) || !товары.Contains(т);
+        if (!план.Skip(полка).Any(Мимо))
             return план;
         var новый = план.ToList();
         for (int i = полка; i < новый.Count; i++)
-            if (ДО_МЕТЕЛИ_БЕРУТ.Contains(новый[i]))
+            if (Мимо(новый[i]))
             {
                 var прочие = товары.Where(т => !ДО_МЕТЕЛИ_БЕРУТ.Contains(т) && !НЕ_БЕРУТ.Contains(т) && !новый.Contains(т)).ToList();
                 if (прочие.Count == 0)

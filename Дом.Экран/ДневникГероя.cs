@@ -23,6 +23,34 @@ public static class ДневникГероя
         return $"{День(день)}, {ч:00}:{м:00}";
     }
 
+    /// <summary>День дневника: что в нём записано — по часам; слова одного часа подряд, сказанное соседом отмечено.</summary>
+    public sealed record ДеньДневника(string день, IReadOnlyList<(string час, IReadOnlyList<(string слова, bool сказали)> строки)> часы);
+
+    /// <summary>
+    /// Дневник по дням (F2 02.01.2027, № 20: «давай дневник по дням структуризируем»): прежде шёл сплошной лентой, и дата с
+    /// часом стояла в каждой строке. Дни — по порядку записи; строка без дня и часа (старое сохранение) — к прежнему дню.
+    /// </summary>
+    public static IReadOnlyList<ДеньДневника> По_дням(IReadOnlyList<string> записи)
+    {
+        var дни = new List<(string день, List<(string час, List<(string, bool)> строки)> часы)>();
+        foreach (string з in записи)
+        {
+            int запятая = з.IndexOf(", ", StringComparison.Ordinal), тире = з.IndexOf(" — ", StringComparison.Ordinal);
+            bool с_часом = запятая > 0 && тире == запятая + 7 && з[запятая + 4] == ':';
+            string день = с_часом ? з[..запятая] : дни.Count > 0 ? дни[^1].день : "";
+            string час = с_часом ? з[(запятая + 2)..тире] : дни.Count > 0 ? дни[^1].часы[^1].час : "";
+            string слова = с_часом ? з[(тире + 3)..] : з;
+            if (дни.Count == 0 || дни[^1].день != день)
+                дни.Add((день, new()));
+            var часы = дни[^1].часы;
+            if (часы.Count == 0 || часы[^1].час != час)
+                часы.Add((час, new()));
+            часы[^1].строки.Add((слова, слова.EndsWith('»') && слова.Contains(": «", StringComparison.Ordinal)));
+        }
+        return дни.Select(д => new ДеньДневника(д.день, д.часы
+            .Select(ч => (ч.час, (IReadOnlyList<(string, bool)>)ч.строки)).ToList())).ToList();
+    }
+
     /// <summary>Мысль героя («— …») строкой дневника — или null, если это не мысль.</summary>
     public static string? Мысль(string что, int день, double час)
         => что.StartsWith("— ", StringComparison.Ordinal) ? $"{Когда(день, час)} — {что[2..]}" : null;

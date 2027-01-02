@@ -257,7 +257,7 @@ public partial class Мир
             var вдоль = (л.конец - л.начало).Normalized();
             _табло = new Label3D
             {
-                Name = "табло_кассы", Text = "", Font = Стиль.Буквы, FontSize = 48, PixelSize = 0.0016f, Shaded = false, DoubleSided = false,
+                Name = "табло_кассы", Text = "", Font = Стиль.Буквы, FontSize = 48, PixelSize = ТАБЛО_БУКВА, Shaded = false, DoubleSided = false,
                 Modulate = new Color("#0b2415"), OutlineSize = 0,
                 Position = л.конец + вдоль * ТАБЛО_ДАЛЬШЕ + к_покупателю * ТАБЛО_К_СЕБЕ + Vector3.Up * ТАБЛО_ВЫШЕ,
                 RotationDegrees = new Vector3(0, Mathf.RadToDeg(Mathf.Atan2(к_покупателю.X, к_покупателю.Z)), 0),
@@ -270,11 +270,18 @@ public partial class Мир
     // дальше, от её оси — к покупателю, от резины — вверх, м
     private const float ТАБЛО_ДАЛЬШЕ = 0.55f, ТАБЛО_К_СЕБЕ = 0.283f, ТАБЛО_ВЫШЕ = 0.168f;
 
+    // стекло — 16 см (`конвейер/магазин.py`, касса), строке — с полями
+    private const float ТАБЛО_БУКВА = 0.0016f, ТАБЛО_СТЕКЛО = 0.14f;
+
     /// <summary>Что горит на табло кассы: сколько вышло у того, чей товар пробивают.</summary>
     public void Табло_кассы(string что)
     {
-        if (_табло is { } т && т.Text != что)
-            т.Text = что;
+        if (_табло is not { } т || т.Text == что)
+            return;
+        т.Text = что;
+        // тысячи с пробелом шире стекла: строка ужимается, а не обрезается (F2 02.01.2027, № 5)
+        float ширина = Стиль.Буквы.GetStringSize(что, HorizontalAlignment.Left, -1, т.FontSize).X;
+        т.PixelSize = Mathf.Min(ТАБЛО_БУКВА, ТАБЛО_СТЕКЛО / Mathf.Max(1f, ширина));
     }
 
     /// <summary>Проба: что на табло.</summary>

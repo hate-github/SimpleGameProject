@@ -100,7 +100,7 @@ public partial class Мир
         _балкон_ход.TweenMethod(Callable.From<float>(к =>
         {
             _балкон_угол = к;
-            петля.RotationDegrees = new Vector3(0, _балкон_с * к * БалконГде.РАСПАХНУТА, 0);
+            петля.RotationDegrees = new Vector3(0, БалконГде.Поворот(_балкон_с, к), 0);      // в комнату: −z
         }), _балкон_угол, открыть ? 1f : 0f, БалконГде.СЕКУНД).SetTrans(Tween.TransitionType.Sine);
         if (!открыть)
             _балкон_ход.TweenCallback(Callable.From(() => полотно.Disabled = false));

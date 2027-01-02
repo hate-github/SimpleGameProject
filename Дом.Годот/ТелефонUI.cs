@@ -281,7 +281,7 @@ public partial class ТелефонUI : PanelContainer
         Заметки_страница();
         Сервисы_страница();
         _новости = Страница("новости");
-        _дневник = Страница("дневник");      // мысли героя этой жизни (вечер 02.12)
+        Дневник_страница();                  // мысли героя этой жизни (вечер 02.12), по дням
         Сообщения_страница();
         _камера = Страница("камера");
         Звонок_страница();                  // входящий и разговор (03.12)
@@ -473,6 +473,73 @@ public partial class ТелефонUI : PanelContainer
     public string Открыта_страница => открыт ? (_вкладки.GetCurrentTabControl()?.Name.ToString() ?? "") : "";
     private RichTextLabel _дневник = null!;
     private int _дневника = -1;
+    private Label _дневник_день = null!;
+    private Button _дневник_раньше = null!, _дневник_позже = null!;
+    private int _дневник_лист = -1;            // какой день открыт; −1 — последний
+    private IReadOnlyList<ДневникГероя.ДеньДневника> _дневник_дни = System.Array.Empty<ДневникГероя.ДеньДневника>();
+
+    /// <summary>Дневник: день на лист, дни листаются стрелками, открыт сегодняшний.</summary>
+    private void Дневник_страница()
+    {
+        _дневник = Страница("дневник");
+        var прокрутка = _дневник.GetParent();
+        прокрутка.RemoveChild(_дневник);
+        var столбец = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        прокрутка.AddChild(столбец);
+        var ряд = new HBoxContainer();
+        Button Стрелка(string знак, int куда)
+        {
+            var к = new Button { Text = знак, Flat = true, FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(34, 0) };
+            к.AddThemeFontSizeOverride("font_size", 18);
+            к.Pressed += () => Дневник_листать(куда);
+            return к;
+        }
+        _дневник_раньше = Стрелка("‹", -1);
+        _дневник_позже = Стрелка("›", 1);
+        _дневник_день = new Label { HorizontalAlignment = HorizontalAlignment.Center, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _дневник_день.AddThemeColorOverride("font_color", new Color("#e8d8a8"));
+        _дневник_день.AddThemeFontSizeOverride("font_size", 15);
+        ряд.AddChild(_дневник_раньше);
+        ряд.AddChild(_дневник_день);
+        ряд.AddChild(_дневник_позже);
+        столбец.AddChild(ряд);
+        столбец.AddChild(_дневник);
+    }
+
+    private void Дневник_листать(int куда)
+    {
+        int последний = _дневник_дни.Count - 1;
+        int лист = System.Math.Clamp((_дневник_лист < 0 ? последний : _дневник_лист) + куда, 0, System.Math.Max(0, последний));
+        _дневник_лист = лист >= последний ? -1 : лист;
+        Дневник_нарисовать();
+    }
+
+    private void Дневник_нарисовать()
+    {
+        _дневник.Clear();
+        int последний = _дневник_дни.Count - 1, лист = _дневник_лист < 0 ? последний : System.Math.Min(_дневник_лист, последний);
+        _дневник_раньше.Disabled = лист <= 0;
+        _дневник_позже.Disabled = лист >= последний;
+        _дневник_день.Text = лист < 0 ? "" : _дневник_дни[лист].день;
+        if (лист < 0)
+        {
+            _дневник.AppendText("[color=#6f6a5e]пока пусто, мысли приходят сами[/color]");
+            return;
+        }
+        foreach (var (час, строки) in _дневник_дни[лист].часы)
+        {
+            _дневник.AppendText($"[color=#8a8474]{час}[/color]\n");
+            foreach (var (слова, сказали) in строки)
+                _дневник.AppendText((сказали ? $"[color=#9fb7c9]{Экранировать(слова)}[/color]" : Экранировать(слова)) + "\n");
+        }
+    }
+
+    /// <summary>Проба: листать дневник; что на листе.</summary>
+    public string Проба_дневник(int куда)
+    {
+        Дневник_листать(куда);
+        return $"дневник: дней {_дневник_дни.Count}, лист «{_дневник_день.Text}», знаков {_дневник.GetParsedText().Length}";
+    }
 
     /// <summary>Ответить маме (ключ из `Мама.ОТВЕТЫ`) — решает корневой узел.</summary>
     public System.Action<string>? Ответить_маме { get; set; }
@@ -1341,12 +1408,11 @@ public partial class ТелефонUI : PanelContainer
         // дневник — мысли героя этой жизни; целиком, когда их стало больше
         if (Дневник_дай?.Invoke() is { } дневник && дневник.Count != _дневника)
         {
-            _дневник.Clear();
-            if (дневник.Count == 0)
-                _дневник.AppendText("[color=#6f6a5e]пока пусто — мысли приходят сами[/color]");
-            foreach (var з in дневник)
-                _дневник.AppendText(Экранировать(з) + "\n");
+            if (дневник.Count < _дневника)
+                _дневник_лист = -1;                       // новая жизнь — с последнего дня
+            _дневник_дни = ДневникГероя.По_дням(дневник);
             _дневника = дневник.Count;
+            Дневник_нарисовать();
         }
         if (Новости_дай?.Invoke() is { } новости && новости.Count != _новостей)
         {
