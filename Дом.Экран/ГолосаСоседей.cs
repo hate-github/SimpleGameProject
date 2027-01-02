@@ -37,8 +37,35 @@ public sealed class ГолосаСоседей
     {
         "без_отопления", "без_воды", "без_света", "без_связи", "власть", "без_власти",
         "о_женщине", "о_мужчине", "вырос_при_ней", "не_при_ней",
-        "есть_еда", "нет_еды", "просит_чужой", "просит_свой",
+        "есть_еда", "нет_еды", "просит_чужой", "просит_свой", "отказ", "костя_цел",
     };
+
+    /// <summary>Один о другом («про Зою»): о ком — случаи; «*» — о любом, о ком слов нет.</summary>
+    private readonly Dictionary<string, Dictionary<string, IReadOnlyList<Случай>>> _про = new(StringComparer.Ordinal);
+
+    /// <summary>Привычки живущего рядом: хорошая и та, что раздражает.</summary>
+    private readonly Dictionary<string, (string хорошая, string раздражает)> _привычки = new(StringComparer.Ordinal);
+
+    /// <summary>О чём герой может спросить именно этого соседа (`Беседа.Личное.cs`).</summary>
+    public IReadOnlyList<ЛичнаяТема> темы { get; private set; } = Array.Empty<ЛичнаяТема>();
+
+    private readonly Dictionary<string, IReadOnlyList<string>> _слова_героя = new(StringComparer.Ordinal);
+
+    /// <summary>Слова героя на случай («отдать», «пустить») — из его таблицы; нет — пусто.</summary>
+    public IReadOnlyList<string> Слова_героя(string случай)
+        => _слова_героя.TryGetValue(случай, out var с) ? с : Array.Empty<string>();
+
+    /// <summary>Что <paramref name="id"/> думает именно об этом соседе.</summary>
+    public IReadOnlyList<Случай> Про_соседа(string id, string о_ком)
+        => _про.TryGetValue(id, out var п) && (п.TryGetValue(о_ком, out var с) || п.TryGetValue("*", out с))
+           ? с : Array.Empty<Случай>();
+
+    /// <summary>О ком у него есть такие слова — для проверки.</summary>
+    public IReadOnlyCollection<string> Про_кого(string id) => _про.TryGetValue(id, out var п) ? п.Keys : Array.Empty<string>();
+
+    /// <summary>Привычка <paramref name="id"/> словами: с кем ладят — хорошая, с кем терпят — другая.</summary>
+    public string? Привычка(string id, bool хорошая)
+        => _привычки.TryGetValue(id, out var п) ? хорошая ? п.хорошая : п.раздражает : null;
 
     private readonly Dictionary<string, Dictionary<string, IReadOnlyList<Случай>>> _пути = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Dictionary<string, IReadOnlyList<string>>> _о_ком = new(StringComparer.Ordinal);
@@ -99,18 +126,28 @@ public sealed class ГолосаСоседей
         static List<string> Список(JsonElement э) => э.EnumerateArray().Select(x => x.GetString()!).ToList();
         foreach (string id in Список(док.RootElement.GetProperty("выросли_при_зое")))
             г._выросли.Add(id);
+        List<Случай> Случаи(JsonElement э, string где)
+        {
+            var случаи = э.EnumerateArray()
+                .Select(x => new Случай(x.TryGetProperty("условие", out var у) ? у.GetString() : null, Список(x.GetProperty("фразы"))))
+                .ToList();
+            if (случаи.FirstOrDefault(x => x.условие is string у && !УСЛОВИЯ.Contains(у)) is { } чужое)
+                throw new InvalidDataException($"{ФАЙЛ}: {где} — условие «{чужое.условие}» никто не проверяет");
+            return случаи;
+        }
+        foreach (var п in док.RootElement.GetProperty("привычки").EnumerateObject())
+            г._привычки[п.Name] = (п.Value[0].GetString()!, п.Value[1].GetString()!);
+        foreach (var с in док.RootElement.GetProperty("слова_героя").EnumerateObject())
+            г._слова_героя[с.Name] = Список(с.Value);
+        г.темы = док.RootElement.GetProperty("темы").EnumerateArray().Select(ЛичнаяТема.Прочитать).ToList();
         foreach (var с in док.RootElement.GetProperty("соседи").EnumerateObject())
         {
             var пути = г._пути[с.Name] = new(StringComparer.Ordinal);
             foreach (var п in с.Value.GetProperty("пути").EnumerateObject())
-            {
-                var случаи = п.Value.EnumerateArray()
-                    .Select(x => new Случай(x.TryGetProperty("условие", out var у) ? у.GetString() : null, Список(x.GetProperty("фразы"))))
-                    .ToList();
-                if (случаи.FirstOrDefault(x => x.условие is string у && !УСЛОВИЯ.Contains(у)) is { } чужое)
-                    throw new InvalidDataException($"{ФАЙЛ}: {с.Name}, «{п.Name}» — условие «{чужое.условие}» никто не проверяет");
-                пути[п.Name] = случаи;
-            }
+                пути[п.Name] = Случаи(п.Value, $"{с.Name}, «{п.Name}»");
+            if (с.Value.TryGetProperty("про", out var про))
+                г._про[с.Name] = про.EnumerateObject()
+                    .ToDictionary(x => x.Name, x => (IReadOnlyList<Случай>)Случаи(x.Value, $"{с.Name} про «{x.Name}»"), StringComparer.Ordinal);
             if (!с.Value.TryGetProperty("о_ком", out var о))
                 continue;
             г._о_ком[с.Name] = о.EnumerateObject()
@@ -184,6 +221,30 @@ public sealed class ПамятьСлов
                 (к.когда, к.последняя) = (null, null);
     }
 
+    /// <summary>Сколько фраз этого списка он ещё не сказал.</summary>
+    public int Осталось(string повод, string кто, IReadOnlyList<string> из)
+    {
+        lock (_замок)
+            return _круги.TryGetValue(повод + "|" + кто, out var к) ? из.Count(ф => !к.сказано.Contains(Отпечаток(ф))) : из.Count;
+    }
+
+    /// <summary>Запомнить, что это было (спросили, рассказала, сказал сегодня), — не фраза, а след; на всю жизнь.</summary>
+    public void Отметить(string что, string кто)
+    {
+        lock (_замок)
+        {
+            if (!_круги.TryGetValue(СЛЕД + что + "|" + кто, out var к))
+                _круги[СЛЕД + что + "|" + кто] = к = new Круг();
+            if (к.сказано.Count == 0)
+                к.сказано.Add(1);
+        }
+    }
+
+    /// <summary>Был ли такой след.</summary>
+    public bool Отмечено(string что, string кто) => Говорил(СЛЕД + что, кто);
+
+    private const string СЛЕД = "след/";
+
     /// <summary>Говорил ли он уже это — хоть раз.</summary>
     public bool Говорил(string повод, string кто)
     {
@@ -245,13 +306,20 @@ public sealed class ЛичныеСлова
 
     /// <summary>Фразы на случай — без тех, где назван человек, которого в доме уже нет.</summary>
     public List<string> Пул(string id, string путь, string? отношение = null, Func<string, bool>? случай = null)
+        => О_живых(id, путь, голоса.Фразы(id, путь, отношение, случай));
+
+    /// <summary>Отсев ушедших: фраза называет того, кого в доме нет, — не берётся. О самой смерти
+    /// (<see cref="О_МЁРТВЫХ"/>) — как раз о них.</summary>
+    public List<string> О_живых(string id, string путь, IReadOnlyList<string> фразы)
     {
-        var фразы = голоса.Фразы(id, путь, отношение, случай);
-        if (фразы.Count == 0)
-            return new List<string>();
+        if (фразы.Count == 0 || О_МЁРТВЫХ.Any(п => путь.StartsWith(п, StringComparison.Ordinal)))
+            return фразы.ToList();
         var нет = Кого_нет(дом, кроме: id);
         return фразы.Where(ф => !нет.Any(имя => Назван(ф, имя))).ToList();
     }
+
+    /// <summary>Разделы, где ушедшего и поминают: убитый Толик, умерший друг, Ваня без Оксаны.</summary>
+    public static readonly IReadOnlyList<string> О_МЁРТВЫХ = new[] { "дом/убили_", "горе/друга_нет", "ваня/" };
 
     /// <summary>Имена тех, кого в доме больше нет, — всеми падежами. Ребёнок — пока жив хоть у кого.</summary>
     public static IReadOnlyList<string> Кого_нет(House дом, string? кроме = null)
@@ -284,7 +352,9 @@ public sealed class ЛичныеСлова
     }
 
     private static readonly Regex _РОД = new("<([^<>|]*)\\|([^<>|]*)>", RegexOptions.Compiled);
-    private static readonly Regex _У_КОГО = new(@"(\b[Уу]\s+)\([Кк]ого\)", RegexOptions.Compiled);
+    // «у Лиды», «для Лиды», «долг Лиды», «Лиды не стало» — но «поймала Лиду», «про Лиду»
+    private static readonly Regex _У_КОГО = new(@"(\b(?:у|от|для|долг|страницу)\s+)\(кого\)|\(кого\)(?=\s+не стало)",
+                                                RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
     /// О ком речь: «&lt;жмётся|жмётся&gt;» — по его роду (мужской|женский), «(Кто)», «(кого)»,
@@ -295,14 +365,18 @@ public sealed class ЛичныеСлова
     {
         if (о_ком is null)
             return текст;
-        текст = _РОД.Replace(текст, м => м.Groups[string.Equals(о_ком.sex, "ж", StringComparison.Ordinal) ? 2 : 1].Value);
-        // «у Лиды», но «поймала Лиду», «про Лиду»: родительный — только после «у»
+        текст = Род_о(текст, о_ком);
         текст = _У_КОГО.Replace(текст, м => м.Groups[1].Value + о_ком.form("gen"));
         foreach (var (метка, падеж) in МЕТКИ)
             if (текст.Contains(метка, StringComparison.OrdinalIgnoreCase))
                 текст = текст.Replace(метка, о_ком.form(падеж), StringComparison.OrdinalIgnoreCase);
         return текст;
     }
+
+    /// <summary>Только род: «&lt;ему|ей&gt;» — по этому человеку. В «знаю, кто (кого) убил. Недолго &lt;ему|ей&gt; ходить»
+    /// имя и род — разных людей.</summary>
+    public static string Род_о(string текст, NPC? о)
+        => о is null ? текст : _РОД.Replace(текст, м => м.Groups[string.Equals(о.sex, "ж", StringComparison.Ordinal) ? 2 : 1].Value);
 
     /// <summary>Метки имени в личных фразах и падеж, в котором их читают.</summary>
     public static readonly IReadOnlyList<(string метка, string падеж)> МЕТКИ = new[]

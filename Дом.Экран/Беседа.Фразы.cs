@@ -46,14 +46,6 @@ public sealed partial class Беседы
     public Тон Тон_фразы(string тема, string фраза)
         => _тон.TryGetValue(фраза, out var т) || _тон.TryGetValue(тема, out т) ? т : Тон.ДОБРО;
 
-    /// <summary>Как назван ответ, у которого своей фразы пока нет.</summary>
-    public static string Иначе(Тон тон) => тон switch
-    {
-        Тон.ШУТКА => "пошутить",
-        Тон.ЦИНИЗМ => "съязвить",
-        _ => Реплики.Слова(тон),
-    };
-
     /// <summary>Ключи «беседа.тон» — для проверки: темы и фразы.</summary>
     public IReadOnlyCollection<string> тоны_названы => _тон.Keys;
 

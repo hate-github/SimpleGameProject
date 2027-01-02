@@ -40,6 +40,9 @@ public partial class Мир
     private Сосед3D? Жилец_дома(string id)
         => _жильцы.TryGetValue(id, out var ж) && IsInstanceValid(ж.ф) && ж.ф.Visible ? ж.ф : null;
 
+    /// <summary>Стоит или сидит в квартире героя — с ним можно говорить.</summary>
+    public bool Жилец_на_ногах(string id) => _жильцы.TryGetValue(id, out var ж) && !ж.лежит;
+
     /// <summary>Живёт у героя и сейчас спит: говорить с ним не о чем.</summary>
     public bool Жилец_спит(string id) => _жильцы.TryGetValue(id, out var ж) && ж.лежит;
 
